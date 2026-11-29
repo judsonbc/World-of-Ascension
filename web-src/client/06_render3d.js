@@ -368,7 +368,7 @@ function render3D(){
       const cl=gh3(tx+ox+C,tz+oz+C)+30-(ty+st*D);if(cl>lift)lift=cl;
       T3.lift=lift>(T3.lift||0)?lift:(T3.lift||0)+(lift-(T3.lift||0))*.06;
       T3.cam.position.set(tx+ox+(Math.random()-.5)*sh,ty+st*D+T3.lift,tz+oz)}T3.cam.lookAt(tx,gy+24+(T3.cz||0),tz);if(camView.tilt<CAM_TILT_MIN)T3.cam.rotateX(CAM_TILT_MIN-camView.tilt);T3.cam.updateMatrixWorld();T3.pm.multiplyMatrices(T3.cam.projectionMatrix,T3.cam.matrixWorldInverse);T3.frus.setFromProjectionMatrix(T3.pm);
-    const pl=T3.pl;pl.position.set(tx,gy+(P.jz||0),tz);pl.rotation.y=smoothYaw(pl,Math.PI/2-P.face);pl.rotation.x=deadTilt(T3.rig,P.dead);if(T3.rig.skin!==SKW())AL3D.setSkin(T3.rig,SKW());P.ft=armorFireTier(P);AL3D.animPlayer(T3.rig,P,time,realmIdx());jumpRings(T3.rig,P.jz||0);AL3D.hubUpdate(T3.hub,time);petRender3();
+    const pl=T3.pl;pl.position.set(tx,gy+(P.jz||0),tz);pl.rotation.y=smoothYaw(pl,Math.PI/2-P.face);pl.rotation.x=deadTilt(T3.rig,P.dead);if(T3.rig.skin!==SKW())AL3D.setSkin(T3.rig,SKW());P.ft=armorFireTier(P);AL3D.animPlayer(T3.rig,P,time,realmIdx());jumpRings(T3.rig,P.jz||0);AL3D.hubUpdate(T3.hub,time);npc3(time);petRender3();
     let rpl=NONE;
     if(MP&&NET.peers.size){const prg=LOW?800:1200,PMAX=LOW?PQ.peers:14;let nw=0;rpl=[];
       for(const q of NET.peers.values()){const had=T3.rp.has(q),e=prg+(had?150:0);if(Math.abs(q.x-P.x)>e||Math.abs(q.y-P.y)>e)continue;
@@ -501,6 +501,38 @@ function drawVitals(){
     const g=ctx.createRadialGradient(VW/2,VH/2,Math.min(VW,VH)*.35,VW/2,VH/2,Math.max(VW,VH)*.7);
     g.addColorStop(0,'rgba(160,20,15,0)');g.addColorStop(1,'rgba(160,20,15,'+a+')');
     ctx.fillStyle=g;ctx.fillRect(0,0,VW,VH);
+  }
+}
+/* v5_393 HUB NPCs AS VRM AVATARS: the Gatekeeper (QNPC 'ren'), the Smith (QNPC 'hua') and the Potion Merchant are drawn with the players' VRM bodies in their own
+   simple outfits (web/NPC_*.vrm, made by tools/make_npc_outfits.py; model keys npc* in web/vrm3d.js). Each one is a normal player rig (AL3D.makePlayer) that stands still
+   and plays the idle clips of web/anim3d.js; it turns to face you while you are near and talks (Idle_Talking_Loop) when you stand right next to it.
+   The Gatekeeper and the Smith change name per world (qBase), so their body follows the name: NPC_FEM lists the female names (He / She outfit).
+   Rig class bits = 7 (no class): setSkin loads no player model, no class extras (wisps, sparks, wolf), and anim3d uses the default class moves. */
+const NPC_FEM=new Set(['Hua','Kessa','Lyra','Coralie','Sylva','Aela','Isolde','Ilys','Nyx','Mei','Ibra','Vey','Ashka']);
+const npcFem=n=>NPC_FEM.has(String(n||'').split(' ').pop());
+const NPC3=[
+  {k:'ren',get x(){return QNPC[0].x},get y(){return QNPC[0].y},yaw:Math.PI/2,get key(){return npcFem(QNPC[0].n)?'npcGateShe':'npcGateHe'},rest:'fold',skin:1},   /* faces away from the gate, arms folded */
+  {k:'hua',get x(){return QNPC[1].x},get y(){return QNPC[1].y},yaw:Math.PI,get key(){return npcFem(QNPC[1].n)?'npcSmithShe':'npcSmithHe'},rest:null,skin:2},     /* faces the plaza, beside the anvil */
+  {k:'shop',get x(){return NPC.x},get y(){return NPC.y+21},yaw:-Math.PI/2,key:'npcMerchHe',rest:null,skin:0}];                                             /* behind the counter, facing the customers */
+function npc3(time){
+  if(!window.VRM3D)return;
+  if(!T3.npc){T3.npc=NPC3.map((d,i)=>{const R=AL3D.makePlayer((7<<21)|(d.skin&63));R.root.visible=false;T3.sc.add(R.root);
+    return {d,R,yw:d.yaw,emId:0,emN:'',P:{mvAmt:0,anim:0,swing:0,cast:0,wlv:0,alv:0,ft:0,hurt:0,bfT:0,sh:0,dead:0,dg:0,emo:null}}})}
+  const town=Math.abs(P.x-C)<TOWN+1300&&Math.abs(P.y-C)<TOWN+1300;   /* the hub stands in every world: drawn while it can be on screen (not only while you are inside it) */
+  for(const o of T3.npc){
+    const d=o.d,R=o.R,g=R.root;
+    if(!town){if(g.visible)g.visible=false;continue}
+    const key=d.key;if(R.npcKey!==key){R.npcKey=key;VRM3D.sync(R,key)}
+    const gy=gh3(d.x,d.y);g.position.set(d.x-C,gy,d.y-C);
+    T3.sph.center.set(d.x-C,gy+30,d.y-C);T3.sph.radius=70;const inV=T3.frus.intersectsSphere(T3.sph);if(g.visible!==inV)g.visible=inV;
+    if(!inV)continue;
+    /* turn: toward you while you are within 260, else back to its own direction (slow, ~0.5 s) */
+    const pd=dist(P.x,P.y,d.x,d.y),near=pd<260&&!(P.dead>0),tg=near?Math.atan2(P.y-d.y,P.x-d.x):d.yaw;
+    let da=tg-o.yw;da=Math.atan2(Math.sin(da),Math.cos(da));o.yw+=da*Math.min(1,(R.dtA||.016)*5);g.rotation.y=Math.PI/2-o.yw;
+    /* loop: talks when you stand next to it, otherwise its resting loop (or the plain idle with the occasional fidget) */
+    const want=pd<150?'talk':(d.rest||'');
+    if(want!==o.emN){o.emN=want;o.P.emo={n:want||null,id:++o.emId}}
+    AL3D.animPlayer(R,o.P,time,0);
   }
 }
 /* v5_275 SMOOTH TURNING: the character (yours and other players') turns toward its facing over ~0.15 s by the shortest way round instead of snapping. Only the 3D model is smoothed; P.face (aiming, attacks) stays instant. */

@@ -33,6 +33,10 @@ const (
 	viewR       = 1800.0
 	monHpPerLv  = 0.005
 
+	// v5_390 monsters (and bosses) of level 100 and up hit 50% harder. Keep equal to MON_ATK_BIG_LV / MON_ATK_BIG_MUL in web-src/client/01_core.js (checked by tools/check_constants.js).
+	monAtkBigLv  = 100
+	monAtkBigMul = 1.5
+
 	// v5_157 monster / boss LEASH (keep equal to MON_LOSE / MON_LEASH / BOSS_LOSE / BOSS_LEASH in web/game.js): a chasing monster gives up and returns home when you are
 	// further than *Lose from it, or when it is further than *Leash from its home. Was 650 / 520 for every monster (the client had 2400 / 3000 for bosses in solo only).
 	monLose, monLeash   = 1000.0, 800.0
@@ -262,6 +266,9 @@ func newMon(wi int, id int, x, y float64, bi int, blvl int) *Mon {
 	defMul, atkMul := 1.0, 1.0
 	if boss {
 		defMul, atkMul = 1.5, 1.6
+	}
+	if lvl >= monAtkBigLv {
+		atkMul *= monAtkBigMul
 	}
 	m := &Mon{
 		id: id, x: x, y: y, hx: x, hy: y, lvl: lvl, boss: boss, bi: bi,
@@ -1465,7 +1472,7 @@ func (h *Hub) serveWS(w http.ResponseWriter, r *http.Request) {
 	if err != nil {
 		return
 	}
-	p := &Player{conn: c, out: make(chan []byte, 256)}
+	p := &Player{conn: c, out: make(chan []byte, 1024)}
 	h.in <- evt{kind: evConnect, p: p}
 	go p.writer()
 	for {

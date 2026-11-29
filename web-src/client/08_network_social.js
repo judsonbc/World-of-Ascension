@@ -44,7 +44,8 @@ function netConnect(){
   try{ws=new WebSocket((location.protocol==='https:'?'wss://':'ws://')+location.host+'/ws')}catch(e){netRetry();return}
   NET.ws=ws;NET.lastMsg=Date.now();
   ws.onopen=()=>{NET.on=true;NET.fails=0;NET.lastMsg=Date.now();setNetStatus()};
-  ws.onmessage=e=>{NET.lastMsg=Date.now();let m;try{m=JSON.parse(e.data)}catch(_){return}try{netMsg(m)}catch(err){console.error(err)}};
+  ws.onmessage=e=>{if(NET.ws!==ws)return; /* v5_391 a late message (e.g. 'kick' for the old session) from a socket we already replaced */
+    NET.lastMsg=Date.now();let m;try{m=JSON.parse(e.data)}catch(_){return}try{netMsg(m)}catch(err){console.error(err)}};
   ws.onclose=()=>{
     if(NET.ws!==ws)return; /* an old socket: already handled */
     const was=NET.on;NET.on=false;NET.joined=false;NET.ws=null;
@@ -93,7 +94,7 @@ window.addEventListener('online',netNudge);
 document.addEventListener('visibilitychange',()=>{if(!document.hidden)netNudge()});
 /* watchdog: a dead connection (internet lost but the socket never closed) sends nothing back; the server answers our 2 s ping, so 20 s of silence means it is dead */
 setInterval(()=>{
-  const w=NET.ws;if(!w||!NET.joined||Date.now()-(NET.lastMsg||0)<20000)return;
+  const w=NET.ws;if(!w||!NET.joined||Date.now()<(NET.grace||0)||Date.now()-(NET.lastMsg||0)<20000)return; /* v5_391 NET.grace: just woke up, the resume probe (11_keepalive.js) decides */
   try{w.close()}catch(e){}
   setTimeout(()=>{if(NET.ws===w&&w.onclose)w.onclose()},3000);
 },5000);

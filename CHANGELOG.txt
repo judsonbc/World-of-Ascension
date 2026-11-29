@@ -1,3 +1,80 @@
+v5_395  QUEST LIST PER WORLD (QUEST LOG, J) WITH STATUS COLOURS
+  - The quest log now ends with a list of every world that has quests (Worlds 1-15): its story quests in order, then its seal quest (star). One collapsible section per world
+    (your current world / the world of the quest in progress starts open), the header shows finished/total and a lock when the world is still sealed. Each row has the quest name,
+    a short task line (e.g. "Mine 6 ore veins", "Forge gear to +4", "Pet to Class F") and its status.
+      GREEN  finished     GOLD  ongoing (the quest in progress) or available (the next quest you can take)     GREY  locked (an earlier quest or the world's seal is not finished)
+  - The log box scrolls (max 62% of the screen height). Files: web-src/client/03_quests.js (qStat, qBrief, qWorldList), web/game.js rebuilt. Client only.
+
+v5_394  NEW QUEST TASKS: MINING, EGG CATCHING, HATCHING, PET CLASS, FORGE LEVEL, GEAR SET + RARITY
+  - Six new task kinds in the quest engine (web-src/client/03_quests.js) and in the story-quest lists (03_quests_story.js):
+      mine n          mine n ore veins                         (counter; counts in the quest's world)
+      egg n           catch n Pet Eggs (boss drops)            (counter; counts in the quest's world; an egg sold because the bag is full does not count)
+      hatch n [sp]    hatch n eggs in the Pet Nest             (counter; sp = 1: only eggs that hatch a special pet, not Chickens)
+      pet cls         own a special pet of class cls or better (0 F, 1 E, 2 D, 3 C, 4 B, 5 A, 6 S; Chickens do not count)
+      forge lv [n]    n gear slots tempered to +lv or more     (Blade and Robe count)
+      gear n r g lv   n WORN pieces of rarity r or better (0 Common .. 3 Legendary), grade g (= world number) or better, forge lv or better
+    mine / egg / hatch count up while that step is the active one. pet / forge / gear are checked LIVE: the hand-in button appears as soon as you meet the condition, and
+    the tracker, the '?' mark and the open quest log update by themselves when you equip / forge / combine (no counter, nothing to lose).
+  - Story quests that now use them (replaced a slay / collect task, so the chain length stays 59 and saves are unaffected):
+      W1 forge +2, mine 6 | W2 hatch 2 | W3 mine 10 | W4 forge +4 | W5 wear 3 Rare+ grade 3+ | W6 pet Class F | W7 catch 3 eggs | W8 hatch 5, forge 2 pieces +8
+      W9 wear 5 Rare+ grade 6+ | W10 mine 20 | W11 hatch 1 special pet | W12 forge 3 pieces +12 | W13 wear 4 Epic+ grade 9+ | W14 forge 4 pieces +15
+      W15 wear a full set of 11 Rare+ grade 12+ forged +5, and a special pet of Class E.   Edit the numbers in 03_quests_story.js (search for 'mine', 'hatch', 'pet', 'forge', 'gear').
+  - Seal quests (QDEF) are untouched; the new kinds also work as steps there (k:'mine', n:..., to:'hua' etc.).
+  - Quest log, tracker line, dialog text, hand-in button labels and /questskip (fills the new steps too) know the new kinds.
+  - Class E needs about 20 Class F pets of the SAME species (5% per combine, a failure destroys one): that is roughly 2000 eggs. It is only used in World 15 (last quest, gates nothing); lower it in 03_quests_story.js if that is too much.
+  - Hooks: 05_render2d.js (after a vein is mined), 03_pets.js (giveEgg, hatchEggs). Client only: no server rebuild. web/game.js rebuilt (build_client --check and check_constants pass).
+
+v5_393  HUB NPCs LOOK LIKE PLAYERS: VRM AVATARS IN THEIR OWN SIMPLE OUTFITS
+  - The Gatekeeper (World Gate quest giver), the Smith (beside the anvil) and the Potion Merchant were cylinder + sphere + cone figures. They are now the same VRM bodies the
+    players use, each in a simple outfit of its own, and they play the idle clips of anim3d.js (breathing idle, the occasional fidget):
+      Gatekeeper  Storm Archer body, slate-teal guard coat with gold trim, dark trousers, thin gold circlet (rabbit ears hidden). Rests with arms folded.
+      Smith       Iron Guardian body, rust work shirt / dress, long leather apron with neck strap and pocket, leather gloves, dark cloth cap.
+      Merchant    Spirit Summoner He body, burgundy + amber robe, gold trim, green sash, coin pouch and a red + a blue potion vial on the hips.
+  - They turn to face you when you come within ~260 units and talk (Idle_Talking_Loop) when you stand right next to them; they turn back when you leave.
+  - The Gatekeeper and the Smith change name per world, so their body follows the name: He or She outfit (female names: NPC_FEM in 06_render3d.js - edit there).
+  - Clicking / talking / shop / quest marks are unchanged (same spots, same names). The 2D view keeps its simple figures.
+  - Cost: 5 new files web/NPC_Gate_He|She.vrm, NPC_Smith_He|She.vrm, NPC_Merchant_He.vrm (0.6-0.67 MB each). They are NOT part of the start-up load: fetched the first time
+    the hub is drawn (then cached by the service worker); a hub shows at most 3 of them.
+  - Made by NEW tools/make_npc_outfits.py (python3 tools/make_npc_outfits.py [gate smith merchant]; same method as make_outfits.py: repaint by 3D position + small extra meshes).
+    To change colours, edit the RAMP_* / painter functions there and run it again. Player avatars are untouched.
+  - Files: web/vrm3d.js (npc* model keys, preloadAll skips them), web/models3d.js (old figures removed from buildHub; the stall stays), web-src/client/06_render3d.js (npc3),
+    web/game.js rebuilt, tools/make_npc_outfits.py, web/NPC_*.vrm. Client only: no server rebuild needed (build.bat re-embeds the new files if you ship the exe).
+  - Checked headless (files load-check, game.js --check, constants, LOD tests). NOT seen in a real browser: please look at the three NPCs in the hub (cap / circlet fit,
+    facing, height on the plaza) and send a screenshot if something is off.
+
+v5_392  MAIN QUEST STORYLINE: "ETERNITY'S EMBRACE" (59 STORY QUESTS, 3-5 IN EVERY WORLD)
+  - Every world now has a chain of 3-5 story quests (World 15: 5) that must be done IN ORDER, taken from the world's Gatekeeper (Ren) / Smith (Hua). When the last one is
+    finished the world's seal quest (v5_385, unchanged) is offered by the same Gatekeeper. Chapters follow the story: W1 Gathering of Destinies, W2-3 First Trial, W4-5 Crucible of Battle,
+    W6-7 Price of Liberation, W8-9 Last Stand, W10-11 Elusive Embrace of Peace, W12 Promise Beyond Suffering, W13 Love That Never Left, W14 Final Embrace, W15 Eternity's Embrace
+    (World 15 has no seal quest: its chain ends the story). The Arena has none.
+  - Task kinds: scout zones, slay monsters, drops handed in to the Smith, one named boss, trophies from the first three bosses, a coin / ore payment, or a plain dialogue hand-in.
+    Monsters, zones and bosses are picked from each world's own lists (rotating per quest).
+  - Rewards: coins + darksteel ore + a STORY ITEM per quest (collection shown in the quest log, J: "Story items x/59"); the last quest of a chapter also gives a CHAPTER TITLE
+    (Thread-Bearer, Nameless Wanderer, Gate-Awakener, Wall-Defender, Line-Breaker, Chain-Breaker, Free-Voice, Line-Holder, Unyielding, Seeker of Calm, Longing Heart, Death's Promise,
+    Loved in Shadow, Final Rest, Eternity's Embrace), shown beside the name until a seal-quest title replaces it. Story quests need only the level where the world starts.
+  - Heroes who already finished a world's seal quest have that world's story chain marked finished (no replay, no story items for it).
+  - Saves: P.q gains s (story quests finished per world) and si (story items); the active quest gains sq. Old saves load as before.
+  - Files: web-src/client/03_quests.js (chain support: qDef, qNextDef, qCompleteStory, dialog, log, tracker, '!' / '?' marks), NEW web-src/client/03_quests_story.js (all 59 quests as data: SQ(...)),
+    web/game.js rebuilt. /questskip, /questdone and /questdone all work on story quests too. Client only: the server does not need a rebuild for this change.
+  - Story text is a first draft written from the story PDF: edit names / beats in 03_quests_story.js, then run node tools/build_client.js.
+
+v5_391  STAY CONNECTED WHEN THE PHONE / PC IS LOCKED
+  - Why it dropped: a locked device hides the page; the browser / OS throttles or freezes it, it stops reading and answering. The server dropped such a client within seconds
+    (40 s without a frame, 8 s per write, 256 queued updates), and the page noticed late (timers of a hidden tab run once a minute).
+  - Client (new web-src/client/11_keepalive.js, web/game.js rebuilt): looping near-silent audio + Media Session (the OS keeps a page that plays audio alive with the screen off),
+    a Web Lock (Chrome does not freeze / discard the page), a Worker heartbeat that keeps the 2 s ping, the dead-connection watchdog and the reconnect running while hidden,
+    and a resume probe (visible / pageshow / focus / online / resume): a live socket carries on at once with no 'Connection lost' wall, a dead one is replaced within 4 s.
+    A late message from a socket that was already replaced is ignored (it could carry the old session's 'kick' and sign you out). ?ka=0 or localStorage woa_ka='0' turns the audio/lock part off.
+  - Server (ws.go, game.go): read timeout 40 s -> 90 s (wsReadTimeout), write timeout 8 s -> 60 s (wsWriteTimeout), per-player send queue 256 -> 1024 (about 70 s of ticks), so a sleeping
+    device can wake up on the SAME socket and receive its queued updates in order. Needs the server rebuilt (build.bat). Party seats were already kept 10 min (v5_316).
+  - Limits: a web page cannot force an OS to keep it running. The audio trick works best on Android Chrome and iOS (Safari / home-screen app); a manual PC lock (Win+L) is fine in Chrome / Edge because
+    workers and audio are not throttled; battery-saver / Doze modes or an OS that kills the browser can still end it. The phone may show a small media card on the lock screen while playing.
+
+v5_390  LEVEL 100+ MONSTERS HIT 50% HARDER
+  - Every monster and boss of level 100 or higher now has +50% ATK (x1.5, on top of the boss x1.6 and the level-300+ scaling). Levels 1-99 are unchanged. HP, DEF and rewards are unchanged.
+  - Server (game.go, where the damage is decided): monAtkBigLv = 100, monAtkBigMul = 1.5 in newMon's stats.  Client (web-src/client/01_core.js): MON_ATK_BIG_LV / MON_ATK_BIG_MUL. tools/check_constants.js now checks both pairs.
+  - Needs the server rebuilt (build.bat) - the damage is applied by WorldOfEly.exe.
+
 v5_389  SOURCE FIX: v5_386 - v5_388 ported into web-src/client/
   - The no-solo wall, the blue-violet shield colours and hub skill casting had only been written into web/game.js, which build.bat REGENERATES from web-src/client/ (so a rebuild brought the old behaviour back, e.g. "You cannot attack or use attack skills inside the safe hub"). They are now in the source parts (02_combat, 05_render2d, 07_hud, 08_network_social, 10_main_loop) and web/game.js was rebuilt with node tools/build_client.js (--check passes, check_constants passes).
   - web/models3d.js (shield bubble) and web/index.html (#netWall) are not generated, so they were already fine.

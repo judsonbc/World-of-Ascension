@@ -27,6 +27,9 @@ FILES
                              (older note: the Cultivator Ronin outfit: web/Cultivator_He_Ronin.vrm, web/Cultivator_She_Ronin.vrm, made by tools/make_ronin.py; weapons (v5_317): web/weapons/Sword|Dagger|Hammer|Bow|Staff.glb, mounted on the VRM hands, hold angles in WSPEC; ?vrm=0 hides all avatars (v5_300: the old built-in 3D bodies are deleted, models3d.js keeps only the animation rig)
   web/anim3d.js + web/anims/   (v5_322) the 82 moves of the Universal Animation Library 1 + 2 (Quaternius, CC0) on the VRM avatars: locomotion, jump, dodge, per-class attacks, skills, hit, death, mining, potion, and /emotes (type /emotes). ?anim=0 = the old procedural moves. (v5_330) every skill and signature skill has its own cast move (SKILL in anim3d.js), all 82 clips are in use. node tools/test_skillmoves.js checks them. tools/bake_anims.py rebuilds web/anims from the two library folders
                              (v5_331) slower phones: cheaper maths + ANIM3D.due() thins out the poses of OTHER players (stride by distance / device / frame time; attacks, hits and dodges are never thinned), off-screen players are hidden, far monsters and peer pets animate every 2nd frame on a weak device. ?alod=0 turns the thinning off. node tools/test_anim_lod.js, test_vrm_lod.js, bench_anim3d.js
+  web/NPC_*.vrm               (v5_393) hub NPCs (Gatekeeper He/She, Smith He/She, Potion Merchant) on the player VRM bodies in simple outfits, made by tools/make_npc_outfits.py; drawn by npc3 in 06_render3d.js
+  (v5_394) quest task kinds mine / egg / hatch / pet / forge / gear: documented at the top of 03_quests.js, used in 03_quests_story.js
+  web-src/client/03_quests_story.js  (v5_392) the 59 story quests ("Eternity's Embrace"), 3-5 per world before each seal quest; edit the lists there
   web/models3d.js audio.js tutorial.js sw.js manifest.json
 
 CLASSES (passives; skills are in web/game.js: CLB, CLS_GEN, NB_T, SKILLS)

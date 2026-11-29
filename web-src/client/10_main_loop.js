@@ -89,7 +89,7 @@ async function begin(){
   applyLook(SKIN);started=true;$('title').hidden=true;
   NET.name=AUTH.ign;authSet('al_name',NET.name);
   if(NET.on&&!NET.joined)netJoin();
-  keepAwake();
+  keepAwake();keepAliveStart(); /* v5_391 */
   fixBagOverflow();P.hp=maxHp();P.qi=maxQi();hpRestore();snapSeen();hud();
   say('Welcome to the Lotus Sanctum. Step outside and hunt.','#e8e0ca');
 }

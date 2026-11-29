@@ -21,6 +21,14 @@ const wsGUID = "258EAFA5-E914-47DA-95CA-C5AB0DC85B11"
 
 const maxMsg = 16 * 1024
 
+// v5_391 STAY CONNECTED WHEN A PHONE / PC IS LOCKED: a locked device stops reading and answering pings for a while.
+// The old limits (40 s without any frame, 8 s for one write) dropped it within seconds; now it gets about a minute and a half
+// to wake up and carry on on the SAME socket (queued updates are delivered in order when it does).
+const (
+	wsReadTimeout  = 90 * time.Second
+	wsWriteTimeout = 60 * time.Second
+)
+
 type wsConn struct {
 	c   net.Conn
 	br  *bufio.Reader
@@ -51,7 +59,7 @@ func readWhy(err error) string {
 	case errors.Is(err, io.EOF), errors.Is(err, io.ErrUnexpectedEOF):
 		return "the connection was closed from the other side (tab closed, reload, client watchdog, or the tunnel / network dropped it)"
 	case errors.As(err, &ne) && ne.Timeout():
-		return "no data from the client for 40 s (read timeout)"
+		return "no data from the client for 90 s (read timeout; a locked / sleeping device)"
 	}
 	s := err.Error()
 	if len(s) > 120 {
@@ -109,7 +117,7 @@ func wsUpgrade(w http.ResponseWriter, r *http.Request) (*wsConn, error) {
 func (w *wsConn) readMessage() ([]byte, error) {
 	var msg []byte
 	for {
-		w.c.SetReadDeadline(time.Now().Add(40 * time.Second))
+		w.c.SetReadDeadline(time.Now().Add(wsReadTimeout))
 		var h [2]byte
 		if _, err := io.ReadFull(w.br, h[:]); err != nil {
 			return nil, err
@@ -185,7 +193,7 @@ func (w *wsConn) writeFrame(op byte, payload []byte) error {
 		binary.BigEndian.PutUint64(b[:], uint64(n))
 		hdr = append(hdr, b[:]...)
 	}
-	w.c.SetWriteDeadline(time.Now().Add(8 * time.Second))
+	w.c.SetWriteDeadline(time.Now().Add(wsWriteTimeout))
 	// one write per frame: two small writes can become two packets and add delay on every update
 	_, err := w.c.Write(append(hdr, payload...))
 	return err
