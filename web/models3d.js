@@ -102,6 +102,7 @@ function geo(k){
     case 'cone4':g=new T.ConeGeometry(.5,1,4);break;
     case 'cone6':g=new T.ConeGeometry(.5,1,6);break;
     case 'sph':g=new T.SphereGeometry(.5,14,10);break;
+    case 'sphH':g=new T.SphereGeometry(.5,32,20);break;   /* v5_387 smooth sphere (shield bubble) */
     case 'sphL':g=new T.SphereGeometry(.5,8,6);break;
     case 'hemi':g=new T.SphereGeometry(.5,14,8,0,PI*2,0,PI/2);break;
     case 'dod':g=new T.DodecahedronGeometry(.5);break;
@@ -169,6 +170,29 @@ function softMat(kind,color,opacity){
   return m;
 }
 const addMat=o=>Object.assign({transparent:true,depthWrite:false,blending:T.AdditiveBlending,side:T.DoubleSide},o||{});
+/* v5_387 SHIELD BUBBLE: one glassy bubble for EVERY shield skill (Bash, Bulwark, Mend, Guardian, signature shields ...; they all just set P.sh).
+   Rim glow (fresnel) + clear middle, a slow moving net of light lines, a glossy highlight, additive. Tune the three colours here. */
+const SHIELD_RIM='#a9c4ff',SHIELD_IN='#6a4de0',SHIELD_HI='#f2f6ff';
+function shieldMat(){
+  return new T.ShaderMaterial({
+    transparent:true,depthWrite:false,blending:T.AdditiveBlending,side:T.DoubleSide,
+    uniforms:{uT:{value:0},uA:{value:0},uRim:{value:new T.Color(SHIELD_RIM)},uIn:{value:new T.Color(SHIELD_IN)},uHi:{value:new T.Color(SHIELD_HI)}},
+    vertexShader:'varying vec3 vN;varying vec3 vV;varying vec3 vD;void main(){vec4 mv=modelViewMatrix*vec4(position,1.);vN=normalize(normalMatrix*normal);vV=-mv.xyz;vD=normalize(position);gl_Position=projectionMatrix*mv;}',
+    fragmentShader:'uniform float uT,uA;uniform vec3 uRim,uIn,uHi;varying vec3 vN;varying vec3 vV;varying vec3 vD;\n'+
+      'void main(){\n'+
+      ' vec3 n=normalize(vN);vec3 v=normalize(vV);float fz=gl_FrontFacing?1.:.5;if(!gl_FrontFacing)n=-n;\n'+
+      ' float fr=pow(1.-clamp(abs(dot(n,v)),0.,1.),2.3);\n'+
+      ' float a=atan(vD.z,vD.x),h=vD.y;\n'+
+      ' float w1=sin(a*7.+h*9.-uT*1.5),w2=sin(a*5.-h*7.+uT*1.1);\n'+
+      ' float net=smoothstep(.86,1.,max(w1,w2));\n'+
+      ' float sh=.5+.5*sin(h*6.-uT*2.2+a*2.);\n'+
+      ' vec3 L=normalize(vec3(-.45,.7,.55));float sp=pow(max(dot(reflect(-L,n),v),0.),26.);\n'+
+      ' vec3 col=mix(uIn,uRim,fr)+uHi*(sp*.9+net*.3*(.3+fr));\n'+
+      ' float al=.06+.09*sh*(1.-fr)+fr*.8+net*.22*(.4+fr)+sp*.7;\n'+
+      ' gl_FragColor=vec4(col,clamp(al,0.,1.)*uA*fz);}'
+  });
+}
+
 
 /* ------------------------------------------------------------------ textures (grayscale, tinted by material colour) */
 function rs(seed){let a=seed>>>0;return()=>{a=(a*1664525+1013904223)>>>0;return a/4294967296}}
@@ -251,7 +275,8 @@ function makePlayer(skinIdx){
   R.head=G(torso,[0,44.6,0]);
   R.armR=G(torso,[8.4,34.5,0]);R.armL=G(torso,[-8.4,34.5,0]);  /* shoulder pivots, +x is the right arm */
   /* status effects */
-  R.shield=A(root,'sph',new T.MeshBasicMaterial(addMat({color:'#8ff0c4',opacity:.18})),[0,26,0],[50,56,50]);
+  R.shield=A(root,'sphH',shieldMat(),[0,26,0],[50,56,50]);R.shield.renderOrder=3;R.shield.visible=false;R.shA=0;
+  R.shSp=G(root,[0,26,0]);R.shSp.visible=false;R.shSpM=[];{const sm=new T.MeshBasicMaterial(addMat({color:SHIELD_HI,opacity:.9}));for(let i=0;i<6;i++)R.shSpM.push(A(R.shSp,'oct',sm,[0,0,0],[2,3,2]))}   /* v5_387 sparkles around the bubble */
   R.aura=A(root,'fplane',softMat('aura','#5fd3a5',.4),[0,1.2,0],[60,1,60]);R.aura.renderOrder=1;R.aura.visible=false;   /* v5_378 no level ring on the ground */ /* level ring: soft fade on both the inner and outer edge */
   R.shadow=A(root,'disc',new T.MeshBasicMaterial({color:0x000000,transparent:true,opacity:.32,depthWrite:false,polygonOffset:true,polygonOffsetFactor:-4,polygonOffsetUnits:-4}),[0,.5,0],[30,1,30]);R.shadow.visible=false;   /* v5_378 no shadow disc under the feet */
 
@@ -351,7 +376,18 @@ function animPlayer(R,P,time,ri){
     R.suWolf.position.set(-26+Math.sin(time*1.4)*3,14+Math.sin(time*2.2)*2.4,6+Math.cos(time*1.1)*3);R.suWolf.rotation.y=.4+Math.sin(time*1.4)*.2;
     R.suWp.forEach((q,i)=>{const k=.5+.5*Math.sin(time*5-i*.9);q.scale.set(3*k+.4,3*k+.4,3*k+.4)})
   }
-  R.shield.visible=P.sh>0;if(R.shield.visible)R.shield.material.opacity=.14+.06*Math.sin(time*6);
+  { /* v5_387 shield bubble: fades / pops in and out (R.shA 0..1), shimmer + sparkles while it is up */
+    const sd=Math.max(0,Math.min(.1,time-(R.shLt===undefined?time:R.shLt)));R.shLt=time;
+    const tg=P.sh>0?1:0;R.shA+=(tg-R.shA)*(1-Math.exp(-sd*(tg?14:7)));
+    const on=R.shA>.01;R.shield.visible=on;R.shSp.visible=on;
+    if(on){
+      const u=R.shield.material.uniforms,pop=1+.12*(1-R.shA);
+      u.uT.value=time;u.uA.value=Math.min(1,R.shA)*(.93+.07*Math.sin(time*5));
+      R.shield.scale.set(50*pop,56*pop,50*pop);
+      for(let i=0;i<6;i++){const q=R.shSpM[i],ang=time*(.7+.13*i)+i*1.047,yy=Math.sin(time*.9+i*2.1)*.8,rr=Math.sqrt(1-yy*yy),tw=Math.max(0,Math.sin(time*3+i*1.7));
+        q.position.set(Math.cos(ang)*rr*30,yy*32,Math.sin(ang)*rr*30);q.rotation.y=time*2+i;const s=(.5+tw*1.6)*R.shA;q.scale.set(2*s+.01,3.2*s+.01,2*s+.01)}
+    }
+  }
   const ao=R.lk&&R.lk.a>0;
   if(ao){const c=R.orbG,N=R.orbP.length;R.orbP.forEach((q,i)=>{const ang=time*c.sp+i*6.2832/N,rad=19+Math.sin(time*1.3+i*1.7)*3;
       const f=((time*.35*c.sp+i/N)%1);const y=c.rise>0?4+f*58:c.rise<0?62-f*58:28+Math.sin(time*1.5+i*1.1)*20;
