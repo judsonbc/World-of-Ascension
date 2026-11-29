@@ -5,6 +5,7 @@ function stepGame(dt){
     time+=dt;HBCLK+=dt;
     updatePlayer(dt);if(MP){updateMonstersMP(dt);updatePeers(dt)}else updateMonsters(dt);updateMisc(dt);
     hudT+=dt;if(hudT>.08){hud();hudT=0}
+    qTick(dt); /* v5_385 scout steps */
     saveT+=dt;if(saveT>8){save();saveT=0}
     if(window.SND)SND.tick(dt,true,combatNow(dt));
   }else if(window.SND)SND.tick(dt,false,false);

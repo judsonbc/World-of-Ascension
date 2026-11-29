@@ -1,3 +1,54 @@
+v5_386  NO SOLO MODE
+  - The game no longer falls back to a local "solo" simulation. If the server connection drops, the game PAUSES behind a full-screen "Connection lost - Reconnecting..." wall (movement, combat, auto-hunt, timers and keyboard shortcuts all stop) and resumes by itself when the server's world arrives.
+  - The same wall shows on first start until the server has put you in the shared world ("Connecting to server..." / "Joining the world..."), and "Cannot reach the server" when the page is opened as a file.
+  - 'solo' wording removed: status bar shows 'offline', login/status texts and the Online-list message no longer mention playing solo.
+  - Files: web/game.js (ws.onclose, netFrozen/netWallTick, frame loop + background worker, key capture), web/index.html (#netWall overlay).
+  - NOTE: the old solo simulation code (!MP branches, bossWaveT, pullPack) is left in place but can no longer run. Port these edits to web-src/client/ too.
+
+v5_385  A SEAL QUEST FOR EVERY WORLD (Worlds 1-14), EACH ONE DIFFERENT
+  - The World 1 quest is now a template: every world's quest opens the next world (finish quest N to enter World N+1). 14 quests; World 15 is the last world and has none.
+  - Quests are DATA now (QDEF in web-src/client/03_quests.js): a list of steps, each one of
+      collect  kill monsters of 1-4 types (drop chance p; no item = a plain slaying count)      frags  trophies from bosses (all of them, or any 2 of 3)
+      boss     slay one named boss (drops only while that step is active)                        scout  walk into 2-4 zones
+      pay      pay ore / coins at an NPC (a toll, a forge, a chalice)
+    Each step is handed in to the Gatekeeper (Ren spot) or the Smith (Hua spot); a step can also cost ore / coins (forge, toll). The last step's hand-in finishes the quest.
+  - NOT REPETITIVE: step order, kinds, monsters, zones, counts, drop rates, costs (ore-only / coin-only / both / none), 'any 2 of 3 lords' vs all three, whether the Smith is needed at all, and 3-4 steps per quest all change per world:
+      1 Hollow Seal (Ashen Reach)        collect > forge key (3 lords) > Emperor            2 Warlord's Tithe (Crimson)      scout 3 zones > banners + truce standard > any 2 of 3 warlords > Regent
+      3 The Falling Star (Starfall)      shards + compass > scout > 3 guardians > Empress   4 Cooling the Throne (Ember)     pay toll > slag cores > Orrin's anvil > Sovereign
+      5 Nine Heavens Trial (Heavenfall)  scout > key from 3 > slay 35 > Emperor              6 The Drowned Tide (Tideglass)   pearls > any 2 lords > Tide Charm > Emperor
+      7 The Withering Gate (Verdant)     boss > spore sacs > scout > Avatar                  8 Eye of the Storm (Stormcrown)  scout > storm key > Emperor (short, pricey)
+      9 The Red Moon Rite (Bloodmoon)    relics > blood chalice > any 2 lords > Sovereign   10 Sundial of Kings (Sunforged)   prism (gold only) > scout > sunscale > Emperor
+     11 The Hundred Faces (Mirrorveil)   shards + key > scout > Hundred-Faced Blade > Emperor  12 Hunger of the Void (Voidmaw)  3 wardens > void anchor (heavy ore) > null cores > Sovereign
+     13 The Last Wyrm (Dragonbone)       scout > spear (any 2) > scales > Emperor           14 The Final Hour (Chronos)       scout 4 zones > chrono key > hourglass shards > Sovereign
+  - Every world has its own Gatekeeper / Smith names and its own title (Sealbreaker, Tithebreaker, Starcatcher ... Hourbreaker). The newest title shows next to the Realm tag.
+  - Start level = 60% into the world's level band (capped at the max level 1000). Key / toll cost ~80 kills' worth of coin drops at that level (x a per-quest factor); rewards grow with the world (coins, ore, a Rare+ gear piece, a Pet Egg, half a level of EXP).
+    Tune per quest in the Q(n,{...}) calls: n / p / cost: qc(world, oreFactor, coinFactor) / minLv / rCoins / rOre.
+  - The quest NPCs show the quest of the world you are standing in; the tracker line and the log (J) follow the quest you have accepted. One quest at a time.
+  - SCOUT steps tick in the main loop (qTick, 2 per second): standing in the zone counts, in the world of the quest only.
+  - SAVE: q now carries v:2. A v5_384 save (stage numbers of the old quest) is migrated: the old 'Sigil in hand' stage becomes step 3 done. Heroes who are already past a world (or in a later world) keep it opened: the first load after this update marks quests 2+ done for them, same rule as v5_384.
+  - Checked in a headless run (all 14 quests start to finish: drops, scout, costs, hand-ins, the lock opening exactly one world at a time, junk-save clamping, v5_384 migration). NOT looked at in a real browser / 3D view: please open the quest dialog in two or three worlds and walk a scout step once.
+  - ADMIN TEST COMMANDS (same admin rule as the other chat commands): /questskip = finish the quest step in progress and move on (starts this world's quest if none is active; ignores level, distance, cost and drop chance; the last step pays the reward and opens the next world), /questskip fill = only fill the step's progress so you can test the hand-in, /questdone [n|all] = mark quests 1..n finished (default: this world's quest) so the next worlds open without rewards. /questreset starts over.
+  - Server (Go) untouched. Rebuilt web/game.js (node tools/build_client.js).
+
+v5_384  FIRST QUEST: "THE HOLLOW SEAL" (World 1 -> opens World 2) + WORLD LOCKS, ONE WORLD AT A TIME
+  - NEW: a quest system (web-src/client/03_quests.js). One quest per world; the quest of world N must be finished before world N+1 can be entered. World 1's quest opens World 2.
+  - THE QUEST (starts at Lv 30, about an hour):
+      1. Gatewarden Ren (World Gate, Lotus Sanctum): bring 15 Bandit Tokens (30% drop from Hill Bandits, Hollow Pass).
+      2. Win the three seal fragments, one from each lord: Mist Matriarch -> Mist Fang, Bandit King Rho -> Rho's Seal, Stonebreaker Gor -> Gor's Stone Heart (fixed and random-wave bosses both count).
+      3. Forgemaster Hua (Lotus Forge) forges the Hollow Key from the three fragments + 20 darksteel ore + 5,000 coins.
+      4. Kill The Hollow Emperor (far rim, ~Lv 49) -> Emperor's Sigil. He drops it only after the key is forged.
+      5. Hand the Sigil to Ren: the seal breaks.  Reward: World 2 opens, 3,000 coins, 10 ore, a Rare-or-better gear piece, a Pet Egg, half a level of EXP, title "Sealbreaker" (shown next to your Realm tag, yours only for now).
+  - QUEST ITEMS are counters, not bag items: no bag slots, cannot be traded or sold. Drops are credited in rewardKill(), so everyone who hit the monster gets them (also when someone else lands a boss's last hit, and in shared worlds).
+  - NPCs: Gatewarden Ren and Forgemaster Hua stand in every hub (3D figures in web/models3d.js, 2D figures, solid, names, gold ! / ? marks). Click / tap one next to you to talk. J or a tap on the quest line under your Realm tag = quest log. /quest and /questreset (admin commands in shared worlds).
+  - WORLD GATE: a world you may not enter shows "Sealed" and why. enterWorld() refuses it too. A saved position in a sealed world falls back to World 1.
+      Rule (worldBlock in 03_quests.js): world i is open when every world below it has its quest done. A world whose quest is NOT WRITTEN YET counts as open, so right now only World 2 is locked (World 3+ open as soon as World 2 is). Set QUEST_STRICT=true to keep every world after the last written quest sealed.
+      To add the next quest: add QDEF[2] and its dialog/drops (the quest code is written for world 1; generalise qKill / qRender / qObjective by looking the quest up in QDEF[w]).
+  - EXISTING HEROES KEEP THEIR ACCESS: the first time an older save loads, the quest counts as done when the hero was last in World 2 or later, or is Lv 50+. Everyone else must do it.
+  - SAVE: new field "q" in the save ({d: finished worlds, a: active quest, t: title}); junk values are clamped on load. Old saves load as before.
+  - Files: web-src/client/03_quests.js (NEW), 01_core.js (save / load), 02_combat.js (rewardKill), 03_items_forge_bag.js (World Gate list, enterWorld), 04_input_wardrobe.js (click, J key), 05_render2d.js (2D figures, collision), 06_render3d.js (labels), 09_chat_ui.js (commands), web/models3d.js (3D figures), web/game.js rebuilt. Server (Go) untouched: the lock is client side like the other rules (see KNOWN LIMITS).
+  - TESTED in a headless browser against the real server (2D view): every step, drops, caps, forge costs, rewards, save / load, old-save migration, the sealed World Gate list, enterWorld refusal. NOT seen in the 3D view (no WebGL there): check that Ren stands in front of the World Gate and Hua beside the anvil, not inside a wall; positions are QNPC in 03_quests.js (hub-local x 1.5) and the two npc(...) lines in web/models3d.js.
+  - Tune: tokens 15 / drop 30% (tokens, tokP), key cost (keyOre, keyCoins), rewards (rCoins, rOre), minLv, all in QDEF[1].
+
 v5_383  STANDING ON A ROOF / PLATFORM: GROUND MONSTERS CANNOT HIT YOU
   - Report (screenshot, hero on a roof, serpents at the foot of the wall): v5_382 still let the hit land. Both monster attack rules only measured FLAT distance (client: monster radius + yours + 4 in 05_render2d.js; server: radius + 14 + 4 in game.go) and ignored that you are up on the building. Wall-hugging monsters were still 'in reach' of someone on the roof edge, and in shared worlds the server's monster is inside the building under you.
   - Now: overSolid() (05_render2d.js) is true while you stand on, or jump over, any structure taller than a step (supportH(P.x,P.y,P.jz) > STEP: roofs, platforms, watchtowers, ziggurat tiers, wells, tall props). While it is true: (solo) a chasing monster in reach does not attack, it just waits below; (shared) every 'hurt' message is dropped (08_network_social.js), no damage, no attack animation, no retaliation. The v5_382 distance check stays as a second filter for hits from a monster the walls keep away from you on the ground.

@@ -10,6 +10,7 @@ const CMDHELP=[
  'Party:  /invite name  \u00b7 /accept  \u00b7 /decline  \u00b7 /leave  \u00b7 /p message or the Party chat tab  \u00b7 leader: /kick name  \u00b7 /leader name  \u00b7 /disband',
  'Friends:  /friend name (send a request)  \u00b7 /friend accept [name]  \u00b7 /friend decline [name]  \u00b7 /unfriend name  \u00b7 /friends (open the window)',
  'Private:  /w name message  \u00b7 /r message (reply)  \u00b7 or tap a name in the Here list',
+ 'Quest:  J or tap the quest line under your HP bar = quest log  \u00b7 /quest (log)  \u00b7 /questreset (start the quests over; worlds that need a quest are sealed again)  \u00b7 admin: /questskip [fill] \u00b7 /questdone [n|all]',
  'Fun:  /fireworks  \u00b7 /roll [sides]  \u00b7 /flip',
  'Server:  /who  \u00b7 /announce message  \u00b7 /backup (copy all player data to your private GitHub repository)'];
 const CMDNUM=(v,d)=>{const n=parseFloat(v);return isFinite(n)?n:d};
@@ -108,6 +109,12 @@ const CMDS={
     const keys=a.length?forgeSlots(a[0]):GEAR.map(q=>q.k);
     if(!keys||keys.length===0){say('Usage: /forgereset [slot|all]   slots: '+GEAR.map(q=>q.k).join(' '),'#d9503f');return}
     forgeApply(keys,0);say('Forge level reset to +0 on '+(keys.length===GEAR.length?'all slots':keys.join(', '))+'.','#e3b559')},
+  quest(){qOpenDlg(null)},
+  /* v5_386 admin testing: /questskip = finish the quest step in progress (starts this world's quest if none; ignores level / distance / cost; the last step pays the reward), /questskip fill = only fill its progress,
+     /questdone [n|all] = mark quests 1..n finished (default: this world's) so the next worlds open */
+  questskip(a){qDevSkip(a[0]==='fill')},
+  questdone(a){qDevDone(a[0])},
+  questreset(){P.q={d:{},a:null,t:0};save();qHud();say('Quests reset (the worlds that need a quest are sealed again, starting at World 2).','#e3b559')},
   who(){say('/who needs the multiplayer server.','#8d9aa2')},
   announce(){say('/announce needs the multiplayer server.','#8d9aa2')},
   backup(){say('/backup needs the multiplayer server.','#8d9aa2')}

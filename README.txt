@@ -15,7 +15,7 @@ FILES
   game.go                    world, monsters, PvP rules + damage, chat commands, message handling
   party.go friends.go        parties and friends     accounts.go mail.go offline.go coupons.go   accounts / mail / whispers / coupons
   web/index.html             markup + CSS only
-  web-src/client/*.js        SOURCE of the client game, 10 parts: 01_core (constants, classes, skills, player, world) 02_combat 03_items_forge_bag 04_input_wardrobe 05_render2d 06_render3d 07_hud 08_network_social 09_chat_ui 10_main_loop  (+ 03_pets: pet eggs, hatching, combining)
+  web-src/client/*.js        SOURCE of the client game, 10 parts: 01_core (constants, classes, skills, player, world) 02_combat 03_items_forge_bag 04_input_wardrobe 05_render2d 06_render3d 07_hud 08_network_social 09_chat_ui 10_main_loop  (+ 03_pets: pet eggs, hatching, combining; 03_quests: quests, quest NPCs, world locks)
                              (one closure on purpose: they share state, so they are stitched, not separate modules)
   web/game.js                GENERATED from the parts above (the whole client game)
   web/fx3d.js                3D sky (clouds, auroras, stars, per-world celestial bodies), fog + ground mist, glow sprites, level-up light pillars (off switch: ?fx3=0)

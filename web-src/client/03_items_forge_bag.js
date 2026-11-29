@@ -139,6 +139,7 @@ function xferHide(now){
 }
 function enterWorld(i){
   if(P.xfer)return;
+  if(!worldOpen(i)){say(worldLockMsg(i),'#e3b559',7000);return} /* v5_384 */
   xferShow(i);
   if(MP){NET.pendingEnter=i;netSend({t:'world',w:i});$('worlds').hidden=true;return} /* the server answers with the shared world */
   $('worlds').hidden=true;
@@ -157,10 +158,11 @@ function renderWorlds(){
     const row=document.createElement('div');row.className='row';
     const nm=document.createElement('b');nm.textContent='World '+i+' \u00b7 '+w.n;nm.style.color=w.acc;row.appendChild(nm);
     const btn=document.createElement('button');btn.type='button';btn.className='btn'+(i===curWorld?'':' pri');
-    btn.textContent=i===curWorld?'You are here':(w.arena?'Enter the arena':P.lvl<w.lo-5?'Enter (dangerous)':'Enter');
-    btn.disabled=i===curWorld;
+    const sealed=!worldOpen(i);
+    btn.textContent=i===curWorld?'You are here':sealed?'Sealed':(w.arena?'Enter the arena':P.lvl<w.lo-5?'Enter (dangerous)':'Enter');
+    btn.disabled=i===curWorld||sealed;
     btn.addEventListener('click',()=>enterWorld(i));row.appendChild(btn);
-    const sm=document.createElement('small');sm.textContent=(w.arena?'PvP':'Monsters Lv '+w.lo+'-'+w.hi)+' \u00b7 '+w.blurb+(MP&&NET.counts[i]?' \u00b7 '+NET.counts[i]+' online':'');row.appendChild(sm);
+    const sm=document.createElement('small');sm.textContent=sealed?worldLockMsg(i):(w.arena?'PvP':'Monsters Lv '+w.lo+'-'+w.hi)+' \u00b7 '+w.blurb+(MP&&NET.counts[i]?' \u00b7 '+NET.counts[i]+' online':'');row.appendChild(sm);
     rows.appendChild(row);
   });
 }
