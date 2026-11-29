@@ -21,6 +21,8 @@ const rows = [
   ['Monster lose distance', 'monLose', goPair('monLose', 'monLeash')[0], 'MON_LOSE', jsConst('MON_LOSE')],
   ['Monster leash', 'monLeash', goPair('monLose', 'monLeash')[1], 'MON_LEASH', jsConst('MON_LEASH')],
   ['Boss lose distance', 'bossLose', goPair('bossLose', 'bossLeash')[0], 'BOSS_LOSE', jsConst('BOSS_LOSE')],
+  ['Lv100+ monster ATK from level', 'monAtkBigLv', goConst('monAtkBigLv'), 'MON_ATK_BIG_LV', jsConst('MON_ATK_BIG_LV')],
+  ['Lv100+ monster ATK multiplier', 'monAtkBigMul', goConst('monAtkBigMul'), 'MON_ATK_BIG_MUL', jsConst('MON_ATK_BIG_MUL')],
   ['Boss leash', 'bossLeash', goPair('bossLose', 'bossLeash')[1], 'BOSS_LEASH', jsConst('BOSS_LEASH')],
 ];
 
