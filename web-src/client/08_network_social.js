@@ -33,13 +33,13 @@ function netJoin(){
 function setNetStatus(){
   const s=$('netStat');if(!s)return;
   if(NET.on){const on=Math.max(NET.online|0,NET.joined?1:0);s.textContent='Online \u00b7 '+on+' adventurer'+(on===1?'':'s')+' in the world';s.style.color='#5fd3a5'}
-  else{s.textContent=NET.giveUp?'No server found \u00b7 playing solo':(NET.fails>=3?'Server unreachable \u00b7 playing solo, retrying\u2026':'Connecting to server\u2026');s.style.color='#8d9aa2'}
+  else{s.textContent=NET.giveUp?'No server found':(NET.fails>=3?'Server unreachable \u00b7 retrying\u2026':'Connecting to server\u2026');s.style.color='#8d9aa2'}
 }
 function netConnect(){
   if(NET.rt){clearTimeout(NET.rt);NET.rt=0}
   if(NET.giveUp)return;
   if(NET.ws&&NET.ws.readyState<=1)return; /* already connecting / connected */
-  if(!/^https?:$/.test(location.protocol)){NET.giveUp=true;setNetStatus();return} /* opened as a file: solo only */
+  if(!/^https?:$/.test(location.protocol)){NET.giveUp=true;setNetStatus();return} /* opened as a file: there is no server to talk to (the game stays paused behind the wall, see netWallTick) */
   let ws;
   try{ws=new WebSocket((location.protocol==='https:'?'wss://':'ws://')+location.host+'/ws')}catch(e){netRetry();return}
   NET.ws=ws;NET.lastMsg=Date.now();
@@ -50,13 +50,38 @@ function netConnect(){
     const was=NET.on;NET.on=false;NET.joined=false;NET.ws=null;
     setParty([]);pinvHide();
     if(P.xfer){NET.pendingEnter=-1;xferHide(true)} /* v5_341 */
-    if(MP){MP=false;NET.peers.clear();buildWorld(curWorld);P.target=null;P.pvpT=0;say('Connection lost \u2014 playing solo while reconnecting\u2026','#d9503f')}
+    if(MP){ /* v5_386 NO SOLO MODE: the game is PAUSED (netFrozen + the 'Reconnecting' wall) instead of rebuilding a local world; the server's 'world' message resumes it */
+      MP=false;NET.lost=true;NET.peers.clear();
+      P.mv=null;P.target=null;P.task=null;P.mine=0;try{stopMine()}catch(e){}P.pvpT=0;
+      say('Connection lost \u2014 reconnecting\u2026','#d9503f');
+    }
     if(!was)NET.fails++;
     setNetStatus();
     netRetry();
   };
   ws.onerror=()=>{};
 }
+/* v5_386 NO SOLO MODE. The game only runs while the shared server world is loaded (MP). Logged in but not in a server world (first connect, dropped connection,
+   page opened as a file) = the simulation is paused and a full-screen wall says why; it lifts by itself when the server's 'world' message arrives. */
+let netWallOn=false,netWallKey='';
+function netFrozen(){return started&&AUTH.ok&&!MP}
+function netWallTick(){
+  const on=netFrozen();let t='',s='';
+  if(on){
+    if(NET.giveUp){t='Cannot reach the server';s=/^https?:$/.test(location.protocol)?'Reload the page to try again.':'Open the game from the server address (http://\u2026) instead of as a file.'}
+    else if(NET.on){t='Joining the world\u2026';s='Connected \u00b7 waiting for the shared world.'}
+    else if(NET.lost){t='Connection lost';s='Reconnecting\u2026 your game is paused and resumes by itself.'}
+    else{t='Connecting to server\u2026';s='The game starts as soon as the server answers.'}
+  }
+  const k=on?t+'|'+s:'';
+  if(k===netWallKey)return;
+  netWallKey=k;netWallOn=on;
+  const el=$('netWall');if(!el)return;
+  if(on){$('nwT').textContent=t;$('nwS').textContent=s;el.hidden=false;void el.offsetWidth;el.classList.add('on')}
+  else{NET.lost=false;el.classList.remove('on');el.hidden=true}
+}
+/* keyboard shortcuts are dead while the wall is up (capture phase, before every game handler; the browser's own keys like F5 still work) */
+window.addEventListener('keydown',e=>{if(netWallOn)e.stopImmediatePropagation()},true);
 /* v5_233 never give up: keep retrying with a growing pause (2.5 s, 5 s ... max 15 s) so the game goes back online by itself when the internet / server is back.
    Also retries at once when the browser reports it is online again or the tab becomes visible. Only a deliberate stop (opened as a file, kicked / logged in elsewhere) sets NET.giveUp. */
 function netRetry(){

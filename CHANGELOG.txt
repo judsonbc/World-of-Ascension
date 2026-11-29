@@ -1,3 +1,19 @@
+v5_389  SOURCE FIX: v5_386 - v5_388 ported into web-src/client/
+  - The no-solo wall, the blue-violet shield colours and hub skill casting had only been written into web/game.js, which build.bat REGENERATES from web-src/client/ (so a rebuild brought the old behaviour back, e.g. "You cannot attack or use attack skills inside the safe hub"). They are now in the source parts (02_combat, 05_render2d, 07_hud, 08_network_social, 10_main_loop) and web/game.js was rebuilt with node tools/build_client.js (--check passes, check_constants passes).
+  - web/models3d.js (shield bubble) and web/index.html (#netWall) are not generated, so they were already fine.
+
+v5_388  SKILLS CAN BE CAST IN THE HUB (no damage)
+  - Every class can now cast every skill by hand inside the safe hub (before: Storm Archer / Spirit Summoner could cast nothing there and all classes lost their damaging skills). The effects play and Qi / cooldown are spent, but monsters and players take no damage (hitMonster / hitPeer / foes() already refuse inside the hub; the server refuses PvP hits from the hub too).
+  - A grey hint "Safe hub: skills can be cast here but deal no damage." shows (at most every 2 s) when you cast a damaging skill there.
+  - Auto-hunt still never casts skills in the hub. Summoned spirits do not pick targets while you stand in the hub.
+  - Basic attacks are unchanged (still no attacking in the hub).
+  - File: web/game.js (useSkill, spirit loop). Port to web-src/client too.
+
+v5_387  NEW SHIELD BUBBLE (all shield skills)
+  - Every skill that gives a shield (Bash, Bulwark, Mend, Guardian, Charge, signature shields ... they all set P.sh) now draws one glassy blue-violet bubble instead of the flat green ball: glowing rim with a clear middle, a slow moving net of light lines, a glossy highlight and 6 twinkling sparkles. It pops in / fades out smoothly. Other players' shields use the same bubble.
+  - Colours: SHIELD_RIM / SHIELD_IN / SHIELD_HI at the top of the shield code in web/models3d.js. The Shield buff icon, the block spark and the 2D fallback ring use the same blue-violet.
+  - Files: web/models3d.js, web/game.js.  Port to web-src/client too.
+
 v5_386  NO SOLO MODE
   - The game no longer falls back to a local "solo" simulation. If the server connection drops, the game PAUSES behind a full-screen "Connection lost - Reconnecting..." wall (movement, combat, auto-hunt, timers and keyboard shortcuts all stop) and resumes by itself when the server's world arrives.
   - The same wall shows on first start until the server has put you in the shared world ("Connecting to server..." / "Joining the world..."), and "Cannot reach the server" when the page is opened as a file.
