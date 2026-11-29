@@ -26,7 +26,11 @@ const MODELS={he:{url:'Cultivator_He.vrm',scale:31},she:{url:'Cultivator_She.vrm
   nbhe:{url:'NightBlade_He.vrm',scale:31},nbshe:{url:'NightBlade_She.vrm',scale:30.5},   /* He 1.69 m -> ~52 units, She 1.61 m -> ~49 */
   ighe:{url:'IronGuardian_He.vrm',scale:31},igshe:{url:'IronGuardian_She.vrm',scale:36},   /* Iron Guardian He 1.80 m -> ~56 units; She is a small model (1.31 m) -> 36 units per metre = ~47 tall */
   sahe:{url:'StormArcher_He.vrm',scale:30},sashe:{url:'StormArcher_She.vrm',scale:33.5},   /* Storm Archer He 1.86 m -> ~56 units, She 1.43 m -> ~48 */
-  suhe:{url:'SpiritSummoner_He.vrm',scale:31},sushe:{url:'SpiritSummoner_She.vrm',scale:30.5}};   /* Spirit Summoner He 1.80 m -> ~56 units, She 1.61 m -> ~49 */
+  suhe:{url:'SpiritSummoner_He.vrm',scale:31},sushe:{url:'SpiritSummoner_She.vrm',scale:30.5},   /* Spirit Summoner He 1.80 m -> ~56 units, She 1.61 m -> ~49 */
+  /* v5_393 HUB NPCs: the player bodies in simple NPC outfits (tools/make_npc_outfits.py). npc:true = not in preloadAll (fetched when the hub first shows them); no weapon (no WOF entry) */
+  npcGateHe:{url:'NPC_Gate_He.vrm',scale:30,npc:true},npcGateShe:{url:'NPC_Gate_She.vrm',scale:33.5,npc:true},   /* Storm Archer bodies */
+  npcSmithHe:{url:'NPC_Smith_He.vrm',scale:31,npc:true},npcSmithShe:{url:'NPC_Smith_She.vrm',scale:36,npc:true}, /* Iron Guardian bodies */
+  npcMerchHe:{url:'NPC_Merchant_He.vrm',scale:31,npc:true}};                                                       /* Spirit Summoner He body */
 const HANG=Math.PI/2-.12; /* arms: T-pose -> hanging down (the game's own arm angles are applied on top of this) */
 const ELBOW=.3;           /* slight elbow bend (radians) */
 const HB=['hips','spine','chest','upperChest','neck','head','leftShoulder','rightShoulder','leftUpperArm','leftLowerArm','leftHand','rightUpperArm','rightLowerArm','rightHand','leftUpperLeg','leftLowerLeg','leftFoot','rightUpperLeg','rightLowerLeg','rightFoot'];
@@ -399,7 +403,7 @@ function load(key){
 /* v5_309 preloadAll(onProgress): loads every avatar (all 5 classes, He + She) and resolves with the list of keys that failed ([] = all ready).
    Failed models are retried by calling it again. onProgress(done,total) is called after each model. With ?vrm=0 nothing is loaded. */
 function preloadAll(onProgress){
-  const keys=Object.keys(MODELS),total=keys.length;let done=0;
+  const keys=Object.keys(MODELS).filter(k=>!MODELS[k].npc),total=keys.length;let done=0;   /* v5_393 the NPC models are not part of the start-up load */
   if(off||!T){if(onProgress)onProgress(total,total);return Promise.resolve([])}
   return Promise.all(keys.map(k=>{
     if(ST[k]===3){ST[k]=0;delete PRM[k]}              /* retry a model that failed before */

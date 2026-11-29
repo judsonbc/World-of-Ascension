@@ -646,6 +646,7 @@ for(let i=0;i<64;i++)motes.push({x:Math.random(),y:Math.random(),ph:Math.random(
 /* Monster scaling per level (all tunable):
    HP  : old base (28+24*lvl) is multiplied by (1 + lvl*MON_HP_PER_LV)  -> +0.5% per level
    DEF : (MON_DEF_BASE + lvl*MON_DEF_PER_LV), bosses x BOSS_DEF_MUL. Damage taken = dmg * (1 - def/(def + MON_DEF_K + YOUR level*MON_DEF_K_PER_LV)) * level-gap factor */
+const MON_ATK_BIG_LV=100,MON_ATK_BIG_MUL=1.5; /* v5_390 monsters / bosses of level 100+ hit 50% harder (keep equal to monAtkBigLv / monAtkBigMul in game.go) */
 const MON_HP_PER_LV=.005,MON_DEF_BASE=6,MON_DEF_PER_LV=2.6,BOSS_DEF_MUL=1.5,MON_DEF_K=150,MON_DEF_K_PER_LV=3;
 /* monster DEF vs YOUR level (stronger monsters resist more, weaker players pierce less) x level-gap penalty when the monster is above you */
 /* LEVEL GAP DEFENSE: a monster above your level gets +5% DEF per level of gap (up to x4); one below you loses 1% per level (down to x0.6).
@@ -662,7 +663,7 @@ function monsterAt(x,y,boss,blv){
   return {x,y,hx:x,hy:y,t,lvl,boss:!!boss,name:boss?boss.n:t.n,col:boss?boss.c:t.c,
     r:boss?30:t.r,spd:boss?t.s*.8:t.s,
     hp:Math.round((28+lvl*24)*k*(1+lvl*MON_HP_PER_LV)),maxhp:Math.round((28+lvl*24)*k*(1+lvl*MON_HP_PER_LV)),def:Math.round((MON_DEF_BASE+lvl*MON_DEF_PER_LV)*(boss?BOSS_DEF_MUL:1)),
-    atk:(3+lvl*2.1)*(boss?1.6:1)*(lvl>300?1+(lvl-300)*.02:1),exp:Math.round((8+lvl*5)*(1+Math.max(0,lvl-30)*.08)*(boss?12:1)),
+    atk:(3+lvl*2.1)*(boss?1.6:1)*(lvl>300?1+(lvl-300)*.02:1)*(lvl>=MON_ATK_BIG_LV?MON_ATK_BIG_MUL:1),exp:Math.round((8+lvl*5)*(1+Math.max(0,lvl-30)*.08)*(boss?12:1)),
     aggro:boss?300:190,dead:false,respawn:0,cd:0,state:'idle',wt:rnd()*3,wx:0,wy:0,flash:0};
 }
 function levelAt(d){const w=W[curWorld],f=clamp((d-300)/(RIM-340),0,1);return w.lo+Math.round(f*(w.hi-w.lo))}
@@ -2566,7 +2567,7 @@ function giveEgg(m){
     P.ore+=EGG_ORE;lootIcon('o','&#9670;',EGG_ORE,'#7fe0ee');
     say('Bag full. Sold a Pet Egg for '+EGG_ORE+' ore.','#7fe0ee');bagLog('Bag full: sold Pet Egg \u2192 '+EGG_ORE+' ore','#7fe0ee');save();return}
   P.eggs+=n;if(typeof nestRender==='function')nestRender();lootIcon('egg','&#9711;',n,'#f4ecd8');pop(P.x+28,P.y-52,'+'+n+' Pet Egg','#f4ecd8',13);
-  say((m?m.name+' dropped a Pet Egg! ':'')+'Open the Pet Nest (U, or Menu > Pet Nest) to hatch it.','#f4ecd8',6000);bagLog('+'+n+' Pet Egg'+(n>1?'s':''),'#f4ecd8');save();
+  say((m?m.name+' dropped a Pet Egg! ':'')+'Open the Pet Nest (U, or Menu > Pet Nest) to hatch it.','#f4ecd8',6000);bagLog('+'+n+' Pet Egg'+(n>1?'s':''),'#f4ecd8');qCount('egg',n);save();
 }
 /* ---- hatching ---- */
 function hatchRoll(){return rnd()*100<EGG_SPECIAL_CHANCE?1+Math.floor(rnd()*5):0}
@@ -2589,6 +2590,7 @@ function hatchEggs(n){
     say('Hatched '+done+' eggs: '+parts.join(', ')+'.',sp.length?'#ffe14a':'#c4cdd2',8000);
     if(sp.length){pop(P.x,P.y-60,'\u2605 Special pet!','#ffe14a',18);spark(P.x,P.y-20,'#ffe14a',24,200,.8,3)}
   }
+  {const hs=Object.keys(got).reduce((t,k)=>t+(petParse(k).s>0?got[k]:0),0),a=qAny(),st=a&&qStep(a);qCount('hatch',st&&st.sp?hs:done)} /* v5_394 quest: eggs (or special pets) hatched */
   bagLog('Hatched '+done+' egg'+(done>1?'s':'')+(sp.length?' \u2014 special pet!':''),sp.length?'#ffe14a':'#c4cdd2');
   const pick=sp.length?sp[0]:first;bagSel='pet_'+pick;bagConfirm=null;
   save();renderBag();
@@ -3171,13 +3173,20 @@ $('bNest').addEventListener('click',()=>{if(started){$('menu').hidden=true;nestO
      boss     slay one named boss (boss = index into W[w].b) - its item drops only while this step is the active one
      scout    walk into zones (zones = indexes into W[w].z); need = how many
      pay      pay a fee (cost) to the NPC, nothing to hunt
+   v5_394 NEW KINDS. Counters (a.tk, count while the step is the active one, in the quest's world): mine n = ore veins mined, egg n = Pet Eggs caught (boss drops),
+     hatch n = eggs hatched in the Pet Nest (sp:1 = only eggs that hatch a special pet). Live checks (no counter: the hand-in looks at what you own / wear right now):
+     pet cls = own a special pet (not a Chicken) of class cls or better (0 F .. 6 S), forge lv n = n gear slots tempered to +lv or more (Blade / Robe count),
+     gear n r g lv = n worn pieces of rarity r (0 Common .. 3 Legendary) or better, grade g (= world number) or better, forge lv or better.
    When a step is complete the NPC named in `to` ('ren' | 'hua') takes it (hand-in button); an optional cost {ore,coins} is paid there (the forge / the toll).
    The LAST step's hand-in finishes the quest: reward, next world opens, title.
    State: P.q = {d:{worldNo:1}, a:{w,st,tk,fr,sg}|null, t:0|1}, saved as "q" (client side like every other rule here).
      a.st = number of the step in progress (1-based)   a.tk = counter (collect)   a.fr = bit mask (frags / scout)   a.sg = 1 boss slain   P.q.t = a title was earned
    Quest items are counters (no bag slots, cannot be traded or sold). Drops are credited by rewardKill(), so everyone who hit the monster gets them. */
 const QUEST_STRICT=false,QV=2;
+const QCNT={collect:1,mine:1,egg:1,hatch:1}; /* v5_394 kinds that count up in a.tk */
+const QSTATE={pet:1,forge:1,gear:1};          /* v5_394 kinds checked live against the hero (a.dv = 1 only by the /questskip test command) */
 const QDEF={};
+const SDEF={}; /* v5_392 story chains per world, filled in 03_quests_story.js */
 const qCoins=(w,m)=>Math.round((2+2*(W[w].lo+.6*(W[w].hi-W[w].lo)))*80*m/500)*500; /* about 80 kills of coin drops at the level where the quest starts, times m */
 const qOre=(w,m)=>Math.round((16+4*w)*m);
 const qc=(w,om,cm)=>({ore:qOre(w,om),coins:qCoins(w,cm)});
@@ -3294,33 +3303,55 @@ Q(14,{tag:'The Final Hour',name:'The Final Hour',giver:'Chronicler Aeon',smith:'
   {k:'boss',boss:3,item:'Final Hour Sigil',to:'ren',say:'The last hand of the clock is <b>{boss}</b>. Stop it.'}]});
 const QLAST=Math.max(...Object.keys(QDEF).map(Number)); /* the last world that has a quest (its quest opens QLAST+1); later worlds have NPCs but no quest */
 const QEND={giver:'Gatewarden Ren',smith:'Forgemaster Hua'};
-const QNPC=[{k:'ren',x:C-225,y:C+165,get n(){return(QDEF[curWorld]||QEND).giver}},{k:'hua',x:C+185,y:C+155,get n(){return(QDEF[curWorld]||QEND).smith}}]; /* hub-local (-225,165) in front of the World Gate, (185,155) beside the anvil; keep equal to SOL3 / SOL2 below and the figures in web/models3d.js */
-const qs=()=>P.q||(P.q={d:{},a:null,t:0});
+const qBase=w=>QDEF[w]||(SDEF[w]&&SDEF[w].npc)||QEND; /* v5_392 whose NPCs stand in the hub of world w (World 15 has a story chain but no seal quest) */
+const QNPC=[{k:'ren',x:C-225,y:C+165,get n(){return qBase(curWorld).giver}},{k:'hua',x:C+185,y:C+155,get n(){return qBase(curWorld).smith}}]; /* hub-local (-225,165) in front of the World Gate, (185,155) beside the anvil; keep equal to SOL3 / SOL2 below and the figures in web/models3d.js */
+const qs=()=>{const q=P.q||(P.q={d:{},a:null,t:0});if(!q.s)q.s={};if(!q.si)q.si=[];return q};
 const qa=w=>{const q=qs();return q.a&&q.a.w===w?q.a:null};
 const qDone=w=>!!qs().d[w];
 const qBits=n=>{let c=0;for(;n;n>>=1)c+=n&1;return c};
 const qAny=()=>qs().a; /* the quest in progress (any world) */
-const qCur=()=>{const a=qAny();return a?QDEF[a.w]:QDEF[curWorld]||null}; /* the quest the tracker / log talks about */
-const qStep=a=>QDEF[a.w].steps[a.st-1];
+const qCur=()=>{const a=qAny();return a?qDef(a):(qNextDef(curWorld)||QDEF[curWorld]||(SDEF[curWorld]&&SDEF[curWorld].q[SDEF[curWorld].q.length-1])||null)}; /* the quest the tracker / log talks about */
+const qDef=a=>a.sq?SDEF[a.w].q[a.sq-1]:QDEF[a.w]; /* v5_392 the quest def of the quest in progress: a story quest (a.sq>0) or the world's seal quest */
+const qSN=w=>qs().s[w]|0;                          /* story quests finished in world w */
+const qChainDone=w=>!SDEF[w]||qSN(w)>=SDEF[w].q.length;
+const qDDone=d=>d.sq?qSN(d.w)>=d.sq:qDone(d.w);
+function qNextDef(w){ /* the quest the Gatekeeper of world w offers next: the next story quest, then the seal quest; null = nothing left */
+  const sd=SDEF[w],i=qSN(w);if(sd&&i<sd.q.length)return sd.q[i];
+  const d=QDEF[w];return d&&!qDone(w)?d:null;
+}
+const qStep=a=>qDef(a).steps[a.st-1];
 const qPlu=s=>/s$/.test(s)?s:s+'s';
 const qList=a=>a.length<2?a.join(''):a.slice(0,-1).join(', ')+' and '+a[a.length-1];
 const qNeed=s=>s.k==='frags'?(s.need||s.bosses.length):s.k==='scout'?(s.need||s.zones.length):0;
+/* v5_394 live progress of the new state kinds: [have, need] */
+function qPetBest(){let b=-1;const o=petsObj();for(const k in o)if(o[k]>0){const p=petParse(k);if(p.s>0&&p.c>b)b=p.c}return b}
+function qLive(s){
+  if(s.k==='pet')return [qPetBest()+1,s.cls+1];
+  let n=0;
+  for(const g of GEAR){const o=P.gear[g.k];
+    if(s.k==='forge'){const lv=g.core?P[g.core]|0:(o.g>0?o.lv|0:0);if(lv>=s.lv)n++}
+    else if(o.g>0&&o.r>=(s.r|0)&&o.g>=(s.g|0)&&(o.lv|0)>=(s.lv|0))n++}
+  return [Math.min(n,s.n),s.n];
+}
 const qMons=(d,s)=>s.mons.map(i=>W[d.w].m[i]),qZones=(d,s)=>(s.zones||s.mons).map(i=>W[d.w].z[i]),qBosses=(d,s)=>s.bosses.map(i=>W[d.w].b[i][0]);
 const qNm=(d,k)=>k==='ren'?d.giver:d.smith;
-function qStepDone(s,a){switch(s.k){case 'collect':return a.tk>=s.n;case 'frags':case 'scout':return qBits(a.fr)>=qNeed(s);case 'boss':return !!a.sg;default:return true}}
-const qTitle=()=>{let t='';for(let w=1;w<=QLAST;w++)if(qDone(w))t=QDEF[w].title;return t};
-function qSave(){const q=qs();return {v:QV,d:q.d,a:q.a,t:q.t}}
+function qStepDone(s,a){switch(s.k){case 'collect':case 'mine':case 'egg':case 'hatch':return a.tk>=s.n;case 'frags':case 'scout':return qBits(a.fr)>=qNeed(s);case 'boss':return !!a.sg;case 'pet':case 'forge':case 'gear':{if(a.dv)return true;const l=qLive(s);return l[0]>=l[1]}default:return true}}
+const qTitle=()=>{let t='';for(let w=1;w<=QLAST+1;w++){const d=QDEF[w],sd=SDEF[w];if(d&&qDone(w))t=d.title;else if(sd&&qChainDone(w))t=sd.title}return t}; /* v5_392 chapter titles count too */
+function qSave(){const q=qs();return {v:QV,d:q.d,a:q.a,t:q.t,s:q.s,si:q.si}}
+const qChainDoneIn=(q,w)=>!SDEF[w]||(q.s[w]|0)>=SDEF[w].q.length;
 function qLoad(s){
-  const o=s&&s.q,q={d:{},a:null,t:0};
+  const o=s&&s.q,q={d:{},a:null,t:0,s:{},si:[]};
   if(o&&typeof o==='object'){
     if(o.d&&typeof o.d==='object')for(const k in o.d){const w=k|0;if(QDEF[w]&&o.d[k])q.d[w]=1}
+    if(o.s&&typeof o.s==='object')for(const k in o.s){const w=k|0;if(SDEF[w])q.s[w]=clamp(o.s[k]|0,0,SDEF[w].q.length)} /* v5_392 story quests finished per world */
+    if(Array.isArray(o.si))q.si=o.si.filter(x=>typeof x==='string').slice(0,200)
     if(o.a&&typeof o.a==='object'){
-      const w=o.a.w|0,d=QDEF[w];
-      if(d&&!q.d[w]){
+      const w=o.a.w|0,sq=o.a.sq|0,d=sq?(SDEF[w]&&SDEF[w].q[sq-1]):QDEF[w];
+      if(d&&!(sq?(q.s[w]|0)>=sq:q.d[w])&&(sq||qChainDoneIn(q,w))){
         let st=o.a.st|0,sg=o.a.sg?1:0;
-        if(o.v!==QV&&w===1&&st===4){st=3;sg=1} /* v5_384 saves: stage 4 = Emperor's Sigil in hand = the last step done */
+        if(!sq&&o.v!==QV&&w===1&&st===4){st=3;sg=1} /* v5_384 saves: stage 4 = Emperor's Sigil in hand = the last step done */
         st=clamp(st,1,d.steps.length);const sp=d.steps[st-1];
-        q.a={w,st,tk:sp.k==='collect'?clamp(o.a.tk|0,0,sp.n):0,fr:(sp.k==='frags'||sp.k==='scout')?clamp(o.a.fr|0,0,(1<<(sp.k==='frags'?sp.bosses.length:sp.zones.length))-1):0,sg:sp.k==='boss'?sg:0};
+        q.a={w,sq,st,tk:QCNT[sp.k]?clamp(o.a.tk|0,0,sp.n):0,fr:(sp.k==='frags'||sp.k==='scout')?clamp(o.a.fr|0,0,(1<<(sp.k==='frags'?sp.bosses.length:sp.zones.length))-1):0,sg:sp.k==='boss'?sg:0};
       }
     }
     q.t=o.t?1:0;
@@ -3329,6 +3360,7 @@ function qLoad(s){
     const wi0=(s&&s.wv!==2&&(s.wi|0)<=10)?(s.wi|0)+1:((s&&s.wi)|0),lv=(s&&s.lvl)|0;
     if(s)for(const k in QDEF){const w=k|0;if(!q.d[w]&&(!o||w>=2)&&(wi0>w||lv>=W[w].hi)){q.d[w]=1;q.t=1}}
   }
+  for(const k in SDEF){const w=k|0;if(q.d[w])q.s[w]=SDEF[w].q.length} /* v5_392 a finished seal quest means its story chain was passed too (heroes from before the story) */
   P.q=q;try{qHud()}catch(e){}
 }
 /* ---- world lock: which quest (world number) blocks entering world i; 0 = open ---- */
@@ -3339,7 +3371,7 @@ function worldLockMsg(i){const b=worldBlock(i),d=QDEF[b];return d?'Sealed — fi
 function qGot(txt){say(txt,'#9fe8c8',5000);pop(P.x,P.y-46,txt,'#9fe8c8',12);bagLog(txt,'#9fe8c8')}
 function qKill(m){
   const a=qAny();if(!a||curWorld!==a.w)return;
-  const d=QDEF[a.w],s=qStep(a);if(!s)return;
+  const d=qDef(a),s=qStep(a);if(!s)return;
   if(s.k==='collect'&&!m.boss&&a.tk<s.n&&qMons(d,s).includes(m.name)){
     if(s.item){
       if(rnd()>=(s.p||1))return;
@@ -3356,12 +3388,30 @@ function qKill(m){
   }else return;
   saveSoon();qHud();if(QUI&&!QUI.el.hidden)qRender();
 }
+/* v5_394 counters of the new kinds: qCount('mine'|'egg'|'hatch', n) from the mining code, giveEgg and hatchEggs. Mining and egg catching count in the quest's world only. */
+function qCount(kind,n){
+  const a=qAny();if(!a||P.dead>0)return;
+  if((kind==='mine'||kind==='egg')&&curWorld!==a.w)return;
+  const d=qDef(a),s=qStep(a);if(!s||s.k!==kind||a.tk>=s.n||!(n>0))return;
+  a.tk=Math.min(s.n,a.tk+n);
+  qGot(({mine:'Ore veins mined',egg:'Pet Eggs caught',hatch:'Eggs hatched'})[kind]+' '+a.tk+'/'+s.n);
+  if(a.tk>=s.n)say('That is enough. Report to '+qNm(d,s.to)+' in the hub of '+W[d.w].n+'.','#e3b559',7000);
+  saveSoon();qHud();if(QUI&&!QUI.el.hidden)qRender();
+}
 /* scouting: a step of kind 'scout' ticks when you stand in one of its zones */
-let qScoutT=0;
+let qScoutT=0,qSig='';
 function qTick(dt){
   qScoutT+=dt;if(qScoutT<.5)return;qScoutT=0;
-  const a=qAny();if(!a||curWorld!==a.w||P.dead>0)return;
-  const d=QDEF[a.w],s=qStep(a);if(!s||s.k!=='scout')return;
+  const a=qAny();if(!a||P.dead>0)return;
+  const d=qDef(a),s=qStep(a);if(!s)return;
+  if(QSTATE[s.k]){ /* v5_394 live kinds: refresh the tracker / marks / open log when what you own or wear changes */
+    const l=qLive(s),sig=a.w+'/'+a.st+'/'+l[0]+'/'+(a.dv?1:0);
+    if(sig!==qSig){const was=qSig!==''&&qSig.startsWith(a.w+'/'+a.st+'/');qSig=sig;
+      if(qStepDone(s,a)&&was)say('Task complete. Report to '+qNm(d,s.to)+' in the hub of '+W[d.w].n+'.','#e3b559',7000);
+      qHud();if(QUI&&!QUI.el.hidden)qRender()}
+    return;
+  }
+  if(curWorld!==a.w||s.k!=='scout')return;
   const zi=zoneIdxAt(P.x,P.y),i=s.zones.indexOf(zi);
   if(i<0||(a.fr&(1<<i)))return;
   a.fr|=1<<i;qGot('Scouted '+W[d.w].z[zi]+' ('+qBits(a.fr)+'/'+qNeed(s)+')');
@@ -3371,21 +3421,26 @@ function qTick(dt){
 /* ---- short objective line (tracker) and NPC marks ---- */
 function qObjective(){ /* short: the tracker line is narrow */
   const a=qAny();
-  if(!a){const d=QDEF[curWorld];return(d&&!qDone(d.w)&&P.lvl>=d.minLv)?d.tag+': talk to '+d.giver:''}
-  const d=QDEF[a.w],s=qStep(a),n=d.tag+': ',done=qStepDone(s,a),back=n+'report to '+qNm(d,s.to);
+  if(!a){const d=qNextDef(curWorld);return(d&&P.lvl>=d.minLv)?d.tag+': talk to '+d.giver:''}
+  const d=qDef(a),s=qStep(a),n=d.tag+': ',done=qStepDone(s,a),back=n+'report to '+qNm(d,s.to);
   if(done)return back;
   switch(s.k){
     case 'collect':return n+(s.item?qPlu(s.item)+' ':'slay ')+a.tk+'/'+s.n;
     case 'frags':return n+(s.noun||'trophies')+' '+qBits(a.fr)+'/'+qNeed(s)+' (bosses)';
     case 'boss':return n+'slay '+W[d.w].b[s.boss][0];
     case 'scout':return n+'scout zones '+qBits(a.fr)+'/'+qNeed(s);
+    case 'mine':return n+'mine ore veins '+a.tk+'/'+s.n;
+    case 'egg':return n+'catch Pet Eggs '+a.tk+'/'+s.n;
+    case 'hatch':return n+'hatch '+(s.sp?'special pets ':'eggs ')+a.tk+'/'+s.n;
+    case 'pet':return n+'raise a pet to Class '+PET_CLS[s.cls];
+    case 'forge':return n+'forge '+qLive(s).join('/')+' to +'+s.lv;
+    case 'gear':return n+'wear '+qLive(s).join('/')+' '+qGearTxt(s);
   }
   return back;
 }
 function qMark(n){ /* '!' = a quest to take, '?' = something to hand in / forge */
-  const d=QDEF[curWorld];if(!d)return'';
-  const a=qa(d.w);
-  if(!a)return(n.k==='ren'&&!qDone(d.w)&&!qAny()&&P.lvl>=d.minLv)?'!':'';
+  const d=qNextDef(curWorld),a0=qAny(),a=a0&&a0.w===curWorld?a0:null;
+  if(!a)return(n.k==='ren'&&d&&!qAny()&&P.lvl>=d.minLv)?'!':'';
   const s=qStep(a);return s.to===n.k&&qStepDone(s,a)?'?':'';
 }
 function qHud(){
@@ -3422,6 +3477,7 @@ function qDraw2(ox,oy){ /* 2D view figures (same simple style as the Potion Merc
   }
 }
 /* ---- text helpers ---- */
+const qGearTxt=s=>RAR[s.r|0].n+(s.r?' or better':'')+(s.g>1?', grade '+TIER[s.g-1]+'+':'')+(s.lv?', forged +'+s.lv+'+':'')+' pieces';
 const qB=t=>'<b>'+t+'</b>';
 function qFill(d,s,t){ /* {next} {mons} {zones} {bosses} {boss} {n} {items} {smith} {giver} in a line of dialog */
   const rep={next:qB(W[d.next]?W[d.next].n:''),smith:qB(d.smith),giver:qB(d.giver)};
@@ -3435,13 +3491,7 @@ function qFill(d,s,t){ /* {next} {mons} {zones} {bosses} {boss} {n} {items} {smi
 }
 function qSay(d,s){
   if(s.say)return qFill(d,s,s.say);
-  switch(s.k){
-    case 'collect':return qFill(d,s,s.item?'Bring me <b>{n} {items}</b> from {mons} ({zones}).':'Slay <b>{n}</b> of the {mons} ({zones}).');
-    case 'frags':return qFill(d,s,'Win '+(s.need?'any '+s.need+' of ':'')+'the '+(s.noun||'trophies')+' from {bosses}.');
-    case 'boss':return qFill(d,s,'Slay <b>{boss}</b> and bring me the '+s.item+'.');
-    case 'scout':return qFill(d,s,'Scout {zones}.');
-  }
-  return 'The price is set.';
+  return qFill(d,s,qDefSay(s))||'The price is set.';
 }
 const qCostTxt=c=>[c.ore?c.ore+' darksteel ore':'',c.coins?c.coins.toLocaleString()+' coins':''].filter(Boolean).join(' + ');
 function qBtnLabel(d,a,s){
@@ -3452,6 +3502,12 @@ function qBtnLabel(d,a,s){
     case 'frags':return s.make?(s.verb||'Forge')+' the '+s.make:'Hand in the '+(s.noun||'trophies');
     case 'boss':return 'Hand over the '+s.item;
     case 'scout':return 'Report what you saw';
+    case 'mine':return 'Hand over the ore report';
+    case 'egg':return 'Show the eggs you caught';
+    case 'hatch':return 'Show the hatchlings';
+    case 'pet':return 'Present your pet';
+    case 'forge':return 'Show your forged gear';
+    case 'gear':return 'Show your gear';
   }
   return s.make?(s.verb||'Make')+' the '+s.make:'Continue';
 }
@@ -3466,15 +3522,67 @@ function qRows(d,s,a,i){
     s.bosses.forEach((b,j)=>out.push([s.items[j]+' · '+W[d.w].b[b][0],past||(cur&&!!(a.fr&(1<<j))),past?'used':(cur&&(a.fr&(1<<j)))?'held':'—']))
   }else if(s.k==='boss')out.push([s.item+' · '+W[d.w].b[s.boss][0],past||(cur&&!!a.sg),past?'done':(cur&&a.sg)?'held':'—']);
   else if(s.k==='scout')s.zones.forEach((z,j)=>out.push(['Scout '+W[d.w].z[z],past||(cur&&!!(a.fr&(1<<j))),past?'done':(cur&&(a.fr&(1<<j)))?'seen':'—']));
-  if(s.cost||s.k==='pay')out.push([(s.make||'Fee')+' · '+qNm(d,s.to),past,past?'paid':qCostTxt(s.cost||{coins:0})]);
+  else if(s.k==='mine'||s.k==='egg'||s.k==='hatch')out.push([({mine:'Mine ore veins',egg:'Catch Pet Eggs (boss drops)',hatch:s.sp?'Hatch special pets':'Hatch eggs in the Pet Nest'})[s.k],past,past?'done':cur?a.tk+'/'+s.n:'0/'+s.n]);
+  else if(QSTATE[s.k]){
+    const l=qLive(s),ok=past||(cur&&qStepDone(s,a));
+    if(s.k==='pet')out.push(['Own a special pet of Class '+PET_CLS[s.cls]+' or better',ok,past?'done':cur?(l[0]?'best: Class '+PET_CLS[l[0]-1]:'none yet'):'—']);
+    else if(s.k==='forge')out.push(['Temper '+(s.n>1?s.n+' pieces':'a piece')+' of gear to +'+s.lv,ok,past?'done':cur?l[0]+'/'+l[1]:'—']);
+    else out.push(['Wear '+s.n+' '+qGearTxt(s),ok,past?'done':cur?l[0]+'/'+l[1]:'—']);
+  }
+  if((s.cost&&(s.cost.ore||s.cost.coins))||(s.k==='pay'&&s.make))out.push([(s.make||'Fee')+' · '+qNm(d,s.to),past,past?'paid':qCostTxt(s.cost||{coins:0})]);
   return out;
+}
+/* ---- v5_395 quest list per world (quest log, J): green = finished, gold = ongoing (or the next one you can take), grey = locked ---- */
+const QCOL={done:'#8ff0c4',on:'#e3b559',lock:'#6f7a80'};
+function qStat(d){
+  if(qDDone(d))return 'done';
+  const a=qAny();if(a&&a.w===d.w&&(a.sq|0)===(d.sq|0))return 'on';
+  if(!a&&worldOpen(d.w)&&qNextDef(d.w)===d)return 'on';
+  return 'lock';
+}
+function qBrief(d){
+  if(!d.sq)return 'Seal quest · '+d.steps.length+' steps';
+  const s=d.steps[0];
+  switch(s.k){
+    case 'collect':return s.item?'Collect '+s.n+' '+qPlu(s.item):'Slay '+s.n;
+    case 'scout':return 'Scout '+s.zones.length+' zones';
+    case 'boss':return 'Slay '+W[d.w].b[s.boss][0];
+    case 'frags':return 'Boss trophies';
+    case 'mine':return 'Mine '+s.n+' ore veins';
+    case 'egg':return 'Catch '+s.n+' Pet Egg'+(s.n>1?'s':'');
+    case 'hatch':return 'Hatch '+s.n+(s.sp?' special pet':' egg')+(s.n>1?'s':'');
+    case 'pet':return 'Pet to Class '+PET_CLS[s.cls];
+    case 'forge':return 'Forge '+(s.n>1?s.n+' pieces':'gear')+' to +'+s.lv;
+    case 'gear':return 'Wear '+s.n+' '+RAR[s.r|0].n+(s.r?'+':'')+' pieces';
+    case 'pay':return s.cost&&(s.cost.coins||s.cost.ore)?'Pay a toll':'Hand-in';
+  }
+  return 'Hand-in';
+}
+function qWorldList(body){
+  const lbl={done:'finished',on:'ongoing',lock:'locked'},act=qAny();
+  const lg=document.createElement('div');lg.style.cssText='margin:10px 0 4px;font-size:12px;display:flex;gap:12px;flex-wrap:wrap';
+  lg.innerHTML=['done','on','lock'].map(k=>'<span style="color:'+QCOL[k]+'">&#9679; '+(k==='on'?'ongoing / available':lbl[k])+'</span>').join('');body.appendChild(lg);
+  for(let w=1;w<W.length;w++){
+    const list=[...(SDEF[w]?SDEF[w].q:[]),...(QDEF[w]?[QDEF[w]]:[])];if(!list.length)continue;
+    const st=list.map(qStat),nd=st.filter(x=>x==='done').length,hasOn=st.includes('on'),col=nd===list.length?QCOL.done:hasOn?QCOL.on:QCOL.lock;
+    const dt=document.createElement('details');dt.style.cssText='margin:3px 0;border:1px solid #2a3338;border-radius:6px;padding:3px 8px';
+    dt.open=w===curWorld||!!(act&&act.w===w);
+    const sm=document.createElement('summary');sm.style.cssText='cursor:pointer;font-weight:700;color:'+col;
+    sm.textContent='World '+w+' · '+W[w].n+'  ('+nd+'/'+list.length+')'+(worldOpen(w)?'':'  🔒');dt.appendChild(sm);
+    list.forEach((d,i)=>{
+      const k=st[i],r=document.createElement('div');r.style.cssText='display:flex;justify-content:space-between;gap:10px;padding:2px 0 2px 10px;color:'+QCOL[k]+';font-size:12.5px';
+      const cur=act&&act.w===w&&(act.sq|0)===(d.sq|0);
+      r.innerHTML='<span>'+(k==='done'?'✓ ':k==='on'?'▶ ':'🔒 ')+(d.sq?d.sq+'. ':'★ ')+d.name+'<br><small style="opacity:.8">'+qBrief(d)+'</small></span><span style="white-space:nowrap">'+(k==='on'?(cur?'ongoing':'available'):lbl[k])+'</span>';
+      dt.appendChild(r)});
+    body.appendChild(dt);
+  }
 }
 /* ---- dialog ---- */
 let QUI=null;
 function qUi(){
   if(QUI)return QUI;
   const md=document.createElement('div');md.className='modal';md.id='quest';md.hidden=true;md.style.zIndex=11;
-  md.innerHTML='<div class="card panel" style="gap:10px"><div class="bagtop"><h2 id="qT"></h2></div><div id="qB" style="font-size:13px;line-height:1.45"></div><div class="bagbtns" id="qX"></div></div>';
+  md.innerHTML='<div class="card panel" style="gap:10px"><div class="bagtop"><h2 id="qT"></h2></div><div id="qB" style="font-size:13px;line-height:1.45;max-height:62vh;overflow-y:auto"></div><div class="bagbtns" id="qX"></div></div>';
   $('worlds').parentNode.appendChild(md);
   md.addEventListener('click',e=>{if(e.target===md)qClose()});
   QUI={el:md,title:md.querySelector('#qT'),body:md.querySelector('#qB'),btns:md.querySelector('#qX'),npc:null};
@@ -3492,53 +3600,63 @@ function qRender(){
   const progress=(d,a)=>{if(a)d.steps.forEach((s,i)=>qRows(d,s,a,i).forEach(r=>row(r[0],r[1],r[2])))};
   const dd=QDEF[curWorld],act=qAny(),home=act&&act.w===curWorld?act:null; /* the NPCs of this hub talk about this world's quest */
   if(k){
-    const g=(dd||QEND),who=k==='ren'?g.giver:g.smith;u.title.textContent=who;u.title.style.color='#e3b559';
-    if(!dd){ /* a world without a quest of its own (Arena, last world) */
+    const g=qBase(curWorld),who=k==='ren'?g.giver:g.smith,sd=SDEF[curWorld],nd=qNextDef(curWorld);u.title.textContent=who;u.title.style.color='#e3b559';
+    if(!dd&&!sd){ /* a world without a quest of its own (Arena) */
       para(k==='ren'?'There is no seal beyond this world. The gate has nothing more to ask of you, hero.':'The forge is quiet. The last seal is behind you.');
-    }else if(qDone(dd.w)){
-      para(k==='ren'?qFill(dd,null,dd.outro):'The seal is broken and the road is open. The forge is yours, hero.');
-    }else if(!home){
-      if(act){para('You already carry another quest: <b>'+QDEF[act.w].name+'</b> ('+W[act.w].n+'). Finish it first, or open the quest log (J).')}
-      else if(k!=='ren')para('I only work for those '+qB(dd.giver)+' has chosen. Speak to '+dd.giver+' at the World Gate first.');
-      else if(P.lvl<dd.minLv){para('The way to '+qB(W[dd.next].n)+' is sealed. Only a proven hero can break the seal. Come back when you are stronger.');row('Reach level '+dd.minLv,false,'you are Lv '+P.lvl)}
-      else{
-        para(qFill(dd,null,dd.intro));
-        dd.steps.forEach(s=>para('• '+qSay(dd,s)));
-        btn('Accept: '+dd.name,()=>{if(!qNear('ren'))return;if(qAny())return;qs().a={w:dd.w,st:1,tk:0,fr:0,sg:0};say('Quest accepted: '+dd.name+'.','#e3b559',7000);save();qHud();qRender()},true)}
-    }else{
-      const s=qStep(home),done=qStepDone(s,home);
+    }else if(home){
+      const ad=qDef(home),s=qStep(home),done=qStepDone(s,home);
       if(s.to===k){
-        para(done?(s.k==='collect'||s.k==='frags'||s.k==='scout'?'Good. That is what I needed.':'Ready when you are.'):qSay(dd,s));
-        progress(dd,home);
+        para(done?(s.k==='collect'||s.k==='frags'||s.k==='scout'||QCNT[s.k]||QSTATE[s.k]?'Good. That is what I needed.':'Ready when you are.'):qSay(ad,s));
+        progress(ad,home);
         const c=s.cost;if(done&&c){
           if(c.ore)row('Darksteel ore',P.ore>=c.ore,P.ore.toLocaleString()+' / '+c.ore);
           if(c.coins)row('Coins',P.coins>=c.coins,P.coins.toLocaleString()+' / '+c.coins.toLocaleString());
         }
-        if(done)btn(qBtnLabel(dd,home,s),()=>qHandIn(),true,!!(c&&(P.ore<(c.ore||0)||P.coins<(c.coins||0))));
+        if(done)btn(qBtnLabel(ad,home,s),()=>qHandIn(),true,!!(c&&(P.ore<(c.ore||0)||P.coins<(c.coins||0))));
       }else{
-        para(done?'Not me. Go to '+qB(qNm(dd,s.to))+' with this.':'Not yet. '+qSay(dd,s));
-        progress(dd,home);
+        para(done?'Not me. Go to '+qB(qNm(ad,s.to))+' with this.':'Not yet. '+qSay(ad,s));
+        progress(ad,home);
       }
+    }else if(act){
+      para('You already carry another quest: <b>'+qDef(act).name+'</b> ('+W[act.w].n+'). Finish it first, or open the quest log (J).');
+    }else if(nd){
+      if(k!=='ren')para('I only work for those '+qB(nd.giver)+' has chosen. Speak to '+nd.giver+' at the World Gate first.');
+      else if(P.lvl<nd.minLv){
+        para(nd.sq?'Not yet, hero. This land still has things to teach you. Come back when you are stronger.':'The way to '+qB(W[nd.next].n)+' is sealed. Only a proven hero can break the seal. Come back when you are stronger.');
+        row('Reach level '+nd.minLv,false,'you are Lv '+P.lvl)}
+      else{
+        if(nd.sq)para('<small style="color:#8d9aa2">'+SDEF[nd.w].chapter+' · quest '+nd.sq+' of '+nd.n+'</small>');
+        para(nd.sq?'<i>'+nd.intro+'</i>':qFill(nd,null,nd.intro));
+        nd.steps.forEach(s=>para('• '+qSay(nd,s)));
+        if(nd.sq)para('<small style="color:#8d9aa2">Reward: coins, darksteel ore and the story item <b>'+nd.item+'</b>'+(nd.last?' · chapter title <b>'+nd.title+'</b>':'')+'</small>');
+        btn('Accept: '+nd.name,()=>{if(!qNear('ren'))return;if(qAny())return;qs().a={w:nd.w,sq:nd.sq||0,st:1,tk:0,fr:0,sg:0};say('Quest accepted: '+nd.name+'.','#e3b559',7000);save();qHud();qRender()},true)}
+    }else if(dd&&qDone(dd.w)){
+      para(k==='ren'?qFill(dd,null,dd.outro):'The seal is broken and the road is open. The forge is yours, hero.');
+    }else{ /* the story chain of a world with no seal quest is finished */
+      para(k==='ren'?'The tapestry is complete, hero. Your thread will shine a little brighter than the rest.':'The forge is quiet. Your story is woven into eternity.');
     }
   }else{ /* quest log */
     u.title.textContent='Quest log';u.title.style.color='#e3b559';
     const d=qCur(),a=qAny();
-    if(!d)para('No quest in this world. Finished: <b>'+Object.keys(qs().d).length+'/'+QLAST+'</b>.');
+    if(!d)para('No quest in this world. Finished: <b>'+Object.keys(qs().d).length+'/'+QLAST+'</b> seal quests.');
     else{
-      para('<b>'+d.name+'</b> · '+W[d.w].n+' → '+W[d.next].n);
+      para('<b>'+d.name+'</b> · '+W[d.w].n+(d.sq?' · '+SDEF[d.w].chapter+' ('+d.sq+'/'+d.n+')':(W[d.next]?' → '+W[d.next].n:'')));
       if(a)progress(d,a);
-      else if(qDone(d.w))para('Finished. The World Gate to <b>'+W[d.next].n+'</b> is open.');
+      else if(qDDone(d))para(d.sq?'Finished.':(W[d.next]?'Finished. The World Gate to <b>'+W[d.next].n+'</b> is open.':'Finished.'));
       else para(P.lvl>=d.minLv?'Speak to <b>'+d.giver+'</b> at the World Gate in the hub of '+W[d.w].n+'.':'Reach level '+d.minLv+', then speak to <b>'+d.giver+'</b> at the World Gate.');
       if(a){const s=qStep(a);para('<small style="color:#8d9aa2">'+(qStepDone(s,a)?'Next: speak to '+qNm(d,s.to)+'.':qSay(d,s).replace(/<[^>]+>/g,''))+'</small>')}
       const nxt=[...Array(W.length).keys()].find(i=>i>1&&!worldOpen(i));
-      if(nxt)para('<small style="color:#8d9aa2">Next sealed world: '+W[nxt].n+'. Quests finished: '+Object.keys(qs().d).length+'/'+QLAST+'.</small>');
+      if(nxt)para('<small style="color:#8d9aa2">Next sealed world: '+W[nxt].n+'. Seal quests finished: '+Object.keys(qs().d).length+'/'+QLAST+'.</small>');
     }
+    const si=qs().si;
+    para('<small style="color:#9fe8c8">Story items: <b>'+si.length+'/'+SQ_TOTAL+'</b>'+(si.length?' · latest: '+si[si.length-1]:'')+'</small>');
+    qWorldList(body);
   }
   btn('Close',qClose);
 }
 function qHandIn(){
   const a=qAny();if(!a||curWorld!==a.w)return;
-  const d=QDEF[a.w],s=qStep(a);if(!s||!qNear(s.to)||!qStepDone(s,a))return;
+  const d=qDef(a),s=qStep(a);if(!s||!qNear(s.to)||!qStepDone(s,a))return;
   const c=s.cost;
   if(c){
     if(P.ore<(c.ore||0)||P.coins<(c.coins||0))return;
@@ -3548,12 +3666,31 @@ function qHandIn(){
     refreshCurrencyUi();
   }
   if(a.st>=d.steps.length){qComplete();return}
-  a.st++;a.tk=0;a.fr=0;a.sg=0;
+  a.st++;a.tk=0;a.fr=0;a.sg=0;a.dv=0;
   const ns=qStep(a);say('Next: '+qSay(d,ns).replace(/<[^>]+>/g,''),'#e3b559',9000);
   save();qHud();qRender();
 }
+function qCompleteStory(){ /* v5_392 a story quest is finished: coins, ore, the story item; the last one of a chapter also gives the chapter title */
+  const q=qs(),a=q.a,d=qDef(a),sd=SDEF[a.w];
+  q.s[a.w]=Math.max(qSN(a.w),a.sq);q.a=null;q.t=1;
+  P.coins+=d.rCoins;P.ore+=d.rOre;lootIcon('c','&#9679;',d.rCoins,'#e3b559');lootIcon('o','&#9670;',d.rOre,'#7fe0ee');
+  bagLog('+'+d.rCoins.toLocaleString()+' coins, +'+d.rOre+' darksteel ore (story quest)','#e3b559');
+  if(d.item&&!q.si.includes(d.item))q.si.push(d.item);
+  bagLog('Story item: '+d.item,'#9fe8c8');
+  ring(P.x,P.y,90,'#ffffff');spark(P.x,P.y,'#ffe9a8',26,200,.9,3,100);
+  if(d.last){
+    ring(P.x,P.y,120,'#e3b559');spark(P.x,P.y,'#ffffff',40,260,1,3.4,110);
+    say(sd.chapter+' is finished. You earned the title '+sd.title+(QDEF[d.w]?'. Speak to '+d.giver+' about the seal.':'. Your story is complete.'),'#e3b559',10000);
+    gainExp(Math.round(expNext()*.2));
+  }else{
+    say(d.name+' is complete. Story item: '+d.item+'.','#9fe8c8',7000);
+    gainExp(Math.round(expNext()*.05));
+  }
+  save();qHud();qRender();
+}
 function qComplete(){
-  const q=qs(),a=q.a,d=QDEF[a.w],nx=W[d.next];
+  if(qs().a&&qs().a.sq){qCompleteStory();return}
+  const q=qs(),a=q.a,d=qDef(a),nx=W[d.next];
   q.d[a.w]=1;q.a=null;q.t=1;
   P.coins+=d.rCoins;P.ore+=d.rOre;lootIcon('c','&#9679;',d.rCoins,'#e3b559');lootIcon('o','&#9670;',d.rOre,'#7fe0ee');
   bagLog('+'+d.rCoins.toLocaleString()+' coins, +'+d.rOre+' darksteel ore (quest)','#e3b559');
@@ -3565,29 +3702,161 @@ function qComplete(){
   save();qHud();qRender();
 }
 /* ---- admin / testing helpers (chat commands /questskip, /questdone in 09_chat_ui.js): ignore level, distance, costs and drops ---- */
-function qDevFill(a){const s=qStep(a);if(s.k==='collect')a.tk=s.n;else if(s.k==='frags')a.fr=(1<<s.bosses.length)-1;else if(s.k==='scout')a.fr=(1<<s.zones.length)-1;else if(s.k==='boss')a.sg=1}
+function qDevFill(a){const s=qStep(a);if(QCNT[s.k])a.tk=s.n;else if(QSTATE[s.k])a.dv=1;else if(s.k==='frags')a.fr=(1<<s.bosses.length)-1;else if(s.k==='scout')a.fr=(1<<s.zones.length)-1;else if(s.k==='boss')a.sg=1}
 function qDevSkip(fillOnly){
   let a=qAny();
   if(!a){ /* no quest in progress: start this world's quest (no level check) */
-    const d=QDEF[curWorld];if(!d){say('No quest in this world.','#d9503f');return}
-    if(qDone(d.w)){say(d.name+' is already finished.','#8d9aa2');return}
-    a=qs().a={w:d.w,st:1,tk:0,fr:0,sg:0};say('[test] Started '+d.name+'.','#e3b559');
+    const d=qNextDef(curWorld);if(!d){say('No quest left in this world.','#d9503f');return}
+    a=qs().a={w:d.w,sq:d.sq||0,st:1,tk:0,fr:0,sg:0};say('[test] Started '+d.name+'.','#e3b559');
   }
-  const d=QDEF[a.w],s=qStep(a);
+  const d=qDef(a),s=qStep(a);
   qDevFill(a);
   if(fillOnly){say('[test] Step '+a.st+'/'+d.steps.length+' filled: hand it in to '+qNm(d,s.to)+'.','#e3b559')}
   else if(a.st>=d.steps.length){say('[test] Finishing '+d.name+'.','#e3b559');qComplete();return}
-  else{a.st++;a.tk=0;a.fr=0;a.sg=0;say('[test] Step skipped. Now: '+qSay(d,qStep(a)).replace(/<[^>]+>/g,''),'#e3b559',8000)}
+  else{a.st++;a.tk=0;a.fr=0;a.sg=0;a.dv=0;say('[test] Step skipped. Now: '+qSay(d,qStep(a)).replace(/<[^>]+>/g,''),'#e3b559',8000)}
   save();qHud();if(QUI&&!QUI.el.hidden)qRender();
 }
 function qDevDone(arg){ /* /questdone [n|all]: quests 1..n finished without rewards (n = this world by default), so worlds up to n+1 open */
   const n=arg==='all'?QLAST:clamp((arg===undefined?curWorld:parseInt(arg,10))|0,0,QLAST),q=qs();
-  for(let w=1;w<=n;w++)q.d[w]=1;
-  if(q.a&&q.d[q.a.w])q.a=null;
+  for(let w=1;w<=n;w++){q.d[w]=1;if(SDEF[w])q.s[w]=SDEF[w].q.length}
+  if(arg==='all'&&SDEF[15])q.s[15]=SDEF[15].q.length;
+  if(q.a&&(q.a.sq?qSN(q.a.w)>=q.a.sq:q.d[q.a.w]))q.a=null;
   if(n>0)q.t=1;
   save();qHud();if(QUI&&!QUI.el.hidden)qRender();
   say('[test] Quests 1-'+n+' marked finished'+(n<QLAST?' (World '+(n+1)+' is open)':' (every world is open)')+'.','#e3b559');
 }
+/* ---------- STORY QUEST CHAINS (v5_392): "Eternity's Embrace", 3-5 story quests in every world, in strict order, BEFORE the seal quest ----------
+   Per world: SDEF[w] = {chapter, title, q:[quest defs]}. Quest i of world w can only be taken when quests 1..i-1 are finished; when the whole chain is finished the
+   world's seal quest (QDEF[w], v5_385, unchanged) is offered by the same Gatekeeper. World 15 has no seal quest: its chain ends the story.
+   A story quest is one step (a task + the hand-in). Finishing it gives coins + ore + a STORY ITEM (a collection entry in the quest log, P.q.si); the last quest of a chain
+   also gives the CHAPTER TITLE (shown by qTitle() until the seal quest's own title replaces it). State: P.q.s = {worldNo: story quests finished}, P.q.si = [item names],
+   the quest in progress is P.q.a = {w, sq (1-based story quest, 0 = seal quest), st, tk, fr, sg}.
+   Task kinds in the lists below: ['scout',n] zones  ['slay',n] kills  ['collect',n,item] drops handed in to the Smith  ['boss',i,item] named boss (W[w].b[i])
+     ['frags',[3 items]] one trophy from each of the first three bosses  ['pay',{c:coin factor,o:ore factor},button]  ['talk',button] a hand-in with nobody to fight.
+   v5_394 more kinds: ['mine',n] ore veins mined  ['egg',n] Pet Eggs caught (boss drops)  ['hatch',n,special?] eggs hatched (1 = only eggs that hatch a special pet)
+     ['pet',cls] own a special pet of class cls or better (0 F, 1 E, 2 D, 3 C, 4 B, 5 A, 6 S)  ['forge',lv,n] n gear slots tempered to +lv (n default 1; Blade / Robe count)
+     ['gear',n,rarity,grade,forgeLv] n WORN pieces of that rarity (0 Common, 1 Rare, 2 Epic, 3 Legendary) or better, grade (= world number) or better, forge level or better. */
+function qDefSay(s){
+  switch(s.k){
+    case 'collect':return s.item?'Bring me <b>{n} {items}</b> from {mons} ({zones}).':'Slay <b>{n}</b> of the {mons} ({zones}).';
+    case 'frags':return 'Win '+(s.need&&s.need<s.bosses.length?'any '+s.need+' of ':'')+'the '+(s.noun||'trophies')+' from {bosses}.';
+    case 'boss':return 'Slay <b>{boss}</b> and bring me the '+s.item+'.';
+    case 'scout':return 'Scout {zones}.';
+    case 'mine':return 'Mine <b>'+s.n+'</b> ore veins (the Mine button, key E, or tap a vein) and report back.';
+    case 'egg':return 'Catch <b>'+s.n+'</b> Pet Egg'+(s.n>1?'s':'')+': bosses drop them. Report back.';
+    case 'hatch':return 'Hatch <b>'+s.n+'</b> '+(s.sp?'special pet'+(s.n>1?'s':'')+' (not Chickens)':'egg'+(s.n>1?'s':''))+' in the Pet Nest (U) and report back.';
+    case 'pet':return 'Raise a special pet (Dragon, Fairy, Phoenix, Tiger or Wolf) to <b>Class '+PET_CLS[s.cls]+'</b> or better. Chickens do not count. Combine pets in the Pet Nest.';
+    case 'forge':return 'Temper '+(s.n>1?'<b>'+s.n+'</b> pieces of gear':'a piece of gear')+' to <b>+'+s.lv+'</b> at the forge (the Blade and Robe count).';
+    case 'gear':return 'Wear <b>'+s.n+'</b> '+qGearTxt(s)+' at the same time.';
+    case 'pay':return s.cost&&(s.cost.coins||s.cost.ore)?'The price is set. Pay it here.':'Speak to me when you are ready.';
+  }
+  return '';
+}
+function qStoryStep(w,j,sp,beat){
+  const k=sp[0],M=(j*2)%9,mons=[M,(M+1)%9],Z=n=>Array.from({length:n},(_,t)=>(j*3+t)%9);
+  let s;
+  if(k==='scout')s={k:'scout',zones:Z(sp[1]),to:'ren'};
+  else if(k==='slay')s={k:'collect',mons,n:sp[1],to:'ren'};
+  else if(k==='collect')s={k:'collect',mons,n:sp[1],p:.35,item:sp[2],to:'hua'};
+  else if(k==='boss')s={k:'boss',boss:sp[1],item:sp[2],to:'ren'};
+  else if(k==='frags')s={k:'frags',bosses:[0,1,2],need:3,noun:'trophies',items:sp[1],to:'ren'};
+  else if(k==='mine')s={k:'mine',n:sp[1],to:'hua'};
+  else if(k==='egg')s={k:'egg',n:sp[1],to:'ren'};
+  else if(k==='hatch')s={k:'hatch',n:sp[1],sp:sp[2]?1:0,to:'ren'};
+  else if(k==='pet')s={k:'pet',cls:sp[1],to:'ren'};
+  else if(k==='forge')s={k:'forge',lv:sp[1],n:sp[2]||1,to:'hua'};
+  else if(k==='gear')s={k:'gear',n:sp[1],r:sp[2]||0,g:sp[3]||0,lv:sp[4]||0,to:'hua'};
+  else if(k==='pay'){const f=sp[1]||{};s={k:'pay',to:'ren',cost:{ore:f.o?qOre(w,f.o):0,coins:f.c?qCoins(w,f.c):0},btn:sp[2]}}
+  else s={k:'pay',to:'ren',btn:sp[1]||'Continue'};
+  s.say='<i>'+beat+'</i> '+qDefSay(s);
+  return s;
+}
+function SQ(w,chapter,title,list,npc){
+  const base=QDEF[w]||npc||QEND;
+  const q=list.map((r,j)=>{
+    const last=j===list.length-1,b=W[w];
+    return {w,sq:j+1,n:list.length,name:r[0],tag:r[0],giver:base.giver,smith:base.smith,next:w+1,title:last?title:'',item:r[3],last,fin:'Complete the quest',
+      minLv:Math.min(MAXLV,b.lo),intro:r[1],outro:r[1],rCoins:qCoins(w,last?.4:.12),rOre:qOre(w,last?.5:.15),
+      steps:[qStoryStep(w,j,r[2],r[1])]};
+  });
+  SDEF[w]={w,chapter,title,npc:base,q};
+}
+SQ(1,'Ch 1: The Gathering of Destinies','Thread-Bearer',[
+ ['The Hilltop Bonfire','The Fates weave a tapestry beside the bonfire, and the storyteller reveals the unnamed hero.',['scout',2],'Golden Thread'],
+ ['Step Out of the Tapestry','The hero steps out of the woven image; the arch of light closes behind him.',['slay',12],'Tapestry Scrap'],
+ ['A Plain Sword','He carries no crown and no title, only a plain sword. Make it worth carrying.',['forge',2],'Plain Sword Charm'],
+ ['The Forest Path','“You will not be given the meaning of your journey. You must discover it.” Dig it out of the hillside.',['mine',6],'Storyteller’s Patch']]);
+SQ(2,'Ch 2: The First Trial','Nameless Wanderer',[
+ ['The Broken Bridge','A storm-broken bridge traps a cart. Strength matters most when placed in service of another.',['slay',15],'Bridge Beam'],
+ ['Warmth Against the Cold','He learns to endure hunger, cold and doubt. He keeps a stranger’s egg warm against his chest until it hatches.',['hatch',2],'Traveller’s Cloak Pin'],
+ ['The Flame-Circle Stone','A stone in the mountain pass is marked with a flame inside a circle.',['scout',3],'Flame-Circle Rubbing']]);
+SQ(3,'Ch 2: The Awakened Gate','Gate-Awakener',[
+ ['Voices Beyond the Pass','Through the stone he hears the distant sound of war.',['scout',3],'War-Horn Echo'],
+ ['A Line of Gold','A line of gold runs through the rock and the Gate of Destiny awakens. Break the rock and follow it.',['mine',10],'Gold Vein Shard'],
+ ['The Gate’s Guardian','The gate asks whether he truly learned to serve.',['boss',0,'Guardian’s Mark'],'Guardian’s Seal']]);
+SQ(4,'Ch 3: The Crucible of Battle','Wall-Defender',[
+ ['A Stranger at the Wall','He arrives as a stranger, but the suffering he sees makes that impossible.',['slay',25],'Burned Banner'],
+ ['Standing Beside Others','He learns to trust that courage can be shared.',['slay',30],'Shieldmate’s Token'],
+ ['Anger Makes a Poor Judge','Anger can make a sword quick but a judgment poor. Patience tempers steel: sharpen yours at the forge.',['forge',4],'Whetstone of Patience'],
+ ['The Farms Beyond the Walls','He walks the fields the enemy burned beyond the walls.',['scout',3],'Ash Seed']]);
+SQ(5,'Ch 3: The Crucible of Battle (II)','Line-Breaker',[
+ ['Hold or Retreat','He holds when fear says flee, and retreats when pride says fight.',['slay',35],'Strategist’s Map'],
+ ['Victory Watches','Lady Victory admires his steady hand from above the smoke. A line-holder should look the part: arm yourself.',['gear',3,1,3],'Victory’s Quill Feather'],
+ ['Break the Line','The enemy line begins to break.',['boss',0,'Lieutenant’s Standard'],'Broken Standard'],
+ ['Among the Fallen','The settlement is saved, but sorrow remains.',['scout',2],'Mourning Ribbon']]);
+SQ(6,'Ch 4: The Price of Liberation','Chain-Breaker',[
+ ['Beautiful from Afar','Green valleys, guarded gates, and laws that allow no choice.',['scout',3],'Guard-Gate Key'],
+ ['Stories in the Cellars','He listens before he acts: the imprisoned, the driven out, the forgotten. In the dark a small creature follows him home. Raise a true companion.',['pet',0],'Whispered Name List'],
+ ['Reclaim the Courage','He helps the people organize and protect one another.',['slay',30],'Broken Shackle'],
+ ['Closed Roads','Guards and closed roads: the fear of those punished for resisting.',['boss',0,'Warden’s Writ'],'Road Warden’s Seal']]);
+SQ(7,'Ch 4: The Price of Liberation (II)','Free-Voice',[
+ ['Liberation Is Not a Gift','Freedom must be defended by those who will live with it. The wardens hold the eggs of the free beasts; bring some out.',['egg',3],'Seed of Choice'],
+ ['Prison Towers','The towers fall one by one.',['slay',30],'Tower Brick'],
+ ['The Gates Open','The city gates open and the people’s voices rise above the walls.',['boss',0,'Tyrant’s Chain'],'Tyrant’s Chain'],
+ ['What They Build Beyond','Lady Freedom: “Now they must choose what to build beyond the gate.”',['pay',{c:.3},'Pay for the rebuilding'],'Freedom’s Radiance']]);
+SQ(8,'Ch 5: The Last Stand','Line-Holder',[
+ ['A Gathering of Fear','Every kingdom sent its last defenders to the final field.',['scout',3],'Soldier’s Letter Home'],
+ ['The Lives Behind Them','He speaks of families, homes and the chance of another dawn. Keep the hearths warm: hatch what the wardens brought.',['hatch',5],'Hearth Ember'],
+ ['Courage Is Not Fearlessness','Courage is choosing what matters while fear remains. The line needs better steel.',['forge',8,2],'Rallying Banner'],
+ ['The Darkness Gathers','The first wave of the darkness breaks against the line.',['boss',0,'Vanguard Horn'],'Dark Vanguard Horn']]);
+SQ(9,'Ch 5: The Last Stand (II)','Unyielding',[
+ ['The Center of the Line','He fights at the center, through smoke and rain.',['slay',40],'Rain-Soaked Sword Wrap'],
+ ['Rally the Faltering','He rallies those who faltered, and he arms himself so they can follow him.',['gear',5,1,6],'Rally Horn'],
+ ['The Breach','He holds the breach when the defenders begin to fall back.',['boss',0,'Breach-Lord’s Plate'],'Breach-Lord’s Plate'],
+ ['Surrounded','Surrounded, wounded and nearly spent, he refuses to yield.',['frags',['Wave One Sigil','Wave Two Sigil','Wave Three Sigil']],'Unyielding Scar'],
+ ['The Darkness Breaks','The tide turns and the field falls silent. Victory sees what it cost.',['boss',2,'Heart of the Darkness'],'Victory’s Solemn Light']]);
+SQ(10,'Ch 6: The Elusive Embrace of Peace','Seeker of Calm',[
+ ['The Still Water','No armies, no burning towers: still water and mist-wrapped mountains.',['scout',3],'Silver Water Vial'],
+ ['Calling for Peace','He calls for Lady Peace and the sanctuary stays distant. Reeds grow where the ore sleeps; cut a flute from the veins.',['mine',20],'Echo Reed Flute'],
+ ['Heavier Steps','Each step grows heavier; the calm is almost cruel.',['slay',30],'Weary Boot Charm']]);
+SQ(11,'Ch 6: The Elusive Embrace of Peace (II)','Longing Heart',[
+ ['Exhaustion or Healing?','Peace hesitates: exhaustion must not be mistaken for healing.',['slay',35],'Mist Lantern'],
+ ['Echoes of Old Worlds','Reflections of old trials rise to test him.',['frags',['Echo of the First Trial','Echo of the War','Echo of the Last Stand']],'Echo Fragment'],
+ ['The Sanctuary Across the Water','He still cannot cross the water. A rare hatchling may know the way.',['hatch',1,1],'Sanctuary Stone'],
+ ['The Voice Under the Arch','A voice from the far shore: “Why do you seek what cannot yet come to you?”',['scout',3],'Dark Arch Pebble']]);
+SQ(12,'Ch 7: A Promise Beyond Suffering','Death’s Promise',[
+ ['Silent Rivers','The river flows toward the realm of Lady Death.',['scout',3],'River-Stone'],
+ ['A Visitor Without Hunger','Death approaches without haste; her eyes hold neither judgment nor hunger.',['talk','Meet Lady Death'],'Night-Wind Thread'],
+ ['Not the End of Meaning','“I am the beginning of rest beyond suffering.” He tempers his arms for the last roads.',['forge',12,3],'Twilight Lantern']]);
+SQ(13,'Ch 8: The Love That Never Left','Loved in Shadow',[
+ ['The Sisters Gather','Death returns to Victory and Freedom with resolve in her face.',['scout',3],'Sisters’ Crest'],
+ ['What Can You Offer?','Victory and Freedom ask why Death would seek a mortal whose triumphs they have already seen. Show them what he has become.',['gear',4,2,9],'Questioning Mirror Shard'],
+ ['Every Shadow','“I have known him in every shadow: defeat, pain, fear. I have loved him through every trial.”',['frags',['Memory of Defeat','Memory of Pain','Memory of Fear']],'Shadow Memory'],
+ ['Peace Follows','Lady Peace is moved, and follows Death through the dark between worlds.',['slay',35],'Peace’s Radiance']]);
+SQ(14,'Ch 9: The Final Embrace','Final Rest',[
+ ['The Pale Moon','A desolate battlefield beneath a pale moon, where time stands still.',['scout',3],'Pale Moon Shard'],
+ ['Broken Stones','The hero lies among broken stones, his spirit nearly spent.',['slay',40],'Cracked Armor Plate'],
+ ['Peace Kneels','Peace understands: sometimes peace begins when the struggle is allowed to end. He lays his forged arms before her.',['forge',15,4],'Peace’s Hand'],
+ ['Come Now Into My Arms','“Come now into my arms, and rest, my dear hero eternal.”',['talk','Answer Lady Death'],'Death’s Whisper'],
+ ['He Allows Himself to Rest','He does not fall in battle this time. He simply allows himself to rest.',['pay',{c:.5,o:.5},'Lay down the sword'],'Last Breath']]);
+SQ(15,'Ch 10: Eternity’s Embrace','Eternity’s Embrace',[
+ ['Light Without Source','The Realm of Eternity: a light with no source and no shadow.',['scout',3],'Sourceless Light'],
+ ['Victory Lowers Her Sword','Lady Victory honors the courage it took to endure. She asks to see the arms he carried through every world.',['gear',11,1,12,5],'Lowered Sword Emblem'],
+ ['Freedom Understands','Lady Freedom sees that his last passage was no defeat: the chains of suffering fell away. A bond with a creature is the freest chain of all.',['pet',1],'Open Chain Emblem'],
+ ['The Four Sisters Together','Victory, Freedom, Peace and Death are not enemies, nor separate roads.',['slay',40],'Four-Sister Sigil'],
+ ['The Thread That Remains','The tapestry is complete, and one golden thread will always shine brighter.',['talk','Complete the tapestry'],'Eternal Golden Thread']],
+ {giver:'Chronicler Aeon',smith:'Threadkeeper Lys'});
+const SQ_TOTAL=Object.keys(SDEF).reduce((n,k)=>n+SDEF[k].q.length,0);
 /* v5_360 SKILL ICONS: every skill type (base + the 40 unique signature skills) has its OWN drawn icon and a short label that is shown at the bottom of the skill button.
    SKI[type] = inner SVG markup on a 24x24 canvas (stroke = currentColor). SKL[type] = label (7 characters or fewer, so it fits inside the round button). */
 const SKI={
@@ -4583,7 +4852,7 @@ function updatePlayer(dt){
       if(P.mine>=1.6){
         const n=1+(rnd()<.4?1:0)+(P.lvl>20?1:0)+Math.floor(P.lvl/60);
         P.ore+=n;lootIcon('o','&#9670;',n,'#7fe0ee');o.cd=30;P.task=null;P.mine=0;if(MP)netSend({t:'mine',i:ores.indexOf(o)});
-        pop(o.x,o.y-20,'+'+n+' ore','#7fe0ee',14);say('Mined '+n+' darksteel ore.','#7fe0ee');
+        pop(o.x,o.y-20,'+'+n+' ore','#7fe0ee',14);say('Mined '+n+' darksteel ore.','#7fe0ee');qCount('mine',1);
       }
     }else P.mine=0;
   }else if(P.target&&!P.target.dead){
@@ -5919,7 +6188,7 @@ function render3D(){
       const cl=gh3(tx+ox+C,tz+oz+C)+30-(ty+st*D);if(cl>lift)lift=cl;
       T3.lift=lift>(T3.lift||0)?lift:(T3.lift||0)+(lift-(T3.lift||0))*.06;
       T3.cam.position.set(tx+ox+(Math.random()-.5)*sh,ty+st*D+T3.lift,tz+oz)}T3.cam.lookAt(tx,gy+24+(T3.cz||0),tz);if(camView.tilt<CAM_TILT_MIN)T3.cam.rotateX(CAM_TILT_MIN-camView.tilt);T3.cam.updateMatrixWorld();T3.pm.multiplyMatrices(T3.cam.projectionMatrix,T3.cam.matrixWorldInverse);T3.frus.setFromProjectionMatrix(T3.pm);
-    const pl=T3.pl;pl.position.set(tx,gy+(P.jz||0),tz);pl.rotation.y=smoothYaw(pl,Math.PI/2-P.face);pl.rotation.x=deadTilt(T3.rig,P.dead);if(T3.rig.skin!==SKW())AL3D.setSkin(T3.rig,SKW());P.ft=armorFireTier(P);AL3D.animPlayer(T3.rig,P,time,realmIdx());jumpRings(T3.rig,P.jz||0);AL3D.hubUpdate(T3.hub,time);petRender3();
+    const pl=T3.pl;pl.position.set(tx,gy+(P.jz||0),tz);pl.rotation.y=smoothYaw(pl,Math.PI/2-P.face);pl.rotation.x=deadTilt(T3.rig,P.dead);if(T3.rig.skin!==SKW())AL3D.setSkin(T3.rig,SKW());P.ft=armorFireTier(P);AL3D.animPlayer(T3.rig,P,time,realmIdx());jumpRings(T3.rig,P.jz||0);AL3D.hubUpdate(T3.hub,time);npc3(time);petRender3();
     let rpl=NONE;
     if(MP&&NET.peers.size){const prg=LOW?800:1200,PMAX=LOW?PQ.peers:14;let nw=0;rpl=[];
       for(const q of NET.peers.values()){const had=T3.rp.has(q),e=prg+(had?150:0);if(Math.abs(q.x-P.x)>e||Math.abs(q.y-P.y)>e)continue;
@@ -6052,6 +6321,38 @@ function drawVitals(){
     const g=ctx.createRadialGradient(VW/2,VH/2,Math.min(VW,VH)*.35,VW/2,VH/2,Math.max(VW,VH)*.7);
     g.addColorStop(0,'rgba(160,20,15,0)');g.addColorStop(1,'rgba(160,20,15,'+a+')');
     ctx.fillStyle=g;ctx.fillRect(0,0,VW,VH);
+  }
+}
+/* v5_393 HUB NPCs AS VRM AVATARS: the Gatekeeper (QNPC 'ren'), the Smith (QNPC 'hua') and the Potion Merchant are drawn with the players' VRM bodies in their own
+   simple outfits (web/NPC_*.vrm, made by tools/make_npc_outfits.py; model keys npc* in web/vrm3d.js). Each one is a normal player rig (AL3D.makePlayer) that stands still
+   and plays the idle clips of web/anim3d.js; it turns to face you while you are near and talks (Idle_Talking_Loop) when you stand right next to it.
+   The Gatekeeper and the Smith change name per world (qBase), so their body follows the name: NPC_FEM lists the female names (He / She outfit).
+   Rig class bits = 7 (no class): setSkin loads no player model, no class extras (wisps, sparks, wolf), and anim3d uses the default class moves. */
+const NPC_FEM=new Set(['Hua','Kessa','Lyra','Coralie','Sylva','Aela','Isolde','Ilys','Nyx','Mei','Ibra','Vey','Ashka']);
+const npcFem=n=>NPC_FEM.has(String(n||'').split(' ').pop());
+const NPC3=[
+  {k:'ren',get x(){return QNPC[0].x},get y(){return QNPC[0].y},yaw:Math.PI/2,get key(){return npcFem(QNPC[0].n)?'npcGateShe':'npcGateHe'},rest:'fold',skin:1},   /* faces away from the gate, arms folded */
+  {k:'hua',get x(){return QNPC[1].x},get y(){return QNPC[1].y},yaw:Math.PI,get key(){return npcFem(QNPC[1].n)?'npcSmithShe':'npcSmithHe'},rest:null,skin:2},     /* faces the plaza, beside the anvil */
+  {k:'shop',get x(){return NPC.x},get y(){return NPC.y+21},yaw:-Math.PI/2,key:'npcMerchHe',rest:null,skin:0}];                                             /* behind the counter, facing the customers */
+function npc3(time){
+  if(!window.VRM3D)return;
+  if(!T3.npc){T3.npc=NPC3.map((d,i)=>{const R=AL3D.makePlayer((7<<21)|(d.skin&63));R.root.visible=false;T3.sc.add(R.root);
+    return {d,R,yw:d.yaw,emId:0,emN:'',P:{mvAmt:0,anim:0,swing:0,cast:0,wlv:0,alv:0,ft:0,hurt:0,bfT:0,sh:0,dead:0,dg:0,emo:null}}})}
+  const town=Math.abs(P.x-C)<TOWN+1300&&Math.abs(P.y-C)<TOWN+1300;   /* the hub stands in every world: drawn while it can be on screen (not only while you are inside it) */
+  for(const o of T3.npc){
+    const d=o.d,R=o.R,g=R.root;
+    if(!town){if(g.visible)g.visible=false;continue}
+    const key=d.key;if(R.npcKey!==key){R.npcKey=key;VRM3D.sync(R,key)}
+    const gy=gh3(d.x,d.y);g.position.set(d.x-C,gy,d.y-C);
+    T3.sph.center.set(d.x-C,gy+30,d.y-C);T3.sph.radius=70;const inV=T3.frus.intersectsSphere(T3.sph);if(g.visible!==inV)g.visible=inV;
+    if(!inV)continue;
+    /* turn: toward you while you are within 260, else back to its own direction (slow, ~0.5 s) */
+    const pd=dist(P.x,P.y,d.x,d.y),near=pd<260&&!(P.dead>0),tg=near?Math.atan2(P.y-d.y,P.x-d.x):d.yaw;
+    let da=tg-o.yw;da=Math.atan2(Math.sin(da),Math.cos(da));o.yw+=da*Math.min(1,(R.dtA||.016)*5);g.rotation.y=Math.PI/2-o.yw;
+    /* loop: talks when you stand next to it, otherwise its resting loop (or the plain idle with the occasional fidget) */
+    const want=pd<150?'talk':(d.rest||'');
+    if(want!==o.emN){o.emN=want;o.P.emo={n:want||null,id:++o.emId}}
+    AL3D.animPlayer(R,o.P,time,0);
   }
 }
 /* v5_275 SMOOTH TURNING: the character (yours and other players') turns toward its facing over ~0.15 s by the shortest way round instead of snapping. Only the 3D model is smoothed; P.face (aiming, attacks) stays instant. */
@@ -6514,7 +6815,8 @@ function netConnect(){
   try{ws=new WebSocket((location.protocol==='https:'?'wss://':'ws://')+location.host+'/ws')}catch(e){netRetry();return}
   NET.ws=ws;NET.lastMsg=Date.now();
   ws.onopen=()=>{NET.on=true;NET.fails=0;NET.lastMsg=Date.now();setNetStatus()};
-  ws.onmessage=e=>{NET.lastMsg=Date.now();let m;try{m=JSON.parse(e.data)}catch(_){return}try{netMsg(m)}catch(err){console.error(err)}};
+  ws.onmessage=e=>{if(NET.ws!==ws)return; /* v5_391 a late message (e.g. 'kick' for the old session) from a socket we already replaced */
+    NET.lastMsg=Date.now();let m;try{m=JSON.parse(e.data)}catch(_){return}try{netMsg(m)}catch(err){console.error(err)}};
   ws.onclose=()=>{
     if(NET.ws!==ws)return; /* an old socket: already handled */
     const was=NET.on;NET.on=false;NET.joined=false;NET.ws=null;
@@ -6563,7 +6865,7 @@ window.addEventListener('online',netNudge);
 document.addEventListener('visibilitychange',()=>{if(!document.hidden)netNudge()});
 /* watchdog: a dead connection (internet lost but the socket never closed) sends nothing back; the server answers our 2 s ping, so 20 s of silence means it is dead */
 setInterval(()=>{
-  const w=NET.ws;if(!w||!NET.joined||Date.now()-(NET.lastMsg||0)<20000)return;
+  const w=NET.ws;if(!w||!NET.joined||Date.now()<(NET.grace||0)||Date.now()-(NET.lastMsg||0)<20000)return; /* v5_391 NET.grace: just woke up, the resume probe (11_keepalive.js) decides */
   try{w.close()}catch(e){}
   setTimeout(()=>{if(NET.ws===w&&w.onclose)w.onclose()},3000);
 },5000);
@@ -8047,7 +8349,7 @@ async function begin(){
   applyLook(SKIN);started=true;$('title').hidden=true;
   NET.name=AUTH.ign;authSet('al_name',NET.name);
   if(NET.on&&!NET.joined)netJoin();
-  keepAwake();
+  keepAwake();keepAliveStart(); /* v5_391 */
   fixBagOverflow();P.hp=maxHp();P.qi=maxQi();hpRestore();snapSeen();hud();
   say('Welcome to the Lotus Sanctum. Step outside and hunt.','#e8e0ca');
 }
@@ -8180,4 +8482,80 @@ netConnect();
 window.WOA_API={get P(){return P},get SCD(){return SCD},get EQ(){return EQ},get AUTH(){return AUTH},get started(){return started},get MP(){return MP},PHONE:PHONE,
   inTown:()=>inTown(),pvpOnly:()=>pvpOnly(),say:(t,c)=>say(t,c)};
 requestAnimationFrame(frame);
+/* ---------- v5_391 STAY CONNECTED WHEN THE PHONE / PC IS LOCKED ----------
+   A locked phone or PC hides the page; the browser / OS then throttles or freezes it and the connection dies. What this part does (best effort, a web page cannot force it):
+   1. a looping near-silent <audio> + Media Session: the OS keeps a page that is playing audio alive with the screen off (Android Chrome, iOS Safari / home-screen app).
+      It may show a small "World of Ascension" media card on the lock screen. ?ka=0 (or localStorage woa_ka='0') turns this part off.
+   2. a Web Lock: Chrome does not freeze / discard a page that holds one.
+   3. a Worker heartbeat (workers are not throttled): the ping + dead-connection watchdog + reconnect keep running while the page is hidden
+      (main-thread timers of a hidden tab are slowed to 1 per minute, so the old reconnect could wait a minute).
+   4. on waking (visible / pageshow / focus / online / resume): a ping probe. If the socket is still alive the game carries on at once (no 'Connection lost' wall);
+      if nothing answers within 4 s the socket is closed and re-opened immediately.
+   The server side (ws.go / game.go): a sleeping client now gets 90 s instead of 40 s before the server drops it. */
+const KA={on:true,aud:null,lock:false,seq:0,tryAt:0};
+try{KA.on=!/[?&]ka=0(&|$)/.test(location.search)&&localStorage.getItem('woa_ka')!=='0'}catch(e){}
+function kaWavUrl(){
+  const n=8000,b=new Uint8Array(44+n*2),dv=new DataView(b.buffer),w=(o,t)=>{for(let i=0;i<t.length;i++)b[o+i]=t.charCodeAt(i)};
+  w(0,'RIFF');dv.setUint32(4,36+n*2,true);w(8,'WAVEfmt ');dv.setUint32(16,16,true);dv.setUint16(20,1,true);dv.setUint16(22,1,true);
+  dv.setUint32(24,8000,true);dv.setUint32(28,16000,true);dv.setUint16(32,2,true);dv.setUint16(34,16,true);w(36,'data');dv.setUint32(40,n*2,true);
+  for(let i=0;i<n;i++)dv.setInt16(44+i*2,(i&1)?2:-2,true); /* about -84 dBFS: inaudible, but not digital silence (some systems stop a silent stream) */
+  return URL.createObjectURL(new Blob([b],{type:'audio/wav'}));
+}
+function kaPlay(){
+  if(!KA.on||!started||!KA.aud)return;
+  if(KA.aud.paused){try{const p=KA.aud.play();if(p&&p.catch)p.catch(()=>{})}catch(e){}}
+  try{if(navigator.mediaSession)navigator.mediaSession.playbackState='playing'}catch(e){}
+}
+function netProbe(){ /* just woke up: is the socket still alive? */
+  if(!started||!AUTH.ok||NET.giveUp)return;
+  const w=NET.ws;
+  if(!w||w.readyState>1){NET.fails=0;netConnect();return}
+  if(w.readyState===0)return;
+  const t0=Date.now();NET.grace=t0+6000;
+  netSend({t:'pg',i:t0%1000000000});
+  setTimeout(()=>{
+    if(NET.ws!==w||(NET.lastMsg||0)>=t0)return; /* answered (or already replaced): fine */
+    try{w.close()}catch(e){}
+    setTimeout(()=>{if(NET.ws===w&&w.onclose)w.onclose()},1000); /* a dead socket never fires onclose by itself */
+  },4000);
+}
+function keepAliveStart(){
+  if(!KA.on||KA.aud)return;
+  try{
+    const a=new Audio(kaWavUrl());a.loop=true;a.setAttribute('playsinline','');KA.aud=a;
+    a.addEventListener('pause',()=>{setTimeout(kaPlay,300)}); /* an OS interruption (call, other app) must not end it for good */
+    kaPlay();
+    const ms=navigator.mediaSession;
+    if(ms){
+      try{ms.metadata=new MediaMetadata({title:'World of Ascension',artist:'Staying connected'})}catch(e){}
+      try{ms.setActionHandler('pause',()=>{kaPlay()})}catch(e){}
+      try{ms.setActionHandler('play',()=>{kaPlay()})}catch(e){}
+    }
+  }catch(e){KA.aud=null}
+  try{if(navigator.locks&&!KA.lock){KA.lock=true;navigator.locks.request('woa-alive',()=>new Promise(()=>{})).catch(()=>{KA.lock=false})}}catch(e){KA.lock=false}
+}
+window.addEventListener('pointerdown',kaPlay,{passive:true}); /* if the browser refused to start the audio before a touch, the next touch starts it */
+document.addEventListener('visibilitychange',()=>{if(!document.hidden){kaPlay();netProbe()}else if(KA.on)kaPlay()});
+window.addEventListener('pageshow',()=>{kaPlay();netProbe()});
+window.addEventListener('focus',netProbe);
+window.addEventListener('online',netProbe);
+document.addEventListener('resume',()=>{kaPlay();netProbe()}); /* Page Lifecycle: the page was frozen and is running again */
+(function(){ /* heartbeat while the page is hidden */
+  let w=null;
+  try{w=new Worker(URL.createObjectURL(new Blob(['setInterval(function(){postMessage(0)},1000)'],{type:'text/javascript'})))}catch(e){return}
+  w.onmessage=()=>{
+    if(!document.hidden||!started||!AUTH.ok||NET.giveUp)return;
+    const now=Date.now(),s=NET.ws;
+    if(!NET.on&&!(s&&s.readyState<=1)){ /* no socket: reconnect from here, the main-thread retry timer may be a minute late */
+      if(now-KA.tryAt>2500){KA.tryAt=now;NET.fails=0;try{netConnect()}catch(e){}}
+      return;
+    }
+    if(!NET.joined)return;
+    if(!(++KA.seq&1))netSend({t:'pg',i:now%1000000000}); /* every 2 s, like the visible tab */
+    if(s&&now>=(NET.grace||0)&&now-(NET.lastMsg||0)>=20000){ /* the visible-tab watchdog, but not throttled */
+      try{s.close()}catch(e){}
+      setTimeout(()=>{if(NET.ws===s&&s.onclose)s.onclose()},3000);
+    }
+  };
+})();
 })();
