@@ -996,6 +996,12 @@ function gainExp(n){
   }
   if(gained)lvBanner(P.lvl,gained,bt);
 }
+/* v5_380 MONSTER HIT REACTION: every hit that lands makes the monster jolt away from the attacker, squash a little and lean back, then settle (about .26 s, .34 s on a crit).
+   m.hitT counts down from m.hitT0; m.hitK = strength (crit 1.5, burn tick .45); (m.hitDx,m.hitDy) = unit vector from the attacker to the monster. Drawn in updMon (06_render3d.js) and the 2D monster draw (05_render2d.js). */
+function monHitFx(m,crit,weak,sx,sy){
+  let dx=m.x-sx,dy=m.y-sy;const l=Math.hypot(dx,dy);if(l<.5){const a=rnd()*6.2832;dx=Math.cos(a);dy=Math.sin(a)}else{dx/=l;dy/=l}
+  m.hitDx=dx;m.hitDy=dy;m.hitK=crit?1.5:weak?.45:1;m.hitT0=m.hitT=crit?.34:.26;
+}
 function hitMonster(m,dmg,crit,sure){ /* sure (v5_219): skip the accuracy roll, used for pet burn ticks */
   if(P.teleOn&&!teleCovers(m))return 0; /* v5_349 the hit of a telegraphed skill only lands inside the shown area: step out = dodged */
   if(m.dead||m.pend||pvpOnly()||inTown())return 0; /* v5_90 no attacking inside the safe hub */
@@ -1005,7 +1011,7 @@ function hitMonster(m,dmg,crit,sure){ /* sure (v5_219): skip the accuracy roll, 
     pop(m.x,m.y-m.r-8,'MISS','#9aa7ad',12);SFX('miss');combatPing();return 0;
   }
   dmg=Math.max(1,Math.round(dmg*(1-monRed(m))*atkGap(m.lvl,P.lvl)*(1+(m.boss?bsaVal():mabVal())/100)));
-  m.hp-=dmg;m.flash=.12;
+  m.hp-=dmg;m.flash=.12;monHitFx(m,crit,sure,P.x,P.y);
   if(P.lsT>0||P.markT>0||P.linkT>0)sigOnHit(m,dmg); /* v5_160 lifesteal / death mark / soul web */
   spark(m.x,m.y,crit?'#ffd36b':'#ffd9a0',crit?12:6,170,.35,2.6);if(crit)shake=Math.max(shake,.5);
   if(m.state==='idle'&&!inTown())m.state='chase';
@@ -1181,6 +1187,7 @@ function manualSkill(i){
 }
 function useSkill(i,auto,res){ /* res (v5_349) = the second half of a telegraphed cast: the hit itself, called by the wind-up timer */
   if(P.dead>0||!started)return false;
+  if(auto&&trOpen())return false; /* v5_368 no auto skills while a trade window is open; casting by hand cancels the trade */
   const id=EQ[i];if(id<0){say('Empty slot. Press K to equip a skill.','#8d9aa2');return false}
   /* v5_84 ranged classes (Storm Archer, Spirit Summoner) cannot cast any skill inside the safe hub (manual, hotkey or auto-hunt). Nothing is spent. */
   const s=SKILLS[id],t=s.t,tr=s.tier;
@@ -1701,6 +1708,7 @@ function retaliate(m){
 }
 function hurtPlayer(dmg,byPlayer,atkLv,mon,pvpCrit){
   if(P.inv>0||P.god)return;
+  trHit(); /* v5_368 being attacked ends an open trade */
   if(byPlayer){P.pvHitT=performance.now()/1000;P.pvHitLv=atkLv||0} /* v5_74: remembered for healP */
   const D=byPlayer?pvpDom(atkLv):0; /* v5_70 gap dominance: a far higher level player ignores your dodge / reductions / shield */
   if(atkLv!==undefined&&rnd()<evaChance(atkLv)*(1-D)){spark(P.x,P.y,'#bfe6ff',6,120,.3,2.4);pop(P.x,P.y-24,'DODGE','#bfe6ff',14);SFX('dodge');combatPing();return}
@@ -2693,7 +2701,11 @@ const petIsMelee=F=>!!F&&(F.kind==='claw'||F.kind==='bite');
 /* v5_283 WHEN YOU MOVE THE PET STOPS ATTACKING: petPlayerMoving(dt) is true while you are moving (and for PET_MOVE_HOLD s after, so it does not flicker between frames).
    Ranged pets simply hold their attack; Tiger / Wolf let go of their enemy and follow you (their cooldown keeps running). They attack again once you stand still. */
 const PET_MOVE_HOLD=.4;let petMvT=0,petLx=null,petLy=null;
+let petDashPrev=false;
 function petPlayerMoving(dt){
+  /* v5_380 A DODGE IS NOT WALKING AWAY: while you roll / dive (P.dashT, P.dg) and for the frame after it, the pet keeps fighting (no 'moving' flag, no hold time). Walking still stops it. */
+  const dashing=P.dashT>0||P.dg>0;
+  if(dashing||petDashPrev){petMvT=0;petLx=P.x;petLy=P.y;petDashPrev=dashing;return false}
   if(petLx!==null&&dt>0&&Math.hypot(P.x-petLx,P.y-petLy)>dt*12)petMvT=PET_MOVE_HOLD;else petMvT=Math.max(0,petMvT-dt);
   petLx=P.x;petLy=P.y;return petMvT>0;
 }
@@ -2729,7 +2741,7 @@ function petFight(dt){
     f.tgt=b;petTgt=b;
     if(petCd>0||dist(f.x,f.y,b.x,b.y)>b.r+PET_HIT_REACH)return; /* still running up to it, or recovering */
     petCd=F.iv;petFightAt=time;petAtkN++;
-    const d=Math.max(1,Math.round(petHitDmg()*(.9+rnd()*.2)));hitMonster(b,d,false);
+    const d=Math.max(1,Math.round(petHitDmg()*(.9+rnd()*.2)));if(hitMonster(b,d,false)>0)monHitFx(b,false,false,f.x,f.y); /* v5_380 the enemy recoils away from the pet */
     spark(b.x,b.y,F.col,8,150,.35,3);
     return;
   }
@@ -2739,7 +2751,7 @@ function petFight(dt){
   if(!b)for(const m of mons){if(m.dead||m.pend)continue;const d=dist(m.x,m.y,P.x,P.y);if(d<bd){bd=d;b=m}}
   if(!b)return;
   petCd=F.iv;petFightAt=time;petAtkN++;petTgt=b;
-  const base=petHitDmg(),one=(m,mul)=>{const d=Math.max(1,Math.round(base*(mul||1)*(.9+rnd()*.2)));hitMonster(m,d,false);return d};
+  const base=petHitDmg(),one=(m,mul)=>{const d=Math.max(1,Math.round(base*(mul||1)*(.9+rnd()*.2)));if(hitMonster(m,d,false)>0)monHitFx(m,false,false,f.x,f.y);return d};
   sigLine(f.x,f.y,b.x,b.y,F.col,6);spark(b.x,b.y,F.col,8,150,.35,3);
   const d=one(b);
   if(F.kind==='fire'){ /* breath also scorches up to 2 other enemies near the target */
@@ -3539,7 +3551,7 @@ const WD={tab:0,cls:0,raf:0,t:0};
 /* tab = [label, option names, look field]. v5_53: every class (Cultivator included) has the SAME tabs and the SAME options. Armor = all class colour schemes pooled. */
 function wdTabs(cl){
   if(!window.AL3D)return [];const A=AL3D;
-  return [['Gender',A.GENDERS,'g'],['Skin',A.SKINS.map(x=>x.n),'p'],['Hair',A.HAIRS,'h'],['Outfit',A.OUTFITS,'o'],['Headwear',A.HEADS,'w'],['Armor',A.ARMORS,'r'],['Aura',A.AURAS,'a']];
+  return [['Gender',A.GENDERS,'g'],['Skin',A.SKINS.map(x=>x.n),'p'],['Hair',A.HAIRS,'h'],['Outfit',A.OUTFITS,'o'],['Headwear',A.HEADS,'w'],['Armor',A.ARMORS,'r']];   /* v5_378 the Aura tab is gone */
 }
 /* the class tab being edited (WD.cls) is independent of the class you are playing (P.cls); each class has its own saved look */
 const wdLookOf=c=>c===P.cls?SKIN:normLook(LOOKS[c]|0);
@@ -3560,8 +3572,9 @@ function wdRender(){
   G.innerHTML='';const names=tabs[WD.tab][1],fk=tabs[WD.tab][2],cur=l[fk];
   names.forEach((n,i)=>{
     const only=fk==='w'?0:cur;   /* v5_289 every class: Hair / Outfit / Armor list only the worn option, Headwear only "None" (new avatars are coming) */
-    if('howr'.indexOf(fk)>=0&&i!==only)return;   /* v5_288 Cultivator = fixed VRM avatar: Hair / Outfit / Headwear / Armor show only the one it is wearing */
-    const b=document.createElement('button');b.type='button';if(i===only)b.className='on';
+    const show=fk==='o'?(i===0||i===7||i===cur):i===only;   /* v5_371 Cultivator: the Outfit tab offers the original look and Ronin. v5_372 every class: its original look and its own outfit (Ronin / Ninja / Gladiator / Robin / Mage) */
+    if('howr'.indexOf(fk)>=0&&!show)return;   /* v5_288 Cultivator = fixed VRM avatar: Hair / Outfit / Headwear / Armor show only the one it is wearing */
+    const b=document.createElement('button');b.type='button';if(i===(fk==='w'?0:cur))b.className='on';
     if(fk==='p'){const p=AL3D.SKINS[i],sw=document.createElement('span');sw.className='sw';
       for(const c of (cl>0?[p.skin,p.hair]:[p.robe,p.trim,p.sash])){const e=document.createElement('i');e.style.background=c;sw.appendChild(e)}
       const u=document.createElement('u');u.style.background=p.skin;sw.appendChild(u);b.appendChild(sw)}
@@ -3569,7 +3582,7 @@ function wdRender(){
       const q=AL3D.SKINS[l.p%AL3D.SKINS.length];
       for(const c of (p?[p.r,p.s,p.b]:[q.robe,q.sash,q.boot])){const e=document.createElement('i');e.style.background=c;sw.appendChild(e)}b.appendChild(sw)}
     if(fk==='a'){const sw=document.createElement('span');sw.className='sw';const c=AL3D.AURA_CFG[i];sw.style.background='radial-gradient(circle,'+(c.col||c.ring)+','+c.ring+' 55%,#10161a)';b.appendChild(sw)}
-    b.appendChild(document.createTextNode(n));
+    b.appendChild(document.createTextNode(fk==='o'&&i===7?(cl===2)?(l.g!==1?'Tuxedo':'Evening Gown'):['Ronin','Ninja','Gladiator','Robin','Mage'][cl]||n:n));   /* v5_372 outfit 7 is a different look in every class */
     b.addEventListener('click',()=>wdSet(fk,i));G.appendChild(b)});
   const cur2=G.querySelector('.on');if(cur2&&cur2.scrollIntoView)try{cur2.scrollIntoView({block:'nearest'})}catch(e){}
   const S=skinOf(lk);
@@ -4023,7 +4036,7 @@ function playerVert(dt){
 }
 /* push (x,y) out of every solid that is higher than me; returns true when it had to move */
 function decoPush(o,is3){
-  const kit=is3?kitOf(curWorld):0,z=o.jz||0;let hit=false;
+  const SR=o.sr||SOL_R,kit=is3?kitOf(curWorld):0,z=o.jz||0;let hit=false;
   const cx=(o.x/256)|0,cy=(o.y/256)|0;
   for(let gx=cx-1;gx<=cx+1;gx++)for(let gy=cy-1;gy<=cy+1;gy++){
     const a=DG.get(gx*512+gy);if(!a)continue;
@@ -4031,25 +4044,25 @@ function decoPush(o,is3){
       if(is3&&LOW&&ix%3)continue; /* phones draw only every 3rd prop in 3D, so only those are solid */
       const d=deco[ix],rr=decoR(d,is3,kit);if(rr<=0)continue;
       const H=decoH(d,is3,kit);if(z>=H-1||(!o.air&&H-z<=STEP))continue; /* above it, or a low step I simply walk up */
-      const r=rr+SOL_R,dx=o.x-d.x,dy=o.y-d.y,d2=dx*dx+dy*dy;if(d2>=r*r)continue;
+      const r=rr+SR,dx=o.x-d.x,dy=o.y-d.y,d2=dx*dx+dy*dy;if(d2>=r*r)continue;
       hit=true;const dd=Math.sqrt(d2);o.x=d.x+(dd>1e-3?dx/dd:1)*r;o.y=d.y+(dd>1e-3?dy/dd:0)*r;
     }
   }
   return hit;
 }
 function solidPush(o){
-  const is3=!!(MODE3D&&T3.r);let hit=false;
+  const SR=o.sr||SOL_R,is3=!!(MODE3D&&T3.r);let hit=false;
   for(let it=0;it<2;it++)if(decoPush(o,is3))hit=true;
   for(let it=0;it<2;it++){ /* v5_171 village buildings (rects, same rules as the hub structures) */
     const a=BG.get(((o.x/256)|0)*512+((o.y/256)|0));if(!a)break;const z=o.jz||0;let any=false;
     for(const b of a){
       if(z>=b.H-1||(!o.air&&b.H-z<=STEP))continue;
-      if(b.rd){const dx=o.x-b.x,dy=o.y-b.y,R=b.hw+SOL_R,d2=dx*dx+dy*dy;if(d2>=R*R)continue;hit=any=true;const d=Math.sqrt(d2);o.x=b.x+(d>1e-3?dx/d:1)*R;o.y=b.y+(d>1e-3?dy/d:0)*R;continue}
+      if(b.rd){const dx=o.x-b.x,dy=o.y-b.y,R=b.hw+SR,d2=dx*dx+dy*dy;if(d2>=R*R)continue;hit=any=true;const d=Math.sqrt(d2);o.x=b.x+(d>1e-3?dx/d:1)*R;o.y=b.y+(d>1e-3?dy/d:0)*R;continue}
       const x0=b.x-b.hw,x1=b.x+b.hw,y0=b.y-b.hh,y1=b.y+b.hh,qx=clamp(o.x,x0,x1),qy=clamp(o.y,y0,y1),dx=o.x-qx,dy=o.y-qy,d2=dx*dx+dy*dy;
-      if(d2>=SOL_R*SOL_R)continue;hit=any=true;
-      if(d2>1e-6){const d=Math.sqrt(d2);o.x=qx+dx/d*SOL_R;o.y=qy+dy/d*SOL_R}
+      if(d2>=SR*SR)continue;hit=any=true;
+      if(d2>1e-6){const d=Math.sqrt(d2);o.x=qx+dx/d*SR;o.y=qy+dy/d*SR}
       else{const l=o.x-x0,r=x1-o.x,t=o.y-y0,bt=y1-o.y,m=Math.min(l,r,t,bt);
-        if(m===l)o.x=x0-SOL_R;else if(m===r)o.x=x1+SOL_R;else if(m===t)o.y=y0-SOL_R;else o.y=y1+SOL_R}
+        if(m===l)o.x=x0-SR;else if(m===r)o.x=x1+SR;else if(m===t)o.y=y0-SR;else o.y=y1+SR}
     }
     if(!any)break;
   }
@@ -4059,18 +4072,29 @@ function solidPush(o){
     for(const q of L.rects){
       if(z>=q[4]-1||(!o.air&&q[4]-z<=STEP))continue;
       const cx=C+q[0],cy=C+q[1],x0=cx-q[2],x1=cx+q[2],y0=cy-q[3],y1=cy+q[3],qx=clamp(o.x,x0,x1),qy=clamp(o.y,y0,y1),dx=o.x-qx,dy=o.y-qy,d2=dx*dx+dy*dy;
-      if(d2>=SOL_R*SOL_R)continue;hit=true;
-      if(d2>1e-6){const d=Math.sqrt(d2);o.x=qx+dx/d*SOL_R;o.y=qy+dy/d*SOL_R}
+      if(d2>=SR*SR)continue;hit=true;
+      if(d2>1e-6){const d=Math.sqrt(d2);o.x=qx+dx/d*SR;o.y=qy+dy/d*SR}
       else{const l=o.x-x0,r=x1-o.x,t=o.y-y0,b=y1-o.y,m=Math.min(l,r,t,b); /* centre is inside: leave by the nearest side */
-        if(m===l)o.x=x0-SOL_R;else if(m===r)o.x=x1+SOL_R;else if(m===t)o.y=y0-SOL_R;else o.y=y1+SOL_R}
+        if(m===l)o.x=x0-SR;else if(m===r)o.x=x1+SR;else if(m===t)o.y=y0-SR;else o.y=y1+SR}
     }
     for(const q of L.circ){
       if(z>=q[3]-1||(!o.air&&q[3]-z<=STEP))continue;
-      const dx=o.x-(C+q[0]),dy=o.y-(C+q[1]),R=q[2]+SOL_R,d2=dx*dx+dy*dy;
+      const dx=o.x-(C+q[0]),dy=o.y-(C+q[1]),R=q[2]+SR,d2=dx*dx+dy*dy;
       if(d2>=R*R)continue;hit=true;const d=Math.sqrt(d2);o.x=C+q[0]+(d>1e-3?dx/d:1)*R;o.y=C+q[1]+(d>1e-3?dy/d:0)*R;
     }
   }
   return hit;
+}
+/* v5_381 MONSTERS ARE SOLID-BLOCKED TOO: the same push-out the player gets (buildings, props, hub structures), with the monster's own body radius. A chasing monster slides along a wall instead of walking through it.
+   Only monsters near you are checked (far ones cannot be seen or touched; they are pushed out as soon as they come within MON_SOLID_D). */
+const MON_SOLID_D=1500;
+/* v5_383 OUT OF MELEE REACH: while you stand on (or jump over) a structure taller than a step, ground monsters cannot hit you: they cannot climb and the walls now keep them out. The server and the old distance rule only measured flat distance, so a monster at the foot of a wall still hit you on the roof. */
+function overSolid(){return supportH(P.x,P.y,P.jz||0)>STEP}
+function monSolid(m){
+  if(m.dead||m.pend)return false;
+  if(Math.abs(m.x-P.x)>MON_SOLID_D||Math.abs(m.y-P.y)>MON_SOLID_D)return false;
+  m.sr=Math.max(10,Math.min(40,m.r*.9));m.jz=0;m.air=false;
+  return solidPush(m);
 }
 function updatePlayer(dt){
   if(P.dead>0){P.air=false;P.vz=0;P.jz=0;P.dead-=dt;if(P.dead<=0)respawn();return}
@@ -4142,7 +4166,7 @@ function updatePlayer(dt){
     else if(m.isPl&&(!MP||!NET.peers.has(m.id)||!pvpOk(m)))P.target=null; /* v5_158 a player target is only valid while my PvP mode allows it (outside the hub) */
     else if(dist(m.x,m.y,P.x,P.y)>(m.isPl?900:650)){P.target=null}
     else if(moveToward(m.x,m.y,rng?rng*BASIC_STAND:reach-6,dt,speed)===false){/* chasing */}
-    if(P.target&&dist(m.x,m.y,P.x,P.y)<=reach&&P.atkCd<=0&&!(P.atkBlk>0)){ /* v5_362 no normal attack for SKILL_ATK_BLOCK (1 s) after a skill cast starts; it comes back by itself */
+    if(P.target&&dist(m.x,m.y,P.x,P.y)<=reach&&P.atkCd<=0&&!(P.atkBlk>0)&&!trOpen()){ /* v5_362 no normal attack for SKILL_ATK_BLOCK (1 s) after a skill cast starts; it comes back by itself */
       P.face=Math.atan2(m.y-P.y,m.x-P.x);
       const c=rnd()<critChance(),dd=dist(m.x,m.y,P.x,P.y);let d=Math.round(atkVal()*(.9+rnd()*.2)*(c?critMul():1)*(1+babVal()/100));
       if(rng){d=Math.max(1,Math.round(d*(1-BASIC_FALL*clamp(dd/reach,0,1))));{const l=Math.max(.06,dd/BASIC_PSPD);projs.push({x:P.x,y:P.y,vx:Math.cos(P.face)*BASIC_PSPD,vy:Math.sin(P.face)*BASIC_PSPD,life:l,l0:l,dmg:0,hit:new Set(),ang:P.face,col:BASIC_COL[P.cls],cos:true,sc:BASIC_PSC})}} /* ranged normal attack: damage falloff + a visible bolt (v5_343: cosmetic projectile flying to the target, replaces the old 6-spark trail; cos:true = it never hits anything) */
@@ -4182,6 +4206,7 @@ function updatePlayer(dt){
   if(P.pend){const q=P.pend;q.t+=dt;if(P.dead>0){P.pend=null;teleClearOwn()}else if(q.t>=q.D){P.pend=null;P.teleOn=q.spec;try{useSkill(q.i,q.auto,true)}finally{P.teleOn=null}}} /* v5_349 second half of a telegraphed cast: the hit, only inside the shown area */
   if(P.skipT>0){P.skipT-=dt;if(P.skipT<=0)P.skipM=null} /* v5_315 */
   blinkTick(dt); /* v5_363 blink glide + trails */
+  trWatch(); /* v5_368 an open trade ends when you move, cast or die */
   P.dcd=Math.max(0,(P.dcd||0)-dt);P.skLock=Math.max(0,(P.skLock||0)-dt);P.atkBlk=Math.max(0,(P.atkBlk||0)-dt);
   if(P.dashT>0){const e0=1-P.dashT/DASH_T;P.dashT-=dt;const e1=1-Math.max(0,P.dashT)/DASH_T,st=DASH_DIST*(dashEase(e1,P.dg)-dashEase(e0,P.dg));P.x+=P.dvx*st;P.y+=P.dvy*st;P.dgU=e1;
     /* v5_142 dash animation: ghost trail left along the path (fades behind you), streak sparks flung backwards, soft landing ring */
@@ -4211,7 +4236,7 @@ function updateMonsters(dt){
     }
   }
   for(const m of mons){
-    if(m.flash>0)m.flash-=dt;
+    if(m.flash>0)m.flash-=dt;if(m.hitT>0)m.hitT-=dt;
     if(m.dead){
       m.dieT=Math.max(0,(m.dieT||0)-dt);
       m.respawn-=dt;
@@ -4239,11 +4264,12 @@ function updateMonsters(dt){
     }else if(m.state==='chase'){
       const reach=m.r+P.r+4;
       if(dp>reach){const dx=P.x-m.x,dy=P.y-m.y;m.x+=dx/dp*m.spd*dt;m.y+=dy/dp*m.spd*dt}
-      else if(m.cd<=0){
+      else if(m.cd<=0&&!overSolid()){ /* v5_383 not while you are up on a roof / platform */
         m.cd=m.boss?1.4:1.2;m.atkT=.25;
         hurtPlayer(Math.max(1,Math.round(m.atk*MON_ATK_MUL*(.85+rnd()*.3)*(1-defRedAt(defVal(),m.lvl))*monGap(m.lvl,P.lvl))),false,m.lvl,m);retaliate(m);
       }
     }
+    if(monSolid(m)&&m.state==='return'&&dist(m.x,m.y,m.hx,m.hy)<60)m.state='idle'; /* v5_381 monsters cannot walk into buildings / trees / hub structures; blocked right next to a home spot that is inside one = home */
   }
 }
 /* ---------- v5_165 SPIRIT VISUALS ----------
@@ -4464,7 +4490,8 @@ function drawMonster(m){
   const bob=(st!==3&&st!==4&&st!==6)?Math.abs(Math.sin(m.ph))*2*m.mv:0;
   const lg=m.atkT>0?Math.sin((1-m.atkT/.25)*Math.PI)*5:0;
   ctx.save();
-  ctx.translate(x,y-bob*sc);ctx.scale(m.dir*sc,sc*(.45+.55*k));
+  let hr=0,hox=0,hoy=0;if(m.hitT>0&&m.hitT0>0){const q=1-m.hitT/m.hitT0;hr=Math.sin(q*Math.PI)*(1-q*.3)*(m.hitK||1)*(m.boss?.45:1);hox=(m.hitDx||0)*hr*8;hoy=(m.hitDy||0)*hr*8} /* v5_380 hit reaction: jolt away + squash */
+  ctx.translate(x+hox,y-bob*sc+hoy);ctx.scale(m.dir*sc*(1+.1*hr),sc*(.45+.55*k)*(1-.16*hr));
   ctx.globalAlpha=k;ctx.translate(lg,0);
   const mv=m.mv;
   if(st===0||st===5){
@@ -5195,7 +5222,7 @@ function rebuild3(){
         c:new THREE.ConeGeometry(.5,1,14).translate(0,.5,0),d:new THREE.SphereGeometry(.5,14,8,0,Math.PI*2,0,Math.PI/2).scale(1,2,1),g:prism(),o:new THREE.OctahedronGeometry(.5).translate(0,.5,0),
         f:new THREE.CylinderGeometry(.35,.5,1,4).rotateY(Math.PI/4).scale(1.4142,1,1.4142).translate(0,.5,0),h:new THREE.CylinderGeometry(.34,.5,1,14).translate(0,.5,0)},
       PA={},bl=[];for(const k in GE)PA[k]=[];
-    const STONE='#76706a',DARKC='#1d150f',LITC='#ffd78a';
+    const STONE='#76706a',DARKC='#1d150f',LITC='#ffd78a',SKST=skinCul(i);
     bld.forEach((b,idx)=>{
       const hw=b.hw,hh=b.hh,wh=b.wh,k=b.k,rd=b.rd,W=hw*2,D=hh*2,fx=b.fx,fy=b.fy,hr=q=>{const t=Math.sin(b.sd*12.9898+q*78.233)*43758.5453;return t-Math.floor(t)};
       let by=-1e9;const pts=[];if(rd){pts.push([0,0]);for(const f of[.35,.7,1.05])for(let q=0;q<12;q++)pts.push([Math.cos(q*.5236)*f,Math.sin(q*.5236)*f])}else for(let i=-4;i<=4;i++)for(let j=-4;j<=4;j++)pts.push([i/4*1.05,j/4*1.05]);let bmin=1e9;for(const[dx,dy]of pts){const gy2=gh3(b.x+dx*hw,b.y+dy*hh);by=Math.max(by,gy2);bmin=Math.min(bmin,gy2)}const fd=Math.max(41,Math.min(600,by-bmin+16)); /* v5_184 foundation reaches down to the lowest corner; v5_264 sampled densely (81 points / 37 rings) and cap 220 -> 600, so no building hangs over a hollow */
@@ -5351,12 +5378,14 @@ function rebuild3(){
         const hgt=by+oy-(lo-4);if(hgt<2)continue;const round=g0==='y'||g0==='h'||g0==='c'||g0==='d';
         sk.push([round?'y':'b',ox,oy+1-hgt,oz,sx*(g0==='c'||g0==='d'||g0==='h'?.9:1),hgt,sz*(g0==='c'||g0==='d'||g0==='h'?.9:1),'#6e6a62',0])}
         for(const q of sk)out.push(q)}
-      for(const q of out){const a=q[0];bl.push([a,X+q[1],by+q[2],Z+q[3],q[4],q[5],q[6],q[7],q[8]]);}
+      try{skinDetails(b,out,SKST,hr)}catch(e){console.warn('skin details',e)} /* v5_369 trim posts, cornice, windows with mullions, banners */
+      for(const q of out){const a=q[0];bl.push([a,X+q[1],by+q[2],Z+q[3],q[4],q[5],q[6],q[7],q[8],skinRole(b,q[7],SKST),hr(77),by]);} /* + role, per-building seed, base height for the skin shader */
     });
     const cnt={};for(const q of bl)cnt[q[0]]=(cnt[q[0]]||0)+1;
     const IM={},du=new THREE.Object3D(),col=new THREE.Color(),idx={};
-    for(const g in cnt){IM[g]=new THREE.InstancedMesh(wcol(GE[g]),new THREE.MeshLambertMaterial({vertexColors:true,side:g==='g'?THREE.DoubleSide:THREE.FrontSide}),cnt[g]);idx[g]=0}
-    for(const q of bl){const im=IM[q[0]],n=idx[q[0]]++;du.position.set(q[1],q[2],q[3]);du.scale.set(q[4],q[5],q[6]);du.rotation.set(0,q[8],0);du.updateMatrix();im.setMatrixAt(n,du.matrix);col.set(q[7]);im.setColorAt(n,col)}
+    const INF={}; /* v5_369 per-instance skin info (role, seed, base height) */
+    for(const g in cnt){const ge=wcol(GE[g]);ge.setAttribute('aInfo',new THREE.InstancedBufferAttribute(new Float32Array(cnt[g]*3),3));INF[g]=ge.attributes.aInfo.array;IM[g]=new THREE.InstancedMesh(ge,skinMat(i,g==='g'),cnt[g]);idx[g]=0}
+    for(const q of bl){const im=IM[q[0]],n=idx[q[0]]++;du.position.set(q[1],q[2],q[3]);du.scale.set(q[4],q[5],q[6]);du.rotation.set(0,q[8],0);du.updateMatrix();im.setMatrixAt(n,du.matrix);col.set(q[7]);im.setColorAt(n,col);const ia=INF[q[0]];ia[n*3]=q[9]||0;ia[n*3+1]=q[10]||0;ia[n*3+2]=q[11]||0}
     for(const g in IM){const im=IM[g];im.instanceMatrix.needsUpdate=true;if(im.instanceColor)im.instanceColor.needsUpdate=true;im.frustumCulled=false;wg.add(im)}
   }
   T3.sc.add(wg);T3.fog=new THREE.Color(w.f[4]).multiplyScalar(.9);
@@ -5366,10 +5395,14 @@ function mkMon(m){
   const ti=Math.max(0,TYPES.indexOf(m.t)),g=AL3D.makeMonster(ti,m.col,m.boss,curWorld),by=g.userData.h+(m.boss?1.3:.8);
   const sp=c=>{const q=new THREE.Sprite(new THREE.SpriteMaterial({color:c,depthTest:false}));q.center.set(0,.5);g.add(q);return q},bg=sp('#000'),fg=sp('#d9503f');
   bg.position.set(-1.2,by,0);bg.scale.set(2.4,.28,1);fg.position.set(-1.2,by,0);fg.scale.set(2.4,.2,1);
+  g.rotation.order='YXZ'; /* v5_380 tilt (x / z) in the monster's own frame, yaw on the outside, for the hit lean */
   const dm=g.userData.mat;g.userData.fg=fg;g.userData.bar=[bg,fg];g.userData.mat={dispose(){dm.dispose();bg.material.dispose();fg.material.dispose()}};
   return g}
 function updMon(g,m){const u=g.userData,k=m.dead?Math.max(0,Math.min(1,m.dieT*2.5)):m.pend?Math.max(0,1-(m.pendT||0)/.35):1,s=m.r*(m.boss?1.15:1)*k+.01;
-  g.scale.set(s,s*(m.dead?.4:1),s);g.position.set(m.x-C,gh3(m.x,m.y),m.y-C);
+  let hr=0;if(m.hitT>0&&m.hitT0>0){const q=1-m.hitT/m.hitT0;hr=Math.sin(q*Math.PI)*(1-q*.3)*(m.hitK||1)*(m.boss?.45:1)} /* v5_380 hit reaction 0..~1.5: jolt away, squash, lean back */
+  g.scale.set(s*(1+.1*hr),s*(m.dead?.4:1)*(1-.16*hr),s*(1+.1*hr));
+  {const ho=hr*9*(m.hitDx!==undefined?1:0);g.position.set(m.x-C+(m.hitDx||0)*ho,gh3(m.x,m.y),m.y-C+(m.hitDy||0)*ho)}
+  if(hr>0||u.hl){const hx=m.hitDx||0,hz=m.hitDy||0,ry=g.rotation.y,lz=hx*Math.sin(ry)+hz*Math.cos(ry),lx=hx*Math.cos(ry)-hz*Math.sin(ry),th=.26*hr;g.rotation.x=th*lz;g.rotation.z=-th*lx;u.hl=hr>0}
   const dx=P.x-m.x,dy=P.y-m.y;
   /* facing: a monster looks where it is walking (chasing, wandering or heading home), so it never walks backwards.
      Heading is sampled every few units of travel (smooth for server-interpolated monsters too); while standing next to
@@ -5589,6 +5622,214 @@ function smoothYaw(o,tg){const now=performance.now(),dt=Math.min(.1,Math.max(0,(
   if(o._yw===undefined||!isFinite(o._yw)){o._yw=tg;return tg}
   let da=tg-o._yw;da=Math.atan2(Math.sin(da),Math.cos(da));
   o._yw+=da*(1-Math.exp(-dt*18));return o._yw}
+/* v5_369 BUILDING SKINS (3D view only).
+   Every building part used to be one flat colour. Now each part knows its ROLE (wall / roof / trim / accent / stone / door / window / cloth) and the material
+   shader paints a pattern on it, chosen by the CULTURE of the world (Ashen Reach = lacquered panels + curved tiles, Dragonbone = bone ribs, Voidmaw = obsidian plates ...).
+   The shader also adds moss (low on walls, on top faces), cracks, weathering streaks, and fades the pattern out with distance so far buildings do not shimmer.
+   Extra geometry (skinDetails): corner trim posts, a cornice, window frames with mullions on the side and back faces, and banners beside the door.
+   Everything is code-made (no image files) and still drawn with 9 instanced meshes. */
+const SK_STONE='#76706a',SK_DARK='#1d150f',SK_LIT='#ffd78a',SK_SKIRT='#6e6a62',SK_WELL='#6b6f7a',SK_GLASS='#27384a';
+/* wall pattern: 0 plaster 1 brick 2 stone blocks 3 planks 4 glass panels 5 obsidian plates 6 bone ribs 7 riveted metal 8 sandstone courses 9 lacquer panels
+   roof pattern: 0 shingle 1 curved tiles 2 thatch 3 standing-seam metal 4 scales 5 glass facets
+   moss / crack: 0..1 amounts; bn = banner colour ('' = no banners) */
+const SKIN_CUL=[
+ {w:8,r:0,moss:.18,crack:.9,bn:''},          /* 0  Arena: ruined sandstone */
+ {w:9,r:1,moss:.10,crack:.10,bn:'#b83227'},  /* 1  Ashen Reach: lacquered pagodas */
+ {w:2,r:3,moss:0,crack:.45,bn:'#9a1a1a'},    /* 2  Crimson Dominion: war forts */
+ {w:4,r:5,moss:0,crack:0,bn:'#5a62d0'},      /* 3  Starfall */
+ {w:7,r:3,moss:0,crack:.5,bn:'#d9661a'},     /* 4  Ember Throne: smelters */
+ {w:2,r:1,moss:0,crack:0,bn:'#e8c46a'},      /* 5  Heavenfall: marble sky temples */
+ {w:3,r:4,moss:.38,crack:.05,bn:'#2a9cb0'},  /* 6  Tideglass: stilt harbour */
+ {w:3,r:2,moss:.65,crack:.05,bn:'#7ab030'},  /* 7  Verdant */
+ {w:7,r:3,moss:0,crack:.15,bn:'#9aa8c8'},    /* 8  Stormcrown */
+ {w:2,r:4,moss:.12,crack:.75,bn:'#8a1a28'},  /* 9  Bloodmoon: cathedrals, ruins */
+ {w:8,r:1,moss:0,crack:.28,bn:'#f0b830'},    /* 10 Sunforged */
+ {w:4,r:5,moss:0,crack:0,bn:'#b49ae0'},      /* 11 Mirrorveil */
+ {w:5,r:4,moss:0,crack:.3,bn:'#7a3ad0'},     /* 12 Voidmaw: obsidian */
+ {w:6,r:4,moss:.05,crack:.38,bn:'#c8b878'},  /* 13 Dragonbone */
+ {w:1,r:1,moss:0,crack:.12,bn:'#d09a30'},    /* 14 Chronos: clockwork */
+ {w:2,r:5,moss:0,crack:.05,bn:'#f0e090'}];   /* 15 Heaven-Sundering */
+const skinCul=i=>SKIN_CUL[i===ARENA?0:Math.max(1,Math.min(15,i))]; /* same mapping as genVillages: CUL[arena?0:min(i,15)] */
+/* which role a part has, from its colour (the building code already uses fixed colours for each kind of part) */
+function skinRole(b,c,st){
+  if(c===b.wc)return 1;if(c===b.rc)return 2;if(c===b.tc)return 3;if(c===b.ac)return 4;
+  if(c===SK_STONE||c===SK_SKIRT||c===SK_WELL)return 5;if(c===SK_DARK)return 6;if(c===SK_LIT||c===SK_GLASS)return 7;
+  if(st&&st.bn&&c===st.bn)return 8;return 0}
+/* extra parts: trim posts, cornice, windows with mullions, banners. out = the part list of one building ([g,ox,oy,oz,sx,sy,sz,colour,ry]) */
+function skinDetails(b,out,st,hr){
+  const hw=b.hw,hh=b.hh,W=hw*2,D=hh*2,fx=b.fx,fy=b.fy;
+  const body=out.find(q=>q[0]==='b'&&q[2]===0&&Math.abs(q[1])<.5&&Math.abs(q[3])<.5&&Math.abs(q[4]-W)<1&&Math.abs(q[6]-D)<1&&q[7]===b.wc);
+  if(!body||b.rd)return;
+  const H=body[5];if(H<50||W<46||D<46)return;
+  const A=(ox,oy,oz,sx,sy,sz,c)=>out.push(['b',ox,oy,oz,sx,sy,sz,c,0]);
+  /* corner posts + cornice (timber / stone frame) */
+  for(const sx of[-1,1])for(const sz of[-1,1])A(sx*hw,0,sz*hh,8,H,8,b.tc);
+  A(0,H-6,0,W+6,6,D+6,b.tc);
+  /* a panel on a face: face = [axis, sign]; t = offset along it, oy = height, w/h = size, depth d */
+  const P=(face,t,oy,w,h,c,d)=>{const off=(face[0]==='x'?hw:hh)+(d||.8);
+    if(face[0]==='x')out.push(['b',face[1]*off,oy,t,3,h,w,c,0]);else out.push(['b',t,oy,face[1]*off,w,h,3,c,0])};
+  const frontAxis=fx?'x':'z',frontSign=fx?fx:fy;
+  const faces=[];
+  if(fx){faces.push(['x',-fx],['z',1],['z',-1])}else{faces.push(['z',-fy],['x',1],['x',-1])}
+  const rows=H>=110&&!LOW?[H*.36,H*.7]:[H*.55];
+  let wi=0;
+  for(const f of faces){
+    const len=f[0]==='x'?D:W,n=Math.max(1,Math.min(4,Math.floor(len/42)));
+    for(const oy of rows)for(let q=0;q<n;q++){
+      const t=(q-(n-1)/2)*(len*.78/Math.max(1,n-1+.35)),w=12,h=15;
+      P(f,t,oy,w+5,h+5,b.tc,.5);                                  /* frame */
+      P(f,t,oy+2.5,w,h,hr(wi++)<.34?SK_LIT:SK_GLASS,1.3);          /* pane: some lit, some dark glass */
+      if(!LOW){P(f,t,oy+2.5,1.8,h,b.tc,2.2);P(f,t,oy+2.5+h/2-.9,w,1.8,b.tc,2.2)} /* mullions (cross) */
+    }}
+  /* banners hanging beside the door */
+  if(st.bn){
+    const fw=frontAxis==='x'?D:W;
+    if(fw>=70){
+      const bh=Math.min(H*.5,74);
+      for(const s of[-1,1]){const t=s*fw*.36,F=[frontAxis,frontSign];
+        P(F,t,H*.3,11,bh,st.bn,1.8);          /* cloth */
+        P(F,t,H*.3+bh,16,3.5,b.tc,2.2)}       /* hanging bar */
+    }}
+}
+/* the material: three's Lambert material + a procedural pattern injected into its shaders */
+function skinMat(i,double){
+  const st=skinCul(i);
+  const m=new THREE.MeshLambertMaterial({vertexColors:true,side:double?THREE.DoubleSide:THREE.FrontSide});
+  m.onBeforeCompile=sh=>{
+    sh.uniforms.uWall={value:st.w};sh.uniforms.uRoof={value:st.r};sh.uniforms.uMoss={value:st.moss};sh.uniforms.uCrack={value:st.crack};sh.uniforms.uLow={value:LOW?1:0};
+    sh.vertexShader=sh.vertexShader
+      .replace('void main() {','attribute vec3 aInfo;\nvarying vec3 vWP;\nvarying vec3 vWN;\nvarying vec3 vInfo;\nvoid main() {')
+      .replace('#include <begin_vertex>',`#include <begin_vertex>
+        vec4 skWP4=vec4(transformed,1.0);
+        mat3 skM=mat3(modelMatrix);
+        #ifdef USE_INSTANCING
+          skWP4=instanceMatrix*skWP4;
+          skM=skM*mat3(instanceMatrix);
+        #endif
+        vWP=(modelMatrix*skWP4).xyz;
+        vWN=normalize(skM*objectNormal);
+        vInfo=aInfo;`);
+    sh.fragmentShader=sh.fragmentShader
+      .replace('void main() {',SKIN_GLSL+'\nvoid main() {')
+      .replace('#include <color_fragment>',`#include <color_fragment>
+        diffuseColor.rgb=skinColor(diffuseColor.rgb);`);
+  };
+  m.customProgramCacheKey=()=>'skin3d_v1';
+  return m}
+const SKIN_GLSL=`
+uniform float uWall;
+uniform float uRoof;
+uniform float uMoss;
+uniform float uCrack;
+uniform float uLow;
+varying vec3 vWP;
+varying vec3 vWN;
+varying vec3 vInfo;
+float skH(vec2 p){p=fract(p*vec2(123.34,456.21));p+=dot(p,p+45.32);return fract(p.x*p.y);}
+float skN(vec2 p){vec2 i=floor(p);vec2 f=fract(p);f=f*f*(3.0-2.0*f);
+  return mix(mix(skH(i),skH(i+vec2(1.0,0.0)),f.x),mix(skH(i+vec2(0.0,1.0)),skH(i+vec2(1.0,1.0)),f.x),f.y);}
+float skBrick(vec2 uv,vec2 sz,float seed,float contrast){
+  vec2 q=uv/sz;float row=floor(q.y);q.x+=mod(row,2.0)*0.5;
+  vec2 id=vec2(floor(q.x),row);vec2 f=fract(q);
+  float m=min(min(f.x,1.0-f.x)*sz.x,min(f.y,1.0-f.y)*sz.y);
+  float mortar=smoothstep(0.3,1.3,m);
+  float tone=1.0-contrast+contrast*2.0*skH(id+seed);
+  return mix(0.5,tone,mortar);}
+float skWall(float pat,vec2 uv,float seed){
+  if(pat<0.5){return 0.92+0.16*skN(uv*0.15+seed);}
+  else if(pat<1.5){return skBrick(uv,vec2(14.0,7.0),seed,0.16);}
+  else if(pat<2.5){return skBrick(uv,vec2(26.0,13.0),seed,0.13)*(0.94+0.1*skN(uv*0.4));}
+  else if(pat<3.5){
+    float b=uv.x/9.0;float id=floor(b);float f=fract(b);
+    float seam=smoothstep(0.0,0.07,min(f,1.0-f));
+    float grain=0.88+0.2*skN(vec2(uv.x*0.9+id*7.0,uv.y*0.06+seed));
+    return mix(0.55,grain*(0.92+0.12*skH(vec2(id,seed))),seam);}
+  else if(pat<4.5){
+    vec2 q=uv/vec2(20.0,26.0);vec2 f=fract(q);
+    float fr=min(min(f.x,1.0-f.x)*20.0,min(f.y,1.0-f.y)*26.0);
+    float frame=smoothstep(0.5,1.6,fr);vec2 id=floor(q);
+    float g=0.85+0.3*skH(id+seed)+0.12*f.y;
+    return mix(0.45,g,frame);}
+  else if(pat<5.5){
+    float p=skBrick(uv,vec2(30.0,22.0),seed,0.10);
+    float vein=1.0-smoothstep(0.0,0.03,abs(skN(uv*0.06+seed*5.0)-0.5));
+    return p*(0.85+0.1*skN(uv*0.3))+vein*0.9;}
+  else if(pat<6.5){return 0.8+0.15*sin(uv.y*0.5)+0.2*skN(vec2(uv.x*0.08,uv.y*0.2)+seed);}
+  else if(pat<7.5){
+    vec2 sz=vec2(36.0,24.0);vec2 q=uv/sz;vec2 f=fract(q);vec2 id=floor(q);
+    float e=min(min(f.x,1.0-f.x)*sz.x,min(f.y,1.0-f.y)*sz.y);
+    float seam=smoothstep(0.3,1.1,e);
+    vec2 c=min(f,1.0-f)*sz;float rivet=1.0-smoothstep(1.0,2.0,length(c-vec2(4.0)));
+    float tone=0.9+0.2*skH(id+seed);
+    return mix(0.5,tone,seam)+rivet*0.25;}
+  else if(pat<8.5){return skBrick(uv,vec2(34.0,15.0),seed,0.10)*(0.92+0.14*skN(uv*vec2(0.12,0.5)+seed));}
+  else{
+    vec2 q=uv/vec2(42.0,60.0);vec2 f=fract(q);
+    float fr=min(min(f.x,1.0-f.x)*42.0,min(f.y,1.0-f.y)*60.0);
+    float frame=smoothstep(0.8,3.0,fr);
+    float sheen=0.9+0.25*sin(uv.y*0.12+skN(uv*0.1)*3.0);
+    return mix(0.55,sheen,frame);}
+}
+float skRoof(float pat,vec2 uv,float seed){
+  if(pat<0.5){
+    float row=floor(uv.y/6.0);float x=uv.x/10.0+mod(row,2.0)*0.5;float id=floor(x);float fy=fract(uv.y/6.0);
+    float shade=0.7+0.4*smoothstep(0.0,0.5,fy);
+    float edge=mix(0.7,1.0,smoothstep(0.0,0.08,min(fract(x),1.0-fract(x))));
+    return shade*(0.85+0.3*skH(vec2(id,row)+seed))*edge;}
+  else if(pat<1.5){
+    float row=floor(uv.y/9.0);float x=uv.x/12.0+mod(row,2.0)*0.5;float f=fract(x);
+    float curve=0.78+0.32*sin(f*3.14159);float fy=fract(uv.y/9.0);
+    float shade=0.72+0.35*smoothstep(0.0,0.55,fy);
+    return curve*shade*(0.92+0.16*skH(vec2(floor(x),row)+seed));}
+  else if(pat<2.5){return 0.78+0.3*skN(vec2(uv.x*1.2,uv.y*0.15)+seed)+0.12*skN(vec2(uv.x*3.5,uv.y*0.4));}
+  else if(pat<3.5){
+    float f=fract(uv.x/15.0);float d=min(f,1.0-f)*15.0;float seam=smoothstep(0.2,1.2,d);
+    return mix(0.5,0.9+0.2*skN(vec2(uv.x*0.1,uv.y*0.03)+seed),seam);}
+  else if(pat<4.5){
+    vec2 q=vec2(uv.x/12.0,uv.y/8.0);float row=floor(q.y);q.x+=mod(row,2.0)*0.5;vec2 f=fract(q);
+    float rim=smoothstep(0.0,0.4,f.y);
+    return (0.65+0.4*rim)*(0.8+0.2*sin(f.x*3.14159))*(0.88+0.24*skH(vec2(floor(q.x),row)+seed));}
+  else{
+    vec2 q=uv/18.0;vec2 id=floor(q);vec2 f=fract(q);float diag=step(f.x,f.y);
+    return 0.72+0.5*skH(id+diag*17.0+seed);}
+}
+vec3 skinColor(vec3 base){
+  float role=vInfo.x;float seed=vInfo.y*40.0;float baseY=vInfo.z;
+  vec3 n=normalize(vWN);float aY=abs(n.y);
+  vec2 uv;
+  if(aY>0.9){uv=vWP.xz;}
+  else if(aY<0.4){uv=(abs(n.x)>abs(n.z))?vec2(vWP.z,vWP.y):vec2(vWP.x,vWP.y);}
+  else{vec2 td=normalize(vec2(n.z,-n.x)+vec2(0.0001));uv=vec2(dot(vWP.xz,td),vWP.y/max(sqrt(1.0-n.y*n.y),0.3));}
+  float pat=1.0;
+  if(role>0.5&&role<1.5){pat=skWall(uWall,uv,seed);}
+  else if(role>1.5&&role<2.5){pat=skRoof(uRoof,uv,seed);}
+  else if(role>2.5&&role<3.5){pat=0.8+0.28*skN(vec2(uv.x*1.2,uv.y*0.05)+seed)+0.1*skN(vec2(uv.x*0.1,uv.y*0.9));}
+  else if(role>3.5&&role<4.5){pat=0.92+0.2*skN(uv*0.3+seed)+0.1*sin(uv.y*0.4+uv.x*0.1);}
+  else if(role>4.5&&role<5.5){pat=skBrick(uv,vec2(30.0,16.0),seed,0.14)*(0.9+0.2*skN(uv*0.25));}
+  else if(role>5.5&&role<6.5){float bands=smoothstep(0.0,0.8,abs(fract(uv.y/14.0)-0.5)*14.0-5.0);pat=skWall(3.0,uv,seed)*mix(0.55,1.0,bands);}
+  else if(role>6.5&&role<7.5){pat=0.9+0.2*skN(uv*0.3+seed);}
+  else if(role>7.5){pat=0.84+0.16*sin(uv.x*3.0)*sin(uv.y*3.0)+0.08*skN(uv*0.4);}
+  else{pat=0.95+0.1*skN(uv*0.2);}
+  float dist=length(cameraPosition-vWP);
+  pat=mix(pat,1.0,smoothstep(1000.0,2400.0,dist));
+  vec3 col=base*pat;
+  bool stoney=(role>0.5&&role<2.5)||(role>4.5&&role<5.5);
+  if(stoney){
+    float low=1.0-smoothstep(0.0,110.0,vWP.y-baseY);
+    float topf=smoothstep(0.55,0.95,n.y);
+    float mn=skN(uv*0.08+seed*3.0)*0.65+skN(uv*0.31+seed)*0.35;
+    float moss=uMoss*(low*0.9+topf*0.55)*smoothstep(0.42,0.68,mn);
+    if(uLow<0.5&&role<2.5&&role>0.5){
+      float cr=(1.0-smoothstep(0.0,0.03,abs(skN(uv*vec2(0.035,0.03)+seed*2.0)-0.5)))*uCrack;
+      col*=1.0-0.55*cr;
+      col*=1.0-0.18*uCrack*skN(vec2(uv.x*0.35,uv.y*0.015)+seed);
+    }
+    vec3 mc=vec3(0.27,0.44,0.18)*(0.75+0.5*skN(uv*0.5));
+    col=mix(col,mc,clamp(moss,0.0,0.85)*(1.0-smoothstep(1000.0,2400.0,dist)*0.5));
+  }
+  return col;
+}
+`;
 /* ---------- HUD ---------- */
 const el={hp:$('hp'),qi:$('qi'),xp:$('xp'),tg:$('tg'),tgHp:$('tgHp')};
 const power=()=>Math.round(atkVal()*6+defVal()*4+maxHp()*.25);
@@ -6236,7 +6477,7 @@ function netMsg(m){
     case 'wl':{if(!MP)break;for(const i of (m.ps||[]))if(i&&i.id!==NET.id&&!NET.peers.has(i.id))NET.peers.set(i.id,mkPeer(i));break}
     case 'h':{
       const o=monAt(m.i);if(!o||o.dead)break;
-      o.flash=.1;spark(o.x,o.y,m.c?'#ffd36b':'#ffd9a0',m.c?8:4,150,.3,2.4);
+      o.flash=.1;monHitFx(o,!!m.c,false,P.x,P.y);spark(o.x,o.y,m.c?'#ffd36b':'#ffd9a0',m.c?8:4,150,.3,2.4);
       pop(o.x,o.y-o.r-8,String(m.d)+(m.c?'!':''),'#c8d6e5',m.c?15:12);break}
     case 'd':{const o=monAt(m.i);if(o&&!o.dead)killMonster(o,true);break}
     case 'k':{const o=monAt(m.i);if(o)rewardKill(o,m.l===0);break}  /* l:0 = you hit this boss but someone else landed the last hit */
@@ -6250,7 +6491,10 @@ function netMsg(m){
       }
       announceBosses(out);break}
     case 'bx':{const o=monAt(m.i);if(o&&!o.dead){o.dead=true;o.dieT=0;o.respawn=1e9;o.pend=false;if(P.target===o)P.target=null;say(o.name+' (Lv '+o.lvl+') has vanished.','#8d9aa2')}break}
-    case 'hurt':if(MP&&P.dead<=0&&!inTown()){const o=monAt(m.i); /* v5_340 the hub is safe: a hit the server sent before it learned you were in the hub (slow link) is ignored */if(o)o.atkT=.25;hurtPlayer(Math.max(1,m.d|0),false,o?o.lvl:P.lvl,o);retaliate(o)}break;
+    case 'hurt':if(MP&&P.dead<=0&&!inTown()){const o=monAt(m.i); /* v5_340 the hub is safe: a hit the server sent before it learned you were in the hub (slow link) is ignored */
+      if(overSolid())break; /* v5_383 up on a roof / platform: ground monsters (the server's included) cannot reach you */
+      if(o&&!monCanReach(o))break; /* v5_382 the server does not know the buildings: its monster may stand inside one (next to you / under your feet) while the one you SEE is held outside by the wall. No reach on screen = no hit. */
+      if(o)o.atkT=.25;hurtPlayer(Math.max(1,m.d|0),false,o?o.lvl:P.lvl,o);retaliate(o)}break;
     case 'o':if(ores[m.i])ores[m.i].cd=+m.cd||30;break;
     case 'pj':{const i=m.p;if(i&&i.id!==NET.id&&MP){NET.peers.set(i.id,mkPeer(i));say(String(i.n)+' entered the world.','#5fd3a5')}break}
     case 'pl':{const q=NET.peers.get(m.id);if(q){NET.peers.delete(m.id);say(q.name+' left.','#8d9aa2');if(PG.id===m.id)pgClose()}break}
@@ -6392,10 +6636,13 @@ function updatePeers(dt){
     if(Math.cos(q.face)>.1)q.dir=1;else if(Math.cos(q.face)<-.1)q.dir=-1;
   }
 }
+/* v5_382 can the monster I SEE reach me? Server reach (m.r + 14 + 4, from server positions) + slack for interpolation / latency / my own movement. Used to drop 'hurt' hits from a monster the walls keep away from me. */
+const MON_HIT_SLACK=40;
+function monCanReach(o){return dist(o.x,o.y,P.x,P.y)<=o.r+P.r+4+MON_HIT_SLACK+Math.min(o.spd||0,260)*.2}
 function updateMonstersMP(dt){
   const k=Math.min(1,dt*12);
   for(const m of mons){
-    if(m.flash>0)m.flash-=dt;
+    if(m.flash>0)m.flash-=dt;if(m.hitT>0)m.hitT-=dt;
     if(m.predT>0)m.predT-=dt;
     /* v5_339 a predicted kill (hp 0, waiting for the server's 'd') fades out at once instead of standing there at 0 hp while a slow connection delivers the message. It comes back by itself if the
        server says it is still alive (onSnap hp > 0 clears pend). If nothing confirms it for 4 s it is hidden as a ghost; a later snapshot entry brings it back (onSnap 'respawned'). */
@@ -6403,6 +6650,7 @@ function updateMonstersMP(dt){
     if(m.dead){m.dieT=Math.max(0,(m.dieT||0)-dt);continue}
     m.atkT=Math.max(0,(m.atkT||0)-dt);
     if(m.tx!==undefined){const dx=m.tx-m.x,dy=m.ty-m.y;if(dx*dx+dy*dy>90000){m.x=m.tx;m.y=m.ty}else{m.x+=dx*k;m.y+=dy*k}}
+    monSolid(m); /* v5_381 the server does not know the buildings: keep the drawn / hit position of a monster out of them (it slides along the wall) */
   }
 }
 /* other players' skill effects: purely visual, they never deal damage here (their own client reports that to the server) */
@@ -6994,6 +7242,8 @@ window.addEventListener('pointerdown',()=>{if(started&&AWAKE.want&&!AWAKE.lock&&
    The server never opens the character save, so the things that are "in flight" sit in the server's escrow and arrive through the DELIVERY BOX:
    boxApply() adds what the box holds to the character, saves, and only then tells the server what it took ("ack"), so nothing is lost if the page closes in between. */
 const TRS={peer:'',a:null,b:null,ra:false,rb:false,ph:0,stage:0,pick:false,inv:'',invTimer:0};
+const TRR={x0:0,y0:0,sk0:0,abort:false}; /* v5_368 where you stood when the trade opened */
+const trOpen=()=>!!TRS.a;
 const trNew=()=>({u:[],c:0,o:0,e:0,pt:{}});
 const MK={lastAck:null,ackN:0,ackWait:false,ackT:0,seen:new Set(),tab:'b',list:[],t0:0,q:'',rar:'',sort:'new',pend:null,sellU:null,price:'',hrs:24,box:null,claiming:false,warned:0};
 const trFmt=n=>(+n||0).toLocaleString();
@@ -7033,6 +7283,15 @@ function tradeRequest(name){
   if(!trOnline()){say('Trading needs the multiplayer server.','#8d9aa2');return}
   name=String(name||'').trim();if(!name){say('Usage: /trade playername  (or tap a player and choose Trade)','#8d9aa2');return}
   netSend({t:'trade',m:'req',name:name})}
+/* ---------------- stand still while trading (v5_368) ---------------- */
+function trLockStart(){TRR.x0=P.x;TRR.y0=P.y;TRR.sk0=P.skTi|0;TRR.abort=false;P.mv=null;P.task=null;P.target=null} /* you stop; no auto attack or auto skill while the window is open */
+function trAbort(why){if(!TRS.a||TRR.abort)return;TRR.abort=true;say('Trade cancelled: '+why+'.','#e3b559',5000);trSend('can')}
+function trWatch(){ /* every frame: moving, casting a skill or dying ends the trade */
+  if(!TRS.a)return;
+  if(P.dead>0){trAbort('you were defeated');return}
+  if((P.skTi|0)!==TRR.sk0){trAbort('you used a skill');return}
+  if(P.mv||Math.hypot(P.x-TRR.x0,P.y-TRR.y0)>12)trAbort('you moved')}
+function trHit(){if(TRS.a)trAbort('you were attacked')}
 /* ---------------- messages from the server ---------------- */
 function tradeNet(m){
   switch(m.m){
@@ -7043,7 +7302,7 @@ function tradeNet(m){
     case 'st':{
       TRS.peer=String(m.n);TRS.ra=!!m.ra;TRS.rb=!!m.rb;TRS.ph=m.ph|0;
       /* my side keeps its own uid list; only the amounts echoed by the server are used to check it is in sync */
-      if(!TRS.a)TRS.a=trNew();
+      if(!TRS.a){TRS.a=trNew();trLockStart()}
       const b=m.b||{};TRS.b={it:(b.it||[]).map(trSan).filter(Boolean),c:+b.c||0,o:+b.o||0,e:+b.e||0,pt:b.pt&&typeof b.pt==='object'?b.pt:{}};
       trInvHide();if($('trade').hidden){TRS.stage=0;TRS.pick=false}trOpenUi();break}
     case 'go':{
@@ -7053,7 +7312,7 @@ function tradeNet(m){
     case 'done':say('Trade complete. Collecting your items...','#8ff0b0',6000);trFinish();break;
     case 'end':say('Trade ended: '+String(m.x||''),'#e3b559',6000);trFinish();break;
   }}
-function trFinish(){TRS.a=null;TRS.b=null;TRS.stage=0;TRS.ph=0;TRS.ra=TRS.rb=false;trCloseUi();setTimeout(mktBoxPoll,250);setTimeout(mktBoxPoll,2500)}
+function trFinish(){TRR.abort=false;TRS.a=null;TRS.b=null;TRS.stage=0;TRS.ph=0;TRS.ra=TRS.rb=false;trCloseUi();setTimeout(mktBoxPoll,250);setTimeout(mktBoxPoll,2500)}
 function trInvShow(n){
   trInvHide();TRS.inv=n;const t=$('trInvT');t.innerHTML='<b></b> wants to trade with you.';t.firstChild.textContent=n;
   $('trInv').hidden=false;TRS.invTimer=setTimeout(trInvHide,30000);say(n+' wants to trade. Accept or decline at the top of the screen.','#e3b559',8000)}
@@ -7100,7 +7359,7 @@ function trRender(){
   const wrap=document.createElement('div');wrap.className='trwrap';
   trSide(wrap,TRS.a,true);trSide(wrap,TRS.b,false);body.appendChild(wrap);
   const st=document.createElement('div');st.className='trstat';
-  st.textContent=TRS.stage>0?'Handing over... please wait.':TRS.ra&&TRS.rb?'Both ready':TRS.ra?'You are ready. Waiting for '+TRS.peer+'...':TRS.rb?TRS.peer+' is ready. Check their offer, then press Ready.':'Build your offer, check theirs, then press Ready. Any change cancels both Ready marks.';
+  st.textContent=TRS.stage>0?'Handing over... please wait.':TRS.ra&&TRS.rb?'Both ready':TRS.ra?'You are ready. Waiting for '+TRS.peer+'...':TRS.rb?TRS.peer+' is ready. Check their offer, then press Ready.':'Stay still: moving, using a skill or being attacked cancels the trade. Build your offer, check theirs, then press Ready.';
   body.appendChild(st);
   const bt=document.createElement('div');bt.className='bagbtns';
   if(TRS.stage===0){bt.appendChild(trBtn(TRS.ra?'Not ready':'Ready',()=>{if(!TRS.ra&&!trMine()){say('Something in your offer is no longer yours.','#d9503f');return}trSend('rdy',{r:TRS.ra?0:1})},'pri'));bt.appendChild(trBtn('Cancel trade',()=>trSend('can')))}
@@ -7216,7 +7475,7 @@ function mkRender(){
   }
   body.appendChild(list)}
 /* ---------------- wiring ---------------- */
-$('trInvY').addEventListener('click',()=>{if(TRS.a===null)TRS.a=trNew();trSend('acc');trInvHide()});
+$('trInvY').addEventListener('click',()=>{trSend('acc');trInvHide()});
 $('trInvN').addEventListener('click',()=>{trSend('dec');trInvHide()});
 $('trClose').addEventListener('click',()=>{if(TRS.stage>0){say('Hand-over in progress, please wait a moment.','#8d9aa2');return}if(TRS.a)trSend('can');trCloseUi()});
 $('mkClose').addEventListener('click',mkClose);
@@ -7225,7 +7484,7 @@ $('mkt').addEventListener('click',e=>{if(e.target===$('mkt'))mkClose()});
 $('bMkt').addEventListener('click',()=>{if(started){$('menu').hidden=true;$('mkt').hidden?mkOpen():mkClose()}});
 $('bTrade').addEventListener('click',()=>{if(!started)return;$('menu').hidden=true;
   if(TRS.a){trOpenUi();return}
-  const n=window.prompt('Trade with which player? (type their in-game name)','');if(n)tradeRequest(n)});
+  say('To trade: tap a player standing next to you and choose Trade (or type /trade name).','#e3b559',6000)}); /* v5_370 no name prompt any more */
 setInterval(()=>{if(started&&trOnline())mktBoxPoll()},45000);
 setTimeout(()=>{if(started&&trOnline())mktBoxPoll()},4000);
 /* ---------- loop ---------- */

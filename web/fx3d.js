@@ -207,14 +207,14 @@ function build(c){
     m.visible=false;m.frustumCulled=false;m.renderOrder=-950;m.userData={on:false,t0:0,dur:1,d0:new T.Vector3(),tg:new T.Vector3()};sky.add(m);S.met.push(m)}
   /* ground mist */
   S.mt=mistTex(T);
-  for(let i=0;i<(LOW?8:18);i++){const m=new T.Sprite(new T.SpriteMaterial({map:S.mt,transparent:true,depthWrite:false,fog:false,opacity:0}));m.visible=false;m.frustumCulled=false;
+  for(let i=0;i<(LOW?8:18);i++){const m=new T.Sprite(new T.SpriteMaterial({map:S.mt,transparent:true,depthWrite:false,fog:false,opacity:0}));m.visible=false;m.frustumCulled=false;m.center.set(.5,0);   /* v5_379 anchored at the bottom edge: the sprite never dips below the floor, so it can not be cut by it into a hard straight line */
     m.userData={x:0,z:0,s:500+rnd()*600,sp:.6+rnd()*.8,o:.5+rnd()*.5,init:false};sc.add(m);S.mist.push(m)}
   /* glow sprites + light pillars */
   S.gt=glowTex(T);S.bt=beamTex(T);
   const bg=new T.PlaneGeometry(1,1).translate(0,.5,0);S.bg=bg;
   for(let i=0;i<4;i++){const m=new T.Mesh(bg,new T.MeshBasicMaterial({map:S.bt,color:0xffe19a,transparent:true,blending:T.AdditiveBlending,depthWrite:false,side:T.DoubleSide}));m.visible=false;m.frustumCulled=false;sc.add(m);S.bm.push(m)}
 }
-function sprite(){const T=S.T,m=new T.Sprite(new T.SpriteMaterial({map:S.gt,color:0xffffff,transparent:true,blending:T.AdditiveBlending,depthWrite:false}));m.visible=false;m.userData.c='';S.sc.add(m);S.pool.push(m);return m}
+function sprite(){const T=S.T,m=new T.Sprite(new T.SpriteMaterial({map:S.gt,color:0xffffff,transparent:true,blending:T.AdditiveBlending,depthWrite:false,depthTest:false}));m.visible=false;m.userData.c='';S.sc.add(m);S.pool.push(m);return m}   /* v5_379 depthTest:false: a glow is a camera-facing disc centred just above the ground, so its lower half was under the floor and the floor cut it off along a straight line; now the glow stays a full soft circle */
 
 /* (re)create the celestial bodies for a world */
 function setWorld(wi){
@@ -302,7 +302,7 @@ function frame(c){
       if(dd>MR){const a=Math.random()*TAU,r=MR*(.4+.55*Math.random());d.x=px+Math.cos(a)*r;d.z=pz+Math.sin(a)*r;dd=r;m.visible=false;continue}
       const cd=Math.hypot(d.x-cam.position.x,d.z-cam.position.z),op=d.o*clamp(W.mist,0,1.6)*.2*(1-sstep(MR*.65,MR,dd))*sstep(300,700,cd)*(.6+.4*dl);
       if(op<.01){m.visible=false;continue}
-      const h=d.s*.3;m.visible=true;m.scale.set(d.s,h,1);m.position.set(d.x,gh(d.x+C,d.z+C)+h*.4+8,d.z);m.material.opacity=op;m.material.color.copy(S.tmp2)}}
+      const h=d.s*.3;m.visible=true;m.scale.set(d.s,h,1);m.position.set(d.x,gh(d.x+C,d.z+C)+8,d.z);m.material.opacity=op;m.material.color.copy(S.tmp2)}}
   /* glows */
   let n=0;const lim=S.n,R=LOW?700:1100;
   const put=(x,y,z,size,col,op)=>{if(n>=lim||op<.03)return;const s=S.pool[n]||sprite();n++;s.visible=true;s.position.set(x,y,z);s.scale.set(size,size,1);

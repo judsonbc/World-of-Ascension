@@ -19,6 +19,10 @@
 'use strict';
 /* game units per metre: He is 1.77 m with hair -> ~55 units (the old avatar was ~52); She is 1.57 m -> ~48 units, so she is shorter than he by the same ratio as the models */
 const MODELS={he:{url:'Cultivator_He.vrm',scale:31},she:{url:'Cultivator_She.vrm',scale:30.5},
+  heR:{url:'Cultivator_He_Ronin.vrm',scale:31},sheR:{url:'Cultivator_She_Ronin.vrm',scale:30.5},   /* v5_371 Ronin outfit (look outfit 7): same bodies as he / she, jacket removed, samurai repaint (tools/make_ronin.py) */
+
+  nbheN:{url:'NightBlade_He_Ninja.vrm',scale:31},nbsheN:{url:'NightBlade_She_Ninja.vrm',scale:30.5},igheG:{url:'IronGuardian_He_Tuxedo.vrm',scale:31},igsheG:{url:'IronGuardian_She_Gown.vrm',scale:36},
+  saheR:{url:'StormArcher_He_Robin.vrm',scale:30},sasheR:{url:'StormArcher_She_Robin.vrm',scale:33.5},suheM:{url:'SpiritSummoner_He_Mage.vrm',scale:31},susheM:{url:'SpiritSummoner_She_Mage.vrm',scale:30.5},   /* v5_372 class outfits (look outfit 7): same bodies and scales as the originals (tools/make_outfits.py) */
   nbhe:{url:'NightBlade_He.vrm',scale:31},nbshe:{url:'NightBlade_She.vrm',scale:30.5},   /* He 1.69 m -> ~52 units, She 1.61 m -> ~49 */
   ighe:{url:'IronGuardian_He.vrm',scale:31},igshe:{url:'IronGuardian_She.vrm',scale:36},   /* Iron Guardian He 1.80 m -> ~56 units; She is a small model (1.31 m) -> 36 units per metre = ~47 tall */
   sahe:{url:'StormArcher_He.vrm',scale:30},sashe:{url:'StormArcher_She.vrm',scale:33.5},   /* Storm Archer He 1.86 m -> ~56 units, She 1.43 m -> ~48 */
@@ -53,11 +57,13 @@ const WSPEC={
   staff :{url:'weapons/Staff.glb', s:.95, g:[0,.80,0],    hands:['r'],     pitch:.3,  spin:0, lock:.85,
     ref:{leftHand:[-0.3184,-0.7247,0.0642,0.6078],rightHand:[-0.1681,-0.0711,0.4513,0.8735]},   /* v5_323 hand pose of Spell_Simple_Idle_Loop (the summoner's casting stance) */
     back:[{bone:'chest',pos:[0,-.2,-.16],rot:[0,0,-.35]}]}};
-const WOF={he:'sword',she:'sword',nbhe:'dagger',nbshe:'dagger',ighe:'hammer',igshe:'hammer',sahe:'bow',sashe:'bow',suhe:'staff',sushe:'staff'};   /* model key -> weapon */
+const WOF={he:'sword',she:'sword',heR:'sword',sheR:'sword',nbhe:'dagger',nbshe:'dagger',nbheN:'dagger',nbsheN:'dagger',igheG:'hammer',igsheG:'hammer',saheR:'bow',sasheR:'bow',suheM:'staff',susheM:'staff',ighe:'hammer',igshe:'hammer',sahe:'bow',sashe:'bow',suhe:'staff',sushe:'staff'};   /* model key -> weapon */
 /* v5_323 BOW DRAW (Storm Archer). Solved offline per model (see CHANGELOG v5_323): at full draw the chest is turned th rad (side-on, the head stays on the target),
    the draw hand (game right, v.plus) holds the nock pulled back by pull metres, the bow hand (v.minus) keeps the bow where it was.
    u / l = the arm's UPPER ARM / LOWER ARM turn from the T-pose (accumulated, like D in lockWeapon) at full draw; the hand keeps the turn it has in the clip. */
 const DRAW={
+saheR:{th:0.7,pull:0.13,p:{u:[-0.0461,-0.8351,-0.3904,-0.3848],l:[-0.4412,-0.2007,-0.8559,0.1805]},m:{u:[0.3534,0.6214,0.1114,0.6903],l:[-0.3797,0.744,0.0732,0.545]}},
+sasheR:{th:0.7,pull:0.075,p:{u:[0.1405,-0.6311,-0.5722,-0.5045],l:[-0.5051,0.1149,-0.8551,0.0227]},m:{u:[0.2589,0.6397,0.0646,0.7209],l:[-0.3708,0.7225,0.1194,0.5712]}},
 sahe:{th:0.7,pull:0.13,p:{u:[-0.0461,-0.8351,-0.3904,-0.3848],l:[-0.4412,-0.2007,-0.8559,0.1805]},m:{u:[0.3534,0.6214,0.1114,0.6903],l:[-0.3797,0.744,0.0732,0.545]}},
   sashe:{th:0.7,pull:0.075,p:{u:[0.1405,-0.6311,-0.5722,-0.5045],l:[-0.5051,0.1149,-0.8551,0.0227]},m:{u:[0.2589,0.6397,0.0646,0.7209],l:[-0.3708,0.7225,0.1194,0.5712]}}};
 const WTPL={},WPRM={};   /* per weapon: the built template (a node tree that is cloned for every rig) and the promise of its load */
@@ -106,6 +112,27 @@ function loadImage(g,texIdx){
   const blob=new Blob([g.bin.subarray(s,s+bv.byteLength)],{type:im.mimeType||'image/png'}),url=URL.createObjectURL(blob);
   return new Promise((res,rej)=>{const img=new Image();img.onload=()=>{URL.revokeObjectURL(url);res(img)};img.onerror=()=>{URL.revokeObjectURL(url);rej(new Error('texture decode failed'))};img.src=url});
 }
+/* v5_377 SOFT SHADING: plain Lambert lighting cuts from lit to dark at the terminator, which made the avatars look split into a bright and a black half.
+   The diffuse term is now "half Lambert" squared: (N.L*0.5+0.5)^2, so the light fades smoothly all the way round the body and the shaded side keeps a little sun.
+   Works on the old per-vertex Lambert (r128) and on the newer per-pixel one. Change SOFT_MIX (0 = original hard look, 1 = fully soft). */
+const SOFT_MIX=1.0;
+function softLight(mat){
+  mat.onBeforeCompile=sh=>{
+    const fn='float softNL(float d){float h=d*.5+.5;return mix(clamp(d,0.,1.),h*h,'+SOFT_MIX.toFixed(2)+');}\n';
+    const fix=src=>src.replace('#include <common>','#include <common>\n'+fn);
+    const chunks=T.ShaderChunk;
+    const patch=(src,name)=>{
+      const c=chunks[name];if(!c||src.indexOf('#include <'+name+'>')<0)return src;
+      const d=c.replace(/saturate\(\s*-\s*dotNL\s*\)/g,'softNL( - dotNL )').replace(/saturate\(\s*dotNL\s*\)/g,'softNL( dotNL )')
+        .replace(/float dotNL\s*=\s*saturate\(\s*dot\(\s*geometry(Normal|\.normal),\s*directLight\.direction\s*\)\s*\);/g,(m,k)=>'float dotNL = softNL( dot( geometry'+k+', directLight.direction ) );');
+      return src.replace('#include <'+name+'>',d);
+    };
+    sh.vertexShader=patch(fix(sh.vertexShader),'lights_lambert_vertex');
+    sh.fragmentShader=patch(patch(fix(sh.fragmentShader),'lights_lambert_pars_fragment'),'lights_fragment_begin');
+  };
+  mat.customProgramCacheKey=()=>'wofSoft'+SOFT_MIX;
+  return mat;
+}
 async function build(buf){
   const g=parseGLB(buf),J=g.json;
   /* textures: only the base colour maps are used (the other MToon maps - shade, matcap, rim, outline - are not drawn) */
@@ -122,12 +149,12 @@ async function build(buf){
   g.mats=J.materials.map(m=>{
     const p=m.pbrMetallicRoughness||{},bc=p.baseColorFactor||[1,1,1,1],mat=new T.MeshLambertMaterial({color:new T.Color(bc[0],bc[1],bc[2])});
     if(p.baseColorTexture){const tx=g.tex[p.baseColorTexture.index];mat.map=tx;mat.emissiveMap=tx}
-    mat.emissive=new T.Color(.22,.22,.22);            /* keeps the toon-style art readable at night / in shade */
+    mat.name=m.name||'';mat.emissive=new T.Color(.22,.22,.22);            /* keeps the toon-style art readable at night / in shade */
     if(m.alphaMode==='MASK')mat.alphaTest=m.alphaCutoff===undefined?.5:m.alphaCutoff;
     else if(m.alphaMode==='BLEND'){mat.transparent=true;mat.depthWrite=false}
     mat.side=m.doubleSided?T.DoubleSide:T.FrontSide;
     mat.skinning=true;mat.userData.blend=m.alphaMode==='BLEND';
-    return mat;
+    return softLight(mat);
   });
   /* geometry: one BufferGeometry per primitive, vertex attributes shared between primitives that use the same accessor */
   const ac={};
@@ -235,7 +262,7 @@ function instance(key){
   N.forEach((n,i)=>{
     if(n.mesh===undefined)return;
     J.meshes[n.mesh].primitives.forEach((p,pi)=>{
-      const mat=g.mats[p.material||0].clone();mat.skinning=true;mat.userData={blend:g.mats[p.material||0].userData.blend};mats.push(mat);
+      const mat=softLight(g.mats[p.material||0].clone());mat.skinning=true;mat.userData={blend:g.mats[p.material||0].userData.blend,skin:/_SKIN/i.test(mat.name)};mats.push(mat);
       const sk=n.skin!==undefined,m=sk?new T.SkinnedMesh(g.geos[n.mesh][pi],mat):new T.Mesh(g.geos[n.mesh][pi],mat);
       m.name=(N[i].name||'mesh')+'_'+pi;m.frustumCulled=false;if(mat.userData.blend)m.renderOrder=2;
       objs[i].add(m);meshes.push([m,sk?n.skin:-1]);
@@ -319,6 +346,23 @@ function procList(R){
   (function w(o){if(keep.has(o))return;if(o.isMesh||o.isSprite||o.isPoints||o.isLine)list.push(o);for(const c of o.children)w(c)})(R.body);
   return R.vrmHid=list;
 }
+/* v5_372 SKIN TONE: the wardrobe's Skin tab (look.p -> AL3D.SKINS[p].skin) tints the two SKIN materials of the avatar (body + face). The clothes share the body's texture sheet but have their own materials, so they keep their colours.
+   The tint is skinTone / (average skin colour of this model's face texture); the glow (emissive) is tinted the same way so shaded parts do not stay pale. Eyes, mouth, brows and hair are not tinted. */
+function skinBase(g){
+  if(g.skinBase)return g.skinBase;let b=[.96,.86,.80];
+  try{const m=g.mats.find(x=>/Face_00_SKIN/i.test(x.name)&&x.map&&x.map.image);
+    if(m){const im=m.map.image,c=document.createElement('canvas');c.width=c.height=32;const x=c.getContext('2d');x.drawImage(im,0,0,32,32);const d=x.getImageData(0,0,32,32).data;let r=0,gg=0,bb=0,n=0;
+      for(let i=0;i<d.length;i+=4){if(d[i+3]>200&&(d[i]+d[i+1]+d[i+2])>450){r+=d[i];gg+=d[i+1];bb+=d[i+2];n++}}
+      if(n>20)b=[r/n/255,gg/n/255,bb/n/255]}}catch(e){}
+  return g.skinBase=b;
+}
+function skinFix(R){
+  const v=R.vrm;if(!v||!R.lk||!window.AL3D||!AL3D.SKINS)return;const sk=AL3D.SKINS[R.lk.p];if(!sk||!/^#[0-9a-f]{6}$/i.test(sk.skin))return;
+  if(v.skinHex===sk.skin)return;v.skinHex=sk.skin;
+  const g=TPL[R.vrmKey];if(!g)return;const b=skinBase(g),h=parseInt(sk.skin.slice(1),16),t=[(h>>16&255)/255,(h>>8&255)/255,(h&255)/255],k=t.map((x,i)=>Math.min(2.2,Math.max(.12,x/b[i])));
+  v.mats.forEach(m=>{if(m.userData&&m.userData.skin){m.color.setRGB(k[0],k[1],k[2]);m.userData.tint=k}});
+  v.fk=-1;                                           /* poseTail rewrites the glow colour on the next frame */
+}
 function enable(R,key){
   if(R.vrmOn&&R.vrmKey===key)return;
   if(R.vrmOn)disable(R);                             /* He <-> She switch: hide the other model */
@@ -333,7 +377,7 @@ function enable(R,key){
   const v=R.vrm=R.vrms[key];R.vrmKey=key;
   hid.forEach(o=>o.layers.set(1));                   /* layer 1 is never drawn: the old body is hidden, not destroyed */
   v.root.visible=true;
-  R.vrmOn=true;
+  R.vrmOn=true;skinFix(R);
 }
 function disable(R){
   if(R.vrmHid)R.vrmHid.forEach(o=>o.layers.set(0));
@@ -366,7 +410,7 @@ function preloadAll(onProgress){
 function sync(R,key){
   R.vrmWant=key||null;
   if(!key||!T||off||ST[key]===3){if(R.vrmOn)disable(R);return}
-  if(ST[key]===2){try{enable(R,key)}catch(e){console.warn('VRM avatar: '+e.message);ST[key]=3;if(R.vrmOn)disable(R)}}
+  if(ST[key]===2){try{enable(R,key);skinFix(R)}catch(e){console.warn('VRM avatar: '+e.message);ST[key]=3;if(R.vrmOn)disable(R)}}
   else{
     if(R.vrmOn)disable(R);                           /* nothing is drawn for this rig until its model has been loaded */
     if(R.vrmPend!==key){R.vrmPend=key;PEND[key].push(R)}
@@ -475,7 +519,7 @@ function procPose(R,v){
 function poseTail(R,P,v){
   if(v.wpn&&v.wOut!==!!R.wOut){v.wOut=!!R.wOut;for(const o of v.wpn){o.hand.visible=v.wOut;if(o.carry)o.carry.visible=!v.wOut;if(!o.carry)o.hand.visible=true}}   /* v5_318 drawn only while fighting (R.wOut is set in animPlayer), otherwise on the back */
   const k=P.hurt>0?2:P.bfT>0?1:0;                    /* hurt flash (red) / burning (amber), like the old body */
-  if(k!==v.fk){v.fk=k;const c=k===2?[.62,.12,.12]:k===1?[.45,.28,.1]:[.22,.22,.22];v.mats.forEach(m=>m.emissive.setRGB(c[0],c[1],c[2]))}
+  if(k!==v.fk){v.fk=k;const c=k===2?[.62,.12,.12]:k===1?[.45,.28,.1]:[.22,.22,.22];v.mats.forEach(m=>{const t=m.userData&&m.userData.tint;m.emissive.setRGB(c[0]*(t?t[0]:1),c[1]*(t?t[1]:1),c[2]*(t?t[2]:1))})}
 }
 function pose(R,P){
   const v=R.vrm,A=window.ANIM3D,clips=!!(A&&A.ready());

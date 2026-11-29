@@ -53,7 +53,7 @@ const SKINS=[
    bits 0-5 palette (SKINS index), 6-9 hair style, 10-12 outfit, 13-16 headwear, 17-19 aura.
    Old saves (0..4) are simply palette 0..4 with the default styles. */
 const HAIRS=['Ponytail','Topknot','Long Flow','Short Crop','Twin Buns','Spiky','Braid','Shaven'];
-const OUTFITS=['Classic Robe','Battle Plate','Hooded Robe','Shoulder Mantle','Wide Sleeves','Dragon Scale','Royal Court'];
+const OUTFITS=['Classic Robe','Battle Plate','Hooded Robe','Shoulder Mantle','Wide Sleeves','Dragon Scale','Royal Court','Ronin'];
 const HEADS=['None','Circlet','Bamboo Hat','Crown','Horns','Fox Ears','Bunny Ears','Scholar Cap','Lotus Crown','Shadow Mask','Warlord Helm','Antlers','Lotus Pin','Spirit Gem'];
 const AURAS=['Jade Ring','Ember Flame','Frost Shards','Thunder Sparks','Blossom Petals','Shadow Wisps','Golden Motes','Starlight'];
 const AURA_CFG=[
@@ -82,7 +82,7 @@ const ARMORS=['Class default'].concat(ARMOR_POOL.map(a=>a.n));
 
 const clsOf=sk=>((sk|0)>>21)&7;
 /* look integer: bits 0-5 skin, 6-9 hair, 10-12 outfit, 13-16 headwear, 17-19 aura, 20 gender, (21-23 = class, added at run time), 24-28 armor, 29-31 accent. Treated as unsigned 32-bit. */
-const look=sk=>{sk=sk|0;return{p:sk&63,h:(sk>>6)&15,o:(sk>>10)&7,w:(sk>>13)&15,a:(sk>>17)&7,g:(sk>>20)&1,r:(sk>>24)&31,x:(sk>>29)&7}};
+const look=sk=>{sk=sk|0;return{p:sk&63,h:(sk>>6)&15,o:(sk>>10)&7,w:(sk>>13)&15,a:0,g:(sk>>20)&1,r:(sk>>24)&31,x:(sk>>29)&7}};
 const packLook=l=>(((l.p&63)|((l.h&15)<<6)|((l.o&7)<<10)|((l.w&15)<<13)|((l.a&7)<<17)|((l.g&1)<<20)|(((l.r|0)&31)<<24)|(((l.x|0)&7)<<29))>>>0);
 
 /* ------------------------------------------------------------------ helpers */
@@ -252,8 +252,8 @@ function makePlayer(skinIdx){
   R.armR=G(torso,[8.4,34.5,0]);R.armL=G(torso,[-8.4,34.5,0]);  /* shoulder pivots, +x is the right arm */
   /* status effects */
   R.shield=A(root,'sph',new T.MeshBasicMaterial(addMat({color:'#8ff0c4',opacity:.18})),[0,26,0],[50,56,50]);
-  R.aura=A(root,'fplane',softMat('aura','#5fd3a5',.4),[0,1.2,0],[60,1,60]);R.aura.renderOrder=1; /* level ring: soft fade on both the inner and outer edge */
-  R.shadow=A(root,'disc',new T.MeshBasicMaterial({color:0x000000,transparent:true,opacity:.32,depthWrite:false,polygonOffset:true,polygonOffsetFactor:-4,polygonOffsetUnits:-4}),[0,.5,0],[30,1,30]);
+  R.aura=A(root,'fplane',softMat('aura','#5fd3a5',.4),[0,1.2,0],[60,1,60]);R.aura.renderOrder=1;R.aura.visible=false;   /* v5_378 no level ring on the ground */ /* level ring: soft fade on both the inner and outer edge */
+  R.shadow=A(root,'disc',new T.MeshBasicMaterial({color:0x000000,transparent:true,opacity:.32,depthWrite:false,polygonOffset:true,polygonOffsetFactor:-4,polygonOffsetUnits:-4}),[0,.5,0],[30,1,30]);R.shadow.visible=false;   /* v5_378 no shadow disc under the feet */
 
   /* NIGHT BLADE shadow wisps, STORM ARCHER crackling sparks, SPIRIT SUMMONER spirit wolf (shown by setSkin for that class only) */
   const nWisp=new T.MeshBasicMaterial(addMat({color:'#8a5cff',opacity:.32}));
@@ -301,14 +301,14 @@ function setSkin(R,sk){
   R.nbWispG.visible=cls===1;R.saSpk.visible=cls===3;R.suWolf.visible=cls===4;
   R.lk=l;R.skin=sk;
   /* v5_286 / v5_287 the Cultivator is a VRM avatar (web/vrm3d.js): He -> Cultivator_He.vrm, She -> Cultivator_She.vrm; v5_291 the Night Blade too: NightBlade_He.vrm / NightBlade_She.vrm; v5_292 the Iron Guardian: IronGuardian_He.vrm / IronGuardian_She.vrm; v5_293 the Storm Archer: StormArcher_He.vrm / StormArcher_She.vrm; v5_294 the Spirit Summoner: SpiritSummoner_He.vrm / SpiritSummoner_She.vrm;  */
-  if(window.VRM3D)VRM3D.sync(R,cls===0?(fem?'she':'he'):cls===1?(fem?'nbshe':'nbhe'):cls===2?(fem?'igshe':'ighe'):cls===3?(fem?'sashe':'sahe'):cls===4?(fem?'sushe':'suhe'):null);
+  if(window.VRM3D)VRM3D.sync(R,cls===0?(l.o===7?(fem?'sheR':'heR'):(fem?'she':'he')):cls===1?(l.o===7?(fem?'nbsheN':'nbheN'):(fem?'nbshe':'nbhe')):cls===2?(l.o===7?(fem?'igsheG':'igheG'):(fem?'igshe':'ighe')):cls===3?(l.o===7?(fem?'sasheR':'saheR'):(fem?'sashe':'sahe')):cls===4?(l.o===7?(fem?'susheM':'suheM'):(fem?'sushe':'suhe')):null);
 }
 function setGear(R,wlv,alv,ft){
   const k=wlv+','+alv+','+ft;if(R.gear===k)return;R.gear=k;
   const gt=forgeTier(wlv),at=ft===undefined?forgeTier(alv):ft|0,gc=gt>0?FORGE_GLOW[gt]:null,ac=at>0?(at>=10?'#ff6aa0':FORGE_GLOW[at]):null,L=30+Math.min(wlv,40)*.35,w=gt>0?1+(gt-1)*.16:1;
   R.gt=gt;R.at=at;
   /* armor fire + ground glow: colour and size by forge tier */
-  R.ogl.visible=at>0;R.ogb.visible=false;R.ofire.visible=at>0;
+  R.ogl.visible=false;R.ogb.visible=false;R.ofire.visible=at>0;
   if(at>0){const FE=at+2,rad=11+.5*FE,S=2*rad/.6,   /* v5_228 FE = 'fire size step': every tier looks like the tier two above it (tier 1 = the old tier 3 ...) so low tiers are clearly visible */
     bd=2*(12+.4*at);R.m.oglow.color.set(ac);R.m.oband.color.set(ac);R.ogl.scale.set(S,1,S);R.ogb.scale.set(bd,7,bd);for(const f of R.ofl)f.m.color.set(f.core?lc(ac,'#ffffff',.6):ac);R.frad=rad;R.fh=24+FE*4.5;R.fn=FE}
   R.m.suGlow.color.set(gc||'#7ff5d0');
@@ -357,7 +357,7 @@ function animPlayer(R,P,time,ri){
       const f=((time*.35*c.sp+i/N)%1);const y=c.rise>0?4+f*58:c.rise<0?62-f*58:28+Math.sin(time*1.5+i*1.1)*20;
       q.position.set(Math.cos(ang)*rad,y,Math.sin(ang)*rad);q.rotation.y=time*2+i;q.rotation.z=c.g==='cone4'?Math.sin(time*7+i)*.6:0;
       const fade=c.rise?Math.sin(f*3.1416):1;q.scale.set(c.sc[0]*(.35+.65*fade),c.sc[1]*(.35+.65*fade),c.sc[2]*(.35+.65*fade))})}
-  R.aura.visible=ri>0||ao;if(R.aura.visible){const s=26+Math.min(ri,12)*3;R.aura.scale.set(s*2,1,s*2);R.aura.material.opacity=.5+.12*Math.sin(time*2)}
+  R.aura.visible=false;
   {const gt=R.gt|0,at=R.at|0; /* forge glow pulse: faster and stronger every tier */
    R.m.oglow.opacity=at?(.2+.02*at+.06*Math.sin(time*(2+at*.5))):0;   /* the ground glow stays as a dimmer base under the fire */
    if(at){   /* v5_225 armor fire: 6 + 1.2 x tier tongues (max all), tier 3+ adds hot cores; each flickers (two sine layers) and sways, the ring turns slowly */
