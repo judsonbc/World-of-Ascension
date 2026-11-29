@@ -285,7 +285,7 @@ const WD={tab:0,cls:0,raf:0,t:0};
 /* tab = [label, option names, look field]. v5_53: every class (Cultivator included) has the SAME tabs and the SAME options. Armor = all class colour schemes pooled. */
 function wdTabs(cl){
   if(!window.AL3D)return [];const A=AL3D;
-  return [['Gender',A.GENDERS,'g'],['Skin',A.SKINS.map(x=>x.n),'p'],['Hair',A.HAIRS,'h'],['Outfit',A.OUTFITS,'o'],['Headwear',A.HEADS,'w'],['Armor',A.ARMORS,'r'],['Aura',A.AURAS,'a']];
+  return [['Gender',A.GENDERS,'g'],['Skin',A.SKINS.map(x=>x.n),'p'],['Hair',A.HAIRS,'h'],['Outfit',A.OUTFITS,'o'],['Headwear',A.HEADS,'w'],['Armor',A.ARMORS,'r']];   /* v5_378 the Aura tab is gone */
 }
 /* the class tab being edited (WD.cls) is independent of the class you are playing (P.cls); each class has its own saved look */
 const wdLookOf=c=>c===P.cls?SKIN:normLook(LOOKS[c]|0);
@@ -306,8 +306,9 @@ function wdRender(){
   G.innerHTML='';const names=tabs[WD.tab][1],fk=tabs[WD.tab][2],cur=l[fk];
   names.forEach((n,i)=>{
     const only=fk==='w'?0:cur;   /* v5_289 every class: Hair / Outfit / Armor list only the worn option, Headwear only "None" (new avatars are coming) */
-    if('howr'.indexOf(fk)>=0&&i!==only)return;   /* v5_288 Cultivator = fixed VRM avatar: Hair / Outfit / Headwear / Armor show only the one it is wearing */
-    const b=document.createElement('button');b.type='button';if(i===only)b.className='on';
+    const show=fk==='o'?(i===0||i===7||i===cur):i===only;   /* v5_371 Cultivator: the Outfit tab offers the original look and Ronin. v5_372 every class: its original look and its own outfit (Ronin / Ninja / Gladiator / Robin / Mage) */
+    if('howr'.indexOf(fk)>=0&&!show)return;   /* v5_288 Cultivator = fixed VRM avatar: Hair / Outfit / Headwear / Armor show only the one it is wearing */
+    const b=document.createElement('button');b.type='button';if(i===(fk==='w'?0:cur))b.className='on';
     if(fk==='p'){const p=AL3D.SKINS[i],sw=document.createElement('span');sw.className='sw';
       for(const c of (cl>0?[p.skin,p.hair]:[p.robe,p.trim,p.sash])){const e=document.createElement('i');e.style.background=c;sw.appendChild(e)}
       const u=document.createElement('u');u.style.background=p.skin;sw.appendChild(u);b.appendChild(sw)}
@@ -315,7 +316,7 @@ function wdRender(){
       const q=AL3D.SKINS[l.p%AL3D.SKINS.length];
       for(const c of (p?[p.r,p.s,p.b]:[q.robe,q.sash,q.boot])){const e=document.createElement('i');e.style.background=c;sw.appendChild(e)}b.appendChild(sw)}
     if(fk==='a'){const sw=document.createElement('span');sw.className='sw';const c=AL3D.AURA_CFG[i];sw.style.background='radial-gradient(circle,'+(c.col||c.ring)+','+c.ring+' 55%,#10161a)';b.appendChild(sw)}
-    b.appendChild(document.createTextNode(n));
+    b.appendChild(document.createTextNode(fk==='o'&&i===7?(cl===2)?(l.g!==1?'Tuxedo':'Evening Gown'):['Ronin','Ninja','Gladiator','Robin','Mage'][cl]||n:n));   /* v5_372 outfit 7 is a different look in every class */
     b.addEventListener('click',()=>wdSet(fk,i));G.appendChild(b)});
   const cur2=G.querySelector('.on');if(cur2&&cur2.scrollIntoView)try{cur2.scrollIntoView({block:'nearest'})}catch(e){}
   const S=skinOf(lk);

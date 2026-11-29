@@ -29,6 +29,8 @@ const (
 	tradeMaxPets    = 8
 	tradeAmtMax     = 1000000000
 	tradeItemMax    = 2048
+	tradeRange      = 320.0 // v5_368 both players must be this close (same realm) to start a trade
+	tradeMoveMax    = 120.0 // v5_368 a trade ends if one of them is carried further than this from where it started (the game itself cancels at ~12)
 	tradeReqTTL     = 30.0 // seconds an invitation stays open
 	tradePutTTL     = 20.0 // seconds both players have to hand their offer in after both pressed Ready
 	mktMaxPerSeller = 20
@@ -246,6 +248,13 @@ type Trade struct {
 	putA, putB bool
 	phase      int // 0 = editing, 1 = both Ready: handing the offers in
 	t0         float64
+	ax, ay     float64 // v5_368 where each player stood when the trade opened
+	bx, by     float64
+}
+
+// tradeNear: same realm and close enough to trade.
+func tradeNear(a, b *Player) bool {
+	return a.realm == b.realm && dist(a.x, a.y, b.x, b.y) <= tradeRange
 }
 
 func tmsg(m string, kv map[string]interface{}) []byte {
@@ -320,6 +329,10 @@ func (h *Hub) tradeTick(tm float64) {
 			continue
 		}
 		seen[t] = true
+		if t.a.realm != t.b.realm || dist(t.a.x, t.a.y, t.ax, t.ay) > tradeMoveMax || dist(t.b.x, t.b.y, t.bx, t.by) > tradeMoveMax || dist(t.a.x, t.a.y, t.b.x, t.b.y) > tradeRange*1.6 {
+			h.tradeEnd(t, "a player moved away")
+			continue
+		}
 		if t.phase == 1 && tm-t.t0 > tradePutTTL {
 			h.tradeEnd(t, "timed out")
 		}
@@ -368,6 +381,10 @@ func (h *Hub) onTrade(p *Player, in *inMsg) {
 			h.tradeErr(p, "One of you is already trading.")
 			return
 		}
+		if !tradeNear(p, q) {
+			h.tradeErr(p, "You can only trade with a player standing next to you.")
+			return
+		}
 		if q.tinvFrom != nil && !q.tinvFrom.gone && q.tinvFrom != p && tm-q.tinvT < tradeReqTTL {
 			h.tradeErr(p, q.name+" has another trade request open.")
 			return
@@ -383,7 +400,12 @@ func (h *Hub) onTrade(p *Player, in *inMsg) {
 			h.tradeErr(p, "That trade request is no longer open.")
 			return
 		}
-		t := &Trade{a: f, b: p, t0: tm}
+		if !tradeNear(f, p) {
+			h.tradeErr(p, "You are too far from "+f.name+" to trade.")
+			f.send(tmsg("end", map[string]interface{}{"x": "too far apart"}))
+			return
+		}
+		t := &Trade{a: f, b: p, t0: tm, ax: f.x, ay: f.y, bx: p.x, by: p.y}
 		f.trade = t
 		p.trade = t
 		h.tradeState(t)

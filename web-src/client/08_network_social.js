@@ -444,7 +444,7 @@ function netMsg(m){
     case 'wl':{if(!MP)break;for(const i of (m.ps||[]))if(i&&i.id!==NET.id&&!NET.peers.has(i.id))NET.peers.set(i.id,mkPeer(i));break}
     case 'h':{
       const o=monAt(m.i);if(!o||o.dead)break;
-      o.flash=.1;spark(o.x,o.y,m.c?'#ffd36b':'#ffd9a0',m.c?8:4,150,.3,2.4);
+      o.flash=.1;monHitFx(o,!!m.c,false,P.x,P.y);spark(o.x,o.y,m.c?'#ffd36b':'#ffd9a0',m.c?8:4,150,.3,2.4);
       pop(o.x,o.y-o.r-8,String(m.d)+(m.c?'!':''),'#c8d6e5',m.c?15:12);break}
     case 'd':{const o=monAt(m.i);if(o&&!o.dead)killMonster(o,true);break}
     case 'k':{const o=monAt(m.i);if(o)rewardKill(o,m.l===0);break}  /* l:0 = you hit this boss but someone else landed the last hit */
@@ -458,7 +458,10 @@ function netMsg(m){
       }
       announceBosses(out);break}
     case 'bx':{const o=monAt(m.i);if(o&&!o.dead){o.dead=true;o.dieT=0;o.respawn=1e9;o.pend=false;if(P.target===o)P.target=null;say(o.name+' (Lv '+o.lvl+') has vanished.','#8d9aa2')}break}
-    case 'hurt':if(MP&&P.dead<=0&&!inTown()){const o=monAt(m.i); /* v5_340 the hub is safe: a hit the server sent before it learned you were in the hub (slow link) is ignored */if(o)o.atkT=.25;hurtPlayer(Math.max(1,m.d|0),false,o?o.lvl:P.lvl,o);retaliate(o)}break;
+    case 'hurt':if(MP&&P.dead<=0&&!inTown()){const o=monAt(m.i); /* v5_340 the hub is safe: a hit the server sent before it learned you were in the hub (slow link) is ignored */
+      if(overSolid())break; /* v5_383 up on a roof / platform: ground monsters (the server's included) cannot reach you */
+      if(o&&!monCanReach(o))break; /* v5_382 the server does not know the buildings: its monster may stand inside one (next to you / under your feet) while the one you SEE is held outside by the wall. No reach on screen = no hit. */
+      if(o)o.atkT=.25;hurtPlayer(Math.max(1,m.d|0),false,o?o.lvl:P.lvl,o);retaliate(o)}break;
     case 'o':if(ores[m.i])ores[m.i].cd=+m.cd||30;break;
     case 'pj':{const i=m.p;if(i&&i.id!==NET.id&&MP){NET.peers.set(i.id,mkPeer(i));say(String(i.n)+' entered the world.','#5fd3a5')}break}
     case 'pl':{const q=NET.peers.get(m.id);if(q){NET.peers.delete(m.id);say(q.name+' left.','#8d9aa2');if(PG.id===m.id)pgClose()}break}
@@ -600,10 +603,13 @@ function updatePeers(dt){
     if(Math.cos(q.face)>.1)q.dir=1;else if(Math.cos(q.face)<-.1)q.dir=-1;
   }
 }
+/* v5_382 can the monster I SEE reach me? Server reach (m.r + 14 + 4, from server positions) + slack for interpolation / latency / my own movement. Used to drop 'hurt' hits from a monster the walls keep away from me. */
+const MON_HIT_SLACK=40;
+function monCanReach(o){return dist(o.x,o.y,P.x,P.y)<=o.r+P.r+4+MON_HIT_SLACK+Math.min(o.spd||0,260)*.2}
 function updateMonstersMP(dt){
   const k=Math.min(1,dt*12);
   for(const m of mons){
-    if(m.flash>0)m.flash-=dt;
+    if(m.flash>0)m.flash-=dt;if(m.hitT>0)m.hitT-=dt;
     if(m.predT>0)m.predT-=dt;
     /* v5_339 a predicted kill (hp 0, waiting for the server's 'd') fades out at once instead of standing there at 0 hp while a slow connection delivers the message. It comes back by itself if the
        server says it is still alive (onSnap hp > 0 clears pend). If nothing confirms it for 4 s it is hidden as a ghost; a later snapshot entry brings it back (onSnap 'respawned'). */
@@ -611,6 +617,7 @@ function updateMonstersMP(dt){
     if(m.dead){m.dieT=Math.max(0,(m.dieT||0)-dt);continue}
     m.atkT=Math.max(0,(m.atkT||0)-dt);
     if(m.tx!==undefined){const dx=m.tx-m.x,dy=m.ty-m.y;if(dx*dx+dy*dy>90000){m.x=m.tx;m.y=m.ty}else{m.x+=dx*k;m.y+=dy*k}}
+    monSolid(m); /* v5_381 the server does not know the buildings: keep the drawn / hit position of a monster out of them (it slides along the wall) */
   }
 }
 /* other players' skill effects: purely visual, they never deal damage here (their own client reports that to the server) */

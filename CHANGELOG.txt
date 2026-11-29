@@ -1,3 +1,98 @@
+v5_383  STANDING ON A ROOF / PLATFORM: GROUND MONSTERS CANNOT HIT YOU
+  - Report (screenshot, hero on a roof, serpents at the foot of the wall): v5_382 still let the hit land. Both monster attack rules only measured FLAT distance (client: monster radius + yours + 4 in 05_render2d.js; server: radius + 14 + 4 in game.go) and ignored that you are up on the building. Wall-hugging monsters were still 'in reach' of someone on the roof edge, and in shared worlds the server's monster is inside the building under you.
+  - Now: overSolid() (05_render2d.js) is true while you stand on, or jump over, any structure taller than a step (supportH(P.x,P.y,P.jz) > STEP: roofs, platforms, watchtowers, ziggurat tiers, wells, tall props). While it is true: (solo) a chasing monster in reach does not attack, it just waits below; (shared) every 'hurt' message is dropped (08_network_social.js), no damage, no attack animation, no retaliation. The v5_382 distance check stays as a second filter for hits from a monster the walls keep away from you on the ground.
+  - Side effect (by design, a consequence of solid buildings): a roof / platform is now a safe spot from melee monsters, so ranged classes can shoot from up there. If you do not want that, remove the overSolid() line in the 'hurt' handler and in the chase branch of the monster loop (both marked v5_383).
+  - Not changed: low tops you just step onto (height <= 12) do not count. The only two places a monster damages you are the solo melee hit and the shared-world 'hurt' message (hurtPlayer has no other monster caller), and both are covered.
+  - Files: web-src/client/05_render2d.js, 08_network_social.js, web/game.js rebuilt. No server rebuild needed.
+  - NOT yet seen in the game itself.
+
+v5_382  NO HITS FROM A MONSTER THAT IS NOT IN REACH ON YOUR SCREEN (shared worlds)
+  - Report: standing on a building roof, a monster at the foot of the wall still hit you for 1859 from 'far away'.
+  - Cause: in a shared world the SERVER moves the monsters and decides every monster hit from its own positions (reach = monster radius + 14 + 4, game.go). It knows nothing about buildings or your height, so its monster walks into the building under you and hits you. Since v5_381 the monster you SEE is pushed out of the building on your screen only, so you saw a far monster land a hit.
+  - Fix (client): a 'hurt' message is dropped when the monster you see is farther than its reach + slack (monCanReach in 08_network_social.js: radius + your radius + 4 + MON_HIT_SLACK 40 + 20% of its speed, for interpolation / latency). No damage, no attack animation, no retaliation. Solo worlds were already right (the monster is really outside the wall there).
+  - Limits: the server still thinks the monster is next to you (it keeps trying; its hits are just ignored here) and it is a client-side rule, like the hub-safe check. A real fix would need the building list on the server (game.go) so its monsters stop at walls too; say if you want that.
+  - Tune: MON_HIT_SLACK. Too many hits ignored while running = raise it; far hits still land = lower it.
+  - Files: web-src/client/08_network_social.js, web/game.js rebuilt. No server rebuild needed.
+  - NOT yet seen in the game itself.
+
+v5_381  MONSTERS CANNOT WALK INTO BUILDINGS
+  - Buildings, props (trees, rocks, pillars) and the hub structures only blocked the player; monsters walked straight through them (a chasing monster crossed a house to reach you, wanderers stood inside walls). Monsters now get the same push-out as the player (solidPush, 05_render2d.js) with their own body radius (m.sr = .9 x monster radius, 10..40), so a monster slides along a wall instead of passing through it. Low structures you can simply step onto (top <= STEP) do not block them either.
+  - Solo worlds: checked at the end of every monster's update. Shared worlds: the server does not know the buildings, so the drawn / hit position of each monster is pushed out client-side after it is moved toward the server position (it slides along the wall; its real server position is unchanged, so other players may see it a little differently).
+  - Only monsters within MON_SOLID_D (1500) of you are checked (cheap); farther ones are pushed out as soon as they come close. A monster that is 'returning home' and is blocked within 60 of a home spot that lies inside a structure counts as home (no endless return).
+  - Limit: monsters do no path-finding. A monster chasing you with a building in between slides along the wall and can stay stuck behind it until the leash resets it.
+  - Files: web-src/client/05_render2d.js (decoPush / solidPush take o.sr, monSolid, solo monster loop), 08_network_social.js (updateMonstersMP), web/game.js rebuilt. No server rebuild needed.
+  - Tune: radius factor and clamp in monSolid; MON_SOLID_D.
+  - NOT yet seen in the game itself.
+
+v5_380  PET KEEPS FIGHTING WHEN YOU DODGE; MONSTERS REACT WHEN HIT
+  - PET + DODGE: any movement of yours stopped the pet's attacks (v5_283), and a dodge roll / dive counted as movement, so Tiger / Wolf let go of their enemy and ranged pets held their shots every time you dodged. Now a dodge (while P.dashT / P.dg is running, and the frame after it) is NOT counted as moving: the pet keeps its target and keeps attacking. Walking / running still stops it as before.
+  - MONSTER HIT REACTION: every hit that lands (your basic attack, skills, projectiles, pet hits, hits by other players in shared worlds) now makes the monster jolt away from the attacker, squash a little and lean back, then settle: .26 s (.34 s on a crit, stronger). Burn ticks only give a small twitch (.45 strength), bosses move less (x.45). The existing white flash stays. Pet hits push the monster away from the PET, everything else away from you.
+  - Works in the 3D view (position jolt + squash + lean in the monster's own frame; monsters now use rotation order YXZ) and in the 2D view (jolt + squash).
+  - Files: web-src/client/02_combat.js (monHitFx + call in hitMonster), 03_pets.js (petPlayerMoving, pet hit direction), 05_render2d.js, 06_render3d.js (updMon), 08_network_social.js (hit message from the server), web/game.js rebuilt (node tools/build_client.js). No server rebuild needed.
+  - Tune: jolt distance = the 9 in updMon (06_render3d.js) / 8 in the 2D draw; squash .1 / .16; lean .26 rad; length = .26 / .34 in monHitFx (02_combat.js).
+  - NOT yet seen in the game itself (could not run a browser here; the dodge logic and the hit curve were tested in a small node script).
+
+v5_379  NO HARD STRAIGHT LINE ACROSS THE GROUND (hero glow + ground mist)
+  - THE GLOW AROUND YOUR HERO (the warm circle of light, strongest at night) was a camera-facing soft disc centred 30 units above the ground and 170 wide, so its lower part was under the floor and the floor cut it off along a straight line: a circle with its bottom sliced off. All glow sprites in web/fx3d.js (hero, spells, projectiles, drops, ore veins, boss glow, skill rings) now ignore the depth test (depthTest:false in sprite()), so every glow stays a full soft circle. Side effect: a glow is also drawn over things in front of it (the hero's own body gets a little of its own light), and a glow behind a hill is not hidden by it.
+  - SAME CAUSE, GROUND MIST: the big soft ground-mist sprites (web/fx3d.js, drifting banks of haze in every world) hung half below the floor. The floor cut each one off along a perfectly straight line, so a hard-edged band of haze crossed the whole screen, always in the same place relative to the camera.
+  - Each mist sprite is now anchored at its bottom edge and rests on the ground (sprite.center = bottom, y = ground + 8), so no part of it is under the floor and nothing is cut off: the haze simply fades out at its edges. The mist is a little higher / thinner at the ground than before.
+  - The soft cobble texture tried in an earlier v5_379 draft was taken out again (it was not the cause); the plaza is as in v5_378.
+  - Files: web/fx3d.js only (no game.js rebuild, no server rebuild).
+  - Tune: hero glow = the put(P.x-C,...,170,'#ffbe6e',.35*night) line in FX3.frame (size 170, strength .35); mist opacity is the .2 factor in the mist block of FX3.frame; ?fx3=0 in the address turns the whole sky / mist layer off.
+  - NOT yet seen in the game itself.
+
+v5_378  NO AURA, NO LEVEL RING, NO SHADOW DISC, NO GROUND GLOW (3D avatars)
+  - Removed from the 3D player avatars (yours and other players'): the Aura option and its particles (the Wardrobe Aura tab is gone; every saved look now reads as aura 0, so old saves keep working), the soft level ring on the ground, the dark shadow disc under the feet, and the soft ground glow ring of the armor forge.
+  - Kept: the armor forge FIRE (the flame tongues around the feet), the shield bubble and the class extras (wisps, sparks, wolf). Monster / pet shadows are unchanged.
+  - Files: web/models3d.js (look decoder, R.aura, R.shadow, R.ogl), web-src/client/04_input_wardrobe.js (tab list), web/game.js rebuilt (node tools/build_client.js). No server rebuild needed.
+  - To bring one back: R.shadow / R.aura / R.ogl in web/models3d.js (search "v5_378"), the Aura tab in 04_input_wardrobe.js, and the look decoder a:0.
+  - NOT yet seen in the game itself.
+
+v5_377  SOFT AVATAR SHADING (no more hard dark / light split)
+  - The VRM avatars were lit with plain Lambert (N.L clamped at 0): the sun side was bright and the far side dropped to dark in a short step. Now the diffuse term is "half Lambert" squared, (N.L*0.5+0.5)^2, so the light fades smoothly round the whole body and the shaded side keeps a little sun.
+  - Done in web/vrm3d.js (softLight(), applied to the avatar materials and to every per-instance clone). Works on Three r128 (per-vertex Lambert) and on newer Three (per-pixel). Only the avatars change: terrain, buildings, trees, pets and weapons keep their lighting.
+  - To tune: SOFT_MIX at the top of softLight() in web/vrm3d.js (1 = fully soft, 0.5 = halfway, 0 = the old hard look). If the avatars now look too bright / flat, lower SOFT_MIX or lower the emissive base (.22) in the material setup.
+  - Files: web/vrm3d.js. No server rebuild and no game.js rebuild needed (the service worker cache refreshes by itself).
+  - NOT yet seen in the game itself (could not run a browser here). If a model turns black or the console shows a shader error, send me the message.
+
+v5_372  CLASS OUTFITS: Ninja, Gladiator, Robin, Mage (like the Cultivator's Ronin)
+  - Wardrobe > Outfit tab: every class now offers its original look plus one new outfit (look outfit 7, saved with the class look, seen by other players; no save or server change):
+      Night Blade -> Ninja       Iron Guardian -> Gladiator       Storm Archer -> Robin (Robin Hood)       Spirit Summoner -> Mage       (Cultivator -> Ronin, v5_371)
+  - Ninja: black shinobi gi with chest mesh, red sash and scarf (long tail behind), wrapped forearms / shins, face mask, steel headband with tails.
+  - Iron Guardian outfit: He = formal TUXEDO (ivory dinner jacket with black satin lapels, white shirt front and cuffs, black bow tie, burgundy cummerbund, red rose, black satin-striped trousers, patent shoes); She = matching EVENING GOWN (ivory bodice and sleeves, black satin pleated skirt, burgundy sash with a big back bow, black bow at the collar, red rose, black patent heels). The tab shows 'Tuxedo' / 'Evening Gown'.
+  - Robin: green tunic / dress, tan hose, brown boots, leather belt + chest strap + bracers, green feathered cap (red feather), quiver with arrows on the back. The rabbit ears are hidden under the cap.
+  - Mage: deep indigo star-spangled robe (gold stars, violet lining and sash, pale vest), gold circlet with a blue gem, spell book on the hip. Cat ears / glasses stay visible.
+  - SKIN COLOUR FIX (vrm3d.js): the wardrobe Skin tab did nothing on the VRM avatars (the game never applied look.p to them). Now the palette's skin tone (AL3D.SKINS[p].skin) tints only the two SKIN materials (body + face) of every avatar, all classes, original looks and new outfits: tint = skin tone / the model's own average face-skin colour, the glow (emissive) is tinted the same way. Clothes, hair, eyes and mouth keep their colours. Other players' avatars follow their own saved palette. Note: parts of the BODY mesh that an outfit repainted as clothing (Ninja / Robin / Tuxedo body torso and legs, hidden under the cloth) are tinted as well, which is barely visible.
+  - How: tools/make_outfits.py (python3 tools/make_outfits.py [ninja gladiator mage robin]; needs numpy + Pillow) builds 8 new files from the untouched originals: repaints the clothing texture by 3D position, removes some clothing triangles (Gladiator He), and ADDS simple flat-colour meshes (hat, helmet, scarf, quiver ...) skinned to a bone (tools/outfit_lib.py). To change colours or shapes edit the painter / *_acc functions in that script and run it again. tools/preview_vrm.py and tools/island_map.py draw quick previews (not the game renderer).
+  - Files: web/NightBlade_He_Ninja.vrm NightBlade_She_Ninja.vrm IronGuardian_He_Tuxedo.vrm IronGuardian_She_Gown.vrm StormArcher_He_Robin.vrm StormArcher_She_Robin.vrm SpiritSummoner_He_Mage.vrm SpiritSummoner_She_Mage.vrm (new, 0.6-0.8 MB each, loaded with the other avatars at start: about +5 MB), web/models3d.js (model choice), web/vrm3d.js (MODELS, WOF, DRAW for the Robin bow), web-src/client/04_input_wardrobe.js, web/game.js rebuilt, tools/make_ronin.py (small tweak: accepts meshes without UVs).
+  - NOT yet seen in the game itself (previews come from a separate software renderer, flat texture colours). Things to look at in the game: helmet / hat / cap fit on every hairstyle, the cape and quiver while running and rolling, the bow carried on the back next to the quiver, pauldron on the arm swing. Send a screenshot of anything odd.
+
+v5_371  RONIN OUTFIT (samurai look) for the Cultivator, He and She
+  - Wardrobe > Cultivator tab > Outfit now offers two choices: the original look and "Ronin". Pick it for either gender; it is saved with the class look (browser + account) and other players see it. The other four classes are unchanged (their Hair / Outfit / Armor tabs still list only the worn option).
+  - Ronin = outfit number 7 in the look (the outfit field is 3 bits, so 0-7 all fit; no save or server change). Cultivator + outfit 7 loads Cultivator_He_Ronin.vrm / Cultivator_She_Ronin.vrm (keys heR / sheR in vrm3d.js, same scale, same sword, same animation).
+  - He Ronin: jacket removed, indigo kosode-style top with a white crossed collar and a white family crest (chest + back), crimson obi with gold edge lines and a back knot, pleated indigo hakama-style trousers with a gold cuff line. Gloves stay black.
+  - She Ronin: jacket removed, indigo crop top with a white crossed collar, crimson obi with gold lines and a back knot, pleated indigo hakama skirt with a gold hem. Hair, ribbons, garter and shoes unchanged.
+  - Limits: the avatars are still the same meshes, so the silhouette is the same (no long sleeves, no armor plates, no topknot). The look is painted onto the existing texture.
+  - The two new files are made from the original avatars by tools/make_ronin.py (python3 tools/make_ronin.py; needs numpy + Pillow). The original Cultivator_He.vrm / Cultivator_She.vrm are not changed. To change colours or the collar / sash heights, edit the painter functions at the top of that script and run it again.
+  - Cost: +2 files (about 0.46 MB and 0.55 MB), loaded with the other avatars at start.
+  - Files: web/models3d.js (OUTFITS + model choice), web/vrm3d.js (MODELS, WOF), web-src/client/04_input_wardrobe.js, web/Cultivator_He_Ronin.vrm, web/Cultivator_She_Ronin.vrm (new), tools/make_ronin.py (new), web/game.js rebuilt.
+  - NOT yet seen in the game itself (previews were drawn with a separate renderer). If something looks wrong (a missing piece, odd colours, the avatar not showing), open the browser console and send the message and a screenshot.
+
+v5_370  The "Trade with which player?" name box is gone. The Trade button now only reopens an open trade window, or shows a one-line hint. Start a trade by tapping a nearby player > Trade, or type /trade name. Files: web-src/client/09_trade_market.js, web/index.html, web/game.js rebuilt.
+
+v5_369  BUILDING SKINS (3D view only, per-world culture materials)
+  - New web-src/client/06_skin3d.js. Every part of every building and landmark in the 3D view has a role (wall / roof / trim / accent / stone / door / window / cloth) and the material shader paints a pattern on it, chosen by the world's culture: Arena ruined sandstone courses, Ashen Reach lacquered panels + curved tiles, Crimson Dominion stone blocks + metal seams, Starfall / Mirrorveil glass panels + facets, Ember Throne riveted metal, Heavenfall / Heaven-Sundering marble blocks, Tideglass + Verdant planks (scales / thatch), Stormcrown metal, Bloodmoon cracked stone + slate, Sunforged sandstone + tiles, Voidmaw obsidian plates with glowing veins, Dragonbone bone ribs, Chronos brick + tiles.
+  - Weathering: moss (low on walls, on top faces; strongest in Verdant / Tideglass), cracks (Arena, Bloodmoon, Ember, Dragonbone ...), streaks. Patterns fade out with distance so far buildings do not shimmer. The cracks are skipped on low-quality devices.
+  - Extra geometry on box-shaped buildings: corner trim posts, a cornice, window frames with mullions on the back and side faces (some lit, some dark glass), and two banners beside the door in the world's colour (none in the Arena ruins).
+  - Still instanced: the same 9 draw calls for the whole building layer. 2D view and the town hub are unchanged (the hub already has rock / wood textures).
+  - Files: web-src/client/06_skin3d.js (new), 06_render3d.js (hooks), web/game.js rebuilt. NOT yet seen on a screen: the shaders could not be compiled where this was written. If a building looks wrong or turns black, open the browser console and send me the message.
+
+v5_368  TRADE ONLY WITH PLAYERS NEARBY; STAND STILL WHILE TRADING
+  - You can only start (and accept) a trade with a player in the same realm within 320 units. The server checks this when the request is sent and when it is accepted, and says so if you are too far.
+  - While a trade window is open you stop (movement, target and task are cleared), the normal attack and auto skills are off. Moving (more than ~12 units), casting a skill by hand, dying, or being hit cancels the trade for both players; anything you had already handed over goes back to your delivery box.
+  - The server also ends a trade when either player is carried further than 120 units from where it started or the two end up too far apart (so a modified client cannot keep trading while walking away).
+  - Files: trade.go (rebuild the server), web-src/client/09_trade_market.js, 05_render2d.js, 02_combat.js, web/game.js rebuilt.
+
 v5_367  FIX (properly): sale coins arrived in the bag AND again from the delivery box
   - Every payout (sale coins, ore, eggs, pets) in the delivery box is now its own numbered entry, like an item. The client remembers the numbers it has collected and never collects one twice, and the server removes entries by number, so a lost, repeated or late message can no longer pay twice. Before, coins were one running total that the server only reduced if the "I took them" message arrived and was understood.
   - Also: the client now sends that message even if saving the game throws an error.

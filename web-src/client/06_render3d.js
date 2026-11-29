@@ -107,7 +107,7 @@ function rebuild3(){
         c:new THREE.ConeGeometry(.5,1,14).translate(0,.5,0),d:new THREE.SphereGeometry(.5,14,8,0,Math.PI*2,0,Math.PI/2).scale(1,2,1),g:prism(),o:new THREE.OctahedronGeometry(.5).translate(0,.5,0),
         f:new THREE.CylinderGeometry(.35,.5,1,4).rotateY(Math.PI/4).scale(1.4142,1,1.4142).translate(0,.5,0),h:new THREE.CylinderGeometry(.34,.5,1,14).translate(0,.5,0)},
       PA={},bl=[];for(const k in GE)PA[k]=[];
-    const STONE='#76706a',DARKC='#1d150f',LITC='#ffd78a';
+    const STONE='#76706a',DARKC='#1d150f',LITC='#ffd78a',SKST=skinCul(i);
     bld.forEach((b,idx)=>{
       const hw=b.hw,hh=b.hh,wh=b.wh,k=b.k,rd=b.rd,W=hw*2,D=hh*2,fx=b.fx,fy=b.fy,hr=q=>{const t=Math.sin(b.sd*12.9898+q*78.233)*43758.5453;return t-Math.floor(t)};
       let by=-1e9;const pts=[];if(rd){pts.push([0,0]);for(const f of[.35,.7,1.05])for(let q=0;q<12;q++)pts.push([Math.cos(q*.5236)*f,Math.sin(q*.5236)*f])}else for(let i=-4;i<=4;i++)for(let j=-4;j<=4;j++)pts.push([i/4*1.05,j/4*1.05]);let bmin=1e9;for(const[dx,dy]of pts){const gy2=gh3(b.x+dx*hw,b.y+dy*hh);by=Math.max(by,gy2);bmin=Math.min(bmin,gy2)}const fd=Math.max(41,Math.min(600,by-bmin+16)); /* v5_184 foundation reaches down to the lowest corner; v5_264 sampled densely (81 points / 37 rings) and cap 220 -> 600, so no building hangs over a hollow */
@@ -263,12 +263,14 @@ function rebuild3(){
         const hgt=by+oy-(lo-4);if(hgt<2)continue;const round=g0==='y'||g0==='h'||g0==='c'||g0==='d';
         sk.push([round?'y':'b',ox,oy+1-hgt,oz,sx*(g0==='c'||g0==='d'||g0==='h'?.9:1),hgt,sz*(g0==='c'||g0==='d'||g0==='h'?.9:1),'#6e6a62',0])}
         for(const q of sk)out.push(q)}
-      for(const q of out){const a=q[0];bl.push([a,X+q[1],by+q[2],Z+q[3],q[4],q[5],q[6],q[7],q[8]]);}
+      try{skinDetails(b,out,SKST,hr)}catch(e){console.warn('skin details',e)} /* v5_369 trim posts, cornice, windows with mullions, banners */
+      for(const q of out){const a=q[0];bl.push([a,X+q[1],by+q[2],Z+q[3],q[4],q[5],q[6],q[7],q[8],skinRole(b,q[7],SKST),hr(77),by]);} /* + role, per-building seed, base height for the skin shader */
     });
     const cnt={};for(const q of bl)cnt[q[0]]=(cnt[q[0]]||0)+1;
     const IM={},du=new THREE.Object3D(),col=new THREE.Color(),idx={};
-    for(const g in cnt){IM[g]=new THREE.InstancedMesh(wcol(GE[g]),new THREE.MeshLambertMaterial({vertexColors:true,side:g==='g'?THREE.DoubleSide:THREE.FrontSide}),cnt[g]);idx[g]=0}
-    for(const q of bl){const im=IM[q[0]],n=idx[q[0]]++;du.position.set(q[1],q[2],q[3]);du.scale.set(q[4],q[5],q[6]);du.rotation.set(0,q[8],0);du.updateMatrix();im.setMatrixAt(n,du.matrix);col.set(q[7]);im.setColorAt(n,col)}
+    const INF={}; /* v5_369 per-instance skin info (role, seed, base height) */
+    for(const g in cnt){const ge=wcol(GE[g]);ge.setAttribute('aInfo',new THREE.InstancedBufferAttribute(new Float32Array(cnt[g]*3),3));INF[g]=ge.attributes.aInfo.array;IM[g]=new THREE.InstancedMesh(ge,skinMat(i,g==='g'),cnt[g]);idx[g]=0}
+    for(const q of bl){const im=IM[q[0]],n=idx[q[0]]++;du.position.set(q[1],q[2],q[3]);du.scale.set(q[4],q[5],q[6]);du.rotation.set(0,q[8],0);du.updateMatrix();im.setMatrixAt(n,du.matrix);col.set(q[7]);im.setColorAt(n,col);const ia=INF[q[0]];ia[n*3]=q[9]||0;ia[n*3+1]=q[10]||0;ia[n*3+2]=q[11]||0}
     for(const g in IM){const im=IM[g];im.instanceMatrix.needsUpdate=true;if(im.instanceColor)im.instanceColor.needsUpdate=true;im.frustumCulled=false;wg.add(im)}
   }
   T3.sc.add(wg);T3.fog=new THREE.Color(w.f[4]).multiplyScalar(.9);
@@ -278,10 +280,14 @@ function mkMon(m){
   const ti=Math.max(0,TYPES.indexOf(m.t)),g=AL3D.makeMonster(ti,m.col,m.boss,curWorld),by=g.userData.h+(m.boss?1.3:.8);
   const sp=c=>{const q=new THREE.Sprite(new THREE.SpriteMaterial({color:c,depthTest:false}));q.center.set(0,.5);g.add(q);return q},bg=sp('#000'),fg=sp('#d9503f');
   bg.position.set(-1.2,by,0);bg.scale.set(2.4,.28,1);fg.position.set(-1.2,by,0);fg.scale.set(2.4,.2,1);
+  g.rotation.order='YXZ'; /* v5_380 tilt (x / z) in the monster's own frame, yaw on the outside, for the hit lean */
   const dm=g.userData.mat;g.userData.fg=fg;g.userData.bar=[bg,fg];g.userData.mat={dispose(){dm.dispose();bg.material.dispose();fg.material.dispose()}};
   return g}
 function updMon(g,m){const u=g.userData,k=m.dead?Math.max(0,Math.min(1,m.dieT*2.5)):m.pend?Math.max(0,1-(m.pendT||0)/.35):1,s=m.r*(m.boss?1.15:1)*k+.01;
-  g.scale.set(s,s*(m.dead?.4:1),s);g.position.set(m.x-C,gh3(m.x,m.y),m.y-C);
+  let hr=0;if(m.hitT>0&&m.hitT0>0){const q=1-m.hitT/m.hitT0;hr=Math.sin(q*Math.PI)*(1-q*.3)*(m.hitK||1)*(m.boss?.45:1)} /* v5_380 hit reaction 0..~1.5: jolt away, squash, lean back */
+  g.scale.set(s*(1+.1*hr),s*(m.dead?.4:1)*(1-.16*hr),s*(1+.1*hr));
+  {const ho=hr*9*(m.hitDx!==undefined?1:0);g.position.set(m.x-C+(m.hitDx||0)*ho,gh3(m.x,m.y),m.y-C+(m.hitDy||0)*ho)}
+  if(hr>0||u.hl){const hx=m.hitDx||0,hz=m.hitDy||0,ry=g.rotation.y,lz=hx*Math.sin(ry)+hz*Math.cos(ry),lx=hx*Math.cos(ry)-hz*Math.sin(ry),th=.26*hr;g.rotation.x=th*lz;g.rotation.z=-th*lx;u.hl=hr>0}
   const dx=P.x-m.x,dy=P.y-m.y;
   /* facing: a monster looks where it is walking (chasing, wandering or heading home), so it never walks backwards.
      Heading is sampled every few units of travel (smooth for server-interpolated monsters too); while standing next to

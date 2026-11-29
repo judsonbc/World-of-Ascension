@@ -241,7 +241,7 @@ function playerVert(dt){
 }
 /* push (x,y) out of every solid that is higher than me; returns true when it had to move */
 function decoPush(o,is3){
-  const kit=is3?kitOf(curWorld):0,z=o.jz||0;let hit=false;
+  const SR=o.sr||SOL_R,kit=is3?kitOf(curWorld):0,z=o.jz||0;let hit=false;
   const cx=(o.x/256)|0,cy=(o.y/256)|0;
   for(let gx=cx-1;gx<=cx+1;gx++)for(let gy=cy-1;gy<=cy+1;gy++){
     const a=DG.get(gx*512+gy);if(!a)continue;
@@ -249,25 +249,25 @@ function decoPush(o,is3){
       if(is3&&LOW&&ix%3)continue; /* phones draw only every 3rd prop in 3D, so only those are solid */
       const d=deco[ix],rr=decoR(d,is3,kit);if(rr<=0)continue;
       const H=decoH(d,is3,kit);if(z>=H-1||(!o.air&&H-z<=STEP))continue; /* above it, or a low step I simply walk up */
-      const r=rr+SOL_R,dx=o.x-d.x,dy=o.y-d.y,d2=dx*dx+dy*dy;if(d2>=r*r)continue;
+      const r=rr+SR,dx=o.x-d.x,dy=o.y-d.y,d2=dx*dx+dy*dy;if(d2>=r*r)continue;
       hit=true;const dd=Math.sqrt(d2);o.x=d.x+(dd>1e-3?dx/dd:1)*r;o.y=d.y+(dd>1e-3?dy/dd:0)*r;
     }
   }
   return hit;
 }
 function solidPush(o){
-  const is3=!!(MODE3D&&T3.r);let hit=false;
+  const SR=o.sr||SOL_R,is3=!!(MODE3D&&T3.r);let hit=false;
   for(let it=0;it<2;it++)if(decoPush(o,is3))hit=true;
   for(let it=0;it<2;it++){ /* v5_171 village buildings (rects, same rules as the hub structures) */
     const a=BG.get(((o.x/256)|0)*512+((o.y/256)|0));if(!a)break;const z=o.jz||0;let any=false;
     for(const b of a){
       if(z>=b.H-1||(!o.air&&b.H-z<=STEP))continue;
-      if(b.rd){const dx=o.x-b.x,dy=o.y-b.y,R=b.hw+SOL_R,d2=dx*dx+dy*dy;if(d2>=R*R)continue;hit=any=true;const d=Math.sqrt(d2);o.x=b.x+(d>1e-3?dx/d:1)*R;o.y=b.y+(d>1e-3?dy/d:0)*R;continue}
+      if(b.rd){const dx=o.x-b.x,dy=o.y-b.y,R=b.hw+SR,d2=dx*dx+dy*dy;if(d2>=R*R)continue;hit=any=true;const d=Math.sqrt(d2);o.x=b.x+(d>1e-3?dx/d:1)*R;o.y=b.y+(d>1e-3?dy/d:0)*R;continue}
       const x0=b.x-b.hw,x1=b.x+b.hw,y0=b.y-b.hh,y1=b.y+b.hh,qx=clamp(o.x,x0,x1),qy=clamp(o.y,y0,y1),dx=o.x-qx,dy=o.y-qy,d2=dx*dx+dy*dy;
-      if(d2>=SOL_R*SOL_R)continue;hit=any=true;
-      if(d2>1e-6){const d=Math.sqrt(d2);o.x=qx+dx/d*SOL_R;o.y=qy+dy/d*SOL_R}
+      if(d2>=SR*SR)continue;hit=any=true;
+      if(d2>1e-6){const d=Math.sqrt(d2);o.x=qx+dx/d*SR;o.y=qy+dy/d*SR}
       else{const l=o.x-x0,r=x1-o.x,t=o.y-y0,bt=y1-o.y,m=Math.min(l,r,t,bt);
-        if(m===l)o.x=x0-SOL_R;else if(m===r)o.x=x1+SOL_R;else if(m===t)o.y=y0-SOL_R;else o.y=y1+SOL_R}
+        if(m===l)o.x=x0-SR;else if(m===r)o.x=x1+SR;else if(m===t)o.y=y0-SR;else o.y=y1+SR}
     }
     if(!any)break;
   }
@@ -277,18 +277,29 @@ function solidPush(o){
     for(const q of L.rects){
       if(z>=q[4]-1||(!o.air&&q[4]-z<=STEP))continue;
       const cx=C+q[0],cy=C+q[1],x0=cx-q[2],x1=cx+q[2],y0=cy-q[3],y1=cy+q[3],qx=clamp(o.x,x0,x1),qy=clamp(o.y,y0,y1),dx=o.x-qx,dy=o.y-qy,d2=dx*dx+dy*dy;
-      if(d2>=SOL_R*SOL_R)continue;hit=true;
-      if(d2>1e-6){const d=Math.sqrt(d2);o.x=qx+dx/d*SOL_R;o.y=qy+dy/d*SOL_R}
+      if(d2>=SR*SR)continue;hit=true;
+      if(d2>1e-6){const d=Math.sqrt(d2);o.x=qx+dx/d*SR;o.y=qy+dy/d*SR}
       else{const l=o.x-x0,r=x1-o.x,t=o.y-y0,b=y1-o.y,m=Math.min(l,r,t,b); /* centre is inside: leave by the nearest side */
-        if(m===l)o.x=x0-SOL_R;else if(m===r)o.x=x1+SOL_R;else if(m===t)o.y=y0-SOL_R;else o.y=y1+SOL_R}
+        if(m===l)o.x=x0-SR;else if(m===r)o.x=x1+SR;else if(m===t)o.y=y0-SR;else o.y=y1+SR}
     }
     for(const q of L.circ){
       if(z>=q[3]-1||(!o.air&&q[3]-z<=STEP))continue;
-      const dx=o.x-(C+q[0]),dy=o.y-(C+q[1]),R=q[2]+SOL_R,d2=dx*dx+dy*dy;
+      const dx=o.x-(C+q[0]),dy=o.y-(C+q[1]),R=q[2]+SR,d2=dx*dx+dy*dy;
       if(d2>=R*R)continue;hit=true;const d=Math.sqrt(d2);o.x=C+q[0]+(d>1e-3?dx/d:1)*R;o.y=C+q[1]+(d>1e-3?dy/d:0)*R;
     }
   }
   return hit;
+}
+/* v5_381 MONSTERS ARE SOLID-BLOCKED TOO: the same push-out the player gets (buildings, props, hub structures), with the monster's own body radius. A chasing monster slides along a wall instead of walking through it.
+   Only monsters near you are checked (far ones cannot be seen or touched; they are pushed out as soon as they come within MON_SOLID_D). */
+const MON_SOLID_D=1500;
+/* v5_383 OUT OF MELEE REACH: while you stand on (or jump over) a structure taller than a step, ground monsters cannot hit you: they cannot climb and the walls now keep them out. The server and the old distance rule only measured flat distance, so a monster at the foot of a wall still hit you on the roof. */
+function overSolid(){return supportH(P.x,P.y,P.jz||0)>STEP}
+function monSolid(m){
+  if(m.dead||m.pend)return false;
+  if(Math.abs(m.x-P.x)>MON_SOLID_D||Math.abs(m.y-P.y)>MON_SOLID_D)return false;
+  m.sr=Math.max(10,Math.min(40,m.r*.9));m.jz=0;m.air=false;
+  return solidPush(m);
 }
 function updatePlayer(dt){
   if(P.dead>0){P.air=false;P.vz=0;P.jz=0;P.dead-=dt;if(P.dead<=0)respawn();return}
@@ -360,7 +371,7 @@ function updatePlayer(dt){
     else if(m.isPl&&(!MP||!NET.peers.has(m.id)||!pvpOk(m)))P.target=null; /* v5_158 a player target is only valid while my PvP mode allows it (outside the hub) */
     else if(dist(m.x,m.y,P.x,P.y)>(m.isPl?900:650)){P.target=null}
     else if(moveToward(m.x,m.y,rng?rng*BASIC_STAND:reach-6,dt,speed)===false){/* chasing */}
-    if(P.target&&dist(m.x,m.y,P.x,P.y)<=reach&&P.atkCd<=0&&!(P.atkBlk>0)){ /* v5_362 no normal attack for SKILL_ATK_BLOCK (1 s) after a skill cast starts; it comes back by itself */
+    if(P.target&&dist(m.x,m.y,P.x,P.y)<=reach&&P.atkCd<=0&&!(P.atkBlk>0)&&!trOpen()){ /* v5_362 no normal attack for SKILL_ATK_BLOCK (1 s) after a skill cast starts; it comes back by itself */
       P.face=Math.atan2(m.y-P.y,m.x-P.x);
       const c=rnd()<critChance(),dd=dist(m.x,m.y,P.x,P.y);let d=Math.round(atkVal()*(.9+rnd()*.2)*(c?critMul():1)*(1+babVal()/100));
       if(rng){d=Math.max(1,Math.round(d*(1-BASIC_FALL*clamp(dd/reach,0,1))));{const l=Math.max(.06,dd/BASIC_PSPD);projs.push({x:P.x,y:P.y,vx:Math.cos(P.face)*BASIC_PSPD,vy:Math.sin(P.face)*BASIC_PSPD,life:l,l0:l,dmg:0,hit:new Set(),ang:P.face,col:BASIC_COL[P.cls],cos:true,sc:BASIC_PSC})}} /* ranged normal attack: damage falloff + a visible bolt (v5_343: cosmetic projectile flying to the target, replaces the old 6-spark trail; cos:true = it never hits anything) */
@@ -400,6 +411,7 @@ function updatePlayer(dt){
   if(P.pend){const q=P.pend;q.t+=dt;if(P.dead>0){P.pend=null;teleClearOwn()}else if(q.t>=q.D){P.pend=null;P.teleOn=q.spec;try{useSkill(q.i,q.auto,true)}finally{P.teleOn=null}}} /* v5_349 second half of a telegraphed cast: the hit, only inside the shown area */
   if(P.skipT>0){P.skipT-=dt;if(P.skipT<=0)P.skipM=null} /* v5_315 */
   blinkTick(dt); /* v5_363 blink glide + trails */
+  trWatch(); /* v5_368 an open trade ends when you move, cast or die */
   P.dcd=Math.max(0,(P.dcd||0)-dt);P.skLock=Math.max(0,(P.skLock||0)-dt);P.atkBlk=Math.max(0,(P.atkBlk||0)-dt);
   if(P.dashT>0){const e0=1-P.dashT/DASH_T;P.dashT-=dt;const e1=1-Math.max(0,P.dashT)/DASH_T,st=DASH_DIST*(dashEase(e1,P.dg)-dashEase(e0,P.dg));P.x+=P.dvx*st;P.y+=P.dvy*st;P.dgU=e1;
     /* v5_142 dash animation: ghost trail left along the path (fades behind you), streak sparks flung backwards, soft landing ring */
@@ -429,7 +441,7 @@ function updateMonsters(dt){
     }
   }
   for(const m of mons){
-    if(m.flash>0)m.flash-=dt;
+    if(m.flash>0)m.flash-=dt;if(m.hitT>0)m.hitT-=dt;
     if(m.dead){
       m.dieT=Math.max(0,(m.dieT||0)-dt);
       m.respawn-=dt;
@@ -457,11 +469,12 @@ function updateMonsters(dt){
     }else if(m.state==='chase'){
       const reach=m.r+P.r+4;
       if(dp>reach){const dx=P.x-m.x,dy=P.y-m.y;m.x+=dx/dp*m.spd*dt;m.y+=dy/dp*m.spd*dt}
-      else if(m.cd<=0){
+      else if(m.cd<=0&&!overSolid()){ /* v5_383 not while you are up on a roof / platform */
         m.cd=m.boss?1.4:1.2;m.atkT=.25;
         hurtPlayer(Math.max(1,Math.round(m.atk*MON_ATK_MUL*(.85+rnd()*.3)*(1-defRedAt(defVal(),m.lvl))*monGap(m.lvl,P.lvl))),false,m.lvl,m);retaliate(m);
       }
     }
+    if(monSolid(m)&&m.state==='return'&&dist(m.x,m.y,m.hx,m.hy)<60)m.state='idle'; /* v5_381 monsters cannot walk into buildings / trees / hub structures; blocked right next to a home spot that is inside one = home */
   }
 }
 /* ---------- v5_165 SPIRIT VISUALS ----------
@@ -682,7 +695,8 @@ function drawMonster(m){
   const bob=(st!==3&&st!==4&&st!==6)?Math.abs(Math.sin(m.ph))*2*m.mv:0;
   const lg=m.atkT>0?Math.sin((1-m.atkT/.25)*Math.PI)*5:0;
   ctx.save();
-  ctx.translate(x,y-bob*sc);ctx.scale(m.dir*sc,sc*(.45+.55*k));
+  let hr=0,hox=0,hoy=0;if(m.hitT>0&&m.hitT0>0){const q=1-m.hitT/m.hitT0;hr=Math.sin(q*Math.PI)*(1-q*.3)*(m.hitK||1)*(m.boss?.45:1);hox=(m.hitDx||0)*hr*8;hoy=(m.hitDy||0)*hr*8} /* v5_380 hit reaction: jolt away + squash */
+  ctx.translate(x+hox,y-bob*sc+hoy);ctx.scale(m.dir*sc*(1+.1*hr),sc*(.45+.55*k)*(1-.16*hr));
   ctx.globalAlpha=k;ctx.translate(lg,0);
   const mv=m.mv;
   if(st===0||st===5){

@@ -177,7 +177,11 @@ const petIsMelee=F=>!!F&&(F.kind==='claw'||F.kind==='bite');
 /* v5_283 WHEN YOU MOVE THE PET STOPS ATTACKING: petPlayerMoving(dt) is true while you are moving (and for PET_MOVE_HOLD s after, so it does not flicker between frames).
    Ranged pets simply hold their attack; Tiger / Wolf let go of their enemy and follow you (their cooldown keeps running). They attack again once you stand still. */
 const PET_MOVE_HOLD=.4;let petMvT=0,petLx=null,petLy=null;
+let petDashPrev=false;
 function petPlayerMoving(dt){
+  /* v5_380 A DODGE IS NOT WALKING AWAY: while you roll / dive (P.dashT, P.dg) and for the frame after it, the pet keeps fighting (no 'moving' flag, no hold time). Walking still stops it. */
+  const dashing=P.dashT>0||P.dg>0;
+  if(dashing||petDashPrev){petMvT=0;petLx=P.x;petLy=P.y;petDashPrev=dashing;return false}
   if(petLx!==null&&dt>0&&Math.hypot(P.x-petLx,P.y-petLy)>dt*12)petMvT=PET_MOVE_HOLD;else petMvT=Math.max(0,petMvT-dt);
   petLx=P.x;petLy=P.y;return petMvT>0;
 }
@@ -213,7 +217,7 @@ function petFight(dt){
     f.tgt=b;petTgt=b;
     if(petCd>0||dist(f.x,f.y,b.x,b.y)>b.r+PET_HIT_REACH)return; /* still running up to it, or recovering */
     petCd=F.iv;petFightAt=time;petAtkN++;
-    const d=Math.max(1,Math.round(petHitDmg()*(.9+rnd()*.2)));hitMonster(b,d,false);
+    const d=Math.max(1,Math.round(petHitDmg()*(.9+rnd()*.2)));if(hitMonster(b,d,false)>0)monHitFx(b,false,false,f.x,f.y); /* v5_380 the enemy recoils away from the pet */
     spark(b.x,b.y,F.col,8,150,.35,3);
     return;
   }
@@ -223,7 +227,7 @@ function petFight(dt){
   if(!b)for(const m of mons){if(m.dead||m.pend)continue;const d=dist(m.x,m.y,P.x,P.y);if(d<bd){bd=d;b=m}}
   if(!b)return;
   petCd=F.iv;petFightAt=time;petAtkN++;petTgt=b;
-  const base=petHitDmg(),one=(m,mul)=>{const d=Math.max(1,Math.round(base*(mul||1)*(.9+rnd()*.2)));hitMonster(m,d,false);return d};
+  const base=petHitDmg(),one=(m,mul)=>{const d=Math.max(1,Math.round(base*(mul||1)*(.9+rnd()*.2)));if(hitMonster(m,d,false)>0)monHitFx(m,false,false,f.x,f.y);return d};
   sigLine(f.x,f.y,b.x,b.y,F.col,6);spark(b.x,b.y,F.col,8,150,.35,3);
   const d=one(b);
   if(F.kind==='fire'){ /* breath also scorches up to 2 other enemies near the target */

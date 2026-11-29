@@ -3,6 +3,8 @@
    The server never opens the character save, so the things that are "in flight" sit in the server's escrow and arrive through the DELIVERY BOX:
    boxApply() adds what the box holds to the character, saves, and only then tells the server what it took ("ack"), so nothing is lost if the page closes in between. */
 const TRS={peer:'',a:null,b:null,ra:false,rb:false,ph:0,stage:0,pick:false,inv:'',invTimer:0};
+const TRR={x0:0,y0:0,sk0:0,abort:false}; /* v5_368 where you stood when the trade opened */
+const trOpen=()=>!!TRS.a;
 const trNew=()=>({u:[],c:0,o:0,e:0,pt:{}});
 const MK={lastAck:null,ackN:0,ackWait:false,ackT:0,seen:new Set(),tab:'b',list:[],t0:0,q:'',rar:'',sort:'new',pend:null,sellU:null,price:'',hrs:24,box:null,claiming:false,warned:0};
 const trFmt=n=>(+n||0).toLocaleString();
@@ -42,6 +44,15 @@ function tradeRequest(name){
   if(!trOnline()){say('Trading needs the multiplayer server.','#8d9aa2');return}
   name=String(name||'').trim();if(!name){say('Usage: /trade playername  (or tap a player and choose Trade)','#8d9aa2');return}
   netSend({t:'trade',m:'req',name:name})}
+/* ---------------- stand still while trading (v5_368) ---------------- */
+function trLockStart(){TRR.x0=P.x;TRR.y0=P.y;TRR.sk0=P.skTi|0;TRR.abort=false;P.mv=null;P.task=null;P.target=null} /* you stop; no auto attack or auto skill while the window is open */
+function trAbort(why){if(!TRS.a||TRR.abort)return;TRR.abort=true;say('Trade cancelled: '+why+'.','#e3b559',5000);trSend('can')}
+function trWatch(){ /* every frame: moving, casting a skill or dying ends the trade */
+  if(!TRS.a)return;
+  if(P.dead>0){trAbort('you were defeated');return}
+  if((P.skTi|0)!==TRR.sk0){trAbort('you used a skill');return}
+  if(P.mv||Math.hypot(P.x-TRR.x0,P.y-TRR.y0)>12)trAbort('you moved')}
+function trHit(){if(TRS.a)trAbort('you were attacked')}
 /* ---------------- messages from the server ---------------- */
 function tradeNet(m){
   switch(m.m){
@@ -52,7 +63,7 @@ function tradeNet(m){
     case 'st':{
       TRS.peer=String(m.n);TRS.ra=!!m.ra;TRS.rb=!!m.rb;TRS.ph=m.ph|0;
       /* my side keeps its own uid list; only the amounts echoed by the server are used to check it is in sync */
-      if(!TRS.a)TRS.a=trNew();
+      if(!TRS.a){TRS.a=trNew();trLockStart()}
       const b=m.b||{};TRS.b={it:(b.it||[]).map(trSan).filter(Boolean),c:+b.c||0,o:+b.o||0,e:+b.e||0,pt:b.pt&&typeof b.pt==='object'?b.pt:{}};
       trInvHide();if($('trade').hidden){TRS.stage=0;TRS.pick=false}trOpenUi();break}
     case 'go':{
@@ -62,7 +73,7 @@ function tradeNet(m){
     case 'done':say('Trade complete. Collecting your items...','#8ff0b0',6000);trFinish();break;
     case 'end':say('Trade ended: '+String(m.x||''),'#e3b559',6000);trFinish();break;
   }}
-function trFinish(){TRS.a=null;TRS.b=null;TRS.stage=0;TRS.ph=0;TRS.ra=TRS.rb=false;trCloseUi();setTimeout(mktBoxPoll,250);setTimeout(mktBoxPoll,2500)}
+function trFinish(){TRR.abort=false;TRS.a=null;TRS.b=null;TRS.stage=0;TRS.ph=0;TRS.ra=TRS.rb=false;trCloseUi();setTimeout(mktBoxPoll,250);setTimeout(mktBoxPoll,2500)}
 function trInvShow(n){
   trInvHide();TRS.inv=n;const t=$('trInvT');t.innerHTML='<b></b> wants to trade with you.';t.firstChild.textContent=n;
   $('trInv').hidden=false;TRS.invTimer=setTimeout(trInvHide,30000);say(n+' wants to trade. Accept or decline at the top of the screen.','#e3b559',8000)}
@@ -109,7 +120,7 @@ function trRender(){
   const wrap=document.createElement('div');wrap.className='trwrap';
   trSide(wrap,TRS.a,true);trSide(wrap,TRS.b,false);body.appendChild(wrap);
   const st=document.createElement('div');st.className='trstat';
-  st.textContent=TRS.stage>0?'Handing over... please wait.':TRS.ra&&TRS.rb?'Both ready':TRS.ra?'You are ready. Waiting for '+TRS.peer+'...':TRS.rb?TRS.peer+' is ready. Check their offer, then press Ready.':'Build your offer, check theirs, then press Ready. Any change cancels both Ready marks.';
+  st.textContent=TRS.stage>0?'Handing over... please wait.':TRS.ra&&TRS.rb?'Both ready':TRS.ra?'You are ready. Waiting for '+TRS.peer+'...':TRS.rb?TRS.peer+' is ready. Check their offer, then press Ready.':'Stay still: moving, using a skill or being attacked cancels the trade. Build your offer, check theirs, then press Ready.';
   body.appendChild(st);
   const bt=document.createElement('div');bt.className='bagbtns';
   if(TRS.stage===0){bt.appendChild(trBtn(TRS.ra?'Not ready':'Ready',()=>{if(!TRS.ra&&!trMine()){say('Something in your offer is no longer yours.','#d9503f');return}trSend('rdy',{r:TRS.ra?0:1})},'pri'));bt.appendChild(trBtn('Cancel trade',()=>trSend('can')))}
@@ -225,7 +236,7 @@ function mkRender(){
   }
   body.appendChild(list)}
 /* ---------------- wiring ---------------- */
-$('trInvY').addEventListener('click',()=>{if(TRS.a===null)TRS.a=trNew();trSend('acc');trInvHide()});
+$('trInvY').addEventListener('click',()=>{trSend('acc');trInvHide()});
 $('trInvN').addEventListener('click',()=>{trSend('dec');trInvHide()});
 $('trClose').addEventListener('click',()=>{if(TRS.stage>0){say('Hand-over in progress, please wait a moment.','#8d9aa2');return}if(TRS.a)trSend('can');trCloseUi()});
 $('mkClose').addEventListener('click',mkClose);
@@ -234,6 +245,6 @@ $('mkt').addEventListener('click',e=>{if(e.target===$('mkt'))mkClose()});
 $('bMkt').addEventListener('click',()=>{if(started){$('menu').hidden=true;$('mkt').hidden?mkOpen():mkClose()}});
 $('bTrade').addEventListener('click',()=>{if(!started)return;$('menu').hidden=true;
   if(TRS.a){trOpenUi();return}
-  const n=window.prompt('Trade with which player? (type their in-game name)','');if(n)tradeRequest(n)});
+  say('To trade: tap a player standing next to you and choose Trade (or type /trade name).','#e3b559',6000)}); /* v5_370 no name prompt any more */
 setInterval(()=>{if(started&&trOnline())mktBoxPoll()},45000);
 setTimeout(()=>{if(started&&trOnline())mktBoxPoll()},4000);
