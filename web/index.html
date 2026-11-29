@@ -1261,7 +1261,7 @@ html.phone #nest .nesttabs .btn,html.phone #nest .nbtns .btn{font-size:12px;padd
       <div id="cpPop" hidden></div>
     </div>
     <div id="ign" class="tx"></div>
-    <div id="sb" class="tx"><span class="clk" id="clk">00:00</span><span class="xpt" id="xpt">EXP 0%</span><span class="net off" id="net"><s><i style="height:calc(4*var(--u))"></i><i style="height:calc(7*var(--u))"></i><i style="height:calc(11*var(--u))"></i></s><span id="ping">solo</span></span></div>
+    <div id="sb" class="tx"><span class="clk" id="clk">00:00</span><span class="xpt" id="xpt">EXP 0%</span><span class="net off" id="net"><s><i style="height:calc(4*var(--u))"></i><i style="height:calc(7*var(--u))"></i><i style="height:calc(11*var(--u))"></i></s><span id="ping">offline</span></span></div>
 
     <!-- bottom-centre -->
     <div id="tpBar" hidden><span>TELEPORTING</span><b><i id="tpFill"></i></b></div>
@@ -1467,6 +1467,8 @@ html.phone #nest .nesttabs .btn,html.phone #nest .nbtns .btn{font-size:12px;padd
 @keyframes xspin{to{transform:rotate(360deg)}}@keyframes xpulse{0%,100%{transform:scale(.7);opacity:.7}50%{transform:scale(1.25);opacity:1}}@keyframes xbar{0%{margin-left:-38%}100%{margin-left:100%}}
 @media (prefers-reduced-motion:reduce){#xfer .xg i,#xfer .xg b,#xfer .xr i{animation-duration:3s}}</style>
 <div id="xfer" hidden><div class="xb"><div class="xg"><i></i><i></i><i></i><b></b></div><div class="xt" id="xfT">Entering...</div><div class="xs" id="xfS">Opening the World Gate...</div><div class="xr"><i></i></div></div></div>
+<style>#netWall{position:fixed;left:0;top:0;right:0;bottom:0;z-index:2147482000;display:flex;align-items:center;justify-content:center;background:rgba(6,8,11,.82);color:#e8e0ca;font-family:'Marcellus SC',Georgia,serif;opacity:0;transition:opacity .25s;pointer-events:none;text-align:center}#netWall[hidden]{display:none}#netWall.on{opacity:1;pointer-events:auto}#netWall .nb{width:min(80vw,340px)}#netWall .ng{width:54px;height:54px;margin:0 auto 18px;border-radius:50%;border:3px solid rgba(232,224,202,.18);border-top-color:#d9503f;animation:nwspin 1s linear infinite}#netWall .nt{font-size:22px;letter-spacing:.04em;margin-bottom:8px}#netWall .ns{font-family:Figtree,system-ui,sans-serif;font-size:14px;color:#a9b4bb;line-height:1.4}@keyframes nwspin{to{transform:rotate(360deg)}}</style>
+<div id="netWall" hidden><div class="nb"><div class="ng"></div><div class="nt" id="nwT">Reconnecting…</div><div class="ns" id="nwS"></div></div></div>
 <!-- v5_309 AVATAR LOADING (after login): all 10 avatars are downloaded before the title / game screen; no skip button -->
 <style>#avl{position:fixed;left:0;top:0;right:0;bottom:0;z-index:2147482000;background:#0d1114;color:#e8e0ca;display:flex;align-items:center;justify-content:center;font-family:'Marcellus SC',Georgia,serif}
 #avl[hidden]{display:none}#avl .lb{width:min(78vw,340px);text-align:center}#avl .lt{font-size:22px;letter-spacing:.06em;margin-bottom:22px;color:#e3b559}

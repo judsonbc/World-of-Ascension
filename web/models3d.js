@@ -1133,6 +1133,10 @@ function buildHub(acc,TOWN){
    bx(red,mx,42,mz+8,56,3,26);
    A(g,'sph',potR,[mx-10,19,mz],7);A(g,'sph',potB,[mx+10,19,mz],7);
    A(g,'cyl',L('#3f5a4a'),[mx,16,mz+14],[10,26,10]);A(g,'sph',L('#e9c9a4'),[mx,34,mz+14],8);A(g,'cone',L('#d9b24a'),[mx,42,mz+14],[16,8,16])}
+  /* v5_384 QUEST NPCs (hub-local x1.5 = game units; keep equal to QNPC / QSOL in the client): Gatewarden Ren in front of the world gate, Forgemaster Hua beside the anvil */
+  {const npc=(px,pz,body,hat)=>{A(g,'cyl',L(body),[px,16,pz],[10,26,10]);A(g,'sph',L('#e9c9a4'),[px,34,pz],8);A(g,'cone',L(hat),[px,42,pz],[16,8,16])};
+   npc(-150,110,'#2f6b57','#d9b24a');A(g,'cyl',L('#6b4a2e'),[-139,32,110],[2,64,2]);A(g,'cone',L('#c9d4da'),[-139,66,110],[4,10,4]);   /* Ren: jade tunic, gold helm, spear */
+   npc(123,103,'#6a4a3a','#3a3a3e');A(g,'cyl',L('#6b4a2e'),[111,12,103],[2,24,2]);bx(iron,111,22,103,10,6,6)}                              /* Hua: leather apron, dark cap, smith's hammer */
   /* KABANKALAN CITY PYLON (v5_263c): a true tripod on a TRIANGULAR RAMP. Three identical poles 120 degrees apart, base radius PR, with a gap between the tips at the top (no apex).
      Straight white railings run along each side of the triangle between the poles (parallel to the base edges). Each side has one plain red beam at mid height, one red crown panel
      near the top and one street lamp on an arm, so all three sides look the same from bottom to top. Back of the hub, local (0,-170). Height / base-width ~3.2. */
