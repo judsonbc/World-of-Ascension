@@ -661,7 +661,7 @@ const effMonDef=m=>Math.round(m.def*monGapDef(m.lvl-P.lvl));
 const monRed=m=>{const d=effMonDef(m);return d/(d+MON_DEF_K+P.lvl*MON_DEF_K_PER_LV)};
 function monsterAt(x,y,boss,blv){
   const d=dist(x,y,C,C);
-  const z=d<600?0:d<900?1:d<1200?2:d<1450?3:d<1800?4:d<2200?5:d<2600?6:d<3000?7:8;
+  let z=0;while(z<8&&d>=ZD[z])z++; /* v5_403 ring by the scaled ring distances (was the unscaled 600/900/..., which put every monster past 3000 units in the last ring); same as newMon in game.go */
   const t=TYPES[boss?(boss.ti!==undefined?boss.ti:BOSSES.indexOf(boss)):z];
   const lvl=boss?(blv||boss.lvl):levelAt(d);
   const k=(boss?12:1)*(lvl>300?1+(lvl-300)*.02:1);
@@ -690,8 +690,8 @@ function announceBosses(list){
 function spawnBossWave(){
   const alive=mons.filter(m=>m.boss&&!m.dead).length,n=Math.min(1+Math.floor(rnd()*BOSS_MAX),BOSS_MAX-alive),w=W[curWorld],out=[];
   for(let k=0;k<n;k++){
-    const a=rnd()*Math.PI*2,d=700+rnd()*(RIM-340-700),lv=w.lo+Math.floor(rnd()*(w.hi-w.lo+1));
-    const m=monsterAt(C+Math.cos(a)*d,C+Math.sin(a)*d,BOSSES[Math.floor(rnd()*BOSSES.length)],lv);
+    const a=rnd()*Math.PI*2,d=700+rnd()*(RIM-340-700),bi=Math.floor(rnd()*BOSSES.length),lo=Math.max(w.lo,qBossMin(bi)),lv=lo+Math.floor(rnd()*(w.hi-lo+1));
+    const m=monsterAt(C+Math.cos(a)*d,C+Math.sin(a)*d,BOSSES[bi],lv);
     m.life=BOSS_LIFE;mons.push(m);out.push(m);
   }
   announceBosses(out);
@@ -3188,6 +3188,7 @@ $('bNest').addEventListener('click',()=>{if(started){$('menu').hidden=true;nestO
      boss     slay one named boss (boss = index into W[w].b) - its item drops only while this step is the active one
      scout    walk into zones (zones = indexes into W[w].z); need = how many
      pay      pay a fee (cost) to the NPC, nothing to hunt
+   v5_401 LEVEL RULE: every monster a quest asks you to kill must be at least the quest's level (minLv): the collect / hunt lists use monster types whose whole level range is >= minLv, and a boss only counts when its own level is >= minLv (the log shows "Lv N+").
    v5_394 NEW KINDS. Counters (a.tk, count while the step is the active one, in the quest's world): mine n = ore veins mined, egg n = Pet Eggs caught (boss drops),
      hatch n = eggs hatched in the Pet Nest (sp:1 = only eggs that hatch a special pet). Live checks (no counter: the hand-in looks at what you own / wear right now):
      pet cls = own a special pet (not a Chicken) of class cls or better (0 F .. 6 S), forge lv n = n gear slots tempered to +lv or more (Blade / Robe count),
@@ -3211,7 +3212,7 @@ Q(1,{tag:'Hollow Seal',name:'The Hollow Seal',giver:'Gatewarden Ren',smith:'Forg
  outro:'The Hollow Seal is broken, hero. The way to {next} is open. Walk through the gate whenever you are ready.',
  talk:[['Gatewarden Ren','“The Gate Key-Stone woke the old arch, but the Hollow Emperor’s seal still binds the Gate of Destiny, the World Gate to {next}. I can break the seal, but not alone.”'],['Hero','“What do you need?”'],['Gatewarden Ren','“Strength that can hold these roads, the three fragments of the seal, and the Emperor himself. We begin with the roads.”']],
  steps:[
-  {k:'collect',mons:[1],n:15,p:.3,item:'Bandit Token',to:'ren',done:[['Hero','“The bandits are driven off. Here are the Bandit Tokens.”'],['Gatewarden Ren','“The roads are ours again. Now the seal itself: its three fragments are held by the lords of this land. Forgemaster Hua will forge them into a key.”']],say:'With their king fallen, the {mons} of {zones} are fighting over his roads. Prove you can hold them: bring me <b>{n} {items}</b>.'},
+  {k:'collect',mons:[6],n:15,p:.3,item:'Road Token',to:'ren',done:[['Hero','“The roads are clear. Here are the Road Tokens.”'],['Gatewarden Ren','“The roads are ours again. Now the seal itself: its three fragments are held by the lords of this land. Forgemaster Hua will forge them into a key.”']],say:'With their king fallen, the {mons} of {zones} have claimed the high roads of his land. Prove you can hold them: bring me <b>{n} {items}</b>.'},
   {k:'frags',bosses:[0,1,2],noun:'fragments',items:['Mist Fang','Rho’s Seal','Gor’s Stone Heart'],to:'hua',cost:qc(1,1,1),make:'Hollow Key',verb:'Forge',done:[['Hero','“I have the three fragments.”'],['Forgemaster Hua','“Mist Fang, Rho’s Seal and Gor’s Stone Heart. Give me a moment at the anvil... There. The Hollow Key. It will carry you as far as the Emperor, and no further.”']],say:'Now the seal itself. Its three fragments are held by the three lords of this land: {bosses}. Hunt them (watch the minimap), even Rho, whose fragment is not the Key-Stone you already took, and take the fragments to {smith} at the Lotus Forge.'},
   {k:'boss',boss:3,item:'Emperor’s Sigil',to:'ren',done:[['Hero','“The Hollow Emperor has fallen. I have his sigil.”'],['Gatewarden Ren','“Then the seal is broken, hero. The way to {next} is open. Walk through the gate whenever you are ready.”']],say:'The key is forged. Cross to the far rim and slay <b>{boss}</b>. A party of up to four is wise.'}]});
 Q(2,{tag:'Warlord’s Tithe',name:'The Warlord’s Tithe',giver:'Marshal Kessa',smith:'Armorer Brann',title:'Tithebreaker',fin:'Claim the road',
@@ -3219,14 +3220,14 @@ Q(2,{tag:'Warlord’s Tithe',name:'The Warlord’s Tithe',giver:'Marshal Kessa',
  outro:'The tithe is paid in full and the warlords are broken. The road to {next} lies open.',
  steps:[
   {k:'scout',zones:[2,3,4],to:'ren',say:'Before we strike, I need eyes on the war camps. Scout {zones}, then report to me.'},
-  {k:'collect',mons:[1,7],n:24,p:.3,item:'Warband Banner',to:'hua',cost:qc(2,0,.5),make:'Truce Standard',verb:'Stitch',say:'Armorer Brann sews captured banners into a standard the warlords must respect. Tear <b>{n} {items}</b> from {mons} ({zones}).'},
+  {k:'collect',mons:[6,7],n:24,p:.3,item:'Warband Banner',to:'hua',cost:qc(2,0,.5),make:'Truce Standard',verb:'Stitch',say:'Armorer Brann sews captured banners into a standard the warlords must respect. Tear <b>{n} {items}</b> from {mons} ({zones}).'},
   {k:'frags',bosses:[0,1,2],need:2,noun:'trophies',items:['Rustfang’s Pelt','Vask’s Warhorn','Matriarch’s Hide'],to:'ren',say:'Three warlords hold the road. Humble any two of them: {bosses}.'},
   {k:'boss',boss:3,item:'Regent’s Crown',to:'ren',say:'Only the Regent is left. Take his crown from <b>{boss}</b> on the far rim.'}]});
 Q(3,{tag:'The Falling Star',name:'The Falling Star',giver:'Astromancer Lyra',smith:'Starsmith Oren',title:'Starcatcher',fin:'Call down the star bridge',
  intro:'The sky above {next} is not safe to cross. A bridge of fallen starlight could carry you over, but it needs gathering.',
  outro:'The star bridge burns bright. {next} awaits beyond it.',
  steps:[
-  {k:'collect',mons:[0,4],n:30,p:.25,item:'Star Shard',to:'hua',cost:qc(3,1,0),make:'Star Compass',verb:'Forge',say:'Starsmith Oren can grind <b>{n} {items}</b> into a compass that finds the bridge. The shards fall from {mons} ({zones}).'},
+  {k:'collect',mons:[6,7],n:30,p:.25,item:'Star Shard',to:'hua',cost:qc(3,1,0),make:'Star Compass',verb:'Forge',say:'Starsmith Oren can grind <b>{n} {items}</b> into a compass that finds the bridge. The shards fall from {mons} ({zones}).'},
   {k:'scout',zones:[5,6,7],to:'ren',say:'Walk the compass across the sky-roads of {zones} and let it taste the starlight.'},
   {k:'frags',bosses:[0,1,2],noun:'relics',items:['Moonfang’s Tooth','Lotus Blade Shard','Cairn-Eater’s Core'],to:'ren',say:'The bridge needs three anchors, one from each guardian: {bosses}.'},
   {k:'boss',boss:3,item:'Empress’s Diadem',to:'ren',say:'Last, the keystone: the diadem of <b>{boss}</b>.'}]});
@@ -3235,7 +3236,7 @@ Q(4,{tag:'Cooling the Throne',name:'The Cooling of the Throne',giver:'Cinderward
  outro:'The gate hisses and cools. {next} is open.',
  steps:[
   {k:'pay',to:'ren',cost:qc(4,0,1),make:'Ember Writ',btn:'Pay the Throne’s toll',say:'The Ember Throne sells passage, not mercy. Pay the toll at my table.'},
-  {k:'collect',mons:[2,3],n:28,p:.4,item:'Slag Core',to:'hua',say:'Dovan needs slag cores to cast a cooling plug: <b>{n} {items}</b> from {mons} ({zones}).'},
+  {k:'collect',mons:[6,7],n:28,p:.4,item:'Slag Core',to:'hua',say:'Dovan needs slag cores to cast a cooling plug: <b>{n} {items}</b> from {mons} ({zones}).'},
   {k:'boss',boss:1,item:'Orrin’s Anvil',to:'hua',say:'The plug will not set without the anvil of <b>{boss}</b>. Bring it to Dovan.'},
   {k:'boss',boss:3,item:'Sovereign’s Crown',to:'ren',say:'Now cool the heart of it. Slay <b>{boss}</b> and bring the crown to me.'}]});
 Q(5,{tag:'Nine Heavens Trial',name:'The Trial of Nine Heavens',giver:'Keeper Yun',smith:'Celestial Artisan Mei',title:'Heaven’s Chosen',fin:'Pass the trial',
@@ -3250,7 +3251,7 @@ Q(6,{tag:'The Drowned Tide',name:'The Drowned Tide',giver:'Harbormaster Coralie'
  intro:'The tide has swallowed the road to {next}. Turn it, and the harbor can sail again.',
  outro:'The tide turns and the road rises from the sea. {next} is open.',
  steps:[
-  {k:'collect',mons:[1,3,4],n:40,p:.35,item:'Tide Pearl',to:'ren',say:'The sea answers to pearls. Take <b>{n} {items}</b> from the {mons} ({zones}).'},
+  {k:'collect',mons:[6,7],n:40,p:.35,item:'Tide Pearl',to:'ren',say:'The sea answers to pearls. Take <b>{n} {items}</b> from the {mons} ({zones}).'},
   {k:'frags',bosses:[0,1,2],need:2,noun:'trophies',items:['Brinefang’s Tooth','Admiral’s Compass','Reef Heart'],to:'ren',say:'Any two of the three tide-lords will do: {bosses}.'},
   {k:'pay',to:'hua',cost:qc(6,1,0),make:'Tide Charm',verb:'Craft',btn:'Have Tam craft the Tide Charm',say:'Shellwright Tam crafts the charm from your pearls and trophies. Bring him the ore it needs.'},
   {k:'boss',boss:3,item:'Tidal Crown',to:'ren',say:'Wear the charm and break the heart of the storm: slay <b>{boss}</b>.'}]});
@@ -3259,7 +3260,7 @@ Q(7,{tag:'The Withering Gate',name:'The Withering Gate',giver:'Warden Sylva',smi
  outro:'New leaves unfurl on the gate. The way to {next} is open.',
  steps:[
   {k:'boss',boss:0,item:'Thornfang’s Heartseed',to:'ren',say:'The poison began with <b>{boss}</b>. Take the heartseed from it.'},
-  {k:'collect',mons:[3,5],n:26,p:.4,item:'Spore Sac',to:'hua',say:'Moss brews a cure from spores. Bring <b>{n} {items}</b> from {mons} ({zones}).'},
+  {k:'collect',mons:[6,7],n:26,p:.4,item:'Spore Sac',to:'hua',say:'Moss brews a cure from spores. Bring <b>{n} {items}</b> from {mons} ({zones}).'},
   {k:'scout',zones:[4,6,7],to:'ren',say:'Carry the cure through {zones} so the poison cannot hide.'},
   {k:'boss',boss:3,item:'Avatar’s Seedling',to:'ren',say:'The sickness sits in the crown. Take a seedling from <b>{boss}</b>.'}]});
 Q(8,{tag:'Eye of the Storm',name:'The Eye of the Storm',giver:'Stormreader Aela',smith:'Boltsmith Garr',title:'Stormbreaker',fin:'Still the storm',
@@ -3273,7 +3274,7 @@ Q(9,{tag:'The Red Moon Rite',name:'The Red Moon Rite',giver:'Gravewarden Isolde'
  intro:'The Bloodmoon will not set until its rite is finished. Finish it, and the road to {next} unlocks.',
  outro:'The red moon sinks at last. {next} is open.',
  steps:[
-  {k:'collect',mons:[1,4],n:45,p:.3,item:'Moon Relic',to:'ren',say:'The rite starts with relics. Gather <b>{n} {items}</b> from the {mons} ({zones}).'},
+  {k:'collect',mons:[6,7],n:45,p:.3,item:'Moon Relic',to:'ren',say:'The rite starts with relics. Gather <b>{n} {items}</b> from the {mons} ({zones}).'},
   {k:'pay',to:'hua',cost:qc(9,1,1),make:'Blood Chalice',verb:'Fill',btn:'Fill the Blood Chalice',say:'Mort fills the chalice. It drinks ore and coin alike.'},
   {k:'frags',bosses:[0,1,2],need:2,noun:'trophies',items:['Gravefang’s Claw','Mortrex’s Ring','Ossuary Tooth'],to:'ren',say:'The chalice is fed by two of the three lords of the dead: {bosses}.'},
   {k:'boss',boss:3,item:'Sovereign’s Heart',to:'ren',say:'The rite ends when <b>{boss}</b> does. Bring me his heart.'}]});
@@ -3289,7 +3290,7 @@ Q(11,{tag:'The Hundred Faces',name:'The Hundred Faces',giver:'Warden Ilys',smith
  intro:'Nothing in the Labyrinth is what it seems, including the gate to {next}. To open it you must see all hundred faces.',
  outro:'The faces fall away and only the true road remains. {next} is open.',
  steps:[
-  {k:'collect',mons:[0,1,2,3],n:50,p:.3,item:'Mirror Shard',to:'hua',cost:qc(11,1,0),make:'Mirror Key',verb:'Cast',say:'Vey casts a mirror-key from <b>{n} {items}</b>. The shards break off the {mons} ({zones}).'},
+  {k:'collect',mons:[6,7,8],n:50,p:.3,item:'Mirror Shard',to:'hua',cost:qc(11,1,0),make:'Mirror Key',verb:'Cast',say:'Vey casts a mirror-key from <b>{n} {items}</b>. The shards break off the {mons} ({zones}).'},
   {k:'scout',zones:[4,6],to:'ren',say:'Hold the key up in {zones}. Where the glass rings true, mark it.'},
   {k:'boss',boss:1,item:'Blade’s Reflection',to:'ren',say:'<b>{boss}</b> hides in the false halls. Bring me its reflection.'},
   {k:'boss',boss:3,item:'Emperor’s True Face',to:'ren',say:'Finally, take the true face from <b>{boss}</b>.'}]});
@@ -3388,6 +3389,10 @@ function qGot(txt){say(txt,'#9fe8c8',5000);pop(P.x,P.y-46,txt,'#9fe8c8',12);bagL
 function qKill(m){
   const a=qAny();if(!a||curWorld!==a.w)return;
   const d=qDef(a),s=qStep(a);if(!s)return;
+  if(m.boss&&(s.k==='frags'?qBosses(d,s).includes(m.name):s.k==='boss'&&m.name===W[d.w].b[s.boss][0])&&m.lvl<d.minLv){ /* v5_401 a quest boss must be at least the quest's level (random-wave bosses come in every level of the world) */
+    if(!(s.k==='frags'&&(a.fr&(1<<qBosses(d,s).indexOf(m.name))))&&!(s.k==='boss'&&a.sg))say(m.name+' (Lv '+m.lvl+') is too weak for this quest. Find one of Lv '+d.minLv+' or higher.','#ff9a6a',6000);
+    return;
+  }
   if(s.k==='collect'&&!m.boss&&a.tk<s.n&&qMons(d,s).includes(m.name)){
     if(s.item){
       if(rnd()>=(s.p||1))return;
@@ -3407,6 +3412,13 @@ function qKill(m){
     a.sg=1;qGot('+ '+s.item);say(m.name+' has fallen. Take the '+s.item+' to '+qNm(d,s.to)+'.','#e3b559',8000);
   }else return;
   saveSoon();qHud();if(QUI&&!QUI.el.hidden)qRender();
+}
+/* v5_402 a random boss wave never brings a quest boss below the quest's level: the lowest level a boss of type bi may spawn at while this world's quest hunts it (0 = no limit) */
+function qBossMin(bi){
+  const a=qAny();if(!a||a.w!==curWorld)return 0;
+  const d=qDef(a),s=qStep(a);if(!s)return 0;
+  const hit=s.k==='boss'?(s.boss===bi&&!a.sg):s.k==='frags'?(s.bosses.includes(bi)&&!(a.fr&(1<<s.bosses.indexOf(bi)))):false;
+  return hit?Math.min(d.minLv,W[curWorld].hi):0;
 }
 /* v5_394 counters of the new kinds: qCount('mine'|'egg'|'hatch', n) from the mining code, giveEgg and hatchEggs. Mining and egg catching count in the quest's world only. */
 function qCount(kind,n){
@@ -3541,8 +3553,8 @@ function qRows(d,s,a,i){
     out.push([(s.item?qPlu(s.item)+' · ':'Slay · ')+mons+' ('+zn+')',past,past?'done':cur?a.tk+'/'+s.n:'0/'+s.n])
   }else if(s.k==='frags'){
     if(s.bosses.length>qNeed(s))out.push(['Any '+qNeed(s)+' of '+s.bosses.length+' '+(s.noun||'trophies'),past,past?'done':cur?qBits(a.fr)+'/'+qNeed(s):''])
-    s.bosses.forEach((b,j)=>out.push([s.items[j]+' · '+W[d.w].b[b][0],past||(cur&&!!(a.fr&(1<<j))),past?'used':(cur&&(a.fr&(1<<j)))?'held':'—']))
-  }else if(s.k==='boss')out.push([s.item+' · '+W[d.w].b[s.boss][0],past||(cur&&!!a.sg),past?'done':(cur&&a.sg)?'held':'—']);
+    s.bosses.forEach((b,j)=>out.push([s.items[j]+' · '+W[d.w].b[b][0]+' (Lv '+d.minLv+'+)',past||(cur&&!!(a.fr&(1<<j))),past?'used':(cur&&(a.fr&(1<<j)))?'held':'—']))
+  }else if(s.k==='boss')out.push([s.item+' · '+W[d.w].b[s.boss][0]+' (Lv '+d.minLv+'+)',past||(cur&&!!a.sg),past?'done':(cur&&a.sg)?'held':'—']);
   else if(s.k==='scout')s.zones.forEach((z,j)=>out.push(['Scout '+W[d.w].z[z],past||(cur&&!!(a.fr&(1<<j))),past?'done':(cur&&(a.fr&(1<<j)))?'seen':'—']));
   else if(s.k==='hunt'){const dn=past||(cur&&qStepDone(s,a));out.push(['Kill '+qList(qMons(d,s)),past||(cur&&a.tk>=s.n),past?'done':cur?a.tk+'/'+s.n:'0/'+s.n]);out.push(['Collect '+qPlu(s.item),past||(cur&&(a.tk2|0)>=s.m),past?'done':cur?(a.tk2|0)+'/'+s.m:'0/'+s.m])}
   else if(s.k==='mine'||s.k==='egg'||s.k==='hatch')out.push([({mine:'Mine ore veins',egg:'Catch Pet Eggs (boss drops)',hatch:s.sp?'Hatch special pets':'Hatch eggs in the Pet Nest'})[s.k],past,past?'done':cur?a.tk+'/'+s.n:'0/'+s.n]);
