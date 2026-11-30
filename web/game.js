@@ -1185,13 +1185,23 @@ const SIGTL={ /* signature skills that damage: [shapes] from the numbers in thei
 /* v5_189 RESERVED SKILL: a skill pressed / tapped while it (or the global lock) is not ready is RESERVED and cast the moment it is ready; pressing another skill replaces the reservation.
    With no manual reservation the HUD shows the auto-cast skill that will fire next, also labelled Reserved. A reservation expires after RSV_MAX seconds. */
 const RSV_MAX=10;
+/* v5_397 RESERVED SKILL OUT OF RANGE: a damaging skill whose target (the attack target, or else the selected monster / player) is outside THAT skill's reach is no longer dropped.
+   It stays reserved and the hero WALKS toward the target (stopping at 90% of the reach) and casts the moment it is in range. skOor(id) = {t,stop} while out of range, else null.
+   Steering by hand (WASD / joystick) cancels it; so do the reservation timeout (RSV_MAX), a dead target, no Qi / cooldown, a cast in progress is waited for. */
+function skOor(id){
+  const s=SKILLS[id];if(!s||!(s.m>0)||HEAL_SKILL_T[s.t]||inTown())return null;
+  const tg=aimT();if(!tg)return null;
+  const rc=skillReach(s.t,s.tier,P.cls<3,MELEE_SKILL_RANGE);if(!rc)return null;
+  if(dist(tg.x,tg.y,P.x,P.y)<=rc[0]+(rc[1]?tg.r:0))return null;
+  return {t:tg,stop:Math.max(20,rc[0]*.9)};
+}
 function manualSkill(i){
   const id=EQ[i],old=P.rsv,oldT=P.rsvT;P.rsv=-1; /* a manual press that casts or reserves replaces the reserved skill; one that does nothing leaves it alone */
   if(id<0||useSkill(i))return;
   P.rsv=old;P.rsvT=oldT;
   if(P.dead>0||!started)return;
   /* v5_191 only a READY skill (off cooldown, Qi / HP paid) can be reserved; it then waits only for the 1 s lock between casts. A skill on cooldown or without Qi / HP cannot be clicked at all. */
-  if(SCD[id]<=0&&skCanPay(SKILLS[id])&&P.skLock>0&&i<AUTO_SLOTS){P.rsv=i;P.rsvT=RSV_MAX}
+  if(SCD[id]<=0&&skCanPay(SKILLS[id])&&((P.skLock>0&&i<AUTO_SLOTS)||skOor(id))){P.rsv=i;P.rsvT=RSV_MAX} /* v5_397 also reserved when the target is out of this skill's range: the hero walks into range */
 }
 function useSkill(i,auto,res){ /* res (v5_349) = the second half of a telegraphed cast: the hit itself, called by the wind-up timer */
   if(P.dead>0||!started)return false;
@@ -1221,7 +1231,7 @@ function useSkill(i,auto,res){ /* res (v5_349) = the second half of a telegraphe
   if((auto||P.fatk||(P.target&&!P.target.dead))&&s.m>0&&!HEAL_SKILL_T[t]){
     const rc=skillReach(t,tr,mel,mr);
     if(rc){const ok=tg0?dist(tg0.x,tg0.y,P.x,P.y)<=rc[0]+(rc[1]?tg0.r:0):!!nearest(rc[0]);
-      if(!ok){if(!auto&&!(P.rngMsg>0)){say(s.n+': target is out of range.','#8d9aa2');P.rngMsg=1.5}return false}}
+      if(!ok){if(!auto&&!(P.rngMsg>0)){say(s.n+(SCD[id]<=0&&skCanPay(s)?': target is out of range, moving closer.':': target is out of range.'),'#8d9aa2');P.rngMsg=1.5}return false}}
   }
   if(_tl&&!res&&!prio&&SKILL_WIND>0){ /* v5_349 first half: show the area, root + play the move, lock the skills; the hit comes from the timer in the update loop (P.pend) */
     teleClearOwn();for(const q of _tl)if(tele.length<12)tele.push(Object.assign({col:s.col,t:0,max:SKILL_WIND+.3,own:1},q));
@@ -3188,7 +3198,7 @@ $('bNest').addEventListener('click',()=>{if(started){$('menu').hidden=true;nestO
      a.st = number of the step in progress (1-based)   a.tk = counter (collect)   a.fr = bit mask (frags / scout)   a.sg = 1 boss slain   P.q.t = a title was earned
    Quest items are counters (no bag slots, cannot be traded or sold). Drops are credited by rewardKill(), so everyone who hit the monster gets them. */
 const QUEST_STRICT=false,QV=2;
-const QCNT={collect:1,mine:1,egg:1,hatch:1}; /* v5_394 kinds that count up in a.tk */
+const QCNT={collect:1,mine:1,egg:1,hatch:1,hunt:1}; /* v5_394 kinds that count up in a.tk */
 const QSTATE={pet:1,forge:1,gear:1};          /* v5_394 kinds checked live against the hero (a.dv = 1 only by the /questskip test command) */
 const QDEF={};
 const SDEF={}; /* v5_392 story chains per world, filled in 03_quests_story.js */
@@ -3197,12 +3207,13 @@ const qOre=(w,m)=>Math.round((16+4*w)*m);
 const qc=(w,om,cm)=>({ore:qOre(w,om),coins:qCoins(w,cm)});
 function Q(w,o){const b=W[w];QDEF[w]=Object.assign({w,next:w+1,minLv:Math.min(MAXLV,b.lo+Math.round(.6*(b.hi-b.lo))),rCoins:qCoins(w,.6),rOre:6+4*w},o)}
 Q(1,{tag:'Hollow Seal',name:'The Hollow Seal',giver:'Gatewarden Ren',smith:'Forgemaster Hua',title:'Sealbreaker',fin:'Break the seal',
- intro:'The Hollow Emperor has sealed the World Gate to {next}. I can break the seal, but not alone.',
+ intro:'The Gate Key-Stone woke the old arch, but the Hollow Emperor’s seal still binds the Gate of Destiny, the World Gate to {next}. I can break the seal, but not alone.',
  outro:'The Hollow Seal is broken, hero. The way to {next} is open. Walk through the gate whenever you are ready.',
+ talk:[['Gatewarden Ren','“The Gate Key-Stone woke the old arch, but the Hollow Emperor’s seal still binds the Gate of Destiny, the World Gate to {next}. I can break the seal, but not alone.”'],['Hero','“What do you need?”'],['Gatewarden Ren','“Strength that can hold these roads, the three fragments of the seal, and the Emperor himself. We begin with the roads.”']],
  steps:[
-  {k:'collect',mons:[1],n:15,p:.3,item:'Bandit Token',to:'ren',say:'First, prove yourself: the {mons} of {zones} choke the roads. Bring me <b>{n} {items}</b>.'},
-  {k:'frags',bosses:[0,1,2],noun:'fragments',items:['Mist Fang','Rho’s Seal','Gor’s Stone Heart'],to:'hua',cost:qc(1,1,1),make:'Hollow Key',verb:'Forge',say:'Now the seal itself. Its three fragments are held by the three lords of this land: {bosses}. Hunt them (watch the minimap) and take the fragments to {smith} at the Lotus Forge.'},
-  {k:'boss',boss:3,item:'Emperor’s Sigil',to:'ren',say:'The key is forged. Cross to the far rim and slay <b>{boss}</b>. A party of up to four is wise.'}]});
+  {k:'collect',mons:[1],n:15,p:.3,item:'Bandit Token',to:'ren',done:[['Hero','“The bandits are driven off. Here are the Bandit Tokens.”'],['Gatewarden Ren','“The roads are ours again. Now the seal itself: its three fragments are held by the lords of this land. Forgemaster Hua will forge them into a key.”']],say:'With their king fallen, the {mons} of {zones} are fighting over his roads. Prove you can hold them: bring me <b>{n} {items}</b>.'},
+  {k:'frags',bosses:[0,1,2],noun:'fragments',items:['Mist Fang','Rho’s Seal','Gor’s Stone Heart'],to:'hua',cost:qc(1,1,1),make:'Hollow Key',verb:'Forge',done:[['Hero','“I have the three fragments.”'],['Forgemaster Hua','“Mist Fang, Rho’s Seal and Gor’s Stone Heart. Give me a moment at the anvil... There. The Hollow Key. It will carry you as far as the Emperor, and no further.”']],say:'Now the seal itself. Its three fragments are held by the three lords of this land: {bosses}. Hunt them (watch the minimap), even Rho, whose fragment is not the Key-Stone you already took, and take the fragments to {smith} at the Lotus Forge.'},
+  {k:'boss',boss:3,item:'Emperor’s Sigil',to:'ren',done:[['Hero','“The Hollow Emperor has fallen. I have his sigil.”'],['Gatewarden Ren','“Then the seal is broken, hero. The way to {next} is open. Walk through the gate whenever you are ready.”']],say:'The key is forged. Cross to the far rim and slay <b>{boss}</b>. A party of up to four is wise.'}]});
 Q(2,{tag:'Warlord’s Tithe',name:'The Warlord’s Tithe',giver:'Marshal Kessa',smith:'Armorer Brann',title:'Tithebreaker',fin:'Claim the road',
  intro:'The warlords of this land keep the road to {next} shut and charge a tithe in blood. Break their hold and I will open it.',
  outro:'The tithe is paid in full and the warlords are broken. The road to {next} lies open.',
@@ -3309,7 +3320,7 @@ Q(14,{tag:'The Final Hour',name:'The Final Hour',giver:'Chronicler Aeon',smith:'
 const QLAST=Math.max(...Object.keys(QDEF).map(Number)); /* the last world that has a quest (its quest opens QLAST+1); later worlds have NPCs but no quest */
 const QEND={giver:'Gatewarden Ren',smith:'Forgemaster Hua'};
 const qBase=w=>QDEF[w]||(SDEF[w]&&SDEF[w].npc)||QEND; /* v5_392 whose NPCs stand in the hub of world w (World 15 has a story chain but no seal quest) */
-const QNPC=[{k:'ren',x:C-225,y:C+165,get n(){return qBase(curWorld).giver}},{k:'hua',x:C+185,y:C+155,get n(){return qBase(curWorld).smith}}]; /* hub-local (-225,165) in front of the World Gate, (185,155) beside the anvil; keep equal to SOL3 / SOL2 below and the figures in web/models3d.js */
+const QNPC=[{k:'ren',x:C-225,y:C+165,get n(){const d=qCur();return(d&&d.w===curWorld&&d.giver)||qBase(curWorld).giver}},{k:'hua',x:C+185,y:C+155,get n(){return qBase(curWorld).smith}}]; /* hub-local (-225,165) in front of the World Gate, (185,155) beside the anvil; keep equal to SOL3 / SOL2 below and the figures in web/models3d.js */
 const qs=()=>{const q=P.q||(P.q={d:{},a:null,t:0});if(!q.s)q.s={};if(!q.si)q.si=[];return q};
 const qa=w=>{const q=qs();return q.a&&q.a.w===w?q.a:null};
 const qDone=w=>!!qs().d[w];
@@ -3340,7 +3351,7 @@ function qLive(s){
 }
 const qMons=(d,s)=>s.mons.map(i=>W[d.w].m[i]),qZones=(d,s)=>(s.zones||s.mons).map(i=>W[d.w].z[i]),qBosses=(d,s)=>s.bosses.map(i=>W[d.w].b[i][0]);
 const qNm=(d,k)=>k==='ren'?d.giver:d.smith;
-function qStepDone(s,a){switch(s.k){case 'collect':case 'mine':case 'egg':case 'hatch':return a.tk>=s.n;case 'frags':case 'scout':return qBits(a.fr)>=qNeed(s);case 'boss':return !!a.sg;case 'pet':case 'forge':case 'gear':{if(a.dv)return true;const l=qLive(s);return l[0]>=l[1]}default:return true}}
+function qStepDone(s,a){switch(s.k){case 'collect':case 'mine':case 'egg':case 'hatch':return a.tk>=s.n;case 'hunt':return a.tk>=s.n&&(a.tk2|0)>=s.m;case 'frags':case 'scout':return qBits(a.fr)>=qNeed(s);case 'boss':return !!a.sg;case 'pet':case 'forge':case 'gear':{if(a.dv)return true;const l=qLive(s);return l[0]>=l[1]}default:return true}}
 const qTitle=()=>{let t='';for(let w=1;w<=QLAST+1;w++){const d=QDEF[w],sd=SDEF[w];if(d&&qDone(w))t=d.title;else if(sd&&qChainDone(w))t=sd.title}return t}; /* v5_392 chapter titles count too */
 function qSave(){const q=qs();return {v:QV,d:q.d,a:q.a,t:q.t,s:q.s,si:q.si}}
 const qChainDoneIn=(q,w)=>!SDEF[w]||(q.s[w]|0)>=SDEF[w].q.length;
@@ -3356,7 +3367,7 @@ function qLoad(s){
         let st=o.a.st|0,sg=o.a.sg?1:0;
         if(!sq&&o.v!==QV&&w===1&&st===4){st=3;sg=1} /* v5_384 saves: stage 4 = Emperor's Sigil in hand = the last step done */
         st=clamp(st,1,d.steps.length);const sp=d.steps[st-1];
-        q.a={w,sq,st,tk:QCNT[sp.k]?clamp(o.a.tk|0,0,sp.n):0,fr:(sp.k==='frags'||sp.k==='scout')?clamp(o.a.fr|0,0,(1<<(sp.k==='frags'?sp.bosses.length:sp.zones.length))-1):0,sg:sp.k==='boss'?sg:0};
+        q.a={w,sq,st,tk:QCNT[sp.k]?clamp(o.a.tk|0,0,sp.n):0,tk2:sp.k==='hunt'?clamp(o.a.tk2|0,0,sp.m):0,fr:(sp.k==='frags'||sp.k==='scout')?clamp(o.a.fr|0,0,(1<<(sp.k==='frags'?sp.bosses.length:sp.zones.length))-1):0,sg:sp.k==='boss'?sg:0};
       }
     }
     q.t=o.t?1:0;
@@ -3383,6 +3394,10 @@ function qKill(m){
       a.tk++;qGot('+1 '+s.item+' ('+a.tk+'/'+s.n+')');
     }else{a.tk++;pop(P.x,P.y-46,a.tk+'/'+s.n,'#9fe8c8',12)}
     if(a.tk>=s.n)say((s.item?'That is enough '+qPlu(s.item)+'. ':'That is enough. ')+'Report to '+qNm(d,s.to)+' in the hub of '+W[d.w].n+'.','#e3b559',7000);
+  }else if(s.k==='hunt'&&!m.boss&&qMons(d,s).includes(m.name)&&(a.tk<s.n||(a.tk2|0)<s.m)){ /* v5_398 kill n AND collect m drops: kills count up to n, the item drops (chance p) until m are in hand */
+    if(a.tk<s.n){a.tk++;pop(P.x,P.y-46,a.tk+'/'+s.n,'#9fe8c8',12)}
+    if((a.tk2|0)<s.m&&rnd()<(s.p||.6)){a.tk2=(a.tk2|0)+1;qGot('+1 '+s.item+' ('+a.tk2+'/'+s.m+')')}
+    if(qStepDone(s,a))say('That is enough. Report to '+qNm(d,s.to)+' in the hub of '+W[d.w].n+'.','#e3b559',7000);
   }else if(s.k==='frags'&&m.boss){
     const i=qBosses(d,s).indexOf(m.name);
     if(i<0||(a.fr&(1<<i)))return;
@@ -3434,6 +3449,7 @@ function qObjective(){ /* short: the tracker line is narrow */
     case 'frags':return n+(s.noun||'trophies')+' '+qBits(a.fr)+'/'+qNeed(s)+' (bosses)';
     case 'boss':return n+'slay '+W[d.w].b[s.boss][0];
     case 'scout':return n+'scout zones '+qBits(a.fr)+'/'+qNeed(s);
+    case 'hunt':return n+'kill '+a.tk+'/'+s.n+' · '+qPlu(s.item)+' '+(a.tk2|0)+'/'+s.m;
     case 'mine':return n+'mine ore veins '+a.tk+'/'+s.n;
     case 'egg':return n+'catch Pet Eggs '+a.tk+'/'+s.n;
     case 'hatch':return n+'hatch '+(s.sp?'special pets ':'eggs ')+a.tk+'/'+s.n;
@@ -3487,7 +3503,7 @@ const qB=t=>'<b>'+t+'</b>';
 function qFill(d,s,t){ /* {next} {mons} {zones} {bosses} {boss} {n} {items} {smith} {giver} in a line of dialog */
   const rep={next:qB(W[d.next]?W[d.next].n:''),smith:qB(d.smith),giver:qB(d.giver)};
   if(s){
-    if(s.mons){rep.mons=qList(qMons(d,s).map(qB));rep.zones=qList([...new Set(qZones(d,s))].map(qB));rep.n=s.n;rep.items=s.item?qPlu(s.item):''}
+    if(s.mons){rep.mons=qList(qMons(d,s).map(qB));rep.zones=qList([...new Set(qZones(d,s))].map(qB));rep.n=s.n;rep.m=s.m;rep.items=s.item?qPlu(s.item):''}
     if(s.zones)rep.zones=qList(qZones(d,s).map(qB));
     if(s.bosses)rep.bosses=qList(qBosses(d,s).map(qB));
     if(s.k==='boss')rep.boss=W[d.w].b[s.boss][0];
@@ -3507,6 +3523,7 @@ function qBtnLabel(d,a,s){
     case 'frags':return s.make?(s.verb||'Forge')+' the '+s.make:'Hand in the '+(s.noun||'trophies');
     case 'boss':return 'Hand over the '+s.item;
     case 'scout':return 'Report what you saw';
+    case 'hunt':return 'Hand in '+s.m+' '+qPlu(s.item);
     case 'mine':return 'Hand over the ore report';
     case 'egg':return 'Show the eggs you caught';
     case 'hatch':return 'Show the hatchlings';
@@ -3527,6 +3544,7 @@ function qRows(d,s,a,i){
     s.bosses.forEach((b,j)=>out.push([s.items[j]+' · '+W[d.w].b[b][0],past||(cur&&!!(a.fr&(1<<j))),past?'used':(cur&&(a.fr&(1<<j)))?'held':'—']))
   }else if(s.k==='boss')out.push([s.item+' · '+W[d.w].b[s.boss][0],past||(cur&&!!a.sg),past?'done':(cur&&a.sg)?'held':'—']);
   else if(s.k==='scout')s.zones.forEach((z,j)=>out.push(['Scout '+W[d.w].z[z],past||(cur&&!!(a.fr&(1<<j))),past?'done':(cur&&(a.fr&(1<<j)))?'seen':'—']));
+  else if(s.k==='hunt'){const dn=past||(cur&&qStepDone(s,a));out.push(['Kill '+qList(qMons(d,s)),past||(cur&&a.tk>=s.n),past?'done':cur?a.tk+'/'+s.n:'0/'+s.n]);out.push(['Collect '+qPlu(s.item),past||(cur&&(a.tk2|0)>=s.m),past?'done':cur?(a.tk2|0)+'/'+s.m:'0/'+s.m])}
   else if(s.k==='mine'||s.k==='egg'||s.k==='hatch')out.push([({mine:'Mine ore veins',egg:'Catch Pet Eggs (boss drops)',hatch:s.sp?'Hatch special pets':'Hatch eggs in the Pet Nest'})[s.k],past,past?'done':cur?a.tk+'/'+s.n:'0/'+s.n]);
   else if(QSTATE[s.k]){
     const l=qLive(s),ok=past||(cur&&qStepDone(s,a));
@@ -3553,6 +3571,7 @@ function qBrief(d){
     case 'scout':return 'Scout '+s.zones.length+' zones';
     case 'boss':return 'Slay '+W[d.w].b[s.boss][0];
     case 'frags':return 'Boss trophies';
+    case 'hunt':return 'Kill '+s.n+' + collect '+s.m;
     case 'mine':return 'Mine '+s.n+' ore veins';
     case 'egg':return 'Catch '+s.n+' Pet Egg'+(s.n>1?'s':'');
     case 'hatch':return 'Hatch '+s.n+(s.sp?' special pet':' egg')+(s.n>1?'s':'');
@@ -3602,16 +3621,17 @@ function qRender(){
   const para=t=>{const e=document.createElement('p');e.style.margin='0 0 8px';e.innerHTML=t;body.appendChild(e)};
   const row=(t,ok,r)=>{const e=document.createElement('div');e.style.cssText='display:flex;justify-content:space-between;gap:10px;padding:2px 0;color:'+(ok?'#8ff0c4':'#e8e0ca');e.innerHTML='<span>'+(ok?'✓ ':'○ ')+t+'</span><span>'+(r||'')+'</span>';body.appendChild(e)};
   const btn=(label,fn,pri,dis)=>{const b=document.createElement('button');b.type='button';b.className='btn'+(pri?' pri':'');b.textContent=label;b.disabled=!!dis;b.addEventListener('click',fn);B.appendChild(b)};
+  const talk=(L,d)=>L.forEach(l=>para('<b style="color:'+(l[0]==='Hero'?'#9fe8c8':'#e3b559')+'">'+l[0].toUpperCase()+'</b><br>'+(d?qFill(d,null,l[1]):l[1]))); /* v5_398 multi-line dialogue: [[speaker, line], ...] */
   const progress=(d,a)=>{if(a)d.steps.forEach((s,i)=>qRows(d,s,a,i).forEach(r=>row(r[0],r[1],r[2])))};
   const dd=QDEF[curWorld],act=qAny(),home=act&&act.w===curWorld?act:null; /* the NPCs of this hub talk about this world's quest */
   if(k){
-    const g=qBase(curWorld),who=k==='ren'?g.giver:g.smith,sd=SDEF[curWorld],nd=qNextDef(curWorld);u.title.textContent=who;u.title.style.color='#e3b559';
+    const g=qBase(curWorld),cd0=home?qDef(home):(!act?qNextDef(curWorld):null),who=k==='ren'?((cd0&&cd0.w===curWorld&&cd0.giver)||g.giver):g.smith,sd=SDEF[curWorld],nd=qNextDef(curWorld); /* v5_398 a story quest can name its own NPC (Forest Scout, Gate Warden ...): the Ren spot wears that name */u.title.textContent=who;u.title.style.color='#e3b559';
     if(!dd&&!sd){ /* a world without a quest of its own (Arena) */
       para(k==='ren'?'There is no seal beyond this world. The gate has nothing more to ask of you, hero.':'The forge is quiet. The last seal is behind you.');
     }else if(home){
       const ad=qDef(home),s=qStep(home),done=qStepDone(s,home);
       if(s.to===k){
-        para(done?(s.k==='collect'||s.k==='frags'||s.k==='scout'||QCNT[s.k]||QSTATE[s.k]?'Good. That is what I needed.':'Ready when you are.'):qSay(ad,s));
+        const dl=s.done||(ad.steps.length===1?ad.done:null);if(done&&dl)talk(dl,ad);else para(done?(s.k==='collect'||s.k==='frags'||s.k==='scout'||QCNT[s.k]||QSTATE[s.k]?'Good. That is what I needed.':'Ready when you are.'):qSay(ad,s));
         progress(ad,home);
         const c=s.cost;if(done&&c){
           if(c.ore)row('Darksteel ore',P.ore>=c.ore,P.ore.toLocaleString()+' / '+c.ore);
@@ -3631,7 +3651,7 @@ function qRender(){
         row('Reach level '+nd.minLv,false,'you are Lv '+P.lvl)}
       else{
         if(nd.sq)para('<small style="color:#8d9aa2">'+SDEF[nd.w].chapter+' · quest '+nd.sq+' of '+nd.n+'</small>');
-        para(nd.sq?'<i>'+nd.intro+'</i>':qFill(nd,null,nd.intro));
+        if(nd.talk)talk(nd.talk,nd);else para(nd.sq?'<i>'+nd.intro+'</i>':qFill(nd,null,nd.intro));
         nd.steps.forEach(s=>para('• '+qSay(nd,s)));
         if(nd.sq)para('<small style="color:#8d9aa2">Reward: coins, darksteel ore and the story item <b>'+nd.item+'</b>'+(nd.last?' · chapter title <b>'+nd.title+'</b>':'')+'</small>');
         btn('Accept: '+nd.name,()=>{if(!qNear('ren'))return;if(qAny())return;qs().a={w:nd.w,sq:nd.sq||0,st:1,tk:0,fr:0,sg:0};say('Quest accepted: '+nd.name+'.','#e3b559',7000);save();qHud();qRender()},true)}
@@ -3671,7 +3691,7 @@ function qHandIn(){
     refreshCurrencyUi();
   }
   if(a.st>=d.steps.length){qComplete();return}
-  a.st++;a.tk=0;a.fr=0;a.sg=0;a.dv=0;
+  a.st++;a.tk=0;a.tk2=0;a.fr=0;a.sg=0;a.dv=0;
   const ns=qStep(a);say('Next: '+qSay(d,ns).replace(/<[^>]+>/g,''),'#e3b559',9000);
   save();qHud();qRender();
 }
@@ -3707,7 +3727,7 @@ function qComplete(){
   save();qHud();qRender();
 }
 /* ---- admin / testing helpers (chat commands /questskip, /questdone in 09_chat_ui.js): ignore level, distance, costs and drops ---- */
-function qDevFill(a){const s=qStep(a);if(QCNT[s.k])a.tk=s.n;else if(QSTATE[s.k])a.dv=1;else if(s.k==='frags')a.fr=(1<<s.bosses.length)-1;else if(s.k==='scout')a.fr=(1<<s.zones.length)-1;else if(s.k==='boss')a.sg=1}
+function qDevFill(a){const s=qStep(a);if(s.k==='hunt'){a.tk=s.n;a.tk2=s.m}else if(QCNT[s.k])a.tk=s.n;else if(QSTATE[s.k])a.dv=1;else if(s.k==='frags')a.fr=(1<<s.bosses.length)-1;else if(s.k==='scout')a.fr=(1<<s.zones.length)-1;else if(s.k==='boss')a.sg=1}
 function qDevSkip(fillOnly){
   let a=qAny();
   if(!a){ /* no quest in progress: start this world's quest (no level check) */
@@ -3718,7 +3738,7 @@ function qDevSkip(fillOnly){
   qDevFill(a);
   if(fillOnly){say('[test] Step '+a.st+'/'+d.steps.length+' filled: hand it in to '+qNm(d,s.to)+'.','#e3b559')}
   else if(a.st>=d.steps.length){say('[test] Finishing '+d.name+'.','#e3b559');qComplete();return}
-  else{a.st++;a.tk=0;a.fr=0;a.sg=0;a.dv=0;say('[test] Step skipped. Now: '+qSay(d,qStep(a)).replace(/<[^>]+>/g,''),'#e3b559',8000)}
+  else{a.st++;a.tk=0;a.tk2=0;a.fr=0;a.sg=0;a.dv=0;say('[test] Step skipped. Now: '+qSay(d,qStep(a)).replace(/<[^>]+>/g,''),'#e3b559',8000)}
   save();qHud();if(QUI&&!QUI.el.hidden)qRender();
 }
 function qDevDone(arg){ /* /questdone [n|all]: quests 1..n finished without rewards (n = this world by default), so worlds up to n+1 open */
@@ -3747,6 +3767,7 @@ function qDefSay(s){
     case 'frags':return 'Win '+(s.need&&s.need<s.bosses.length?'any '+s.need+' of ':'')+'the '+(s.noun||'trophies')+' from {bosses}.';
     case 'boss':return 'Slay <b>{boss}</b> and bring me the '+s.item+'.';
     case 'scout':return 'Scout {zones}.';
+    case 'hunt':return 'Kill <b>'+s.n+'</b> of the {mons} ({zones}) and collect <b>'+s.m+' {items}</b> from them.';
     case 'mine':return 'Mine <b>'+s.n+'</b> ore veins (the Mine button, key E, or tap a vein) and report back.';
     case 'egg':return 'Catch <b>'+s.n+'</b> Pet Egg'+(s.n>1?'s':'')+': bosses drop them. Report back.';
     case 'hatch':return 'Hatch <b>'+s.n+'</b> '+(s.sp?'special pet'+(s.n>1?'s':'')+' (not Chickens)':'egg'+(s.n>1?'s':''))+' in the Pet Nest (U) and report back.';
@@ -3765,6 +3786,7 @@ function qStoryStep(w,j,sp,beat){
   else if(k==='collect')s={k:'collect',mons,n:sp[1],p:.35,item:sp[2],to:'hua'};
   else if(k==='boss')s={k:'boss',boss:sp[1],item:sp[2],to:'ren'};
   else if(k==='frags')s={k:'frags',bosses:[0,1,2],need:3,noun:'trophies',items:sp[1],to:'ren'};
+  else if(k==='hunt')s={k:'hunt',mons:[sp[1]],n:sp[2],m:sp[3],item:sp[4],p:sp[5]||.6,to:'ren'}; /* v5_398 ['hunt',monsterIndex,kills,drops,itemName,dropChance] */
   else if(k==='mine')s={k:'mine',n:sp[1],to:'hua'};
   else if(k==='egg')s={k:'egg',n:sp[1],to:'ren'};
   else if(k==='hatch')s={k:'hatch',n:sp[1],sp:sp[2]?1:0,to:'ren'};
@@ -3780,17 +3802,37 @@ function SQ(w,chapter,title,list,npc){
   const base=QDEF[w]||npc||QEND;
   const q=list.map((r,j)=>{
     const last=j===list.length-1,b=W[w];
-    return {w,sq:j+1,n:list.length,name:r[0],tag:r[0],giver:base.giver,smith:base.smith,next:w+1,title:last?title:'',item:r[3],last,fin:'Complete the quest',
-      minLv:Math.min(MAXLV,b.lo),intro:r[1],outro:r[1],rCoins:qCoins(w,last?.4:.12),rOre:qOre(w,last?.5:.15),
+    return {w,sq:j+1,n:list.length,name:r[0],tag:r[0],smith:base.smith,next:w+1,title:last?title:'',item:r[3],last,fin:'Complete the quest',
+      minLv:Math.min(MAXLV,r[4]&&r[4].lv||b.lo),giver:(r[4]&&r[4].who)||base.giver,talk:r[4]&&r[4].talk,done:r[4]&&r[4].done,intro:r[1],outro:r[1],rCoins:qCoins(w,last?.4:.12),rOre:qOre(w,last?.5:.15),
       steps:[qStoryStep(w,j,r[2],r[1])]};
   });
   SDEF[w]={w,chapter,title,npc:base,q};
 }
 SQ(1,'Ch 1: The Gathering of Destinies','Thread-Bearer',[
- ['The Hilltop Bonfire','The Fates weave a tapestry beside the bonfire, and the storyteller reveals the unnamed hero.',['scout',2],'Golden Thread'],
- ['Step Out of the Tapestry','The hero steps out of the woven image; the arch of light closes behind him.',['slay',12],'Tapestry Scrap'],
- ['A Plain Sword','He carries no crown and no title, only a plain sword. Make it worth carrying.',['forge',2],'Plain Sword Charm'],
- ['The Forest Path','“You will not be given the meaning of your journey. You must discover it.” Dig it out of the hillside.',['mine',6],'Storyteller’s Patch']]);
+ ['The Hilltop Bonfire','The Fates weave a tapestry beside the bonfire, and the storyteller reveals the unnamed hero.',['scout',2],'Golden Thread',{who:'Storyteller',
+  talk:[['Storyteller','“Welcome, unnamed one. The Fates weave a life unlike any other. Look upon the tapestry: three weavers draw your face from threads of gold, shadow and blood-red light.”'],['Hero','“Whose life is it? Mine?”'],['Storyteller','“I can tell you whose life it is, but not what it means. Begin by seeing the land that will test you. Walk the nearest zones beyond the hub, then come back and tell me what you saw.”']],
+  done:[['Hero','“I have seen the paths beyond the hub.”'],['Storyteller','“Then you have already done more than the weavers expected. The hub will shelter you, but the world beyond it will teach you.”']]}],
+ ['Step Out of the Tapestry','The hero steps out of the woven image, drawn by a single golden thread; the arch of light closes behind him.',['slay',12],'Tapestry Scrap',{who:'Storyteller',
+  talk:[['Storyteller','“A hero who only watches his own tapestry is still a picture. Step out of it. The creatures near the hub have grown bold since the arch of light closed behind you.”'],['Hero','“I do not know who I am.”'],['Storyteller','“Then learn it by what you do. Drive back a dozen of them and the realm will begin to know your name.”']],
+  done:[['Hero','“The creatures near the hub are driven back.”'],['Storyteller','“Good. Blood on a sword is not a name, but it is a beginning. Now look at what you carry.”']]}],
+ ['A Plain Sword','He carries no crown and no title, only a plain sword. Make it worth carrying.',['forge',2],'Plain Sword Charm',{who:'Lady Victory',
+  talk:[['Lady Victory','“No crown and no title, only a plain sword. A hero should know what he carries. Temper it and see what is in it.”'],['Hero','“It is only a plain sword.”'],['Lady Victory','“Every great blade was plain once. Take your gear to Forgemaster Hua at the anvil and temper a piece to +2.”']],
+  done:[['Hero','“The steel holds. It is better than when I began.”'],['Forgemaster Hua','“Honest work. A plain sword tempered with patience is no longer plain. Lady Victory will be pleased.”']]}],
+ ['The Forest Path','“You will not be given the meaning of your journey. You must discover it.” Dig it out of the hillside. The golden thread trails after him between the trees, faint but unbroken.',['mine',6],'Storyteller’s Patch',{who:'Storyteller',
+  talk:[['Storyteller','“You will not be given the meaning of your journey. You must discover it.”'],['Hero','“Where do I look?”'],['Storyteller','“In the hillside, where the realm keeps its ore and its secrets. Dig six veins and take what you find to Forgemaster Hua.”']],
+  done:[['Hero','“I dug ore from the hillside. The golden thread still follows me.”'],['Forgemaster Hua','“Then it has chosen you. The inner paths are quiet now, but the Forest Scout has been asking after the one the thread follows. Speak to him when you reach level 10.”']]}],
+ ['The Deeper Paths','The hero travels farther from the center. The forest grows denser, and the monsters are more dangerous than those near the hub. The golden thread is faint but still visible between the trees.',['hunt',1,8,5,'Trail Marker',.6],'Forest Scout’s Whistle',{lv:10,who:'Forest Scout',
+  talk:[['Forest Scout','“The inner paths are only the beginning. The Hill Bandits have gathered farther from the hub, where the trees grow thick and the old trail disappears.”'],['Hero','“What do you need from me?”'],['Forest Scout','“Clear the path by defeating the Hill Bandits and bring me their Trail Markers. The markers will help us understand what stirs in the deeper forest.”']],
+  done:[['Hero','“The deeper path is clear. I have brought the Trail Markers.”'],['Forest Scout','“Good. You have learned that distance from the hub brings greater danger. Yet the golden thread still leads onward.”'],['Hero','“I saw its light beyond the trees.”'],['Forest Scout','“Then follow it. The next clearing is waiting. Come back at level 15; the Tapestry Keeper will want to hear what you saw.”']]}],
+ ['Echoes in the Clearing','At the third ring, the hero finds a clearing beneath the stars. A strand of gold hangs in the air like a living thread from the tapestry. The Stone Boars guard the stones around it.',['hunt',2,10,6,'Echo Stone',.6],'Keeper’s Thread Spool',{lv:15,who:'Tapestry Keeper',
+  talk:[['Tapestry Keeper','“I watch the threads that connect this realm to the Fates’ tapestry. A strand has begun to shimmer in the clearing beyond the deeper forest.”'],['Hero','“Is it connected to the tapestry I emerged from?”'],['Tapestry Keeper','“It is. But Stone Boars now haunt that place. Defeat them and return with their Echo Stones. Then the thread’s direction may become clear.”']],
+  done:[['Hero','“The Stone Boars are defeated. I gathered the Echo Stones and saw the golden strand rise.”'],['Tapestry Keeper','“The tapestry has answered you. The thread points toward the outer forest, where the first world’s boundary waits.”'],['Hero','“Then I will keep going.”'],['Tapestry Keeper','“Go carefully. The farther you travel from the center, the more the realm will demand of you. When you reach level 20, speak to Gatewarden Ren at the World Gate; the boundary is his to watch.”']]}],
+ ['The Outer Boundary','The hero reaches the outer ring. The hub is now distant behind him, and the monsters are stronger. Through the trees he can see a stone arch half-hidden by roots and shadow.',['hunt',3,12,8,'Jade Rune Scale',.65],'Warden’s Boundary Stone',{lv:20,who:'Gatewarden Ren',
+  talk:[['Gatewarden Ren','“You have reached the edge of the known paths. Beyond this ring stands the old stone arch, but the Jade Serpents block the approach.”'],['Hero','“Does the arch lead to another world?”'],['Gatewarden Ren','“It is a Gate of Destiny. It will not open merely because you have found it. Defeat the Jade Serpents, gather their Jade Rune Scales, and return to me. Something still guards the threshold.”']],
+  done:[['Hero','“The outer path is clear. I have brought the Jade Rune Scales.”'],['Gatewarden Ren','“You have cleared the way, but the Gate of Destiny remains sealed. I felt the ground tremble while you were away. A boss creature has awakened near the arch.”'],['Hero','“Then that is my trial.”'],['Gatewarden Ren','“Yes. Prepare yourself, then speak to me again when you reach level 25. I will authorize the expedition.”']]}],
+ ['The Guardian of the Gate','The stone arch rises above the forest floor. Before it waits Bandit King Rho, his presence shaking the roots and stones. The golden thread runs from the arch to the hero’s hand.',['boss',1,'Gate Key-Stone'],'Gate of Destiny Token',{lv:25,who:'Gatewarden Ren',
+  talk:[['Gatewarden Ren','“The time has come. Bandit King Rho stands between you and the Gate of Destiny. No ordinary creature guards this threshold.”'],['Hero','“I will face him. What must I bring back?”'],['Gatewarden Ren','“Defeat Bandit King Rho and take the Gate Key-Stone. Return to me and show it. Only then can the arch be woken.”']],
+  done:[['Hero','“Bandit King Rho has fallen. I have returned with the Gate Key-Stone.”'],['Gatewarden Ren','“You have completed the trial of the outer ring. The arch is awake, but the Hollow Emperor’s seal still holds the Gate of Destiny.”'],['Hero','“What waits beyond it?”'],['Gatewarden Ren','“A new kingdom, unfamiliar roads, and the first trial of the next world. Break the seal, and your journey is only beginning. Come to me at level 30 and I will show you how.”']]}]]);
 SQ(2,'Ch 2: The First Trial','Nameless Wanderer',[
  ['The Broken Bridge','A storm-broken bridge traps a cart. Strength matters most when placed in service of another.',['slay',15],'Bridge Beam'],
  ['Warmth Against the Cold','He learns to endure hunger, cold and doubt. He keeps a stranger’s egg warm against his chest until it hatches.',['hatch',2],'Traveller’s Cloak Pin'],
@@ -4825,7 +4867,7 @@ function updatePlayer(dt){
   }
   {const rd=Math.hypot(P.x-(P.rlx===undefined?P.x:P.rlx),P.y-(P.rly===undefined?P.y:P.rly));P.rlx=P.x;P.rly=P.y; /* v5_278 how long you have been running without stopping (teleports / knock-backs are ignored) */
    if(rd>dt*40&&rd<dt*moveSpd()*4)P.runT=(P.runT||0)+dt;else if(rd<=dt*40)P.runT=0}
-  P.arMvNow=false;
+  P.arMvNow=false;const mx0=P.x,my0=P.y; /* v5_397 position at the start of the frame: the reserved-skill approach only walks when nothing else moved you */
   const speed=P.cast>0?0:moveSpd(); /* rooted while casting */
   let ix=(keys['d']||keys['arrowright']?1:0)-(keys['a']||keys['arrowleft']?1:0)+joy.x;
   let iy=(keys['s']||keys['arrowdown']?1:0)-(keys['w']||keys['arrowup']?1:0)+joy.y;
@@ -4899,7 +4941,12 @@ function updatePlayer(dt){
   P.rsvA=-1;
   if(P.rsv>=0){const rid=EQ[P.rsv];P.rsvT-=dt;
     if(P.dead>0||P.rsvT<=0||rid<0||SCD[rid]>0||!skCanPay(SKILLS[rid]))P.rsv=-1;
-    else if(!(P.skLock>0)||P.rsv>=AUTO_SLOTS){const r=P.rsv;P.rsv=-1;useSkill(r)}} /* v5_189 reserved skill fires first, as soon as it is ready */
+    else{
+      const oor=skOor(rid); /* v5_397 target out of THIS skill's reach: keep the reservation and walk into range, cast on arrival */
+      if(oor){
+        if(wantsMove())P.rsv=-1; /* steering by hand cancels it */
+        else if(P.tp<=0&&!P.pend&&!(P.cast>0)&&P.x===mx0&&P.y===my0&&!(P.dashT>0)){P.mv=null;P.arMvNow=true;moveToward(oor.t.x,oor.t.y,oor.stop,dt,speed)}
+      }else if(!(P.skLock>0)||P.rsv>=AUTO_SLOTS){const r=P.rsv;P.rsv=-1;useSkill(r)}}} /* v5_189 reserved skill fires first, as soon as it is ready */
   if((auto||P.fatk||(P.target&&!P.target.dead))&&P.tp<=0){ /* v5_111 skills with AUTO lit cast in EVERY attack mode: auto-hunt, F, Space, click / double-click attack, Attack button, PvP attack and fight-back */
     const t=P.target;
     if(t&&!t.dead){
