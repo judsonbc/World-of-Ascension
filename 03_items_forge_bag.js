@@ -10,7 +10,7 @@ function forgeCost(lv,armor){
 }
 function gearDesc(q,o){
   const ks=Object.keys(q.st);
-  return RAR[o.r].n+' \u00b7 Grade '+o.g+' \u00b7 now '+statTxt(o.st,o.lv,q)+' \u00b7 forge at +'+FORGE_MAX+': '+ks.map(k=>FLAT_STATS[k]?'+'+fg2(slotFlatPctF(q,k,1)*100)+'% '+STAT_LBL[k].trim():'+'+fg2(q.st[k][1]*FORGE_PCT_REF)+STAT_LBL[k]).join(', ');
+  return RAR[o.r].n+' \u00b7 Grade '+o.g+' \u00b7 now '+statTxt(o.st,o.lv,q)+' \u00b7 forge at +'+FORGE_MAX+': '+ks.map(k=>FLAT_STATS[k]?(forgeBase(q,k,1)?'+'+fg2(forgeBase(q,k,FORGE_MAX))+' '+STAT_LBL[k].trim()+', ':'')+'+'+fg2(slotFlatPctF(q,k,1)*100)+'% '+STAT_LBL[k].trim():'+'+fg2(q.st[k][1]*FORGE_PCT_REF)+STAT_LBL[k]).join(', ');
 }
 let frT=0;
 function forgePop(ok,nm,lv){ /* big SUCCESS / FAILED popup over the forge window; does not block clicks and fades after ~1.7 s */
@@ -98,15 +98,15 @@ function renderForge(){
       bar();
       add('fgs','<b>Now:</b> '+statTxt(o.st,lv,q),'desc');
       if(lv<FORGE_MAX)add('fgs','<b>Next level:</b> '+statTxt(o.st,lv+1,q),'desc');
-      if(lv<FORGE_MAX){const d=forgeGain(lv);add('fgs','<b>Forge gain:</b> <span class="fgg">'+Object.keys(q.st).map(k=>FLAT_STATS[k]?'+'+fg2(slotFlatPctF(q,k,d)*100)+'% '+STAT_LBL[k].trim():'+'+fg2(d*FORGE_PCT_REF*q.st[k][1])+STAT_LBL[k]).join(', ')+'</span>','desc');if(lv>=10)add('fgs','Higher forge levels give more than lower ones.','desc')}
+      if(lv<FORGE_MAX){const d=forgeGain(lv);add('fgs','<b>Forge gain:</b> <span class="fgg">'+Object.keys(q.st).map(k=>FLAT_STATS[k]?(forgeBase(q,k,1)?'+'+fg2(forgeBase(q,k,1))+' '+STAT_LBL[k].trim()+', ':'')+'+'+fg2(slotFlatPctF(q,k,d)*100)+'% '+STAT_LBL[k].trim():'+'+fg2(d*FORGE_PCT_REF*q.st[k][1])+STAT_LBL[k]).join(', ')+'</span>','desc');if(lv>=10)add('fgs','Higher forge levels give more than lower ones.','desc')}
     }else{
       const lvTxt=add('fgl','+'+lv+(lv<FORGE_MAX?' \u2192 +'+(lv+1):' MAX'));
       bar();
-      const now=corePctArr(q,forgeFrac(lv)).join(', ');
-      const nxt=corePctArr(q,forgeFrac(lv+1)).join(', ');
+      const now=corePctArr(q,forgeFrac(lv),lv).join(', ');
+      const nxt=corePctArr(q,forgeFrac(lv+1),lv+1).join(', ');
       add('fgs','Your starting '+(t.k==='wpn'?'Blade':'Robe')+'. A boss drop can replace it.','desc');
       add('fgs','<b>Now:</b> '+now,'desc');if(lv<FORGE_MAX)add('fgs','<b>Next level:</b> '+nxt,'desc');
-      if(lv<FORGE_MAX){const d=forgeGain(lv);add('fgs','<b>Forge gain:</b> <span class="fgg">'+corePctArr(q,d).join(', ')+'</span>','desc');if(lv>=10)add('fgs','Higher forge levels give more than lower ones.','desc')}
+      if(lv<FORGE_MAX){const d=forgeGain(lv);add('fgs','<b>Forge gain:</b> <span class="fgg">'+corePctArr(q,d,1).join(', ')+'</span>','desc');if(lv>=10)add('fgs','Higher forge levels give more than lower ones.','desc')}
     }
     if(lv<FORGE_MAX){
       const c=forgeCost(lv,t.armor),okO=P.ore>=c.ore,okC=P.coins>=c.coins;
@@ -118,14 +118,38 @@ function renderForge(){
   }
   if(!FGV.raf)FGV.raf=requestAnimationFrame(fgPreview);
 }
+/* v5_341 WORLD TRANSFER SCREEN: while the next world loads a spinning gate covers the screen and the player cannot move (updatePlayer returns early while P.xfer is set).
+   It ends when the world is built (arriveWorld / the server's 'world' answer), after at least XFER_MIN seconds so it never just flickers; after XFER_MAX seconds without an answer it gives up. */
+const XFER_MIN=.7,XFER_MAX=15;let xferT0=0,xferTm=0,xferFin=0;
+function xferShow(i){
+  const w=W[i],el=$('xfer');if(!el)return;
+  el.style.setProperty('--xc',w.acc||'#5fd3a5');
+  $('xfT').textContent='Entering '+w.n;$('xfS').textContent=MP?'Connecting to the shared world...':'Building the world...';
+  el.hidden=false;void el.offsetWidth;el.classList.add('on');
+  P.xfer=true;P.mv=null;P.target=null;P.task=null;P.mine=0;stopMine();
+  xferT0=performance.now();clearTimeout(xferTm);clearTimeout(xferFin);
+  xferTm=setTimeout(()=>{if(!P.xfer)return;NET.pendingEnter=-1;xferHide(true);say('The world did not answer in time. Stay here and try the World Gate again.','#d9503f')},XFER_MAX*1000);
+}
+function xferHide(now){
+  const el=$('xfer');if(!el)return;
+  if(!P.xfer&&el.hidden)return;
+  clearTimeout(xferTm);clearTimeout(xferFin);
+  const wait=now?0:Math.max(0,XFER_MIN*1000-(performance.now()-xferT0));
+  xferFin=setTimeout(()=>{el.classList.remove('on');P.xfer=false;setTimeout(()=>{if(!P.xfer)el.hidden=true},320)},wait);
+}
 function enterWorld(i){
+  if(P.xfer)return;
+  if(!worldOpen(i)){say(worldLockMsg(i),'#e3b559',7000);return} /* v5_384 */
+  xferShow(i);
   if(MP){NET.pendingEnter=i;netSend({t:'world',w:i});$('worlds').hidden=true;return} /* the server answers with the shared world */
-  arriveWorld(i);
+  $('worlds').hidden=true;
+  setTimeout(()=>arriveWorld(i),120); /* lets the screen paint before the (blocking) world build */
 }
 function arriveWorld(i,spawn){
   buildWorld(i,spawn);
   P.x=C;P.y=C+110;P.hp=maxHp();P.qi=maxQi();P.target=null;P.mv=null;P.task=null;P.mine=0;P.pvpT=0;stopMine();
   $('worlds').hidden=true;
+  xferHide();ring(P.x,P.y,110,'#ffffff');ring(P.x,P.y,70,W[i].acc||'#5fd3a5');spark(P.x,P.y,'#ffffff',26,240,.8,3.2,100); /* v5_341 arrival flash */
   say(i===ARENA?'You enter the Arena. Pick a PvP mode (PvP button) to fight \u2014 Peaceful players cannot attack.':'Entered '+W[i].n+' (monsters Lv '+W[i].lo+'-'+W[i].hi+').',W[i].acc);save();
 }
 function renderWorlds(){
@@ -134,10 +158,11 @@ function renderWorlds(){
     const row=document.createElement('div');row.className='row';
     const nm=document.createElement('b');nm.textContent='World '+i+' \u00b7 '+w.n;nm.style.color=w.acc;row.appendChild(nm);
     const btn=document.createElement('button');btn.type='button';btn.className='btn'+(i===curWorld?'':' pri');
-    btn.textContent=i===curWorld?'You are here':(w.arena?'Enter the arena':P.lvl<w.lo-5?'Enter (dangerous)':'Enter');
-    btn.disabled=i===curWorld;
+    const sealed=!worldOpen(i);
+    btn.textContent=i===curWorld?'You are here':sealed?'Sealed':(w.arena?'Enter the arena':P.lvl<w.lo-5?'Enter (dangerous)':'Enter');
+    btn.disabled=i===curWorld||sealed;
     btn.addEventListener('click',()=>enterWorld(i));row.appendChild(btn);
-    const sm=document.createElement('small');sm.textContent=(w.arena?'PvP':'Monsters Lv '+w.lo+'-'+w.hi)+' \u00b7 '+w.blurb+(MP&&NET.counts[i]?' \u00b7 '+NET.counts[i]+' online':'');row.appendChild(sm);
+    const sm=document.createElement('small');sm.textContent=sealed?worldLockMsg(i):(w.arena?'PvP':'Monsters Lv '+w.lo+'-'+w.hi)+' \u00b7 '+w.blurb+(MP&&NET.counts[i]?' \u00b7 '+NET.counts[i]+' online':'');row.appendChild(sm);
     rows.appendChild(row);
   });
 }
@@ -187,7 +212,7 @@ function addPot(k,n){if(n<=0)return;lootIcon('p'+k,k==='tp'?'&#10162;':'&#9879;'
 const DASH_DIST=210,DASH_T=.45,DASH_CD=5,DODGE_INV=.35; /* v5_304 DASH_T .34 -> .45 s (same distance) so the roll / dive animation has time; invulnerability stays .35 s */ /* v5_142 DASH_T .2 -> .34 s and the dash now eases out (fast launch, soft landing) with a ghost trail, so it no longer looks like a blink */ /* v5_78: DODGE_INV = invulnerability time, and for that time you cannot cast skills or basic attack */
 function doDodge(dx,dy){
   if(!started||P.dead>0||P.dcd>0)return;
-  P.cast=0; /* dodging cancels a cast */
+  P.cast=0;if(P.pend){P.pend=null;teleClearOwn()} /* dodging cancels a cast (v5_349: also a telegraphed skill that has not hit yet) */
   let l=Math.hypot(dx,dy);
   if(l<.01){dx=-Math.cos(P.face);dy=-Math.sin(P.face);l=1}   /* v5_305 no direction held (Shift alone, dodge button tapped without a swipe) = BACK DIVE away from where the character looks */
   P.dvx=dx/l;P.dvy=dy/l;
@@ -262,6 +287,17 @@ function finishTp(){
   spark(P.x,P.y,'#ffffff',30,260,1,3.4,120);spark(P.x,P.y,'#9a6bff',24,180,1,3,90);ring(P.x,P.y,100,'#ffffff');ring(P.x,P.y,70,'#b794f4');shake=Math.max(shake,.25);pop(P.x,P.y-40,'Home','#d2b4ff',16);
   bagLog('Used a Home Scroll','#d2b4ff');save();if(!$('bag').hidden)renderBag();
 }
+/* v5_322 Universal Animation Library: the avatar's moves (web/anim3d.js).  deadTilt: the Death01 clip lies the figure down itself, the old -1.4 rad tilt is only used without clips.
+   emoteCmd: /dance /sit /talk /yes /no /kneel ... (/emotes lists them, /stand stops, walking stops them too); others see it through the 'em' fx. */
+function deadTilt(R,d){return d>0&&!(window.ANIM3D&&ANIM3D.ready()&&R.vrmOn)?-1.4:0}
+function emoteCmd(n){
+  const E=window.ANIM3D&&ANIM3D.EMOTES;
+  if(n==='emotes'||n==='emote'){say('Emotes: /'+(E?Object.keys(E).join(' /'):'(not loaded)')+'   \u00b7 /stand stops. Walking stops them too.','#8d9aa2');return true}
+  if(n==='stand'){P.emo={n:null,id:(P.emo?P.emo.id:0)+1};fxs({k:'em',e:''});return true}
+  if(!E||!Object.prototype.hasOwnProperty.call(E,n))return false;
+  if(P.dead>0)return true;
+  P.emo={n,id:(P.emo?P.emo.id:0)+1};fxs({k:'em',e:n});return true;
+}
 function usePot(k,auto){
   if(k==='tp'){useTp();return}
   if(!started||P.dead>0||pot[k]>0)return;
@@ -269,7 +305,7 @@ function usePot(k,auto){
   if(k==='ck'){if(P.hp>=maxHp()){say('HP is already full.','#8d9aa2');return}const h=healP(Math.round(maxHp()*CK_PCT));P.hp=Math.min(maxHp(),P.hp+h);pop(P.x,P.y-30,'+'+h,'#f0b25a',17);spark(P.x,P.y,'#f0b25a',16,90,.9,2.8,60);ring(P.x,P.y,60,'#f0b25a')}
   else if(k==='hp'){if(P.hp>=maxHp())return;const h=healP(Math.round(maxHp()*HP_POT_PCT));P.hp=Math.min(maxHp(),P.hp+h);pop(P.x,P.y-30,'+'+h,'#ff8a80',15);spark(P.x,P.y,'#ff9a8a',10,70,.8,2.6,50)}
   else{if(P.qi>=maxQi())return;const q=Math.round(maxQi()*MP_POT_PCT);P.qi=Math.min(maxQi(),P.qi+q);pop(P.x,P.y-30,'+'+q+' MP','#8fd0ff',14);spark(P.x,P.y,'#8fd0ff',10,70,.8,2.6,50)}
-  P.pots[k]--;pot[k]=k==='ck'?CK_CD:POT_CD;SFX('potion');save();if(!$('bag').hidden)renderBag();
+  P.pots[k]--;pot[k]=k==='ck'?CK_CD:POT_CD;SFX('potion');P.act={n:'drink',id:(P.act?P.act.id:0)+1};fxs({k:'ac',e:'drink'});save();if(!$('bag').hidden)renderBag();
 }
 function autoPot(){if(!P.autoPot||!started||P.dead>0)return;if(P.hp<maxHp()*(P.apHp||35)/100)usePot('hp',true);if(P.qi<maxQi()*(P.apQi||20)/100)usePot('qi',true)}
 function bagRow(label,val,col){const d=document.createElement('div');d.className='row';const b=document.createElement('b');b.textContent=label;if(col)b.style.color=col;const v=document.createElement('span');v.textContent=val;d.appendChild(b);d.appendChild(v);return d}

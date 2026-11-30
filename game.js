@@ -12,8 +12,10 @@ const PHONE=matchMedia('(pointer:coarse)').matches||/Android|iPhone|iPad|Mobi/i.
 const PERF=(()=>{try{const v=localStorage.getItem('alperf');return v==='vlow'||v==='low'||v==='med'||v==='high'?v:'auto'}catch(e){return 'auto'}})();
 const LOW=(()=>{const q=location.search;if(/[?&]hq=1/.test(q))return false;if(/[?&]lq=1/.test(q))return true;if(PERF==='high')return false;if(PERF==='vlow'||PERF==='low'||PERF==='med')return true;return matchMedia('(pointer:coarse)').matches||/Android|iPhone|iPad|Mobi/i.test(navigator.userAgent)})();
 /* quality knobs: lv = starting / maximum render-scale step (index into PRS), parts = max spark particles, rings = max effect rings, mon = monster draw-range factor,
-   mini = minimap redraw every N frames, peers = max other players drawn, aa = antialiasing, terr = terrain mesh detail. 'auto' / 'high' keep the previous values. */
-const PQ=PERF==='vlow'?{lv:0,rs:.5,parts:60,rings:6,mon:.55,mini:12,peers:2,aa:false,terr:70,lock:true}:PERF==='low'?{lv:0,parts:150,rings:12,mon:.75,mini:6,peers:4,aa:false,terr:100,lock:true}:PERF==='med'?{lv:1,parts:300,rings:24,mon:.9,mini:4,peers:6,aa:false,terr:130,lock:true}:{lv:3,parts:350,rings:40,mon:1,mini:4,peers:6,aa:true,terr:150,lock:false};
+   mini = minimap redraw every N frames, peers = max other players drawn, aa = antialiasing, terr = terrain mesh detail,
+   am (v5_331) = animation stride of far-away players / monsters / pets (pose every Nth frame; 1 = every frame; walking and idling only, attacks and hits are never thinned). 'auto' / 'high' keep the previous values. */
+const ALOD=!/[?&]alod=0(&|$)/.test(location.search);   /* v5_331 animation level of detail on / off (?alod=0 = every avatar, monster and pet is posed every frame, as before) */
+const PQ=PERF==='vlow'?{lv:0,rs:.5,parts:60,rings:6,mon:.55,mini:12,peers:2,aa:false,terr:70,am:3,lock:true}:PERF==='low'?{lv:0,parts:150,rings:12,mon:.75,mini:6,peers:4,aa:false,terr:100,am:2,lock:true}:PERF==='med'?{lv:1,parts:300,rings:24,mon:.9,mini:4,peers:6,aa:false,terr:130,am:2,lock:true}:{lv:3,parts:350,rings:40,mon:1,mini:4,peers:6,aa:true,terr:150,am:1,lock:false};
 function resize(){
   const d=LOW?Math.min(1.5,Math.max(1,window.devicePixelRatio||1)):Math.min(2,window.devicePixelRatio||1);
   VW=stage.clientWidth;VH=stage.clientHeight;
@@ -349,6 +351,11 @@ const CORE_FORGED={atk:1,def:1,hp:1};
    Tune FORGE_MAX_PCT, FORGE_CURVE (1 = linear, higher = more back-loaded) and FORGE_PCT_REF here. */
 const fg2=v=>Math.round(v*100)/100;
 const FORGE_MAX_PCT=.40,FORGE_CURVE=2,FORGE_PCT_REF=140;
+/* v5_396 FORGE BASELINE: on top of the % forge bonus, every forge level adds a flat amount of ATK / DEF / HP (forge level x FORGE_BASE) to each slot that has that stat
+   (e.g. +10 on a piece with ATK = +20 ATK; a piece without ATK / DEF / HP gets nothing for that stat). The Blade / Robe always count (their stats are ATK / DEF + HP). It is added before
+   the % multipliers, like the gear's own flat stats. Tune FORGE_BASE here. */
+const FORGE_BASE={atk:2,def:.5,hp:3};
+const forgeBase=(q,k,lv)=>q.st[k]&&FORGE_BASE[k]?FORGE_BASE[k]*clamp(lv|0,0,FORGE_MAX):0;
 const forgeFrac=lv=>Math.pow(clamp(lv|0,0,FORGE_MAX)/FORGE_MAX,FORGE_CURVE); /* 0..1 along the forge curve */
 const forgeEff=lv=>forgeFrac(lv)*FORGE_PCT_REF; /* 'steps' of per-level bonus for the % stats */
 const forgeGain=lv=>forgeFrac(lv+1)-forgeFrac(lv); /* fraction of the curve the NEXT forge level adds */
@@ -359,8 +366,8 @@ function flatForgePct(k,slot){let t=0;for(const q of GEAR){const o=slot(q);if(o&
 const forgeP=k=>flatForgePct(k,q=>P.gear[q.k]);
 const GQ={};for(const q of GEAR)GQ[q.k]=q;
 /* forge % text of the Blade / Robe (core slots) for a curve fraction */
-const corePctArr=(q,fr)=>q.k==='wpn'?['+'+fg2(slotFlatPctF(q,'atk',fr)*100)+'% ATK']:['+'+fg2(slotFlatPctF(q,'def',fr)*100)+'% DEF','+'+fg2(slotFlatPctF(q,'hp',fr)*100)+'% HP'];
-function gearStat(key){let v=0;for(const q of GEAR){const o=P.gear[q.k],a=q.st[key];if(o.g>0){v+=o.st[key]||0;if(a&&!FLAT_STATS[key])v+=forgeEff(o.lv)*a[1]}}return v} /* v5_148 ATK / HP / DEF forge is a % (forgeP), the other stats keep a per-level add */
+const corePctArr=(q,fr,lv)=>{const b=k=>lv==null?'':'+'+fg2(forgeBase(q,k,lv))+' '+k.toUpperCase()+', ';return q.k==='wpn'?[b('atk')+'+'+fg2(slotFlatPctF(q,'atk',fr)*100)+'% ATK']:[b('def')+'+'+fg2(slotFlatPctF(q,'def',fr)*100)+'% DEF',b('hp')+'+'+fg2(slotFlatPctF(q,'hp',fr)*100)+'% HP']}; /* lv given: also the flat forge baseline */
+function gearStat(key){let v=0;for(const q of GEAR){const o=P.gear[q.k],a=q.st[key];if(q.core||o.g>0)v+=forgeBase(q,key,o.lv);if(o.g>0){v+=o.st[key]||0;if(a&&!FLAT_STATS[key])v+=forgeEff(o.lv)*a[1]}}return v} /* v5_148 ATK / HP / DEF forge is a % (forgeP), the other stats keep a per-level add */
 const gearName=(q,o)=>RAR[o.r|0].n+' '+TIER[o.g-1]+' '+q.n;
 const critChance=()=>Math.min(.75,.15+P.lvl*.0001+gearStat('crit')/100+(CLB[P.cls].crit||0)+(P.ceT>0?.25:0));
 const atkCd=()=>.55/(1+Math.min(60,gearStat('aspd'))/100);
@@ -489,7 +496,7 @@ function loadLooks(s){
 }
 
 /* ---------- world ---------- */
-const mons=[],ores=[],items=[],projs=[],fx=[],texts=[],deco=[],delayed=[],bld=[];
+const mons=[],ores=[],items=[],projs=[],fx=[],tele=[],texts=[],deco=[],delayed=[],bld=[];
 /* v5_168 spatial grid of the scenery (trees, rocks, crystals, ruin blocks ...) so the player can collide with it: cell -> list of indexes into deco */
 let DG=new Map();
 /* v5_171 VILLAGES: every world has villages of houses, halls and watchtowers (bld). b = {x,y,hw,hh (half sizes), t (0 house, 1 hall, 2 watchtower), wh (wall height drawn),
@@ -644,6 +651,7 @@ for(let i=0;i<64;i++)motes.push({x:Math.random(),y:Math.random(),ph:Math.random(
 /* Monster scaling per level (all tunable):
    HP  : old base (28+24*lvl) is multiplied by (1 + lvl*MON_HP_PER_LV)  -> +0.5% per level
    DEF : (MON_DEF_BASE + lvl*MON_DEF_PER_LV), bosses x BOSS_DEF_MUL. Damage taken = dmg * (1 - def/(def + MON_DEF_K + YOUR level*MON_DEF_K_PER_LV)) * level-gap factor */
+const MON_ATK_BIG_LV=100,MON_ATK_BIG_MUL=1.5; /* v5_390 monsters / bosses of level 100+ hit 50% harder (keep equal to monAtkBigLv / monAtkBigMul in game.go) */
 const MON_HP_PER_LV=.005,MON_DEF_BASE=6,MON_DEF_PER_LV=2.6,BOSS_DEF_MUL=1.5,MON_DEF_K=150,MON_DEF_K_PER_LV=3;
 /* monster DEF vs YOUR level (stronger monsters resist more, weaker players pierce less) x level-gap penalty when the monster is above you */
 /* LEVEL GAP DEFENSE: a monster above your level gets +5% DEF per level of gap (up to x4); one below you loses 1% per level (down to x0.6).
@@ -660,7 +668,7 @@ function monsterAt(x,y,boss,blv){
   return {x,y,hx:x,hy:y,t,lvl,boss:!!boss,name:boss?boss.n:t.n,col:boss?boss.c:t.c,
     r:boss?30:t.r,spd:boss?t.s*.8:t.s,
     hp:Math.round((28+lvl*24)*k*(1+lvl*MON_HP_PER_LV)),maxhp:Math.round((28+lvl*24)*k*(1+lvl*MON_HP_PER_LV)),def:Math.round((MON_DEF_BASE+lvl*MON_DEF_PER_LV)*(boss?BOSS_DEF_MUL:1)),
-    atk:(3+lvl*2.1)*(boss?1.6:1)*(lvl>300?1+(lvl-300)*.02:1),exp:Math.round((8+lvl*5)*(1+Math.max(0,lvl-30)*.08)*(boss?12:1)),
+    atk:(3+lvl*2.1)*(boss?1.6:1)*(lvl>300?1+(lvl-300)*.02:1)*(lvl>=MON_ATK_BIG_LV?MON_ATK_BIG_MUL:1),exp:Math.round((8+lvl*5)*(1+Math.max(0,lvl-30)*.08)*(boss?12:1)),
     aggro:boss?300:190,dead:false,respawn:0,cd:0,state:'idle',wt:rnd()*3,wx:0,wy:0,flash:0};
 }
 function levelAt(d){const w=W[curWorld],f=clamp((d-300)/(RIM-340),0,1);return w.lo+Math.round(f*(w.hi-w.lo))}
@@ -709,7 +717,7 @@ let worldGen=0;
 function buildWorld(i,spawn){
   worldGen++;P.sel=null;
   setWorld(i);
-  mons.length=0;ores.length=0;items.length=0;projs.length=0;fx.length=0;texts.length=0;deco.length=0;parts.length=0;beams.length=0;delayed.length=0;
+  mons.length=0;ores.length=0;items.length=0;projs.length=0;fx.length=0;tele.length=0;P.pend=null;texts.length=0;deco.length=0;parts.length=0;beams.length=0;delayed.length=0;
   const R2=rngSeed(20261101+i*7919);
   for(let k=0;k<9;k++){ /* fixed monster count per ring, even per AREA inside each ring (keep equal to ringMons in game.go) */
     const lo=k?ZD[k-1]:500,hi=k<8?ZD[k]:RIM-40;
@@ -847,7 +855,7 @@ document.addEventListener('visibilitychange',()=>{if(document.hidden)saveNow()})
 window.addEventListener('pagehide',saveNow);window.addEventListener('beforeunload',saveNow);
 function save(){
   if(!AUTH.ok)return;
-  const str=JSON.stringify({v:2,pm:PVPLVL,ts:Date.now(),gv:GEAR_VER,sv:AUTH.ver===null?undefined:AUTH.ver,lvl:P.lvl,exp:P.exp,coins:P.coins,ore:P.ore,wlv:P.wlv,alv:P.alv,wv:2,wi:curWorld===ARENA?1:curWorld,eq:EQ,as:AUTOSK.map(x=>x?1:0),sk:SKIN,lkv:2,lk:LOOKS.map((v,i)=>i===P.cls?SKIN:v),gear:P.gear,bag:bagArr(),pots:P.pots,wh:whArr(),eg:P.eggs|0,pt:P.pets,sp:P.pet||'',fb:P.fightBack?1:0,tm:P.tapMove?1:0,js:P.joySmall?1:0,mk:1,sg:1,cl:P.cls,cs:CLS_STORE.map(x=>x?{e:x.e,a:x.a.map(y=>y?1:0)}:null),ap:P.autoPot?1:0,ah:P.apHp,aq:P.apQi});
+  const str=JSON.stringify({v:2,pm:PVPLVL,ts:Date.now(),gv:GEAR_VER,sv:AUTH.ver===null?undefined:AUTH.ver,lvl:P.lvl,exp:P.exp,coins:P.coins,ore:P.ore,wlv:P.wlv,alv:P.alv,wv:2,wi:curWorld===ARENA?1:curWorld,eq:EQ,as:AUTOSK.map(x=>x?1:0),sk:SKIN,lkv:2,lk:LOOKS.map((v,i)=>i===P.cls?SKIN:v),gear:P.gear,bag:bagArr(),pots:P.pots,wh:whArr(),eg:P.eggs|0,pt:P.pets,sp:P.pet||'',fb:P.fightBack?1:0,tm:P.tapMove?1:0,js:P.joySmall?1:0,mk:1,sg:1,q:qSave(),cl:P.cls,cs:CLS_STORE.map(x=>x?{e:x.e,a:x.a.map(y=>y?1:0)}:null),ap:P.autoPot?1:0,ah:P.apHp,aq:P.apQi});
   try{localStorage.setItem(saveKey(),str)}catch(e){}
   cloudPush(str);
   netInfo();
@@ -863,8 +871,9 @@ function load(){
     P.bag=parseGear(s.bag,200);P.wh=parseGear(s.wh,WH_CAP);P.eggs=clamp(s.eg|0,0,99999);P.pets=parsePets(s.pt);P.pet=petLoad(s.sp);P.pf=null;
     PVPLVL=clamp(s.pm|0,0,3);
     if(s.pots)P.pots={hp:clamp(s.pots.hp|0,0,9999),qi:clamp(s.pots.qi|0,0,9999),tp:clamp(s.pots.tp|0,0,9999),ck:clamp(s.pots.ck|0,0,9999)};P.autoPot=s.ap!==0;P.apHp=clamp((s.ah|0)||35,5,95);P.apQi=clamp((s.aq|0)||20,5,95);P.fightBack=s.fb!==0;P.tapMove=s.tm!==0;P.joySmall=s.js===1;applyJoySize();
+    qLoad(s); /* v5_384 quests: before the saved world is checked against the world locks */
     let wi=s.wi|0;if(s.wv!==2&&wi<=10)wi++; /* older saves: world numbers started at 0 for Ashen Reach */
-    wi=clamp(wi,0,NW-1);if(wi===ARENA)wi=1;if(wi!==curWorld)buildWorld(wi);
+    wi=clamp(wi,0,NW-1);if(wi===ARENA)wi=1;if(!worldOpen(wi))wi=1;if(wi!==curWorld)buildWorld(wi);
     P.cls=clamp(s.cl|0,0,CLASSES.length-1);loadLooks(s);CLS_STORE.fill(null);
     if(Array.isArray(s.cs))for(let c=0;c<CLASSES.length;c++){const o=s.cs[c];if(o&&Array.isArray(o.e)&&c!==P.cls)CLS_STORE[c]={e:o.e.slice(0,NSLOT).map(v=>v|0),a:o.e.slice(0,NSLOT).map((_,i)=>!Array.isArray(o.a)||o.a[i]!==0)}}
     if(s.v===2&&Array.isArray(s.eq)&&s.eq.length<=NSLOT){for(let i=0;i<NSLOT;i++){const q=SKILLS[s.eq[i]];EQ[i]=q&&P.lvl>=q.lv&&(q.c||0)===P.cls?s.eq[i]:-1}}else autoArrange();
@@ -876,6 +885,97 @@ function load(){
   }catch(e){return false}
 }
 
+/* v5_363 FLASH BLINK: every blink skill (Shadow Step, Leaping Slash, Umbral Rush, Iron Charge, Gale Step, Reaper's Verdict, Shadowless Massacre, Juggernaut Rush) no longer pops you to the new spot.
+   The skill code still decides the destination and the hit at once; blinkStart(sx,sy,col) is then called at the END of the skill: it puts you back on the start point and glides you to the destination in ~.13-.22 s
+   (ease in / out, so it reads as one smooth streak), and leaves a trail behind: a glowing streak, forking lightning, speed lines, smeared afterimages, a flash at both ends and a spray of sparks.
+   The same trail is drawn for other players (net message 'bk') and in 3D mode (glow sprites, see fx3d.js: FXC.blk). BLK_TR = the live trails. */
+const BLK_TR=[],BLK_MAX=.62;
+const blkEase=u=>u<.5?4*u*u*u:1-Math.pow(-2*u+2,3)/2;                  /* easeInOutCubic */
+function blkInv(f){let a=0,b=1;for(let i=0;i<14;i++){const m=(a+b)/2;if(blkEase(m)<f)a=m;else b=m}return(a+b)/2}
+const blkDur=d=>clamp(.11+d/2300,.13,.22);
+function blkMake(sx,sy,ex,ey,col,own){
+  const d=Math.hypot(ex-sx,ey-sy);if(!(d>=20)||!isFinite(d))return null;
+  while(BLK_TR.length>=10)BLK_TR.shift();
+  const dur=blkDur(d),gh=[];for(let i=1;i<=6;i++){const f=i/7;gh.push({f,tr:blkInv(f)*dur})}
+  const tr={sx,sy,ex,ey,col,own:!!own,t:0,dur,max:BLK_MAX+dur,sd:(rnd()*9999)|0,gh,ang:Math.atan2(ey-sy,ex-sx),d,hp:0,tp:0,al:1};
+  BLK_TR.push(tr);
+  ring(sx,sy,46,col);ring(sx,sy,84,'#ffffff');spark(sx,sy,col,16,230,.45,3);spark(sx,sy,'#ffffff',8,160,.3,2.4);spark(sx,sy,'#ffe27a',8,200,.35,2.4);
+  return tr}
+/* called by a blink skill AFTER it moved you to the destination (P.x / P.y) and did everything that needs the destination */
+function blinkStart(sx,sy,col){
+  col=/^#[0-9a-f]{6}$/i.test(col)?col:'#cfe8ff';
+  const ex=P.x,ey=P.y,tr=blkMake(sx,sy,ex,ey,col,true);if(!tr)return;
+  P.x=sx;P.y=sy;P.bk={sx,sy,ex,ey,t:0,dur:tr.dur,tr};
+  shake=Math.max(shake,.15);
+  try{fxs({k:'bk',p:[Math.round(sx),Math.round(sy),Math.round(ex),Math.round(ey)],c:col})}catch(e){}
+}
+let blkNetT=-9; /* time of the last 'bk' message from another player: peerBlinkFx stays quiet then (one trail, not two) */
+function blinkRemote(p,col){
+  if(!Array.isArray(p)||p.length<4)return;const v=p.slice(0,4).map(Number);if(v.some(q=>!isFinite(q)))return;
+  col=/^#[0-9a-f]{6}$/i.test(col)?col:'#cfe8ff';blkNetT=time;blkMake(v[0],v[1],v[2],v[3],col,false)}
+function blinkTick(dt){
+  const b=P.bk;
+  if(b){
+    if(P.dead>0){P.bk=null}
+    else{
+      b.t+=dt;const u=Math.min(1,b.t/b.dur),p=blkEase(u),tr=b.tr,dx=Math.cos(tr.ang),dy=Math.sin(tr.ang);
+      P.x=b.sx+(b.ex-b.sx)*p;P.y=b.sy+(b.ey-b.sy)*p;
+      spark(P.x,P.y,tr.col,4,60,.35,3.4);spark(P.x,P.y,'#ffffff',2,40,.25,2.6);spark(P.x,P.y,'#ffe27a',2,130,.3,2.2);spark(P.x-dx*30,P.y-dy*30,tr.col,3,90,.4,2.6);
+      if(u>=1){P.bk=null;P.x=b.ex;P.y=b.ey;ring(P.x,P.y,62,tr.col,'whirl');ring(P.x,P.y,104,'#ffffff');spark(P.x,P.y,tr.col,20,260,.5,3.2);spark(P.x,P.y,'#ffffff',10,200,.35,2.6);spark(P.x,P.y,'#ffe27a',10,240,.4,2.6);shake=Math.max(shake,.25)}
+    }
+  }
+  for(let i=BLK_TR.length-1;i>=0;i--){
+    const t=BLK_TR[i];t.t+=dt;if(t.t>=t.max){BLK_TR.splice(i,1);continue}
+    const u=Math.min(1,t.t/t.dur);t.hp=blkEase(u);
+    const tf=clamp((t.t-t.dur*.45)/(t.max-t.dur*.45),0,1);t.tp=Math.min(t.hp,Math.pow(tf,1.6));      /* the tail of the streak catches up with the head */
+    t.al=1-Math.max(0,(t.t-t.dur)/(t.max-t.dur));
+    if(!t.own&&u<1){const hx=t.sx+(t.ex-t.sx)*t.hp,hy=t.sy+(t.ey-t.sy)*t.hp;spark(hx,hy,t.col,3,60,.35,3.2);spark(hx,hy,'#ffffff',1,40,.25,2.4)}
+  }
+}
+/* 2D drawing (called inside drawFx, additive blending is already on) */
+function drawBlink(ox,oy){
+  for(const t of BLK_TR){
+    const a=t.al;if(a<=.02)continue;
+    const dxp=t.ex-t.sx,dyp=t.ey-t.sy,hx=t.sx+dxp*t.hp+ox,hy=t.sy+dyp*t.hp+oy-20,tx=t.sx+dxp*t.tp+ox,ty=t.sy+dyp*t.tp+oy-20;
+    const L=Math.hypot(hx-tx,hy-ty),ux=Math.cos(t.ang),uy=Math.sin(t.ang),nx=-uy,ny=ux,rg=hexRgb(t.col);
+    const rr=n=>{const q=Math.sin(n*127.1+t.sd*.37)*43758.5453;return q-Math.floor(q)};
+    ctx.save();ctx.lineCap='round';ctx.lineJoin='round';
+    /* smeared afterimages left on the path */
+    for(const g of t.gh){
+      if(t.t<g.tr)continue;const age=(t.t-g.tr)/Math.max(.05,t.max-g.tr),ga=Math.max(0,1-age*1.5)*.6;if(ga<=.02)continue;
+      const gx=t.sx+dxp*g.f+ox,gy=t.sy+dyp*g.f+oy;
+      for(let s=0;s<3;s++){const k=s/3,px=gx-ux*k*28,py=gy-uy*k*28;ctx.globalAlpha=ga*(1-k*.55);ctx.strokeStyle='rgba('+rg+',1)';ctx.fillStyle='rgba('+rg+',1)';
+        ctx.lineWidth=16-k*5;ctx.beginPath();ctx.moveTo(px,py-8);ctx.lineTo(px,py-30);ctx.stroke();ctx.beginPath();ctx.arc(px,py-43,7.5-k*2,0,6.2832);ctx.fill()}
+      ctx.globalAlpha=ga*.85;ctx.strokeStyle='#ffffff';ctx.lineWidth=4;ctx.beginPath();ctx.moveTo(gx,gy-10);ctx.lineTo(gx,gy-30);ctx.stroke();
+    }
+    if(L>2){
+      /* the streak: wide soft glow, bright body, white core */
+      ctx.strokeStyle='rgba('+rg+',1)';ctx.globalAlpha=a*.28;ctx.lineWidth=36*a+8;ctx.beginPath();ctx.moveTo(tx,ty);ctx.lineTo(hx,hy);ctx.stroke();
+      ctx.globalAlpha=a*.6;ctx.lineWidth=16*a+4;ctx.beginPath();ctx.moveTo(tx,ty);ctx.lineTo(hx,hy);ctx.stroke();
+      ctx.strokeStyle='#ffffff';ctx.globalAlpha=a*.95;ctx.lineWidth=5*a+1.5;ctx.beginPath();ctx.moveTo(tx,ty);ctx.lineTo(hx,hy);ctx.stroke();
+      /* speed lines */
+      for(let i=0;i<8;i++){
+        const off=(rr(i*7.3+1)-.5)*70,ln=L*(.3+.55*rr(i*3.1+2)),f0=rr(i*5.7+3)*Math.max(0,1-ln/L);
+        const x0=tx+(hx-tx)*f0+nx*off,y0=ty+(hy-ty)*f0+ny*off,x1=x0+(hx-tx)/L*ln,y1=y0+(hy-ty)/L*ln;
+        ctx.globalAlpha=a*.7;ctx.strokeStyle=i&1?'#ffffff':'rgba('+rg+',1)';ctx.lineWidth=1.4+rr(i+9)*1.4;ctx.beginPath();ctx.moveTo(x0,y0);ctx.lineTo(x1,y1);ctx.stroke();
+      }
+      /* forking lightning around the streak: re-rolled ~30 times a second so it crackles */
+      const fr=Math.floor(t.t*30),N=Math.max(4,Math.round(L/20));
+      for(let b=0;b<4;b++){
+        const sd=fr*97+b*31,amp=11+b*5,pts=[];
+        for(let i=0;i<=N;i++){const f=i/N,env=Math.sin(f*Math.PI)*.85+.15,off=(rr(sd+i*1.7)-.5)*2*amp*env;pts.push([tx+(hx-tx)*f+nx*off,ty+(hy-ty)*f+ny*off])}
+        ctx.globalAlpha=a*.85;ctx.strokeStyle='#ffe27a';ctx.lineWidth=3.2;ctx.beginPath();pts.forEach((q,i)=>i?ctx.lineTo(q[0],q[1]):ctx.moveTo(q[0],q[1]));ctx.stroke();
+        ctx.globalAlpha=a;ctx.strokeStyle='#ffffff';ctx.lineWidth=1.3;ctx.beginPath();pts.forEach((q,i)=>i?ctx.lineTo(q[0],q[1]):ctx.moveTo(q[0],q[1]));ctx.stroke();
+        for(let k=0;k<2;k++){const j=1+((rr(sd+k*5.3)*(N-1))|0),q=pts[Math.min(N,j)],an=t.ang+(rr(sd+k*2.9)<.5?-1:1)*(.6+rr(sd+k)*.7),ln=18+rr(sd+k*8.1)*26;
+          ctx.globalAlpha=a*.8;ctx.strokeStyle='#ffe27a';ctx.lineWidth=2;ctx.beginPath();ctx.moveTo(q[0],q[1]);ctx.lineTo(q[0]+Math.cos(an)*ln*.55+(rr(sd+k*4.4)-.5)*8,q[1]+Math.sin(an)*ln*.55);ctx.lineTo(q[0]+Math.cos(an)*ln,q[1]+Math.sin(an)*ln);ctx.stroke()}
+      }
+    }
+    /* flash at the head while it travels, and at the start point right after the cast */
+    if(t.t<t.dur+.12){const k=Math.max(0,1-Math.max(0,t.t-t.dur)/.12),g=ctx.createRadialGradient(hx,hy,0,hx,hy,58);g.addColorStop(0,'rgba(255,255,255,'+(.85*k)+')');g.addColorStop(.4,'rgba('+rg+','+(.45*k)+')');g.addColorStop(1,'rgba('+rg+',0)');ctx.globalAlpha=1;ctx.fillStyle=g;ctx.beginPath();ctx.arc(hx,hy,58,0,6.2832);ctx.fill()}
+    if(t.t<.2){const k=1-t.t/.2,sx=t.sx+ox,sy=t.sy+oy-20,g=ctx.createRadialGradient(sx,sy,0,sx,sy,50+30*(1-k));g.addColorStop(0,'rgba(255,255,255,'+(.8*k)+')');g.addColorStop(1,'rgba('+rg+',0)');ctx.globalAlpha=1;ctx.fillStyle=g;ctx.beginPath();ctx.arc(sx,sy,80,0,6.2832);ctx.fill()}
+    ctx.restore();
+  }
+}
 /* ---------- combat ---------- */
 let lvUpT=0,lvUpT2=0;
 function lvBanner(lv,gained,realm){
@@ -903,7 +1003,14 @@ function gainExp(n){
   }
   if(gained)lvBanner(P.lvl,gained,bt);
 }
+/* v5_380 MONSTER HIT REACTION: every hit that lands makes the monster jolt away from the attacker, squash a little and lean back, then settle (about .26 s, .34 s on a crit).
+   m.hitT counts down from m.hitT0; m.hitK = strength (crit 1.5, burn tick .45); (m.hitDx,m.hitDy) = unit vector from the attacker to the monster. Drawn in updMon (06_render3d.js) and the 2D monster draw (05_render2d.js). */
+function monHitFx(m,crit,weak,sx,sy){
+  let dx=m.x-sx,dy=m.y-sy;const l=Math.hypot(dx,dy);if(l<.5){const a=rnd()*6.2832;dx=Math.cos(a);dy=Math.sin(a)}else{dx/=l;dy/=l}
+  m.hitDx=dx;m.hitDy=dy;m.hitK=crit?1.5:weak?.45:1;m.hitT0=m.hitT=crit?.34:.26;
+}
 function hitMonster(m,dmg,crit,sure){ /* sure (v5_219): skip the accuracy roll, used for pet burn ticks */
+  if(P.teleOn&&!teleCovers(m))return 0; /* v5_349 the hit of a telegraphed skill only lands inside the shown area: step out = dodged */
   if(m.dead||m.pend||pvpOnly()||inTown())return 0; /* v5_90 no attacking inside the safe hub */
   if(!sure&&rnd()>hitChance(m)){ /* missed: no damage, but the monster still notices you */
     if(m.state==='idle'&&!inTown())m.state='chase';
@@ -911,7 +1018,7 @@ function hitMonster(m,dmg,crit,sure){ /* sure (v5_219): skip the accuracy roll, 
     pop(m.x,m.y-m.r-8,'MISS','#9aa7ad',12);SFX('miss');combatPing();return 0;
   }
   dmg=Math.max(1,Math.round(dmg*(1-monRed(m))*atkGap(m.lvl,P.lvl)*(1+(m.boss?bsaVal():mabVal())/100)));
-  m.hp-=dmg;m.flash=.12;
+  m.hp-=dmg;m.flash=.12;monHitFx(m,crit,sure,P.x,P.y);
   if(P.lsT>0||P.markT>0||P.linkT>0)sigOnHit(m,dmg); /* v5_160 lifesteal / death mark / soul web */
   spark(m.x,m.y,crit?'#ffd36b':'#ffd9a0',crit?12:6,170,.35,2.6);if(crit)shake=Math.max(shake,.5);
   if(m.state==='idle'&&!inTown())m.state='chase';
@@ -937,6 +1044,7 @@ function killMonster(m,noReward){
 }
 /* experience and loot are personal: everyone who damaged the monster gets their own */
 function rewardKill(m,noLoot){
+  qKill(m); /* v5_384 quest drops go to everyone who hit it, also when someone else landed a boss's last hit */
   gainExp(Math.max(1,Math.round(m.exp*Math.max(.1,Math.min(1,1-(P.lvl-m.lvl)*.04)))));
   if(noLoot){say(m.name+' fell to another fighter\u2019s last hit. Its loot goes to them.','#8d9aa2');return}  /* boss loot: last hit only */
   /* every drop goes straight into the bag */
@@ -960,7 +1068,7 @@ function dropGear(m){
   }
 }
 const fmtSt=(k,v)=>SPECIAL[k]?Math.round(v*100)/100:Math.round(v*10)/10;
-function statArr(st,lv,q){const a=[];for(const k of Object.keys(st)){const f=q&&q.st[k];if(f&&FLAT_STATS[k]){a.push('+'+fmtSt(k,st[k])+STAT_LBL[k]);const p=slotFlatPct(q,k,lv)*100;if(p>0)a.push('+'+fg2(p)+'% '+STAT_LBL[k].trim()+' (forge)')}else a.push('+'+fmtSt(k,st[k]+(f?forgeEff(lv)*f[1]:0))+STAT_LBL[k])}return a}
+function statArr(st,lv,q){const a=[];for(const k of Object.keys(st)){const f=q&&q.st[k];if(f&&FLAT_STATS[k]){a.push('+'+fmtSt(k,st[k])+STAT_LBL[k]);const p=slotFlatPct(q,k,lv)*100;if(p>0)a.push('+'+fg2(p)+'% '+STAT_LBL[k].trim()+' (forge)');const fb=forgeBase(q,k,lv);if(fb>0)a.push('+'+fg2(fb)+STAT_LBL[k]+' (forge base)')}else a.push('+'+fmtSt(k,st[k]+(f?forgeEff(lv)*f[1]:0))+STAT_LBL[k])}return a}
 function statTxt(st,lv,q){return statArr(st,lv,q).join(', ')}
 const BAG_CAP=100,WH_CAP=100;let bagUid=1; /* v5_232 bag holds 100 slots (was 50); the hub Warehouse holds 100 spare gear pieces */
 const bagArr=()=>P.bag||(P.bag=[]);
@@ -985,10 +1093,12 @@ function takeGear(it){
 const RANGE_FALL=.5,RANGED_CAP=.5;
 /* v5_80 NORMAL ATTACK RANGE per class [Cultivator, Night Blade, Iron Guardian, Storm Archer, Spirit Summoner]: 0 = melee (body size + 30), otherwise the attack
    reaches that many units. Ranged normal attacks lose up to BASIC_FALL of their damage at full range and you stand at BASIC_STAND of the range from the target. */
-const BASIC_RANGE=[0,0,0,460,380],BASIC_FALL=.25,BASIC_STAND=.75,BASIC_COL=['','','','#9fe8c8','#9fe0ff'];
+const BASIC_RANGE=[0,0,0,460,380],BASIC_FALL=.25,BASIC_STAND=.75,BASIC_COL=['','','','#9fe8c8','#9fe0ff'],BASIC_PSPD=1500,BASIC_PSC=.5,MELEE_BASIC_COL=['#cfe8ff','#c7a8ff','#ffcf8a'];let basicSwN=0; /* BASIC_PSC = size of the ranged normal attack bolt (1 = the size of a skill projectile). v5_343 MELEE_BASIC_COL = tint of the small slash of the melee normal attack (Cultivator, Night Blade, Iron Guardian); basicSwN alternates its side */ /* v5_343 BASIC_PSPD = speed of the visible bolt of the ranged normal attack (Storm Archer / Spirit Summoner); cosmetic only, the damage is still instant */
 function rangedDmg(m,d,fr){d=Math.round(d*(1-RANGE_FALL*clamp(fr,0,1)));if(!m.boss)d=Math.min(d,Math.max(1,Math.round(m.maxhp*RANGED_CAP)));return d}
 const CRIT_MUL=1.8;
-const SKILL_GCD=1; /* seconds between two skill casts (manual or auto); v5_190: 0.45 -> 1; v5_192: 2; v5_193: back to 1 */
+const SKILL_WIND=.6; /* v5_349 TELEGRAPH FIRST, DAMAGE AFTER: a damaging skill shows its ground area for SKILL_WIND seconds (you are rooted and play the move), then the hit lands - only on what is still inside the area, so enemies / players can step out. 0 = old instant hits */
+const SKILL_ATK_BLOCK=1; /* v5_362 the normal attack is paused this many seconds after a skill cast starts (shorter than SKILL_GCD) */
+const SKILL_GCD=1.5; /* seconds between two skill casts (manual or auto); v5_190: 0.45 -> 1; v5_192: 2; v5_193: back to 1; v5_344: 1.5 (skill poses and effects are stretched to this length, see SKILL_T in anim3d.js / SKILL_FX_T in skillfx3d.js) */
 function sd(m,x,fr){const c=rnd()<critChance();let d=Math.round(atkVal()*x*(c?critMul():1)*(.9+rnd()*.2));if(fr!==undefined)d=rangedDmg(m,d,fr);return hitMonster(m,d,c)}
 /* the thing skills aim at: the attack target, else the selected monster (or selected player while PvP-flagged) */
 function aimT(){const t=P.target&&!P.target.dead?P.target:null;if(t)return t;const q=P.sel;return q&&!q.dead&&(!q.isPl||pvpOk(q))?q:null}
@@ -1014,7 +1124,7 @@ function whiffCast(t,s){
   const a=P.face,cx=Math.cos(a),cy=Math.sin(a);
   if(t==='shadowstep'||t==='leap'){const L=t==='shadowstep'?260:200,sx=P.x,sy=P.y;
     for(let j=0;j<12;j++)spark(sx+cx*L*j/12,sy+cy*L*j/12,s.col,2,60,.4,2.4);
-    P.x=sx+cx*L;P.y=sy+cy*L;P.inv=Math.max(P.inv,.3);ring(P.x,P.y,50,s.col,'whirl');fxs({k:'ri',x:P.x,y:P.y,r:50,c:s.col,q:'whirl',s:1});return}
+    P.x=sx+cx*L;P.y=sy+cy*L;P.inv=Math.max(P.inv,.3);ring(P.x,P.y,50,s.col,'whirl');fxs({k:'ri',x:P.x,y:P.y,r:50,c:s.col,q:'whirl',s:1});blinkStart(sx,sy,s.col);return}
   const D=({blast:200,stormarrow:260,chain:200,chains:160})[t]||90,x=P.x+cx*D,y=P.y+cy*D;
   for(let j=1;j<=6;j++)spark(P.x+cx*D*j/6,P.y+cy*D*j/6,s.col,1,40,.35,2.4);
   ring(x,y,45,s.col);spark(x,y,s.col,14,160,.4,2.4);fxs({k:'ri',x:Math.round(x),y:Math.round(y),r:45,c:s.col})}
@@ -1029,6 +1139,49 @@ function skillReach(t,tr,mel,mr){if(SIGR[t])return[SIGR[t],0];switch(t){
   case 'pierce':case 'fan':return [mel?mr+40:364,1];case 'kunai':return [mel?mr+40:418,1];case 'arrow':return [720,1];case 'volley':return [490,1];
   case 'blast':case 'stormarrow':case 'rain':case 'trap':case 'spiritbomb':return [520,0];case 'meteor':return [450,0];case 'chain':return [600,0];
 }return null}
+/* v5_345 TELEGRAPH: while a skill is being cast (the whole global lock, SKILL_GCD) its ground area flashes, so you can see where it can deal damage.
+   skTeleSpec(...) returns the shapes the skill really uses (same numbers as useSkill / sigCast): {k:'c',x,y,r} circle, {k:'l',x,y,ang,L,w} lane (w = half width),
+   {k:'a',x,y,ang,r,h} fan (h = half angle). useSkill pushes them into tele[] when the cast succeeds; drawn in 2D (draw loop) and 3D (T3.tl pool). Off switch: localStorage woa_tele='0'. */
+const TELE_ON=(()=>{try{return localStorage.getItem('woa_tele')!=='0'}catch(e){return true}})();
+/* v5_349 is unit q (monster / player) inside one of the shown shapes (circle / lane / fan), counting its radius? */
+function teleClearOwn(){for(let i=tele.length-1;i>=0;i--)if(tele[i].own)tele.splice(i,1)} /* v5_352 tele[] also holds other players' areas: a cast / dodge / death only clears MY entries */
+function teleCovers(q){const S=P.teleOn;if(!S)return true;
+  for(const e of S){
+    if(e.k==='c'){if(dist(q.x,q.y,e.x,e.y)<e.r+q.r)return true}
+    else if(e.k==='l'){if(sigInLine(q,e.x,e.y,e.ang,e.L,e.w))return true}
+    else{const d=dist(q.x,q.y,e.x,e.y);if(d<e.r+q.r){let da=Math.abs(Math.atan2(q.y-e.y,q.x-e.x)-e.ang);if(da>Math.PI)da=Math.PI*2-da;if(da<=e.h+Math.atan2(q.r,Math.max(d,1)))return true}}
+  }return false}
+function skTeleSpec(t,tr,mel,mr,a,tg0){
+  const at=(rng,fd)=>{const n=tg0&&!tg0.dead&&(!tg0.isPl||pvpOk(tg0))?tg0:nearest(rng);return n?{x:n.x,y:n.y}:{x:P.x+Math.cos(P.face)*fd,y:P.y+Math.sin(P.face)*fd}};
+  const C=(x,y,r)=>({k:'c',x,y,r}),Ln=(len,w)=>({k:'l',x:P.x,y:P.y,ang:a,L:len,w}),F=(r,h)=>({k:'a',x:P.x,y:P.y,ang:a,r,h});
+  const self=r=>[C(P.x,P.y,r)],one=(rng,r)=>{const n=(tg0&&!tg0.dead&&(!tg0.isPl||pvpOk(tg0)))?tg0:nearest(rng);return n?[C(n.x,n.y,r)]:null},grd=(rng,fd,r)=>{const n=at(rng,fd);return [C(n.x,n.y,r)]};
+  if(SIGTL[t])return SIGTL[t](self,one,grd,Ln,F,at,C);
+  switch(t){
+    case 'nova':return self(tr<0?120:150+tr*14);case 'drain':return self(170);case 'bladestorm':return self(120+tr*8);
+    case 'quake':return self(160+tr*12);case 'roar':return self(240);case 'counter':return self(150+tr*8);
+    case 'soulburst':return self(140+tr*10);case 'wail':return self(240);case 'harvest':return self(200);case 'chains':return self(400);
+    case 'rush':return [Ln(280+tr*10,45)];case 'shockwave':return [Ln(420,70)];
+    case 'cleave':return [F(150+tr*10,1.25)];
+    case 'hammer':return one(200,100+tr*6);case 'bash':return one(170,50);case 'strike':return one(170,50);case 'flurry':return one(170,40);
+    case 'execute':return one(200,55);case 'siphon':return one(170,45);case 'venom':return one(mel?mr:460,36);
+    case 'leap':return one(360,70);case 'charge':return one(400,70);case 'shadowstep':return one(420,60);
+    case 'pierce':return [Ln(mel?Math.min(364,mr+40):364,26)];
+    case 'fan':{const n=3+Math.floor(tr/2);return [F(mel?Math.min(364,mr+40):364,(n-1)/2*.17+.08)]}
+    case 'kunai':{const n=3+Math.floor(tr/3);return [F(mel?Math.min(418,mr+40):418,(n-1)/2*.08+.06)]}
+    case 'arrow':return [Ln(720,22)];
+    case 'volley':{const n=5+Math.floor(tr/2);return [F(490,(n-1)/2*.13+.08)]}
+    case 'rain':return grd(520,240,110+tr*6);case 'trap':return grd(520,240,100+tr*5);case 'blast':return one(520,110+tr*5);
+    case 'spiritbomb':return grd(520,240,160+tr*12);case 'meteor':return grd(450,220,110+tr*10);
+    case 'stormarrow':case 'chain':return one(600,40);
+  }
+  return null}
+const SIGTL={ /* signature skills that damage: [shapes] from the numbers in their SIGF entries */
+  sg_c100:(S)=>S(250),sg_n200:(S)=>S(300),sg_n1000:(S)=>S(520),sg_g300:(S)=>S(280),sg_g500:(S)=>S(300),sg_s100:(S)=>S(440),
+  sg_c200:(S,O,G)=>G(520,260,280),sg_c300:(S,O,G)=>G(520,240,150),sg_a200:(S,O,G)=>G(520,260,200),sg_a750:(S,O,G)=>G(520,260,330),sg_s1000:(S,O,G)=>G(520,260,340),
+  sg_n300:(S,O)=>O(420,230),sg_n100:(S,O)=>O(460,80),sg_n500:(S,O)=>O(460,80),sg_a50:(S,O)=>O(720,80),sg_a500:(S,O)=>O(900,80),sg_a300:(S,O)=>O(520,60),
+  sg_c750:(S,O,G,Ln)=>[Ln(720,130)],sg_g100:(S,O,G,Ln)=>[Ln(420,110)],sg_s500:(S,O,G,Ln)=>[Ln(760,130)],sg_a100:(S,O,G,Ln,F)=>[F(570,.48)],
+  sg_n750:(S,O,G,Ln,F,at,C)=>{const n=at(420,260),b=Math.atan2(n.y-P.y,n.x-P.x),H=330,o=[];for(const an of [b+Math.PI/4,b-Math.PI/4])o.push({k:'l',x:n.x-Math.cos(an)*H,y:n.y-Math.sin(an)*H,ang:an,L:H*2,w:55});return o}
+};
 /* v5_189 RESERVED SKILL: a skill pressed / tapped while it (or the global lock) is not ready is RESERVED and cast the moment it is ready; pressing another skill replaces the reservation.
    With no manual reservation the HUD shows the auto-cast skill that will fire next, also labelled Reserved. A reservation expires after RSV_MAX seconds. */
 const RSV_MAX=10;
@@ -1040,21 +1193,26 @@ function manualSkill(i){
   /* v5_191 only a READY skill (off cooldown, Qi / HP paid) can be reserved; it then waits only for the 1 s lock between casts. A skill on cooldown or without Qi / HP cannot be clicked at all. */
   if(SCD[id]<=0&&skCanPay(SKILLS[id])&&P.skLock>0&&i<AUTO_SLOTS){P.rsv=i;P.rsvT=RSV_MAX}
 }
-function useSkill(i,auto){
+function useSkill(i,auto,res){ /* res (v5_349) = the second half of a telegraphed cast: the hit itself, called by the wind-up timer */
   if(P.dead>0||!started)return false;
+  if(auto&&trOpen())return false; /* v5_368 no auto skills while a trade window is open; casting by hand cancels the trade */
   const id=EQ[i];if(id<0){say('Empty slot. Press K to equip a skill.','#8d9aa2');return false}
   /* v5_84 ranged classes (Storm Archer, Spirit Summoner) cannot cast any skill inside the safe hub (manual, hotkey or auto-hunt). Nothing is spent. */
   const s=SKILLS[id],t=s.t,tr=s.tier;
   /* v5_90 no attacking in the safe hub: ranged classes cannot cast anything; every class loses its damaging skills (heals / shields / buffs still work) */
-  if(inTown()&&(P.cls>=3||(s.m>0&&!HEAL_SKILL_T[t]))){if(!(P.hubSkMsg>0)){say('You cannot attack or use attack skills inside the safe hub.','#8d9aa2');P.hubSkMsg=2}return false}
+  /* v5_388 HUB CASTING: every class can cast every skill by hand in the safe hub (effects play, Qi / cooldown are spent) but nothing takes damage: hitMonster / hitPeer / foes() all refuse inside the hub.
+     Auto-hunt still never casts in the hub (it would only burn Qi and cooldowns). */
+  if(inTown()){if(auto)return false;if(s.m>0&&!HEAL_SKILL_T[t]&&!(P.hubSkMsg>0)){say('Safe hub: skills can be cast here but deal no damage.','#8d9aa2');P.hubSkMsg=2}}
   const prio=!auto&&i>=AUTO_SLOTS; /* v5_156 slots R and T (13, 14) are PRIORITY skills: pressed / clicked / tapped by hand they cast at any moment - they ignore the short global lock and interrupt a cast pose in progress */
-  if(SCD[id]>0||!skCanPay(s)||(P.skLock>0&&!prio))return false;if(prio)P.cast=0; /* one skill at a time: short global lock after any cast; the basic attack is NOT blocked by it */
+  if(SCD[id]>0||!skCanPay(s)||(P.skLock>0&&!prio&&!res))return false;if(prio)P.cast=0; /* one skill at a time: short global lock after any cast; the basic attack IS blocked by it (v5_361) */
   const hpc=skHp(s)?skHpCost(s):0; /* v5_188b HP price fixed BEFORE the heal below */
+  const _fx0=fx.length; /* v5_344 rings made by this cast are stretched to the global lock below */
   /* v5_122 skills work outside attack mode too: when nothing is targeted or selected and a monster is inside THIS skill's reach, the nearest one is selected
      (target frame shows it, you do not start auto-attacking) and the skill aims at it. Heals / buffs and the hub rules are unchanged. */
   if(!aimT()&&s.m>0&&!HEAL_SKILL_T[t]&&!inTown()){const e=nearest(AIM_REACH[t]||(P.cls<3?MELEE_SKILL_RANGE:520));if(e&&!e.dead&&!e.isPl)P.sel=e}
   const tg0=aimT(),a=tg0?Math.atan2(tg0.y-P.y,tg0.x-P.x):P.face,A=atkVal();
   const mel=P.cls<3,mr=MELEE_SKILL_RANGE;
+  let _tl=null;if(TELE_ON&&!res&&((s.m>0&&!HEAL_SKILL_T[t])||SIGTL[t])){try{_tl=skTeleSpec(t,tr,mel,mr,a,tg0)}catch(e){_tl=null}} /* v5_345 ground area of this cast, taken BEFORE a dash moves you */
   if(auto&&P.cls===2&&IG_DMG_T[t]){const e=tg0||nearest(IG_PAD+80);if(!e||dist(e.x,e.y,P.x,P.y)>P.r+e.r+IG_PAD)return false}
   if(auto&&mel&&MELEE_RANGED_T[t]){const e=tg0?(dist(tg0.x,tg0.y,P.x,P.y)<=mr+tg0.r?tg0:null):nearest(mr);if(!e)return false}
   const pr=(g,dm)=>projs.push({x:P.x,y:P.y,vx:Math.cos(g)*520,vy:Math.sin(g)*520,life:mel?Math.min(.7,(mr+40)/520):.7,l0:mel?Math.min(.7,(mr+40)/520):.7,dmg:dm,hit:new Set(),ang:g,col:s.col});
@@ -1065,6 +1223,12 @@ function useSkill(i,auto){
     if(rc){const ok=tg0?dist(tg0.x,tg0.y,P.x,P.y)<=rc[0]+(rc[1]?tg0.r:0):!!nearest(rc[0]);
       if(!ok){if(!auto&&!(P.rngMsg>0)){say(s.n+': target is out of range.','#8d9aa2');P.rngMsg=1.5}return false}}
   }
+  if(_tl&&!res&&!prio&&SKILL_WIND>0){ /* v5_349 first half: show the area, root + play the move, lock the skills; the hit comes from the timer in the update loop (P.pend) */
+    teleClearOwn();for(const q of _tl)if(tele.length<12)tele.push(Object.assign({col:s.col,t:0,max:SKILL_WIND+.3,own:1},q));
+    {const r0=Math.round,r2=v=>Math.round(v*100)/100;fxs({k:'tl',a:_tl.slice(0,6).map(q=>q.k==='c'?['c',r0(q.x),r0(q.y),r0(q.r)]:q.k==='l'?['l',r0(q.x),r0(q.y),r2(q.ang),r0(q.L),r0(q.w)]:['a',r0(q.x),r0(q.y),r2(q.ang),r0(q.r),r2(q.h)])})} /* v5_352 other players see the area too (cosmetic fx message, the server relays it to nearby players) */
+    P.pend={i,auto,t:0,D:SKILL_WIND,spec:_tl};if(tg0)P.face=a;
+    P.skT=t;P.skTi=(P.skTi|0)+1;P.swing=.2;P.skLock=SKILL_GCD;P.atkBlk=SKILL_ATK_BLOCK;P.cast=SKILL_WIND;P.castMax=SKILL_WIND;P.mv=null;
+    return true}
   if(s.sig){if(sigCast(s,id,tg0,a,A,auto)===false)return false} /* v5_160 signature skills */
   else if(!auto&&WHIFF_R[t]&&!hasFoeFor(t,tg0,mel,mr))whiffCast(t,s);
   else if(t==='pierce'){P.face=a;pr(a,A*s.m);fxs({k:'pr',x:P.x,y:P.y,a:[+a.toFixed(2)],c:s.col})}
@@ -1081,11 +1245,11 @@ function useSkill(i,auto){
     const hit=(q,x,f)=>q.isPl?sdp(q,x,f):sd(q,x,f),ma=Math.atan2(c.y-P.y,c.x-P.x);
     P.face=ma;P.target=c;P.task=null;P.mv=null;
     if(t==='shadowstep'){
-      const gap=P.r+c.r+18;
+      const gap=P.r+c.r+18,bx0=P.x,by0=P.y;
       for(let j=0;j<12;j++)spark(P.x+(c.x-P.x)*j/12,P.y+(c.y-P.y)*j/12,s.col,2,60,.4,2.4);
       P.x=c.x+Math.cos(ma)*gap;P.y=c.y+Math.sin(ma)*gap;P.face=ma+Math.PI;P.inv=Math.max(P.inv,.3);
       hit(c,s.m*1.35);ring(c.x,c.y,60,s.col,'whirl');spark(c.x,c.y,s.col,24,240,.5,2.8);shake=Math.max(shake,.4);
-      fxs({k:'ri',x:c.x,y:c.y,r:60,c:s.col,q:'whirl',s:1})}
+      fxs({k:'ri',x:c.x,y:c.y,r:60,c:s.col,q:'whirl',s:1});blinkStart(bx0,by0,s.col)}
     else if(t==='execute'){
       const f=c.maxhp>0?clamp(c.hp/c.maxhp,0,1):1;
       hit(c,s.m*(1+(1-f)*1.2));ring(c.x,c.y,55,s.col);spark(c.x,c.y,s.col,22,220,.5,2.8);shake=Math.max(shake,.35);
@@ -1120,7 +1284,7 @@ function useSkill(i,auto){
     for(const q of foes())if(inLine(q))sdp(q,s.m);
     for(let j=0;j<14;j++)spark(sx+(ex-sx)*j/14,sy+(ey-sy)*j/14,s.col,3,70,.4,2.6);
     P.face=a;P.x=ex;P.y=ey;P.inv=Math.max(P.inv,.4);shake=Math.max(shake,.4);ring(ex,ey,60,s.col,'whirl');
-    fxs({k:'ch',p:[Math.round(sx),Math.round(sy),Math.round(ex),Math.round(ey)],c:s.col})}
+    fxs({k:'ch',p:[Math.round(sx),Math.round(sy),Math.round(ex),Math.round(ey)],c:s.col});blinkStart(sx,sy,s.col)}
   /* ===== IRON GUARDIAN ===== */
   else if(t==='bash'||t==='hammer'){
     const rng=t==='hammer'?200:170,ok=q=>q&&!q.dead&&(!q.isPl||pvpOk(q))&&dist(q.x,q.y,P.x,P.y)<=rng;
@@ -1134,13 +1298,13 @@ function useSkill(i,auto){
        It is the answer to kiting Storm Archers / Summoners; it does nothing when no enemy is in reach (nothing is spent). */
     const rng=400,ok=q=>q&&!q.dead&&(!q.isPl||pvpOk(q))&&dist(q.x,q.y,P.x,P.y)<=rng;
     const c=ok(tg0)?tg0:nearest(rng);if(!c)return false;
-    const ma=Math.atan2(c.y-P.y,c.x-P.x),gap=P.r+c.r+24;
+    const ma=Math.atan2(c.y-P.y,c.x-P.x),gap=P.r+c.r+24,bx0=P.x,by0=P.y;
     for(let j=0;j<12;j++)spark(P.x+(c.x-P.x)*j/12,P.y+(c.y-P.y)*j/12,s.col,2,60,.4,2.4);
     P.x=c.x-Math.cos(ma)*gap;P.y=c.y-Math.sin(ma)*gap;P.face=ma;P.target=c;P.task=null;P.mv=null;P.inv=Math.max(P.inv,.3);
     hitAny(c,s.m);
     P.sh=Math.max(P.sh,Math.round(maxHp()*(.04+tr*.008)));P.shT=Math.max(P.shT||0,5);
     ring(c.x,c.y,70,s.col,'whirl');spark(c.x,c.y,s.col,24,240,.5,2.8);shake=Math.max(shake,.4);
-    fxs({k:'ri',x:c.x,y:c.y,r:70,c:s.col,q:'whirl',s:1})}
+    fxs({k:'ri',x:c.x,y:c.y,r:70,c:s.col,q:'whirl',s:1});blinkStart(bx0,by0,s.col)}
   else if(t==='quake'||t==='roar'||t==='counter'){
     const r=t==='quake'?160+tr*12:t==='roar'?240:150+tr*8;
     if(auto&&!mons.some(m=>!m.dead&&dist(m.x,m.y,P.x,P.y)<r+m.r)&&!foes().some(q=>dist(q.x,q.y,P.x,P.y)<r+q.r))return false;
@@ -1186,7 +1350,7 @@ function useSkill(i,auto){
     P.x+=Math.cos(ba)*240;P.y+=Math.sin(ba)*240;P.galeLock=30;P.vlT=Math.max(P.vlT,4);P.inv=Math.max(P.inv,.3);P.gsT=4;
     for(let j=0;j<12;j++)spark(sx+(P.x-sx)*j/12,sy+(P.y-sy)*j/12,s.col,2,60,.4,2.4);ring(P.x,P.y,60,s.col,'whirl');
     if(c){const fa=Math.atan2(c.y-P.y,c.x-P.x),an=[];P.face=fa;for(let j=0;j<3;j++){const g=fa+(j-1)*.1;an.push(+g.toFixed(2));projs.push({x:P.x,y:P.y,vx:Math.cos(g)*760,vy:Math.sin(g)*760,life:.6,l0:.6,dmg:A*s.m,hit:new Set(),ang:g,col:s.col})}fxs({k:'pr',x:P.x,y:P.y,a:an,c:s.col})}
-    else fxs({k:'ri',x:P.x,y:P.y,r:60,c:s.col,q:'whirl',s:1})}
+    else fxs({k:'ri',x:P.x,y:P.y,r:60,c:s.col,q:'whirl',s:1});blinkStart(sx,sy,s.col)}
   /* ===== SPIRIT SUMMONER ===== */
   else if(t==='wolves'||t==='guardian'){
     if(t==='guardian'){P.sh=Math.round(maxHp()*(.15+tr*.03));P.shT=10}
@@ -1233,10 +1397,10 @@ function useSkill(i,auto){
       for(let j=-3;j<=3;j++){const g=ma+j*.38;spark(P.x+Math.cos(g)*r*.7,P.y+Math.sin(g)*r*.7,s.col,5,140,.35,2.6)}
       shake=Math.max(shake,.3);fxs({k:'ri',x:P.x,y:P.y,r:r*.8,c:s.col,q:'whirl',s:1})}
     else{
-      const gap=P.r+c.r+26,d0=dist(c.x,c.y,P.x,P.y);
+      const gap=P.r+c.r+26,d0=dist(c.x,c.y,P.x,P.y),bx0=P.x,by0=P.y;
       if(d0>gap){const nx=c.x+(P.x-c.x)/d0*gap,ny=c.y+(P.y-c.y)/d0*gap;for(let j=0;j<10;j++)spark(P.x+(nx-P.x)*j/10,P.y+(ny-P.y)*j/10,s.col,2,60,.35,2.4);P.x=nx;P.y=ny}
       hit(c,s.m);ring(c.x,c.y,70,s.col,'whirl');spark(c.x,c.y,s.col,24,240,.5,2.8);shake=Math.max(shake,.45);P.inv=Math.max(P.inv,.25);
-      fxs({k:'ri',x:c.x,y:c.y,r:70,c:s.col,q:'whirl',s:1})}
+      fxs({k:'ri',x:c.x,y:c.y,r:70,c:s.col,q:'whirl',s:1});blinkStart(bx0,by0,s.col)}
   }
   else if(t==='nova'||t==='drain'){
     const r=t==='drain'?170:(tr<0?120:150+tr*14);let tot=0;
@@ -1266,9 +1430,12 @@ function useSkill(i,auto){
     if(t==='mend'){P.sh=Math.round(maxHp()*(.1+tr*.03));P.shT=8;P.qi=Math.min(maxQi(),P.qi+maxQi()*.1)}
     ring(P.x,P.y,70,'#5fd3a5');fxs({k:'ri',x:P.x,y:P.y,r:70,c:'#5fd3a5'});pop(P.x,P.y-30,'+'+h,'#5fd3a5',15);spark(P.x,P.y,'#f4b3c8',14,70,1,3,60);spark(P.x,P.y,'#8ff0c4',10,60,1,2.4,50);
   }
-  skPay(s,hpc);SCD[id]=s.cd;P.swing=.2;P.skLock=SKILL_GCD;sfxSkill(t);
+  if(_tl){teleClearOwn();for(const q of _tl)if(tele.length<12)tele.push(Object.assign({col:s.col,t:0,max:SKILL_GCD,own:1},q))} /* v5_345 flash the area for the whole lock */
+  {const RS=res?SKILL_GCD-SKILL_WIND:SKILL_GCD;for(let q=_fx0;q<fx.length;q++)if(fx[q].max<RS)fx[q].max=RS} /* v5_344 2D rings of this skill play over the whole lock */
+  skPay(s,hpc);SCD[id]=s.cd;if(!res){P.skT=t;P.skTi=(P.skTi|0)+1;P.skLock=SKILL_GCD;P.atkBlk=SKILL_ATK_BLOCK}fxs({k:'an',s:t});P.swing=.2;sfxSkill(t);
+  {const rc=skillReach(t,tr,mel,mr),tp=aimT();skfxCast({t,cls:P.cls,x:P.x,y:P.y,face:P.face,tx:tp?tp.x:null,ty:tp?tp.y:null,r:rc?rc[0]:150,col:s.col})} /* v5_327 spell sprites + slash meshes of the skill (web/skillfx3d.js) */
   /* v5_109 CASTING: casting a skill stops you for a moment and plays a cast pose (arms raised). Dash skills (CAST_NOROOT) keep moving you instead. Tune CAST_T / CAST_T_LONG. */
-  if(!CAST_NOROOT[t]){const ct=CAST_LONG[t]?CAST_T_LONG:CAST_T;P.cast=ct;P.castMax=ct;P.mv=null} /* v5_153 casting roots you again (v5_152 removed the root while moving); v5_154 a move input does NOT cancel it, you move when the pose ends */
+  if(!CAST_NOROOT[t]&&!res){const ct=CAST_LONG[t]?CAST_T_LONG:CAST_T;P.cast=ct;P.castMax=ct;P.mv=null} /* v5_153 casting roots you again (v5_152 removed the root while moving); v5_154 a move input does NOT cancel it, you move when the pose ends */
   return true;
 }
 /* ---------- v5_160 SIGNATURE SKILL CASTING ----------
@@ -1356,9 +1523,9 @@ sg_n200:({s})=>{const R=300;if(!sigFoes(P.x,P.y,R).length)return false;
 sg_n300:({s,tg0})=>{const c=sigTarget(tg0,420);if(!c)return false;const x=c.x,y=c.y,R=230;P.face=Math.atan2(y-P.y,x-P.x);ring(x,y,R,s.col);fxs({k:'mt',x:Math.round(x),y:Math.round(y),r:R,c:s.col});
   for(let j=0;j<10;j++)sigLater(.5*(j+1),()=>{aoeHit(x,y,R,s.m*(1+j*.15));ring(x,y,R*(.4+.06*j),s.col,'whirl');spark(x,y,s.col,12,R*1.2,.6,2.6)})},
 sg_n500:({s,id,tg0})=>{const c=sigTarget(tg0,460);if(!c)return false;const ma=Math.atan2(c.y-P.y,c.x-P.x),gap=P.r+c.r+18;
-  sigLine(P.x,P.y,c.x,c.y,s.col,12);P.x=c.x+Math.cos(ma)*gap;P.y=c.y+Math.sin(ma)*gap;P.face=ma+Math.PI;P.inv=Math.max(P.inv,.4);P.target=c;P.task=null;P.mv=null;
+  const bx0=P.x,by0=P.y;sigLine(P.x,P.y,c.x,c.y,s.col,12);P.x=c.x+Math.cos(ma)*gap;P.y=c.y+Math.sin(ma)*gap;P.face=ma+Math.PI;P.inv=Math.max(P.inv,.4);P.target=c;P.task=null;P.mv=null;blinkStart(bx0,by0,s.col);
   const f=c.maxhp>0?clamp(c.hp/c.maxhp,0,1):1;hitAny(c,s.m*(1+(1-f)*2.5));sigFx(c.x,c.y,70,s.col,1);spark(c.x,c.y,s.col,30,260,.6,3);shake=Math.max(shake,.5);
-  if(c.dead||c.pend||c.hp<=0){for(let j=0;j<SCD.length;j++)if(j!==id)SCD[j]=0;pop(P.x,P.y-50,'VERDICT: COOLDOWNS RESET','#ffe27a',14);sigFx(P.x,P.y,120,'#ffe27a',1)}},
+  if(c.dead||c.pend||c.hp<=0){for(let j=0;j<SCD.length;j++)if(j!==id)SCD[j]=0;pop(c.x,c.y-50,'VERDICT: COOLDOWNS RESET','#ffe27a',14);sigFx(c.x,c.y,120,'#ffe27a',1)}},
 sg_n750:({s,tg0})=>{const c=sigTarget(tg0,420),x=c?c.x:P.x+Math.cos(P.face)*260,y=c?c.y:P.y+Math.sin(P.face)*260,base=c?Math.atan2(c.y-P.y,c.x-P.x):P.face,H=330,W=55;P.face=base;
   const ang=[base+Math.PI/4,base-Math.PI/4];
   for(const an of ang){sigLine(x-Math.cos(an)*H,y-Math.sin(an)*H,x+Math.cos(an)*H,y+Math.sin(an)*H,s.col,20);for(let j=-3;j<=3;j++)ring(x+Math.cos(an)*H*j/3,y+Math.sin(an)*H*j/3,30,s.col)}
@@ -1367,14 +1534,14 @@ sg_n750:({s,tg0})=>{const c=sigTarget(tg0,420),x=c?c.x:P.x+Math.cos(P.face)*260,
     aoeHit(x,y,75,s.m);sigFx(x,y,90,s.col,1);spark(x,y,s.col,40,300,.7,3.2);shake=Math.max(shake,.8)})},
 sg_n1000:({s})=>{const R=520;if(!sigFoes(P.x,P.y,R).length)return false;P.inv=Math.max(P.inv,3);pop(P.x,P.y-50,'SHADOWLESS',s.col,15);
   for(let j=0;j<10;j++)sigLater(.25*j,()=>{const L=sigFoes(P.x,P.y,R);if(!L.length)return;const q=L[(rnd()*L.length)|0],ma=Math.atan2(q.y-P.y,q.x-P.x),gap=P.r+q.r+16;
-    sigLine(P.x,P.y,q.x,q.y,s.col,8);P.x=q.x-Math.cos(ma)*gap;P.y=q.y-Math.sin(ma)*gap;P.face=ma;P.inv=Math.max(P.inv,.4);hitAny(q,s.m);ring(q.x,q.y,50,s.col,'whirl');spark(q.x,q.y,s.col,14,220,.4,2.8);shake=Math.max(shake,.3)});
+    const bx0=P.x,by0=P.y;sigLine(P.x,P.y,q.x,q.y,s.col,8);P.x=q.x-Math.cos(ma)*gap;P.y=q.y-Math.sin(ma)*gap;P.face=ma;P.inv=Math.max(P.inv,.4);blinkStart(bx0,by0,s.col);hitAny(q,s.m);ring(q.x,q.y,50,s.col,'whirl');spark(q.x,q.y,s.col,14,220,.4,2.8);shake=Math.max(shake,.3)});
   sigLater(2.6,()=>{aoeHit(P.x,P.y,260,s.m*3.5);sigFx(P.x,P.y,260,s.col,1);spark(P.x,P.y,s.col,50,320,.8,3.4);shake=Math.max(shake,.9)})},
 /* ===== IRON GUARDIAN ===== */
 sg_g25:({s})=>{sigShield(.25,8);sigDR(.25,6);sigFx(P.x,P.y,90,s.col);spark(P.x,P.y,s.col,24,120,.8,3);pop(P.x,P.y-46,'STONESKIN',s.col,14)},
 sg_g50:({s})=>{P.rf=.8;P.rfT=8;sigDR(.3,8);sigFx(P.x,P.y,90,s.col,1);spark(P.x,P.y,'#ffffff',22,140,.7,2.8);pop(P.x,P.y-46,'THORNS',s.col,14)},
 sg_g100:({s,tg0,a})=>{const c=tg0&&!tg0.dead?tg0:null,an=c?Math.atan2(c.y-P.y,c.x-P.x):a,L=420,sx=P.x,sy=P.y,cx=Math.cos(an),cy=Math.sin(an),ex=sx+cx*L,ey=sy+cy*L;
   for(const q of sigFoes((sx+ex)/2,(sy+ey)/2,L*.6))if(sigInLine(q,sx,sy,an,L,110))hitAny(q,s.m);
-  sigLine(sx,sy,ex,ey,s.col,18);P.face=an;P.x=ex;P.y=ey;P.inv=Math.max(P.inv,.5);sigShield(.1,5);shake=Math.max(shake,.5);sigFx(ex,ey,90,s.col,1);fxs({k:'ch',p:[Math.round(sx),Math.round(sy),Math.round(ex),Math.round(ey)],c:s.col})},
+  sigLine(sx,sy,ex,ey,s.col,18);P.face=an;P.x=ex;P.y=ey;blinkStart(sx,sy,s.col);P.inv=Math.max(P.inv,.5);sigShield(.1,5);shake=Math.max(shake,.5);sigFx(ex,ey,90,s.col,1);fxs({k:'ch',p:[Math.round(sx),Math.round(sy),Math.round(ex),Math.round(ey)],c:s.col})},
 sg_g200:({s,A})=>{const T=6;P.abs=0;P.absT=T;sigFx(P.x,P.y,90,s.col);pop(P.x,P.y-46,'VESSEL',s.col,14);
   delayed.push({t:T,f:()=>{const dm=P.abs||0;P.abs=0;P.absT=0;if(P.dead>0)return;const R=300,d=Math.min(dm*1.5,maxHp()*3)+A*s.m;
     for(const q of sigFoes(P.x,P.y,R))sigFixed(q,d,false);sigFx(P.x,P.y,R,s.col,1);sigFx(P.x,P.y,R*.6,'#ffffff');spark(P.x,P.y,s.col,44,R*1.8,.7,3.2);shake=Math.max(shake,.8);pop(P.x,P.y-50,'RELEASE','#ffd27a',15)}})},
@@ -1513,14 +1680,14 @@ function switchClass(c){
    v5_311: moving by hand (keys / joystick / tap to move) while auto-hunt is on is free; the zone where you stop becomes the new anchor (no prompt). */
 const AUTO_REALM_SPAN=1;let autoAnc=null; /* {w:world, z:zone index} while auto-hunt is on */
 function zoneIdxAt(x,y){const d=dist(x,y,C,C);for(let k=0;k<ZONES.length-1;k++)if(d<ZONES[k].d)return k;return ZONES.length-1}
-function autoAnchorNow(){autoAnc={w:curWorld,z:zoneIdxAt(P.x,P.y)}}
+function autoAnchorNow(){autoAnc={w:curWorld,z:zoneIdxAt(P.x,P.y),x:P.x,y:P.y}} /* v5_335 x,y = the spot where the anchor was set: after a death the player RUNS back to it (P.arRun, see respawn) */
 function autoRealmLimits(){ /* [lowest, highest] allowed zone index, or null = no limit (auto-hunt off, or the Arena which has no zones) */
   if(!auto||curWorld===ARENA||!ZONES.length)return null;
   if(!autoAnc||autoAnc.w!==curWorld)autoAnchorNow();
   return [Math.max(0,autoAnc.z-AUTO_REALM_SPAN),Math.min(ZONES.length-1,autoAnc.z+AUTO_REALM_SPAN)];
 }
 function autoRealmClamp(){
-  if(P.arMoving)return; /* v5_311 walking by hand: free until you stop, then autoAnchorNow() sets the new starting realm (05_render2d.js) */
+  if(P.arMoving||P.arRun)return; /* v5_335 P.arRun = running back to the anchor after a death: no teleport. */ /* v5_311 walking by hand: free until you stop, then autoAnchorNow() sets the new starting realm (05_render2d.js) */
   const L=autoRealmLimits();if(!L)return;
   const z=zoneIdxAt(P.x,P.y);if(z>=L[0]&&z<=L[1])return;
   const d=dist(P.x,P.y,C,C),a=d>1?Math.atan2(P.y-C,P.x-C):0;
@@ -1551,6 +1718,7 @@ function retaliate(m){
 }
 function hurtPlayer(dmg,byPlayer,atkLv,mon,pvpCrit){
   if(P.inv>0||P.god)return;
+  trHit(); /* v5_368 being attacked ends an open trade */
   if(byPlayer){P.pvHitT=performance.now()/1000;P.pvHitLv=atkLv||0} /* v5_74: remembered for healP */
   const D=byPlayer?pvpDom(atkLv):0; /* v5_70 gap dominance: a far higher level player ignores your dodge / reductions / shield */
   if(atkLv!==undefined&&rnd()<evaChance(atkLv)*(1-D)){spark(P.x,P.y,'#bfe6ff',6,120,.3,2.4);pop(P.x,P.y-24,'DODGE','#bfe6ff',14);SFX('dodge');combatPing();return}
@@ -1561,7 +1729,7 @@ function hurtPlayer(dmg,byPlayer,atkLv,mon,pvpCrit){
   {const MD=byPlayer?0:monDom(atkLv);dmg=Math.max(1,Math.round(dmg*(1-(byPlayer?pdrVal()*(1-D):bdrVal()*(1-MD))/100)*(byPlayer?1:1-(mon&&mon.boss?bsdVal():mdrVal())*(1-MD)/100)))} /* PvP DMG reduction vs players, Bash DMG reduction vs monsters */
   if(P.drT>0)dmg=Math.max(1,Math.round(dmg*(1-P.dr*(1-D))));
   if(P.rfT>0&&mon&&!mon.dead&&!byPlayer){const rd=Math.round(dmg*P.rf);if(rd>0){sigBusy=true;try{hitMonster(mon,rd,false)}finally{sigBusy=false}}} /* v5_160 reflect */
-  if(P.sh>0&&D<1){const b=Math.min(P.sh*(1-D),dmg);P.sh-=b;dmg-=b;if(dmg<=0){spark(P.x,P.y,'#8ff0c4',6,120,.3,2.4);SFX('block');combatPing();return}}
+  if(P.sh>0&&D<1){const b=Math.min(P.sh*(1-D),dmg);P.sh-=b;dmg-=b;if(dmg<=0){spark(P.x,P.y,'#a9b8ff',6,120,.3,2.4);SFX('block');combatPing();return}}
   if(P.absT>0&&D<1){const room=Math.max(0,maxHp()*SIG_ABS_CAP-P.abs),b=Math.min(room*(1-D),dmg);if(b>0){P.abs+=b;dmg-=b;spark(P.x,P.y,'#c8d4dc',6,120,.3,2.4);if(dmg<=0){pop(P.x,P.y-24,'ABSORBED','#c8d4dc',13);SFX('block');combatPing();return}}} /* v5_160 Unyielding Vessel */
   P.hp-=dmg;P.slowT=SLOW_HIT_T;P.sprT=0;P.runT=0; /* v5_279 a hit ends the sprint, hides the Sprint button until you run 3 s again, and slows you 10% */ P.hurt=.25;P.task=null;P.mine=0;combatPing();SFX(P.hp<=0?'die':'hurt'); /* home scroll keeps channelling when hit */
   spark(P.x,P.y,'#ff6a5a',8,150,.35,2.4);shake=Math.max(shake,.3);
@@ -1670,6 +1838,7 @@ function foes(){ /* players I may hit right now: needs ATK Players Only, the Are
   if(!(PVPMODE||curWorld===ARENA||(P.target&&P.target.isPl)))return a;
   for(const q of NET.peers.values())if(pvpOk(q))a.push(q);return a}
 function hitPeer(q,dmg,crit){
+  if(P.teleOn&&!teleCovers(q))return 0; /* v5_349 see hitMonster */
   if(!pvpOk(q))return 0;
   dmg=Math.max(1,Math.round(dmg*(1+pabVal()/100)));
   netSend({t:'phit',i:q.id,d:dmg,cr:crit?1:0});
@@ -1712,6 +1881,9 @@ function peerAt(wx,wy,ex){
 function respawn(){
   P.dashT=0;P.dg=0;
   P.x=C;P.y=C+110;P.hp=maxHp();P.qi=maxQi();P.dead=0;P.bfT=0;P.sh=0;
+  P.fol=null; /* v5_338 a death ends 'follow the leader' */
+  /* v5_335 auto-hunt still on after a death: run from the hub back to where auto-hunt was started instead of being teleported by autoRealmClamp (05_render2d.js) */
+  P.arRun=(auto&&autoAnc&&autoAnc.w===curWorld&&curWorld!==ARENA&&autoAnc.x!==undefined)?{x:autoAnc.x,y:autoAnc.y,t:0}:null;
 }
 
 /* ---------- forge ---------- */
@@ -1726,7 +1898,7 @@ function forgeCost(lv,armor){
 }
 function gearDesc(q,o){
   const ks=Object.keys(q.st);
-  return RAR[o.r].n+' \u00b7 Grade '+o.g+' \u00b7 now '+statTxt(o.st,o.lv,q)+' \u00b7 forge at +'+FORGE_MAX+': '+ks.map(k=>FLAT_STATS[k]?'+'+fg2(slotFlatPctF(q,k,1)*100)+'% '+STAT_LBL[k].trim():'+'+fg2(q.st[k][1]*FORGE_PCT_REF)+STAT_LBL[k]).join(', ');
+  return RAR[o.r].n+' \u00b7 Grade '+o.g+' \u00b7 now '+statTxt(o.st,o.lv,q)+' \u00b7 forge at +'+FORGE_MAX+': '+ks.map(k=>FLAT_STATS[k]?(forgeBase(q,k,1)?'+'+fg2(forgeBase(q,k,FORGE_MAX))+' '+STAT_LBL[k].trim()+', ':'')+'+'+fg2(slotFlatPctF(q,k,1)*100)+'% '+STAT_LBL[k].trim():'+'+fg2(q.st[k][1]*FORGE_PCT_REF)+STAT_LBL[k]).join(', ');
 }
 let frT=0;
 function forgePop(ok,nm,lv){ /* big SUCCESS / FAILED popup over the forge window; does not block clicks and fades after ~1.7 s */
@@ -1814,15 +1986,15 @@ function renderForge(){
       bar();
       add('fgs','<b>Now:</b> '+statTxt(o.st,lv,q),'desc');
       if(lv<FORGE_MAX)add('fgs','<b>Next level:</b> '+statTxt(o.st,lv+1,q),'desc');
-      if(lv<FORGE_MAX){const d=forgeGain(lv);add('fgs','<b>Forge gain:</b> <span class="fgg">'+Object.keys(q.st).map(k=>FLAT_STATS[k]?'+'+fg2(slotFlatPctF(q,k,d)*100)+'% '+STAT_LBL[k].trim():'+'+fg2(d*FORGE_PCT_REF*q.st[k][1])+STAT_LBL[k]).join(', ')+'</span>','desc');if(lv>=10)add('fgs','Higher forge levels give more than lower ones.','desc')}
+      if(lv<FORGE_MAX){const d=forgeGain(lv);add('fgs','<b>Forge gain:</b> <span class="fgg">'+Object.keys(q.st).map(k=>FLAT_STATS[k]?(forgeBase(q,k,1)?'+'+fg2(forgeBase(q,k,1))+' '+STAT_LBL[k].trim()+', ':'')+'+'+fg2(slotFlatPctF(q,k,d)*100)+'% '+STAT_LBL[k].trim():'+'+fg2(d*FORGE_PCT_REF*q.st[k][1])+STAT_LBL[k]).join(', ')+'</span>','desc');if(lv>=10)add('fgs','Higher forge levels give more than lower ones.','desc')}
     }else{
       const lvTxt=add('fgl','+'+lv+(lv<FORGE_MAX?' \u2192 +'+(lv+1):' MAX'));
       bar();
-      const now=corePctArr(q,forgeFrac(lv)).join(', ');
-      const nxt=corePctArr(q,forgeFrac(lv+1)).join(', ');
+      const now=corePctArr(q,forgeFrac(lv),lv).join(', ');
+      const nxt=corePctArr(q,forgeFrac(lv+1),lv+1).join(', ');
       add('fgs','Your starting '+(t.k==='wpn'?'Blade':'Robe')+'. A boss drop can replace it.','desc');
       add('fgs','<b>Now:</b> '+now,'desc');if(lv<FORGE_MAX)add('fgs','<b>Next level:</b> '+nxt,'desc');
-      if(lv<FORGE_MAX){const d=forgeGain(lv);add('fgs','<b>Forge gain:</b> <span class="fgg">'+corePctArr(q,d).join(', ')+'</span>','desc');if(lv>=10)add('fgs','Higher forge levels give more than lower ones.','desc')}
+      if(lv<FORGE_MAX){const d=forgeGain(lv);add('fgs','<b>Forge gain:</b> <span class="fgg">'+corePctArr(q,d,1).join(', ')+'</span>','desc');if(lv>=10)add('fgs','Higher forge levels give more than lower ones.','desc')}
     }
     if(lv<FORGE_MAX){
       const c=forgeCost(lv,t.armor),okO=P.ore>=c.ore,okC=P.coins>=c.coins;
@@ -1834,14 +2006,38 @@ function renderForge(){
   }
   if(!FGV.raf)FGV.raf=requestAnimationFrame(fgPreview);
 }
+/* v5_341 WORLD TRANSFER SCREEN: while the next world loads a spinning gate covers the screen and the player cannot move (updatePlayer returns early while P.xfer is set).
+   It ends when the world is built (arriveWorld / the server's 'world' answer), after at least XFER_MIN seconds so it never just flickers; after XFER_MAX seconds without an answer it gives up. */
+const XFER_MIN=.7,XFER_MAX=15;let xferT0=0,xferTm=0,xferFin=0;
+function xferShow(i){
+  const w=W[i],el=$('xfer');if(!el)return;
+  el.style.setProperty('--xc',w.acc||'#5fd3a5');
+  $('xfT').textContent='Entering '+w.n;$('xfS').textContent=MP?'Connecting to the shared world...':'Building the world...';
+  el.hidden=false;void el.offsetWidth;el.classList.add('on');
+  P.xfer=true;P.mv=null;P.target=null;P.task=null;P.mine=0;stopMine();
+  xferT0=performance.now();clearTimeout(xferTm);clearTimeout(xferFin);
+  xferTm=setTimeout(()=>{if(!P.xfer)return;NET.pendingEnter=-1;xferHide(true);say('The world did not answer in time. Stay here and try the World Gate again.','#d9503f')},XFER_MAX*1000);
+}
+function xferHide(now){
+  const el=$('xfer');if(!el)return;
+  if(!P.xfer&&el.hidden)return;
+  clearTimeout(xferTm);clearTimeout(xferFin);
+  const wait=now?0:Math.max(0,XFER_MIN*1000-(performance.now()-xferT0));
+  xferFin=setTimeout(()=>{el.classList.remove('on');P.xfer=false;setTimeout(()=>{if(!P.xfer)el.hidden=true},320)},wait);
+}
 function enterWorld(i){
+  if(P.xfer)return;
+  if(!worldOpen(i)){say(worldLockMsg(i),'#e3b559',7000);return} /* v5_384 */
+  xferShow(i);
   if(MP){NET.pendingEnter=i;netSend({t:'world',w:i});$('worlds').hidden=true;return} /* the server answers with the shared world */
-  arriveWorld(i);
+  $('worlds').hidden=true;
+  setTimeout(()=>arriveWorld(i),120); /* lets the screen paint before the (blocking) world build */
 }
 function arriveWorld(i,spawn){
   buildWorld(i,spawn);
   P.x=C;P.y=C+110;P.hp=maxHp();P.qi=maxQi();P.target=null;P.mv=null;P.task=null;P.mine=0;P.pvpT=0;stopMine();
   $('worlds').hidden=true;
+  xferHide();ring(P.x,P.y,110,'#ffffff');ring(P.x,P.y,70,W[i].acc||'#5fd3a5');spark(P.x,P.y,'#ffffff',26,240,.8,3.2,100); /* v5_341 arrival flash */
   say(i===ARENA?'You enter the Arena. Pick a PvP mode (PvP button) to fight \u2014 Peaceful players cannot attack.':'Entered '+W[i].n+' (monsters Lv '+W[i].lo+'-'+W[i].hi+').',W[i].acc);save();
 }
 function renderWorlds(){
@@ -1850,10 +2046,11 @@ function renderWorlds(){
     const row=document.createElement('div');row.className='row';
     const nm=document.createElement('b');nm.textContent='World '+i+' \u00b7 '+w.n;nm.style.color=w.acc;row.appendChild(nm);
     const btn=document.createElement('button');btn.type='button';btn.className='btn'+(i===curWorld?'':' pri');
-    btn.textContent=i===curWorld?'You are here':(w.arena?'Enter the arena':P.lvl<w.lo-5?'Enter (dangerous)':'Enter');
-    btn.disabled=i===curWorld;
+    const sealed=!worldOpen(i);
+    btn.textContent=i===curWorld?'You are here':sealed?'Sealed':(w.arena?'Enter the arena':P.lvl<w.lo-5?'Enter (dangerous)':'Enter');
+    btn.disabled=i===curWorld||sealed;
     btn.addEventListener('click',()=>enterWorld(i));row.appendChild(btn);
-    const sm=document.createElement('small');sm.textContent=(w.arena?'PvP':'Monsters Lv '+w.lo+'-'+w.hi)+' \u00b7 '+w.blurb+(MP&&NET.counts[i]?' \u00b7 '+NET.counts[i]+' online':'');row.appendChild(sm);
+    const sm=document.createElement('small');sm.textContent=sealed?worldLockMsg(i):(w.arena?'PvP':'Monsters Lv '+w.lo+'-'+w.hi)+' \u00b7 '+w.blurb+(MP&&NET.counts[i]?' \u00b7 '+NET.counts[i]+' online':'');row.appendChild(sm);
     rows.appendChild(row);
   });
 }
@@ -1903,7 +2100,7 @@ function addPot(k,n){if(n<=0)return;lootIcon('p'+k,k==='tp'?'&#10162;':'&#9879;'
 const DASH_DIST=210,DASH_T=.45,DASH_CD=5,DODGE_INV=.35; /* v5_304 DASH_T .34 -> .45 s (same distance) so the roll / dive animation has time; invulnerability stays .35 s */ /* v5_142 DASH_T .2 -> .34 s and the dash now eases out (fast launch, soft landing) with a ghost trail, so it no longer looks like a blink */ /* v5_78: DODGE_INV = invulnerability time, and for that time you cannot cast skills or basic attack */
 function doDodge(dx,dy){
   if(!started||P.dead>0||P.dcd>0)return;
-  P.cast=0; /* dodging cancels a cast */
+  P.cast=0;if(P.pend){P.pend=null;teleClearOwn()} /* dodging cancels a cast (v5_349: also a telegraphed skill that has not hit yet) */
   let l=Math.hypot(dx,dy);
   if(l<.01){dx=-Math.cos(P.face);dy=-Math.sin(P.face);l=1}   /* v5_305 no direction held (Shift alone, dodge button tapped without a swipe) = BACK DIVE away from where the character looks */
   P.dvx=dx/l;P.dvy=dy/l;
@@ -1978,6 +2175,17 @@ function finishTp(){
   spark(P.x,P.y,'#ffffff',30,260,1,3.4,120);spark(P.x,P.y,'#9a6bff',24,180,1,3,90);ring(P.x,P.y,100,'#ffffff');ring(P.x,P.y,70,'#b794f4');shake=Math.max(shake,.25);pop(P.x,P.y-40,'Home','#d2b4ff',16);
   bagLog('Used a Home Scroll','#d2b4ff');save();if(!$('bag').hidden)renderBag();
 }
+/* v5_322 Universal Animation Library: the avatar's moves (web/anim3d.js).  deadTilt: the Death01 clip lies the figure down itself, the old -1.4 rad tilt is only used without clips.
+   emoteCmd: /dance /sit /talk /yes /no /kneel ... (/emotes lists them, /stand stops, walking stops them too); others see it through the 'em' fx. */
+function deadTilt(R,d){return d>0&&!(window.ANIM3D&&ANIM3D.ready()&&R.vrmOn)?-1.4:0}
+function emoteCmd(n){
+  const E=window.ANIM3D&&ANIM3D.EMOTES;
+  if(n==='emotes'||n==='emote'){say('Emotes: /'+(E?Object.keys(E).join(' /'):'(not loaded)')+'   \u00b7 /stand stops. Walking stops them too.','#8d9aa2');return true}
+  if(n==='stand'){P.emo={n:null,id:(P.emo?P.emo.id:0)+1};fxs({k:'em',e:''});return true}
+  if(!E||!Object.prototype.hasOwnProperty.call(E,n))return false;
+  if(P.dead>0)return true;
+  P.emo={n,id:(P.emo?P.emo.id:0)+1};fxs({k:'em',e:n});return true;
+}
 function usePot(k,auto){
   if(k==='tp'){useTp();return}
   if(!started||P.dead>0||pot[k]>0)return;
@@ -1985,7 +2193,7 @@ function usePot(k,auto){
   if(k==='ck'){if(P.hp>=maxHp()){say('HP is already full.','#8d9aa2');return}const h=healP(Math.round(maxHp()*CK_PCT));P.hp=Math.min(maxHp(),P.hp+h);pop(P.x,P.y-30,'+'+h,'#f0b25a',17);spark(P.x,P.y,'#f0b25a',16,90,.9,2.8,60);ring(P.x,P.y,60,'#f0b25a')}
   else if(k==='hp'){if(P.hp>=maxHp())return;const h=healP(Math.round(maxHp()*HP_POT_PCT));P.hp=Math.min(maxHp(),P.hp+h);pop(P.x,P.y-30,'+'+h,'#ff8a80',15);spark(P.x,P.y,'#ff9a8a',10,70,.8,2.6,50)}
   else{if(P.qi>=maxQi())return;const q=Math.round(maxQi()*MP_POT_PCT);P.qi=Math.min(maxQi(),P.qi+q);pop(P.x,P.y-30,'+'+q+' MP','#8fd0ff',14);spark(P.x,P.y,'#8fd0ff',10,70,.8,2.6,50)}
-  P.pots[k]--;pot[k]=k==='ck'?CK_CD:POT_CD;SFX('potion');save();if(!$('bag').hidden)renderBag();
+  P.pots[k]--;pot[k]=k==='ck'?CK_CD:POT_CD;SFX('potion');P.act={n:'drink',id:(P.act?P.act.id:0)+1};fxs({k:'ac',e:'drink'});save();if(!$('bag').hidden)renderBag();
 }
 function autoPot(){if(!P.autoPot||!started||P.dead>0)return;if(P.hp<maxHp()*(P.apHp||35)/100)usePot('hp',true);if(P.qi<maxQi()*(P.apQi||20)/100)usePot('qi',true)}
 function bagRow(label,val,col){const d=document.createElement('div');d.className='row';const b=document.createElement('b');b.textContent=label;if(col)b.style.color=col;const v=document.createElement('span');v.textContent=val;d.appendChild(b);d.appendChild(v);return d}
@@ -2364,7 +2572,7 @@ function giveEgg(m){
     P.ore+=EGG_ORE;lootIcon('o','&#9670;',EGG_ORE,'#7fe0ee');
     say('Bag full. Sold a Pet Egg for '+EGG_ORE+' ore.','#7fe0ee');bagLog('Bag full: sold Pet Egg \u2192 '+EGG_ORE+' ore','#7fe0ee');save();return}
   P.eggs+=n;if(typeof nestRender==='function')nestRender();lootIcon('egg','&#9711;',n,'#f4ecd8');pop(P.x+28,P.y-52,'+'+n+' Pet Egg','#f4ecd8',13);
-  say((m?m.name+' dropped a Pet Egg! ':'')+'Open the Pet Nest (U, or Menu > Pet Nest) to hatch it.','#f4ecd8',6000);bagLog('+'+n+' Pet Egg'+(n>1?'s':''),'#f4ecd8');save();
+  say((m?m.name+' dropped a Pet Egg! ':'')+'Open the Pet Nest (U, or Menu > Pet Nest) to hatch it.','#f4ecd8',6000);bagLog('+'+n+' Pet Egg'+(n>1?'s':''),'#f4ecd8');qCount('egg',n);save();
 }
 /* ---- hatching ---- */
 function hatchRoll(){return rnd()*100<EGG_SPECIAL_CHANCE?1+Math.floor(rnd()*5):0}
@@ -2387,6 +2595,7 @@ function hatchEggs(n){
     say('Hatched '+done+' eggs: '+parts.join(', ')+'.',sp.length?'#ffe14a':'#c4cdd2',8000);
     if(sp.length){pop(P.x,P.y-60,'\u2605 Special pet!','#ffe14a',18);spark(P.x,P.y-20,'#ffe14a',24,200,.8,3)}
   }
+  {const hs=Object.keys(got).reduce((t,k)=>t+(petParse(k).s>0?got[k]:0),0),a=qAny(),st=a&&qStep(a);qCount('hatch',st&&st.sp?hs:done)} /* v5_394 quest: eggs (or special pets) hatched */
   bagLog('Hatched '+done+' egg'+(done>1?'s':'')+(sp.length?' \u2014 special pet!':''),sp.length?'#ffe14a':'#c4cdd2');
   const pick=sp.length?sp[0]:first;bagSel='pet_'+pick;bagConfirm=null;
   save();renderBag();
@@ -2505,7 +2714,11 @@ const petIsMelee=F=>!!F&&(F.kind==='claw'||F.kind==='bite');
 /* v5_283 WHEN YOU MOVE THE PET STOPS ATTACKING: petPlayerMoving(dt) is true while you are moving (and for PET_MOVE_HOLD s after, so it does not flicker between frames).
    Ranged pets simply hold their attack; Tiger / Wolf let go of their enemy and follow you (their cooldown keeps running). They attack again once you stand still. */
 const PET_MOVE_HOLD=.4;let petMvT=0,petLx=null,petLy=null;
+let petDashPrev=false;
 function petPlayerMoving(dt){
+  /* v5_380 A DODGE IS NOT WALKING AWAY: while you roll / dive (P.dashT, P.dg) and for the frame after it, the pet keeps fighting (no 'moving' flag, no hold time). Walking still stops it. */
+  const dashing=P.dashT>0||P.dg>0;
+  if(dashing||petDashPrev){petMvT=0;petLx=P.x;petLy=P.y;petDashPrev=dashing;return false}
   if(petLx!==null&&dt>0&&Math.hypot(P.x-petLx,P.y-petLy)>dt*12)petMvT=PET_MOVE_HOLD;else petMvT=Math.max(0,petMvT-dt);
   petLx=P.x;petLy=P.y;return petMvT>0;
 }
@@ -2541,7 +2754,7 @@ function petFight(dt){
     f.tgt=b;petTgt=b;
     if(petCd>0||dist(f.x,f.y,b.x,b.y)>b.r+PET_HIT_REACH)return; /* still running up to it, or recovering */
     petCd=F.iv;petFightAt=time;petAtkN++;
-    const d=Math.max(1,Math.round(petHitDmg()*(.9+rnd()*.2)));hitMonster(b,d,false);
+    const d=Math.max(1,Math.round(petHitDmg()*(.9+rnd()*.2)));if(hitMonster(b,d,false)>0)monHitFx(b,false,false,f.x,f.y); /* v5_380 the enemy recoils away from the pet */
     spark(b.x,b.y,F.col,8,150,.35,3);
     return;
   }
@@ -2551,7 +2764,7 @@ function petFight(dt){
   if(!b)for(const m of mons){if(m.dead||m.pend)continue;const d=dist(m.x,m.y,P.x,P.y);if(d<bd){bd=d;b=m}}
   if(!b)return;
   petCd=F.iv;petFightAt=time;petAtkN++;petTgt=b;
-  const base=petHitDmg(),one=(m,mul)=>{const d=Math.max(1,Math.round(base*(mul||1)*(.9+rnd()*.2)));hitMonster(m,d,false);return d};
+  const base=petHitDmg(),one=(m,mul)=>{const d=Math.max(1,Math.round(base*(mul||1)*(.9+rnd()*.2)));if(hitMonster(m,d,false)>0)monHitFx(m,false,false,f.x,f.y);return d};
   sigLine(f.x,f.y,b.x,b.y,F.col,6);spark(b.x,b.y,F.col,8,150,.35,3);
   const d=one(b);
   if(F.kind==='fire'){ /* breath also scorches up to 2 other enemies near the target */
@@ -2693,15 +2906,24 @@ function petDraw2D(){
 
 /* ---------- OTHER PLAYERS' PETS (v5_201): each peer reports its summoned pet key (q.pet, from the server 'pt' field); it is drawn following that player. ---------- */
 /* follower position for a peer (same roaming as your own pet, see petRoamStep) */
+const peerPetLive=q=>!!(q.pr&&performance.now()-q.pr.t<1500);   /* v5_353 the owner's real pet position arrived in the last 1.5 s */
 function peerPetStep(q,is3){
   if(!q.pet)return 0;
   const now=performance.now(),dt=Math.min(.1,q.pfT?(now-q.pfT)/1000:.016);q.pfT=now;
+  if(peerPetLive(q)){ /* v5_353 PET SYNC: the pet is drawn where the OWNER's pet really is (their client sends it ~8 times a second, see the 'pp' fx message): it runs after enemies, trails them while they walk, rests where it rests. It glides to each new position. */
+    const r=q.pr;if(!q.pf||Math.hypot(q.pf.x-r.x,q.pf.y-r.y)>PET_SNAP)q.pf={x:r.x,y:r.y,mv:0};
+    const f=q.pf,ox=f.x,oy=f.y,dx=r.x-f.x,dy=r.y-f.y;
+    if(Math.hypot(dx,dy)>350){f.x=r.x;f.y=r.y}else{const k=Math.min(1,dt*9);f.x+=dx*k;f.y+=dy*k}
+    f.vx=f.x-ox;f.vy=f.y-oy;f.dt=dt;const sp=Math.hypot(f.vx,f.vy)/Math.max(dt,.001);f.mv=f.mv||0;f.mv+=((sp>40?1:0)-f.mv)*Math.min(1,dt*10);
+    f.ph=(f.ph||0)+dt*(2.5+f.mv*7);
+    return f.mv>.05?Math.abs(Math.sin(f.ph))*7*f.mv+2:Math.sin(f.ph)*1.6+2.5;
+  }
   if(!q.pf||Math.hypot(q.pf.x-q.x,q.pf.y-q.y)>PET_SNAP)q.pf={x:q.x+54,y:q.y,mv:0};
-  return petRoamStep(q.pf,q.x,q.y,dt);
+  return petRoamStep(q.pf,q.x,q.y,dt);   /* no pet data from that player (old client / far away): the old local roaming */
 }
 /* 3D: list = the peers drawn this frame (rpl). Pets of peers that left, were dismissed or are out of range are removed. */
 function peerPets3(list){
-  const T=T3,map=T.rpt||(T.rpt=new Map()),seen=new Set();
+  const T=T3,map=T.rpt||(T.rpt=new Map()),seen=new Set();let pn=0;
   for(const q of list){
     if(!q.pet)continue;
     peerPetStep(q,true);
@@ -2709,14 +2931,14 @@ function peerPets3(list){
     const rig=petRigFor(h,T.sc,q.pet),f=q.pf;
     if(!rig||!f)continue;
     seen.add(q);
-    const want=f.mv>.3&&Math.hypot(f.vx||0,f.vy||0)>.05?Math.atan2(f.vx,f.vy):Math.PI/2-q.face;
+    const want=f.mv>.3&&Math.hypot(f.vx||0,f.vy||0)>.05?Math.atan2(f.vx,f.vy):(peerPetLive(q)&&q.pr.w!==undefined?q.pr.w:Math.PI/2-q.face);   /* v5_353 standing: face where the owner's pet faces (its enemy) */
     if(f.yaw===undefined)f.yaw=want;
     let d=want-f.yaw;d=Math.atan2(Math.sin(d),Math.cos(d));f.yaw+=d*Math.min(1,(f.dt||.016)*7);
     rig.root.visible=true;rig.root.scale.setScalar(PET_WORLD_K);
     rig.root.position.set(f.x-C,gh3(f.x,f.y),f.y-C);rig.root.rotation.y=f.yaw;
-    if(q.swing>0||q.hurt>0)q.fightUntil=time+5;   /* v5_221 a peer is fighting while it swings / gets hurt (+5 s): its dragon flies */
-    if(q.swing>.1&&time-(q.petAtkAt||-99)>1.2){q.petAtkAt=time;q.petAtkN=(q.petAtkN|0)+1}   /* v5_222 their pet strikes along with each of their swings (at most every 1.2 s) */
-    rig.anim(time,f.mv,time<(q.fightUntil||0),q.petAtkAt,q.petAtkN);
+    if(!peerPetLive(q)&&(q.swing>0||q.hurt>0))q.fightUntil=time+5;   /* v5_221 a peer is fighting while it swings / gets hurt (+5 s): its dragon flies */
+    if(!peerPetLive(q)&&q.swing>.1&&time-(q.petAtkAt||-99)>1.2){q.petAtkAt=time;q.petAtkN=(q.petAtkN|0)+1}   /* v5_222 their pet strikes along with each of their swings (at most every 1.2 s) */
+    {const ps=ALOD&&(LOW||T.al)?(PQ.lock?PQ.am:2)+(T.al>1?1:0):1;if(ps<2||(T.fr+pn++)%ps===0||time<(q.fightUntil||0))rig.anim(time,f.mv,time<(q.fightUntil||0),q.petAtkAt,q.petAtkN)}   /* v5_331 a peer's pet moves every 2nd frame on a weak device (its pose is a function of time); never while it fights */
   }
   for(const [q,h] of map)if(!seen.has(q)){
     if(h.pr){T.sc.remove(h.pr.root);try{h.pr.dispose()}catch(e){}h.pr=null}
@@ -2947,6 +3169,807 @@ $('nTabC').addEventListener('click',()=>{if(nestBusy)return;nestTab='combine';ne
 $('nestClose').addEventListener('click',nestClose);
 $('nest').addEventListener('click',e=>{if(e.target===$('nest'))nestClose()});
 $('bNest').addEventListener('click',()=>{if(started){$('menu').hidden=true;nestOpen()}});
+/* ---------- QUESTS (v5_385): one seal quest per world, World 1 -> 14 (each one opens the next world) ----------
+   The quest of world N has to be finished before world N+1 can be entered (World Gate, G). Quest N is given in the hub of world N by that world's
+   Gatekeeper (key 'ren') and, when a step needs one, its Smith (key 'hua'); the NPC names change per world, the two spots in the hub do not.
+   Every quest is a list of STEPS (QDEF[w].steps). A step is one of
+     collect  kill monsters of the listed types (mons = indexes into W[w].m); each kill drops the quest item with chance p (no item = every kill counts: a slaying)
+     frags    win trophies from bosses (bosses = indexes into W[w].b; fixed and random-wave bosses both count); need = how many of them are enough
+     boss     slay one named boss (boss = index into W[w].b) - its item drops only while this step is the active one
+     scout    walk into zones (zones = indexes into W[w].z); need = how many
+     pay      pay a fee (cost) to the NPC, nothing to hunt
+   v5_394 NEW KINDS. Counters (a.tk, count while the step is the active one, in the quest's world): mine n = ore veins mined, egg n = Pet Eggs caught (boss drops),
+     hatch n = eggs hatched in the Pet Nest (sp:1 = only eggs that hatch a special pet). Live checks (no counter: the hand-in looks at what you own / wear right now):
+     pet cls = own a special pet (not a Chicken) of class cls or better (0 F .. 6 S), forge lv n = n gear slots tempered to +lv or more (Blade / Robe count),
+     gear n r g lv = n worn pieces of rarity r (0 Common .. 3 Legendary) or better, grade g (= world number) or better, forge lv or better.
+   When a step is complete the NPC named in `to` ('ren' | 'hua') takes it (hand-in button); an optional cost {ore,coins} is paid there (the forge / the toll).
+   The LAST step's hand-in finishes the quest: reward, next world opens, title.
+   State: P.q = {d:{worldNo:1}, a:{w,st,tk,fr,sg}|null, t:0|1}, saved as "q" (client side like every other rule here).
+     a.st = number of the step in progress (1-based)   a.tk = counter (collect)   a.fr = bit mask (frags / scout)   a.sg = 1 boss slain   P.q.t = a title was earned
+   Quest items are counters (no bag slots, cannot be traded or sold). Drops are credited by rewardKill(), so everyone who hit the monster gets them. */
+const QUEST_STRICT=false,QV=2;
+const QCNT={collect:1,mine:1,egg:1,hatch:1}; /* v5_394 kinds that count up in a.tk */
+const QSTATE={pet:1,forge:1,gear:1};          /* v5_394 kinds checked live against the hero (a.dv = 1 only by the /questskip test command) */
+const QDEF={};
+const SDEF={}; /* v5_392 story chains per world, filled in 03_quests_story.js */
+const qCoins=(w,m)=>Math.round((2+2*(W[w].lo+.6*(W[w].hi-W[w].lo)))*80*m/500)*500; /* about 80 kills of coin drops at the level where the quest starts, times m */
+const qOre=(w,m)=>Math.round((16+4*w)*m);
+const qc=(w,om,cm)=>({ore:qOre(w,om),coins:qCoins(w,cm)});
+function Q(w,o){const b=W[w];QDEF[w]=Object.assign({w,next:w+1,minLv:Math.min(MAXLV,b.lo+Math.round(.6*(b.hi-b.lo))),rCoins:qCoins(w,.6),rOre:6+4*w},o)}
+Q(1,{tag:'Hollow Seal',name:'The Hollow Seal',giver:'Gatewarden Ren',smith:'Forgemaster Hua',title:'Sealbreaker',fin:'Break the seal',
+ intro:'The Hollow Emperor has sealed the World Gate to {next}. I can break the seal, but not alone.',
+ outro:'The Hollow Seal is broken, hero. The way to {next} is open. Walk through the gate whenever you are ready.',
+ steps:[
+  {k:'collect',mons:[1],n:15,p:.3,item:'Bandit Token',to:'ren',say:'First, prove yourself: the {mons} of {zones} choke the roads. Bring me <b>{n} {items}</b>.'},
+  {k:'frags',bosses:[0,1,2],noun:'fragments',items:['Mist Fang','Rho’s Seal','Gor’s Stone Heart'],to:'hua',cost:qc(1,1,1),make:'Hollow Key',verb:'Forge',say:'Now the seal itself. Its three fragments are held by the three lords of this land: {bosses}. Hunt them (watch the minimap) and take the fragments to {smith} at the Lotus Forge.'},
+  {k:'boss',boss:3,item:'Emperor’s Sigil',to:'ren',say:'The key is forged. Cross to the far rim and slay <b>{boss}</b>. A party of up to four is wise.'}]});
+Q(2,{tag:'Warlord’s Tithe',name:'The Warlord’s Tithe',giver:'Marshal Kessa',smith:'Armorer Brann',title:'Tithebreaker',fin:'Claim the road',
+ intro:'The warlords of this land keep the road to {next} shut and charge a tithe in blood. Break their hold and I will open it.',
+ outro:'The tithe is paid in full and the warlords are broken. The road to {next} lies open.',
+ steps:[
+  {k:'scout',zones:[2,3,4],to:'ren',say:'Before we strike, I need eyes on the war camps. Scout {zones}, then report to me.'},
+  {k:'collect',mons:[1,7],n:24,p:.3,item:'Warband Banner',to:'hua',cost:qc(2,0,.5),make:'Truce Standard',verb:'Stitch',say:'Armorer Brann sews captured banners into a standard the warlords must respect. Tear <b>{n} {items}</b> from {mons} ({zones}).'},
+  {k:'frags',bosses:[0,1,2],need:2,noun:'trophies',items:['Rustfang’s Pelt','Vask’s Warhorn','Matriarch’s Hide'],to:'ren',say:'Three warlords hold the road. Humble any two of them: {bosses}.'},
+  {k:'boss',boss:3,item:'Regent’s Crown',to:'ren',say:'Only the Regent is left. Take his crown from <b>{boss}</b> on the far rim.'}]});
+Q(3,{tag:'The Falling Star',name:'The Falling Star',giver:'Astromancer Lyra',smith:'Starsmith Oren',title:'Starcatcher',fin:'Call down the star bridge',
+ intro:'The sky above {next} is not safe to cross. A bridge of fallen starlight could carry you over, but it needs gathering.',
+ outro:'The star bridge burns bright. {next} awaits beyond it.',
+ steps:[
+  {k:'collect',mons:[0,4],n:30,p:.25,item:'Star Shard',to:'hua',cost:qc(3,1,0),make:'Star Compass',verb:'Forge',say:'Starsmith Oren can grind <b>{n} {items}</b> into a compass that finds the bridge. The shards fall from {mons} ({zones}).'},
+  {k:'scout',zones:[5,6,7],to:'ren',say:'Walk the compass across the sky-roads of {zones} and let it taste the starlight.'},
+  {k:'frags',bosses:[0,1,2],noun:'relics',items:['Moonfang’s Tooth','Lotus Blade Shard','Cairn-Eater’s Core'],to:'ren',say:'The bridge needs three anchors, one from each guardian: {bosses}.'},
+  {k:'boss',boss:3,item:'Empress’s Diadem',to:'ren',say:'Last, the keystone: the diadem of <b>{boss}</b>.'}]});
+Q(4,{tag:'Cooling the Throne',name:'The Cooling of the Throne',giver:'Cinderwarden Vex',smith:'Slagwright Dovan',title:'Flamequencher',fin:'Quench the gate',
+ intro:'The gate to {next} is molten shut. I can quench it, but the Throne demands payment first.',
+ outro:'The gate hisses and cools. {next} is open.',
+ steps:[
+  {k:'pay',to:'ren',cost:qc(4,0,1),make:'Ember Writ',btn:'Pay the Throne’s toll',say:'The Ember Throne sells passage, not mercy. Pay the toll at my table.'},
+  {k:'collect',mons:[2,3],n:28,p:.4,item:'Slag Core',to:'hua',say:'Dovan needs slag cores to cast a cooling plug: <b>{n} {items}</b> from {mons} ({zones}).'},
+  {k:'boss',boss:1,item:'Orrin’s Anvil',to:'hua',say:'The plug will not set without the anvil of <b>{boss}</b>. Bring it to Dovan.'},
+  {k:'boss',boss:3,item:'Sovereign’s Crown',to:'ren',say:'Now cool the heart of it. Slay <b>{boss}</b> and bring the crown to me.'}]});
+Q(5,{tag:'Nine Heavens Trial',name:'The Trial of Nine Heavens',giver:'Keeper Yun',smith:'Celestial Artisan Mei',title:'Heaven’s Chosen',fin:'Pass the trial',
+ intro:'To leave the Sanctum for {next} you must pass the Trial of Nine Heavens. Each heaven tests a different thing.',
+ outro:'The nine heavens have judged you worthy. {next} opens its gates.',
+ steps:[
+  {k:'scout',zones:[1,3,5],to:'ren',say:'The first heaven is humility: walk {zones} and see how small you are.'},
+  {k:'frags',bosses:[0,1,2],noun:'sigils',items:['Cloudfang Pearl','Warden’s Lantern','Colossus Heart'],to:'hua',cost:qc(5,1,1),make:'Heaven Key',verb:'Forge',say:'The second heaven is strength. Win a sigil from each guardian ({bosses}) and Mei will forge them into a key.'},
+  {k:'collect',mons:[6,7],n:35,to:'ren',say:'The third heaven is endurance. Slay <b>{n}</b> of the {mons} ({zones}) without stopping to rest on your laurels.'},
+  {k:'boss',boss:3,item:'Eternal Seal',to:'ren',say:'The last heaven is the Emperor himself: <b>{boss}</b>. Bring me his seal.'}]});
+Q(6,{tag:'The Drowned Tide',name:'The Drowned Tide',giver:'Harbormaster Coralie',smith:'Shellwright Tam',title:'Tidecaller',fin:'Turn the tide',
+ intro:'The tide has swallowed the road to {next}. Turn it, and the harbor can sail again.',
+ outro:'The tide turns and the road rises from the sea. {next} is open.',
+ steps:[
+  {k:'collect',mons:[1,3,4],n:40,p:.35,item:'Tide Pearl',to:'ren',say:'The sea answers to pearls. Take <b>{n} {items}</b> from the {mons} ({zones}).'},
+  {k:'frags',bosses:[0,1,2],need:2,noun:'trophies',items:['Brinefang’s Tooth','Admiral’s Compass','Reef Heart'],to:'ren',say:'Any two of the three tide-lords will do: {bosses}.'},
+  {k:'pay',to:'hua',cost:qc(6,1,0),make:'Tide Charm',verb:'Craft',btn:'Have Tam craft the Tide Charm',say:'Shellwright Tam crafts the charm from your pearls and trophies. Bring him the ore it needs.'},
+  {k:'boss',boss:3,item:'Tidal Crown',to:'ren',say:'Wear the charm and break the heart of the storm: slay <b>{boss}</b>.'}]});
+Q(7,{tag:'The Withering Gate',name:'The Withering Gate',giver:'Warden Sylva',smith:'Barkwright Moss',title:'Greenwarden',fin:'Heal the gate',
+ intro:'The gate to {next} has withered and will not open. Something has poisoned its roots.',
+ outro:'New leaves unfurl on the gate. The way to {next} is open.',
+ steps:[
+  {k:'boss',boss:0,item:'Thornfang’s Heartseed',to:'ren',say:'The poison began with <b>{boss}</b>. Take the heartseed from it.'},
+  {k:'collect',mons:[3,5],n:26,p:.4,item:'Spore Sac',to:'hua',say:'Moss brews a cure from spores. Bring <b>{n} {items}</b> from {mons} ({zones}).'},
+  {k:'scout',zones:[4,6,7],to:'ren',say:'Carry the cure through {zones} so the poison cannot hide.'},
+  {k:'boss',boss:3,item:'Avatar’s Seedling',to:'ren',say:'The sickness sits in the crown. Take a seedling from <b>{boss}</b>.'}]});
+Q(8,{tag:'Eye of the Storm',name:'The Eye of the Storm',giver:'Stormreader Aela',smith:'Boltsmith Garr',title:'Stormbreaker',fin:'Still the storm',
+ intro:'A storm wall guards the way to {next}. There is a calm in its eye, if you can reach it and keep it open.',
+ outro:'The storm parts like a curtain. {next} is open.',
+ steps:[
+  {k:'scout',zones:[3,5,7],to:'ren',say:'Map the lightning for me: cross {zones} and note where it strikes.'},
+  {k:'frags',bosses:[0,1,2],noun:'bolts',items:['Galefang’s Plume','Aeran’s Bolt','Titan’s Hide'],to:'hua',cost:qc(8,1.2,1.2),make:'Storm Key',verb:'Forge',say:'Garr forges a storm key from the bolts of the three storm-lords: {bosses}.'},
+  {k:'boss',boss:3,item:'Stormcrown Shard',to:'ren',say:'The eye is held shut by <b>{boss}</b>. Bring me a shard of his crown.'}]});
+Q(9,{tag:'The Red Moon Rite',name:'The Red Moon Rite',giver:'Gravewarden Isolde',smith:'Boneweaver Mort',title:'Moonbreaker',fin:'End the rite',
+ intro:'The Bloodmoon will not set until its rite is finished. Finish it, and the road to {next} unlocks.',
+ outro:'The red moon sinks at last. {next} is open.',
+ steps:[
+  {k:'collect',mons:[1,4],n:45,p:.3,item:'Moon Relic',to:'ren',say:'The rite starts with relics. Gather <b>{n} {items}</b> from the {mons} ({zones}).'},
+  {k:'pay',to:'hua',cost:qc(9,1,1),make:'Blood Chalice',verb:'Fill',btn:'Fill the Blood Chalice',say:'Mort fills the chalice. It drinks ore and coin alike.'},
+  {k:'frags',bosses:[0,1,2],need:2,noun:'trophies',items:['Gravefang’s Claw','Mortrex’s Ring','Ossuary Tooth'],to:'ren',say:'The chalice is fed by two of the three lords of the dead: {bosses}.'},
+  {k:'boss',boss:3,item:'Sovereign’s Heart',to:'ren',say:'The rite ends when <b>{boss}</b> does. Bring me his heart.'}]});
+Q(10,{tag:'Sundial of Kings',name:'The Sundial of Kings',giver:'Sunwarden Khet',smith:'Goldsmith Ibra',title:'Sunwalker',fin:'Set the sundial',
+ intro:'The Sundial of Kings stands still and the gate to {next} with it. Set it moving again.',
+ outro:'The sundial turns and the gate with it. {next} is open.',
+ steps:[
+  {k:'frags',bosses:[0,1,2],noun:'gnomons',items:['Duneripper’s Fang','Sultan’s Signet','Obelisk Shard'],to:'hua',cost:qc(10,0,1.2),make:'Solar Prism',verb:'Forge',say:'Ibra cuts a prism from three gnomon pieces: {bosses}. It costs gold, not ore.'},
+  {k:'scout',zones:[3,5,6],to:'ren',say:'Carry the prism where the sun is strongest: {zones}.'},
+  {k:'collect',mons:[7,8],n:32,p:.4,item:'Sunscale',to:'ren',say:'The dial needs oil of sunscale: <b>{n} {items}</b> from {mons} ({zones}).'},
+  {k:'boss',boss:3,item:'Sun Emperor’s Disc',to:'ren',say:'Set the last hour by taking the disc of <b>{boss}</b>.'}]});
+Q(11,{tag:'The Hundred Faces',name:'The Hundred Faces',giver:'Warden Ilys',smith:'Glassblower Vey',title:'Truesight',fin:'Shatter the veil',
+ intro:'Nothing in the Labyrinth is what it seems, including the gate to {next}. To open it you must see all hundred faces.',
+ outro:'The faces fall away and only the true road remains. {next} is open.',
+ steps:[
+  {k:'collect',mons:[0,1,2,3],n:50,p:.3,item:'Mirror Shard',to:'hua',cost:qc(11,1,0),make:'Mirror Key',verb:'Cast',say:'Vey casts a mirror-key from <b>{n} {items}</b>. The shards break off the {mons} ({zones}).'},
+  {k:'scout',zones:[4,6],to:'ren',say:'Hold the key up in {zones}. Where the glass rings true, mark it.'},
+  {k:'boss',boss:1,item:'Blade’s Reflection',to:'ren',say:'<b>{boss}</b> hides in the false halls. Bring me its reflection.'},
+  {k:'boss',boss:3,item:'Emperor’s True Face',to:'ren',say:'Finally, take the true face from <b>{boss}</b>.'}]});
+Q(12,{tag:'Hunger of the Void',name:'The Hunger of the Void',giver:'Starwatcher Nyx',smith:'Gravesmith Null',title:'Voidwalker',fin:'Feed the Maw',
+ intro:'The Voidmaw is eating the road to {next}. It can be fed, or it can be killed. We will do both.',
+ outro:'The Maw is sated and the road holds. {next} is open.',
+ steps:[
+  {k:'frags',bosses:[0,1,2],noun:'shards',items:['Voidfang’s Shard','Kael’s Lantern','Hollow Heart'],to:'ren',say:'Take a shard from each of the three wardens of the Maw: {bosses}.'},
+  {k:'pay',to:'hua',cost:qc(12,1.5,.5),make:'Void Anchor',verb:'Forge',btn:'Forge the Void Anchor',say:'Null forges an anchor that holds a road against the Maw. It eats a lot of ore.'},
+  {k:'collect',mons:[6,7,8],n:40,p:.35,item:'Null Core',to:'ren',say:'The anchor needs null cores to wake: <b>{n} {items}</b> from {mons} ({zones}).'},
+  {k:'boss',boss:3,item:'Sovereign’s Eye',to:'ren',say:'End the hunger at its source. Bring me the eye of <b>{boss}</b>.'}]});
+Q(13,{tag:'The Last Wyrm',name:'The Last Wyrm',giver:'Dragonward Torvald',smith:'Wyrmsmith Ashka',title:'Wyrmslayer',fin:'Break the roost',
+ intro:'The elder dragons roost across the pass to {next}. As long as the Last Wyrm lives, none may cross.',
+ outro:'The roost is broken and the pass is quiet. {next} is open.',
+ steps:[
+  {k:'scout',zones:[2,4,5],to:'ren',say:'Walk the pass and find where the dragons roost: {zones}.'},
+  {k:'frags',bosses:[0,1,2],need:2,noun:'trophies',items:['Wyrmfang’s Tooth','Ashkar’s Scale','Elder Bone'],to:'hua',cost:qc(13,.5,1),make:'Wyrm-Fang Spear',verb:'Forge',say:'Ashka forges a dragon-slaying spear from any two of three trophies: {bosses}.'},
+  {k:'collect',mons:[5,6,7],n:30,p:.4,item:'Dragon Scale',to:'hua',say:'She will also need <b>{n} {items}</b> for the haft, from {mons} ({zones}).'},
+  {k:'boss',boss:3,item:'Emperor’s Fang',to:'ren',say:'The Last Wyrm is <b>{boss}</b>. Bring me his fang.'}]});
+Q(14,{tag:'The Final Hour',name:'The Final Hour',giver:'Chronicler Aeon',smith:'Clockmaker Tick',title:'Hourbreaker',fin:'Stop the clock',
+ intro:'Time folds here, and the gate to {next} opens only in the Final Hour. Make it come.',
+ outro:'The clock strikes the Final Hour and the gate swings open. {next} is open.',
+ steps:[
+  {k:'scout',zones:[1,3,5,7],to:'ren',say:'Time frays in four places: {zones}. Stand in each and let me chart the cracks.'},
+  {k:'frags',bosses:[0,1,2],noun:'parts',items:['Epochfang’s Cog','Ixen’s Thread','Behemoth’s Spring'],to:'hua',cost:qc(14,1.5,1.5),make:'Chrono Key',verb:'Forge',say:'Tick builds a key from three stolen clock parts: {bosses}.'},
+  {k:'collect',mons:[7,8],n:40,p:.35,item:'Hourglass Shard',to:'ren',say:'The key must be wound with <b>{n} {items}</b> from {mons} ({zones}).'},
+  {k:'boss',boss:3,item:'Final Hour Sigil',to:'ren',say:'The last hand of the clock is <b>{boss}</b>. Stop it.'}]});
+const QLAST=Math.max(...Object.keys(QDEF).map(Number)); /* the last world that has a quest (its quest opens QLAST+1); later worlds have NPCs but no quest */
+const QEND={giver:'Gatewarden Ren',smith:'Forgemaster Hua'};
+const qBase=w=>QDEF[w]||(SDEF[w]&&SDEF[w].npc)||QEND; /* v5_392 whose NPCs stand in the hub of world w (World 15 has a story chain but no seal quest) */
+const QNPC=[{k:'ren',x:C-225,y:C+165,get n(){return qBase(curWorld).giver}},{k:'hua',x:C+185,y:C+155,get n(){return qBase(curWorld).smith}}]; /* hub-local (-225,165) in front of the World Gate, (185,155) beside the anvil; keep equal to SOL3 / SOL2 below and the figures in web/models3d.js */
+const qs=()=>{const q=P.q||(P.q={d:{},a:null,t:0});if(!q.s)q.s={};if(!q.si)q.si=[];return q};
+const qa=w=>{const q=qs();return q.a&&q.a.w===w?q.a:null};
+const qDone=w=>!!qs().d[w];
+const qBits=n=>{let c=0;for(;n;n>>=1)c+=n&1;return c};
+const qAny=()=>qs().a; /* the quest in progress (any world) */
+const qCur=()=>{const a=qAny();return a?qDef(a):(qNextDef(curWorld)||QDEF[curWorld]||(SDEF[curWorld]&&SDEF[curWorld].q[SDEF[curWorld].q.length-1])||null)}; /* the quest the tracker / log talks about */
+const qDef=a=>a.sq?SDEF[a.w].q[a.sq-1]:QDEF[a.w]; /* v5_392 the quest def of the quest in progress: a story quest (a.sq>0) or the world's seal quest */
+const qSN=w=>qs().s[w]|0;                          /* story quests finished in world w */
+const qChainDone=w=>!SDEF[w]||qSN(w)>=SDEF[w].q.length;
+const qDDone=d=>d.sq?qSN(d.w)>=d.sq:qDone(d.w);
+function qNextDef(w){ /* the quest the Gatekeeper of world w offers next: the next story quest, then the seal quest; null = nothing left */
+  const sd=SDEF[w],i=qSN(w);if(sd&&i<sd.q.length)return sd.q[i];
+  const d=QDEF[w];return d&&!qDone(w)?d:null;
+}
+const qStep=a=>qDef(a).steps[a.st-1];
+const qPlu=s=>/s$/.test(s)?s:s+'s';
+const qList=a=>a.length<2?a.join(''):a.slice(0,-1).join(', ')+' and '+a[a.length-1];
+const qNeed=s=>s.k==='frags'?(s.need||s.bosses.length):s.k==='scout'?(s.need||s.zones.length):0;
+/* v5_394 live progress of the new state kinds: [have, need] */
+function qPetBest(){let b=-1;const o=petsObj();for(const k in o)if(o[k]>0){const p=petParse(k);if(p.s>0&&p.c>b)b=p.c}return b}
+function qLive(s){
+  if(s.k==='pet')return [qPetBest()+1,s.cls+1];
+  let n=0;
+  for(const g of GEAR){const o=P.gear[g.k];
+    if(s.k==='forge'){const lv=g.core?P[g.core]|0:(o.g>0?o.lv|0:0);if(lv>=s.lv)n++}
+    else if(o.g>0&&o.r>=(s.r|0)&&o.g>=(s.g|0)&&(o.lv|0)>=(s.lv|0))n++}
+  return [Math.min(n,s.n),s.n];
+}
+const qMons=(d,s)=>s.mons.map(i=>W[d.w].m[i]),qZones=(d,s)=>(s.zones||s.mons).map(i=>W[d.w].z[i]),qBosses=(d,s)=>s.bosses.map(i=>W[d.w].b[i][0]);
+const qNm=(d,k)=>k==='ren'?d.giver:d.smith;
+function qStepDone(s,a){switch(s.k){case 'collect':case 'mine':case 'egg':case 'hatch':return a.tk>=s.n;case 'frags':case 'scout':return qBits(a.fr)>=qNeed(s);case 'boss':return !!a.sg;case 'pet':case 'forge':case 'gear':{if(a.dv)return true;const l=qLive(s);return l[0]>=l[1]}default:return true}}
+const qTitle=()=>{let t='';for(let w=1;w<=QLAST+1;w++){const d=QDEF[w],sd=SDEF[w];if(d&&qDone(w))t=d.title;else if(sd&&qChainDone(w))t=sd.title}return t}; /* v5_392 chapter titles count too */
+function qSave(){const q=qs();return {v:QV,d:q.d,a:q.a,t:q.t,s:q.s,si:q.si}}
+const qChainDoneIn=(q,w)=>!SDEF[w]||(q.s[w]|0)>=SDEF[w].q.length;
+function qLoad(s){
+  const o=s&&s.q,q={d:{},a:null,t:0,s:{},si:[]};
+  if(o&&typeof o==='object'){
+    if(o.d&&typeof o.d==='object')for(const k in o.d){const w=k|0;if(QDEF[w]&&o.d[k])q.d[w]=1}
+    if(o.s&&typeof o.s==='object')for(const k in o.s){const w=k|0;if(SDEF[w])q.s[w]=clamp(o.s[k]|0,0,SDEF[w].q.length)} /* v5_392 story quests finished per world */
+    if(Array.isArray(o.si))q.si=o.si.filter(x=>typeof x==='string').slice(0,200)
+    if(o.a&&typeof o.a==='object'){
+      const w=o.a.w|0,sq=o.a.sq|0,d=sq?(SDEF[w]&&SDEF[w].q[sq-1]):QDEF[w];
+      if(d&&!(sq?(q.s[w]|0)>=sq:q.d[w])&&(sq||qChainDoneIn(q,w))){
+        let st=o.a.st|0,sg=o.a.sg?1:0;
+        if(!sq&&o.v!==QV&&w===1&&st===4){st=3;sg=1} /* v5_384 saves: stage 4 = Emperor's Sigil in hand = the last step done */
+        st=clamp(st,1,d.steps.length);const sp=d.steps[st-1];
+        q.a={w,sq,st,tk:QCNT[sp.k]?clamp(o.a.tk|0,0,sp.n):0,fr:(sp.k==='frags'||sp.k==='scout')?clamp(o.a.fr|0,0,(1<<(sp.k==='frags'?sp.bosses.length:sp.zones.length))-1):0,sg:sp.k==='boss'?sg:0};
+      }
+    }
+    q.t=o.t?1:0;
+  }
+  if(!o||o.v!==QV){ /* a save from before the quests (all of them), or from v5_384 (only World 1's quest existed): heroes who already reached the next world (or outgrew this one) keep their access */
+    const wi0=(s&&s.wv!==2&&(s.wi|0)<=10)?(s.wi|0)+1:((s&&s.wi)|0),lv=(s&&s.lvl)|0;
+    if(s)for(const k in QDEF){const w=k|0;if(!q.d[w]&&(!o||w>=2)&&(wi0>w||lv>=W[w].hi)){q.d[w]=1;q.t=1}}
+  }
+  for(const k in SDEF){const w=k|0;if(q.d[w])q.s[w]=SDEF[w].q.length} /* v5_392 a finished seal quest means its story chain was passed too (heroes from before the story) */
+  P.q=q;try{qHud()}catch(e){}
+}
+/* ---- world lock: which quest (world number) blocks entering world i; 0 = open ---- */
+function worldBlock(i){for(let j=2;j<=i;j++){const d=QDEF[j-1];if(d?!qDone(j-1):QUEST_STRICT)return j-1}return 0}
+const worldOpen=i=>i<=1||worldBlock(i)===0;
+function worldLockMsg(i){const b=worldBlock(i),d=QDEF[b];return d?'Sealed — finish “'+d.name+'” (speak to '+d.giver+' at the World Gate of '+W[d.w].n+')':'Sealed — the seal quest of '+W[b].n+' is not written yet'}
+/* ---- drops ---- */
+function qGot(txt){say(txt,'#9fe8c8',5000);pop(P.x,P.y-46,txt,'#9fe8c8',12);bagLog(txt,'#9fe8c8')}
+function qKill(m){
+  const a=qAny();if(!a||curWorld!==a.w)return;
+  const d=qDef(a),s=qStep(a);if(!s)return;
+  if(s.k==='collect'&&!m.boss&&a.tk<s.n&&qMons(d,s).includes(m.name)){
+    if(s.item){
+      if(rnd()>=(s.p||1))return;
+      a.tk++;qGot('+1 '+s.item+' ('+a.tk+'/'+s.n+')');
+    }else{a.tk++;pop(P.x,P.y-46,a.tk+'/'+s.n,'#9fe8c8',12)}
+    if(a.tk>=s.n)say((s.item?'That is enough '+qPlu(s.item)+'. ':'That is enough. ')+'Report to '+qNm(d,s.to)+' in the hub of '+W[d.w].n+'.','#e3b559',7000);
+  }else if(s.k==='frags'&&m.boss){
+    const i=qBosses(d,s).indexOf(m.name);
+    if(i<0||(a.fr&(1<<i)))return;
+    a.fr|=1<<i;qGot('+ '+s.items[i]+' ('+qBits(a.fr)+'/'+qNeed(s)+' '+(s.noun||'trophies')+')');
+    if(qBits(a.fr)>=qNeed(s))say('You have enough '+(s.noun||'trophies')+'! Take them to '+qNm(d,s.to)+'.','#e3b559',7000);
+  }else if(s.k==='boss'&&m.boss&&!a.sg&&m.name===W[d.w].b[s.boss][0]){
+    a.sg=1;qGot('+ '+s.item);say(m.name+' has fallen. Take the '+s.item+' to '+qNm(d,s.to)+'.','#e3b559',8000);
+  }else return;
+  saveSoon();qHud();if(QUI&&!QUI.el.hidden)qRender();
+}
+/* v5_394 counters of the new kinds: qCount('mine'|'egg'|'hatch', n) from the mining code, giveEgg and hatchEggs. Mining and egg catching count in the quest's world only. */
+function qCount(kind,n){
+  const a=qAny();if(!a||P.dead>0)return;
+  if((kind==='mine'||kind==='egg')&&curWorld!==a.w)return;
+  const d=qDef(a),s=qStep(a);if(!s||s.k!==kind||a.tk>=s.n||!(n>0))return;
+  a.tk=Math.min(s.n,a.tk+n);
+  qGot(({mine:'Ore veins mined',egg:'Pet Eggs caught',hatch:'Eggs hatched'})[kind]+' '+a.tk+'/'+s.n);
+  if(a.tk>=s.n)say('That is enough. Report to '+qNm(d,s.to)+' in the hub of '+W[d.w].n+'.','#e3b559',7000);
+  saveSoon();qHud();if(QUI&&!QUI.el.hidden)qRender();
+}
+/* scouting: a step of kind 'scout' ticks when you stand in one of its zones */
+let qScoutT=0,qSig='';
+function qTick(dt){
+  qScoutT+=dt;if(qScoutT<.5)return;qScoutT=0;
+  const a=qAny();if(!a||P.dead>0)return;
+  const d=qDef(a),s=qStep(a);if(!s)return;
+  if(QSTATE[s.k]){ /* v5_394 live kinds: refresh the tracker / marks / open log when what you own or wear changes */
+    const l=qLive(s),sig=a.w+'/'+a.st+'/'+l[0]+'/'+(a.dv?1:0);
+    if(sig!==qSig){const was=qSig!==''&&qSig.startsWith(a.w+'/'+a.st+'/');qSig=sig;
+      if(qStepDone(s,a)&&was)say('Task complete. Report to '+qNm(d,s.to)+' in the hub of '+W[d.w].n+'.','#e3b559',7000);
+      qHud();if(QUI&&!QUI.el.hidden)qRender()}
+    return;
+  }
+  if(curWorld!==a.w||s.k!=='scout')return;
+  const zi=zoneIdxAt(P.x,P.y),i=s.zones.indexOf(zi);
+  if(i<0||(a.fr&(1<<i)))return;
+  a.fr|=1<<i;qGot('Scouted '+W[d.w].z[zi]+' ('+qBits(a.fr)+'/'+qNeed(s)+')');
+  if(qBits(a.fr)>=qNeed(s))say('Scouting done. Report to '+qNm(d,s.to)+'.','#e3b559',7000);
+  saveSoon();qHud();if(QUI&&!QUI.el.hidden)qRender();
+}
+/* ---- short objective line (tracker) and NPC marks ---- */
+function qObjective(){ /* short: the tracker line is narrow */
+  const a=qAny();
+  if(!a){const d=qNextDef(curWorld);return(d&&P.lvl>=d.minLv)?d.tag+': talk to '+d.giver:''}
+  const d=qDef(a),s=qStep(a),n=d.tag+': ',done=qStepDone(s,a),back=n+'report to '+qNm(d,s.to);
+  if(done)return back;
+  switch(s.k){
+    case 'collect':return n+(s.item?qPlu(s.item)+' ':'slay ')+a.tk+'/'+s.n;
+    case 'frags':return n+(s.noun||'trophies')+' '+qBits(a.fr)+'/'+qNeed(s)+' (bosses)';
+    case 'boss':return n+'slay '+W[d.w].b[s.boss][0];
+    case 'scout':return n+'scout zones '+qBits(a.fr)+'/'+qNeed(s);
+    case 'mine':return n+'mine ore veins '+a.tk+'/'+s.n;
+    case 'egg':return n+'catch Pet Eggs '+a.tk+'/'+s.n;
+    case 'hatch':return n+'hatch '+(s.sp?'special pets ':'eggs ')+a.tk+'/'+s.n;
+    case 'pet':return n+'raise a pet to Class '+PET_CLS[s.cls];
+    case 'forge':return n+'forge '+qLive(s).join('/')+' to +'+s.lv;
+    case 'gear':return n+'wear '+qLive(s).join('/')+' '+qGearTxt(s);
+  }
+  return back;
+}
+function qMark(n){ /* '!' = a quest to take, '?' = something to hand in / forge */
+  const d=qNextDef(curWorld),a0=qAny(),a=a0&&a0.w===curWorld?a0:null;
+  if(!a)return(n.k==='ren'&&d&&!qAny()&&P.lvl>=d.minLv)?'!':'';
+  const s=qStep(a);return s.to===n.k&&qStepDone(s,a)?'?':'';
+}
+function qHud(){
+  const hud=$('hud');if(!hud)return;
+  let el=$('qTrack');
+  if(!el){el=document.createElement('div');el.id='qTrack';el.className='tx';el.title='Quest log (J)';
+    el.style.cssText='position:absolute;left:calc(10*var(--u));top:calc(118*var(--u));width:calc(214*var(--u));font:600 calc(10.5*var(--u)) var(--body,sans-serif);color:#e3b559;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;pointer-events:auto;cursor:pointer;text-shadow:0 1px 2px #000';
+    el.addEventListener('click',()=>qOpenDlg(null));hud.appendChild(el)}
+  const t=qObjective();el.hidden=!t;el.textContent=t?'◆ '+t:'';
+  let tg=$('qTag');const row=$('brow'),ti=qTitle();
+  if(ti&&row){if(!tg){tg=document.createElement('span');tg.id='qTag';tg.className='rt';tg.style.color='#e3b559';row.appendChild(tg)}tg.textContent=ti;tg.title='Finished '+qList(Object.keys(qs().d).map(k=>QDEF[k]&&QDEF[k].name).filter(Boolean))}
+  else if(tg)tg.remove();
+}
+/* ---- NPCs in the hub: click / tap ---- */
+function qNpcAt(wx,wy,rad){if(!inTown())return null;for(const n of QNPC)if(dist(n.x,n.y,wx,wy)<rad)return n;return null}
+function qTalk(n){if(!started||P.dead>0)return;if(dist(P.x,P.y,n.x,n.y)>190){say('Walk up to '+n.n+' to talk.','#8d9aa2');return}qOpenDlg(n.k)}
+function qLabels3(){ /* 3D overlay: names + marks (called from the 3D frame after the Potion Merchant label) */
+  if(!inTown())return;
+  for(const n of QNPC){
+    const s=proj3(n.x,n.y,62);if(!s)continue;
+    ctx.fillStyle='#000';ctx.fillText(n.n,s.x+1,s.y+1);ctx.fillStyle='#e3b559';ctx.fillText(n.n,s.x,s.y);
+    const mk=qMark(n);if(mk){ctx.font='700 20px Figtree,system-ui,sans-serif';ctx.fillStyle='#000';ctx.fillText(mk,s.x+1,s.y-13);ctx.fillStyle='#ffd23a';ctx.fillText(mk,s.x,s.y-14);ctx.font='600 11px Figtree,system-ui,sans-serif'}
+  }
+}
+function qDraw2(ox,oy){ /* 2D view figures (same simple style as the Potion Merchant) */
+  for(const n of QNPC){
+    const nx=n.x+ox,ny=n.y+oy,ren=n.k==='ren';
+    ctx.fillStyle=ren?'#2f6b57':'#6a4a3a';ctx.fillRect(nx-6,ny-20,12,22);circle(nx,ny-26,7,'#e9c9a4');
+    ctx.fillStyle=ren?'#d9b24a':'#3a3a3e';ctx.beginPath();ctx.moveTo(nx-10,ny-30);ctx.lineTo(nx,ny-44);ctx.lineTo(nx+10,ny-30);ctx.fill();
+    if(ren){ctx.fillStyle='#6b4a2e';ctx.fillRect(nx+11,ny-40,2,44)}else{ctx.fillStyle='#6b4a2e';ctx.fillRect(nx-13,ny-8,2,18);ctx.fillStyle='#8a8f94';ctx.fillRect(nx-17,ny-12,10,6)}
+    ctx.textAlign='center';ctx.fillStyle='#e3b559';ctx.fillText(n.n,nx,ny+22);
+    const mk=qMark(n);if(mk){ctx.font='700 20px Figtree,system-ui,sans-serif';ctx.fillStyle='#ffd23a';ctx.fillText(mk,nx,ny-50);ctx.font='600 11px Figtree,system-ui,sans-serif'}
+    ctx.fillStyle='#e8e0ca';
+  }
+}
+/* ---- text helpers ---- */
+const qGearTxt=s=>RAR[s.r|0].n+(s.r?' or better':'')+(s.g>1?', grade '+TIER[s.g-1]+'+':'')+(s.lv?', forged +'+s.lv+'+':'')+' pieces';
+const qB=t=>'<b>'+t+'</b>';
+function qFill(d,s,t){ /* {next} {mons} {zones} {bosses} {boss} {n} {items} {smith} {giver} in a line of dialog */
+  const rep={next:qB(W[d.next]?W[d.next].n:''),smith:qB(d.smith),giver:qB(d.giver)};
+  if(s){
+    if(s.mons){rep.mons=qList(qMons(d,s).map(qB));rep.zones=qList([...new Set(qZones(d,s))].map(qB));rep.n=s.n;rep.items=s.item?qPlu(s.item):''}
+    if(s.zones)rep.zones=qList(qZones(d,s).map(qB));
+    if(s.bosses)rep.bosses=qList(qBosses(d,s).map(qB));
+    if(s.k==='boss')rep.boss=W[d.w].b[s.boss][0];
+  }
+  return t.replace(/\{(\w+)\}/g,(m,k)=>rep[k]!==undefined?rep[k]:m);
+}
+function qSay(d,s){
+  if(s.say)return qFill(d,s,s.say);
+  return qFill(d,s,qDefSay(s))||'The price is set.';
+}
+const qCostTxt=c=>[c.ore?c.ore+' darksteel ore':'',c.coins?c.coins.toLocaleString()+' coins':''].filter(Boolean).join(' + ');
+function qBtnLabel(d,a,s){
+  if(s.btn)return s.btn;
+  if(a.st>=d.steps.length)return d.fin||'Finish the quest';
+  switch(s.k){
+    case 'collect':return s.item?'Hand in '+s.n+' '+qPlu(s.item):'Report the hunt';
+    case 'frags':return s.make?(s.verb||'Forge')+' the '+s.make:'Hand in the '+(s.noun||'trophies');
+    case 'boss':return 'Hand over the '+s.item;
+    case 'scout':return 'Report what you saw';
+    case 'mine':return 'Hand over the ore report';
+    case 'egg':return 'Show the eggs you caught';
+    case 'hatch':return 'Show the hatchlings';
+    case 'pet':return 'Present your pet';
+    case 'forge':return 'Show your forged gear';
+    case 'gear':return 'Show your gear';
+  }
+  return s.make?(s.verb||'Make')+' the '+s.make:'Continue';
+}
+/* the rows of one step in the quest log: [text, done, right-hand text] */
+function qRows(d,s,a,i){
+  const cur=a.st===i+1,past=a.st>i+1,out=[];
+  if(s.k==='collect'){
+    const mons=qList(qMons(d,s)),zn=[...new Set(qZones(d,s))].join(' / ');
+    out.push([(s.item?qPlu(s.item)+' · ':'Slay · ')+mons+' ('+zn+')',past,past?'done':cur?a.tk+'/'+s.n:'0/'+s.n])
+  }else if(s.k==='frags'){
+    if(s.bosses.length>qNeed(s))out.push(['Any '+qNeed(s)+' of '+s.bosses.length+' '+(s.noun||'trophies'),past,past?'done':cur?qBits(a.fr)+'/'+qNeed(s):''])
+    s.bosses.forEach((b,j)=>out.push([s.items[j]+' · '+W[d.w].b[b][0],past||(cur&&!!(a.fr&(1<<j))),past?'used':(cur&&(a.fr&(1<<j)))?'held':'—']))
+  }else if(s.k==='boss')out.push([s.item+' · '+W[d.w].b[s.boss][0],past||(cur&&!!a.sg),past?'done':(cur&&a.sg)?'held':'—']);
+  else if(s.k==='scout')s.zones.forEach((z,j)=>out.push(['Scout '+W[d.w].z[z],past||(cur&&!!(a.fr&(1<<j))),past?'done':(cur&&(a.fr&(1<<j)))?'seen':'—']));
+  else if(s.k==='mine'||s.k==='egg'||s.k==='hatch')out.push([({mine:'Mine ore veins',egg:'Catch Pet Eggs (boss drops)',hatch:s.sp?'Hatch special pets':'Hatch eggs in the Pet Nest'})[s.k],past,past?'done':cur?a.tk+'/'+s.n:'0/'+s.n]);
+  else if(QSTATE[s.k]){
+    const l=qLive(s),ok=past||(cur&&qStepDone(s,a));
+    if(s.k==='pet')out.push(['Own a special pet of Class '+PET_CLS[s.cls]+' or better',ok,past?'done':cur?(l[0]?'best: Class '+PET_CLS[l[0]-1]:'none yet'):'—']);
+    else if(s.k==='forge')out.push(['Temper '+(s.n>1?s.n+' pieces':'a piece')+' of gear to +'+s.lv,ok,past?'done':cur?l[0]+'/'+l[1]:'—']);
+    else out.push(['Wear '+s.n+' '+qGearTxt(s),ok,past?'done':cur?l[0]+'/'+l[1]:'—']);
+  }
+  if((s.cost&&(s.cost.ore||s.cost.coins))||(s.k==='pay'&&s.make))out.push([(s.make||'Fee')+' · '+qNm(d,s.to),past,past?'paid':qCostTxt(s.cost||{coins:0})]);
+  return out;
+}
+/* ---- v5_395 quest list per world (quest log, J): green = finished, gold = ongoing (or the next one you can take), grey = locked ---- */
+const QCOL={done:'#8ff0c4',on:'#e3b559',lock:'#6f7a80'};
+function qStat(d){
+  if(qDDone(d))return 'done';
+  const a=qAny();if(a&&a.w===d.w&&(a.sq|0)===(d.sq|0))return 'on';
+  if(!a&&worldOpen(d.w)&&qNextDef(d.w)===d)return 'on';
+  return 'lock';
+}
+function qBrief(d){
+  if(!d.sq)return 'Seal quest · '+d.steps.length+' steps';
+  const s=d.steps[0];
+  switch(s.k){
+    case 'collect':return s.item?'Collect '+s.n+' '+qPlu(s.item):'Slay '+s.n;
+    case 'scout':return 'Scout '+s.zones.length+' zones';
+    case 'boss':return 'Slay '+W[d.w].b[s.boss][0];
+    case 'frags':return 'Boss trophies';
+    case 'mine':return 'Mine '+s.n+' ore veins';
+    case 'egg':return 'Catch '+s.n+' Pet Egg'+(s.n>1?'s':'');
+    case 'hatch':return 'Hatch '+s.n+(s.sp?' special pet':' egg')+(s.n>1?'s':'');
+    case 'pet':return 'Pet to Class '+PET_CLS[s.cls];
+    case 'forge':return 'Forge '+(s.n>1?s.n+' pieces':'gear')+' to +'+s.lv;
+    case 'gear':return 'Wear '+s.n+' '+RAR[s.r|0].n+(s.r?'+':'')+' pieces';
+    case 'pay':return s.cost&&(s.cost.coins||s.cost.ore)?'Pay a toll':'Hand-in';
+  }
+  return 'Hand-in';
+}
+function qWorldList(body){
+  const lbl={done:'finished',on:'ongoing',lock:'locked'},act=qAny();
+  const lg=document.createElement('div');lg.style.cssText='margin:10px 0 4px;font-size:12px;display:flex;gap:12px;flex-wrap:wrap';
+  lg.innerHTML=['done','on','lock'].map(k=>'<span style="color:'+QCOL[k]+'">&#9679; '+(k==='on'?'ongoing / available':lbl[k])+'</span>').join('');body.appendChild(lg);
+  for(let w=1;w<W.length;w++){
+    const list=[...(SDEF[w]?SDEF[w].q:[]),...(QDEF[w]?[QDEF[w]]:[])];if(!list.length)continue;
+    const st=list.map(qStat),nd=st.filter(x=>x==='done').length,hasOn=st.includes('on'),col=nd===list.length?QCOL.done:hasOn?QCOL.on:QCOL.lock;
+    const dt=document.createElement('details');dt.style.cssText='margin:3px 0;border:1px solid #2a3338;border-radius:6px;padding:3px 8px';
+    dt.open=w===curWorld||!!(act&&act.w===w);
+    const sm=document.createElement('summary');sm.style.cssText='cursor:pointer;font-weight:700;color:'+col;
+    sm.textContent='World '+w+' · '+W[w].n+'  ('+nd+'/'+list.length+')'+(worldOpen(w)?'':'  🔒');dt.appendChild(sm);
+    list.forEach((d,i)=>{
+      const k=st[i],r=document.createElement('div');r.style.cssText='display:flex;justify-content:space-between;gap:10px;padding:2px 0 2px 10px;color:'+QCOL[k]+';font-size:12.5px';
+      const cur=act&&act.w===w&&(act.sq|0)===(d.sq|0);
+      r.innerHTML='<span>'+(k==='done'?'✓ ':k==='on'?'▶ ':'🔒 ')+(d.sq?d.sq+'. ':'★ ')+d.name+'<br><small style="opacity:.8">'+qBrief(d)+'</small></span><span style="white-space:nowrap">'+(k==='on'?(cur?'ongoing':'available'):lbl[k])+'</span>';
+      dt.appendChild(r)});
+    body.appendChild(dt);
+  }
+}
+/* ---- dialog ---- */
+let QUI=null;
+function qUi(){
+  if(QUI)return QUI;
+  const md=document.createElement('div');md.className='modal';md.id='quest';md.hidden=true;md.style.zIndex=11;
+  md.innerHTML='<div class="card panel" style="gap:10px"><div class="bagtop"><h2 id="qT"></h2></div><div id="qB" style="font-size:13px;line-height:1.45;max-height:62vh;overflow-y:auto"></div><div class="bagbtns" id="qX"></div></div>';
+  $('worlds').parentNode.appendChild(md);
+  md.addEventListener('click',e=>{if(e.target===md)qClose()});
+  QUI={el:md,title:md.querySelector('#qT'),body:md.querySelector('#qB'),btns:md.querySelector('#qX'),npc:null};
+  return QUI;
+}
+function qClose(){if(QUI)QUI.el.hidden=true}
+function qOpenDlg(k){if(!started)return;const u=qUi();u.npc=k;qRender();u.el.hidden=false}
+function qNear(k){const n=QNPC.find(z=>z.k===k);return !n||dist(P.x,P.y,n.x,n.y)<=220||(say('Step closer to '+n.n+'.','#8d9aa2'),false)}
+function qRender(){
+  const u=qUi(),k=u.npc,body=u.body,B=u.btns;
+  body.innerHTML='';B.innerHTML='';
+  const para=t=>{const e=document.createElement('p');e.style.margin='0 0 8px';e.innerHTML=t;body.appendChild(e)};
+  const row=(t,ok,r)=>{const e=document.createElement('div');e.style.cssText='display:flex;justify-content:space-between;gap:10px;padding:2px 0;color:'+(ok?'#8ff0c4':'#e8e0ca');e.innerHTML='<span>'+(ok?'✓ ':'○ ')+t+'</span><span>'+(r||'')+'</span>';body.appendChild(e)};
+  const btn=(label,fn,pri,dis)=>{const b=document.createElement('button');b.type='button';b.className='btn'+(pri?' pri':'');b.textContent=label;b.disabled=!!dis;b.addEventListener('click',fn);B.appendChild(b)};
+  const progress=(d,a)=>{if(a)d.steps.forEach((s,i)=>qRows(d,s,a,i).forEach(r=>row(r[0],r[1],r[2])))};
+  const dd=QDEF[curWorld],act=qAny(),home=act&&act.w===curWorld?act:null; /* the NPCs of this hub talk about this world's quest */
+  if(k){
+    const g=qBase(curWorld),who=k==='ren'?g.giver:g.smith,sd=SDEF[curWorld],nd=qNextDef(curWorld);u.title.textContent=who;u.title.style.color='#e3b559';
+    if(!dd&&!sd){ /* a world without a quest of its own (Arena) */
+      para(k==='ren'?'There is no seal beyond this world. The gate has nothing more to ask of you, hero.':'The forge is quiet. The last seal is behind you.');
+    }else if(home){
+      const ad=qDef(home),s=qStep(home),done=qStepDone(s,home);
+      if(s.to===k){
+        para(done?(s.k==='collect'||s.k==='frags'||s.k==='scout'||QCNT[s.k]||QSTATE[s.k]?'Good. That is what I needed.':'Ready when you are.'):qSay(ad,s));
+        progress(ad,home);
+        const c=s.cost;if(done&&c){
+          if(c.ore)row('Darksteel ore',P.ore>=c.ore,P.ore.toLocaleString()+' / '+c.ore);
+          if(c.coins)row('Coins',P.coins>=c.coins,P.coins.toLocaleString()+' / '+c.coins.toLocaleString());
+        }
+        if(done)btn(qBtnLabel(ad,home,s),()=>qHandIn(),true,!!(c&&(P.ore<(c.ore||0)||P.coins<(c.coins||0))));
+      }else{
+        para(done?'Not me. Go to '+qB(qNm(ad,s.to))+' with this.':'Not yet. '+qSay(ad,s));
+        progress(ad,home);
+      }
+    }else if(act){
+      para('You already carry another quest: <b>'+qDef(act).name+'</b> ('+W[act.w].n+'). Finish it first, or open the quest log (J).');
+    }else if(nd){
+      if(k!=='ren')para('I only work for those '+qB(nd.giver)+' has chosen. Speak to '+nd.giver+' at the World Gate first.');
+      else if(P.lvl<nd.minLv){
+        para(nd.sq?'Not yet, hero. This land still has things to teach you. Come back when you are stronger.':'The way to '+qB(W[nd.next].n)+' is sealed. Only a proven hero can break the seal. Come back when you are stronger.');
+        row('Reach level '+nd.minLv,false,'you are Lv '+P.lvl)}
+      else{
+        if(nd.sq)para('<small style="color:#8d9aa2">'+SDEF[nd.w].chapter+' · quest '+nd.sq+' of '+nd.n+'</small>');
+        para(nd.sq?'<i>'+nd.intro+'</i>':qFill(nd,null,nd.intro));
+        nd.steps.forEach(s=>para('• '+qSay(nd,s)));
+        if(nd.sq)para('<small style="color:#8d9aa2">Reward: coins, darksteel ore and the story item <b>'+nd.item+'</b>'+(nd.last?' · chapter title <b>'+nd.title+'</b>':'')+'</small>');
+        btn('Accept: '+nd.name,()=>{if(!qNear('ren'))return;if(qAny())return;qs().a={w:nd.w,sq:nd.sq||0,st:1,tk:0,fr:0,sg:0};say('Quest accepted: '+nd.name+'.','#e3b559',7000);save();qHud();qRender()},true)}
+    }else if(dd&&qDone(dd.w)){
+      para(k==='ren'?qFill(dd,null,dd.outro):'The seal is broken and the road is open. The forge is yours, hero.');
+    }else{ /* the story chain of a world with no seal quest is finished */
+      para(k==='ren'?'The tapestry is complete, hero. Your thread will shine a little brighter than the rest.':'The forge is quiet. Your story is woven into eternity.');
+    }
+  }else{ /* quest log */
+    u.title.textContent='Quest log';u.title.style.color='#e3b559';
+    const d=qCur(),a=qAny();
+    if(!d)para('No quest in this world. Finished: <b>'+Object.keys(qs().d).length+'/'+QLAST+'</b> seal quests.');
+    else{
+      para('<b>'+d.name+'</b> · '+W[d.w].n+(d.sq?' · '+SDEF[d.w].chapter+' ('+d.sq+'/'+d.n+')':(W[d.next]?' → '+W[d.next].n:'')));
+      if(a)progress(d,a);
+      else if(qDDone(d))para(d.sq?'Finished.':(W[d.next]?'Finished. The World Gate to <b>'+W[d.next].n+'</b> is open.':'Finished.'));
+      else para(P.lvl>=d.minLv?'Speak to <b>'+d.giver+'</b> at the World Gate in the hub of '+W[d.w].n+'.':'Reach level '+d.minLv+', then speak to <b>'+d.giver+'</b> at the World Gate.');
+      if(a){const s=qStep(a);para('<small style="color:#8d9aa2">'+(qStepDone(s,a)?'Next: speak to '+qNm(d,s.to)+'.':qSay(d,s).replace(/<[^>]+>/g,''))+'</small>')}
+      const nxt=[...Array(W.length).keys()].find(i=>i>1&&!worldOpen(i));
+      if(nxt)para('<small style="color:#8d9aa2">Next sealed world: '+W[nxt].n+'. Seal quests finished: '+Object.keys(qs().d).length+'/'+QLAST+'.</small>');
+    }
+    const si=qs().si;
+    para('<small style="color:#9fe8c8">Story items: <b>'+si.length+'/'+SQ_TOTAL+'</b>'+(si.length?' · latest: '+si[si.length-1]:'')+'</small>');
+    qWorldList(body);
+  }
+  btn('Close',qClose);
+}
+function qHandIn(){
+  const a=qAny();if(!a||curWorld!==a.w)return;
+  const d=qDef(a),s=qStep(a);if(!s||!qNear(s.to)||!qStepDone(s,a))return;
+  const c=s.cost;
+  if(c){
+    if(P.ore<(c.ore||0)||P.coins<(c.coins||0))return;
+    P.ore-=c.ore||0;P.coins-=c.coins||0;
+    ring(P.x,P.y,110,'#ffb04a');spark(P.x,P.y,'#ffb04a',30,220,.8,3,100);
+    bagLog((s.make?'Made the '+s.make:'Paid')+' ('+(c.ore?'−'+c.ore+' ore':'')+(c.ore&&c.coins?', ':'')+(c.coins?'−'+c.coins.toLocaleString()+' coins':'')+')','#e3b559');
+    refreshCurrencyUi();
+  }
+  if(a.st>=d.steps.length){qComplete();return}
+  a.st++;a.tk=0;a.fr=0;a.sg=0;a.dv=0;
+  const ns=qStep(a);say('Next: '+qSay(d,ns).replace(/<[^>]+>/g,''),'#e3b559',9000);
+  save();qHud();qRender();
+}
+function qCompleteStory(){ /* v5_392 a story quest is finished: coins, ore, the story item; the last one of a chapter also gives the chapter title */
+  const q=qs(),a=q.a,d=qDef(a),sd=SDEF[a.w];
+  q.s[a.w]=Math.max(qSN(a.w),a.sq);q.a=null;q.t=1;
+  P.coins+=d.rCoins;P.ore+=d.rOre;lootIcon('c','&#9679;',d.rCoins,'#e3b559');lootIcon('o','&#9670;',d.rOre,'#7fe0ee');
+  bagLog('+'+d.rCoins.toLocaleString()+' coins, +'+d.rOre+' darksteel ore (story quest)','#e3b559');
+  if(d.item&&!q.si.includes(d.item))q.si.push(d.item);
+  bagLog('Story item: '+d.item,'#9fe8c8');
+  ring(P.x,P.y,90,'#ffffff');spark(P.x,P.y,'#ffe9a8',26,200,.9,3,100);
+  if(d.last){
+    ring(P.x,P.y,120,'#e3b559');spark(P.x,P.y,'#ffffff',40,260,1,3.4,110);
+    say(sd.chapter+' is finished. You earned the title '+sd.title+(QDEF[d.w]?'. Speak to '+d.giver+' about the seal.':'. Your story is complete.'),'#e3b559',10000);
+    gainExp(Math.round(expNext()*.2));
+  }else{
+    say(d.name+' is complete. Story item: '+d.item+'.','#9fe8c8',7000);
+    gainExp(Math.round(expNext()*.05));
+  }
+  save();qHud();qRender();
+}
+function qComplete(){
+  if(qs().a&&qs().a.sq){qCompleteStory();return}
+  const q=qs(),a=q.a,d=qDef(a),nx=W[d.next];
+  q.d[a.w]=1;q.a=null;q.t=1;
+  P.coins+=d.rCoins;P.ore+=d.rOre;lootIcon('c','&#9679;',d.rCoins,'#e3b559');lootIcon('o','&#9670;',d.rOre,'#7fe0ee');
+  bagLog('+'+d.rCoins.toLocaleString()+' coins, +'+d.rOre+' darksteel ore (quest)','#e3b559');
+  const g=GEAR[Math.floor(rnd()*GEAR.length)];takeGear(rollGear(g,a.w,.9,Math.max(1,rollRarity()))); /* one piece, Rare or better */
+  giveEgg(null);
+  ring(P.x,P.y,120,'#ffffff');ring(P.x,P.y,80,nx.acc);spark(P.x,P.y,'#ffffff',40,260,1,3.4,110);
+  say(d.name+' is complete! '+nx.n+' is open. You earned the title '+d.title+'.','#e3b559',10000);
+  gainExp(Math.round(expNext()*.5));
+  save();qHud();qRender();
+}
+/* ---- admin / testing helpers (chat commands /questskip, /questdone in 09_chat_ui.js): ignore level, distance, costs and drops ---- */
+function qDevFill(a){const s=qStep(a);if(QCNT[s.k])a.tk=s.n;else if(QSTATE[s.k])a.dv=1;else if(s.k==='frags')a.fr=(1<<s.bosses.length)-1;else if(s.k==='scout')a.fr=(1<<s.zones.length)-1;else if(s.k==='boss')a.sg=1}
+function qDevSkip(fillOnly){
+  let a=qAny();
+  if(!a){ /* no quest in progress: start this world's quest (no level check) */
+    const d=qNextDef(curWorld);if(!d){say('No quest left in this world.','#d9503f');return}
+    a=qs().a={w:d.w,sq:d.sq||0,st:1,tk:0,fr:0,sg:0};say('[test] Started '+d.name+'.','#e3b559');
+  }
+  const d=qDef(a),s=qStep(a);
+  qDevFill(a);
+  if(fillOnly){say('[test] Step '+a.st+'/'+d.steps.length+' filled: hand it in to '+qNm(d,s.to)+'.','#e3b559')}
+  else if(a.st>=d.steps.length){say('[test] Finishing '+d.name+'.','#e3b559');qComplete();return}
+  else{a.st++;a.tk=0;a.fr=0;a.sg=0;a.dv=0;say('[test] Step skipped. Now: '+qSay(d,qStep(a)).replace(/<[^>]+>/g,''),'#e3b559',8000)}
+  save();qHud();if(QUI&&!QUI.el.hidden)qRender();
+}
+function qDevDone(arg){ /* /questdone [n|all]: quests 1..n finished without rewards (n = this world by default), so worlds up to n+1 open */
+  const n=arg==='all'?QLAST:clamp((arg===undefined?curWorld:parseInt(arg,10))|0,0,QLAST),q=qs();
+  for(let w=1;w<=n;w++){q.d[w]=1;if(SDEF[w])q.s[w]=SDEF[w].q.length}
+  if(arg==='all'&&SDEF[15])q.s[15]=SDEF[15].q.length;
+  if(q.a&&(q.a.sq?qSN(q.a.w)>=q.a.sq:q.d[q.a.w]))q.a=null;
+  if(n>0)q.t=1;
+  save();qHud();if(QUI&&!QUI.el.hidden)qRender();
+  say('[test] Quests 1-'+n+' marked finished'+(n<QLAST?' (World '+(n+1)+' is open)':' (every world is open)')+'.','#e3b559');
+}
+/* ---------- STORY QUEST CHAINS (v5_392): "Eternity's Embrace", 3-5 story quests in every world, in strict order, BEFORE the seal quest ----------
+   Per world: SDEF[w] = {chapter, title, q:[quest defs]}. Quest i of world w can only be taken when quests 1..i-1 are finished; when the whole chain is finished the
+   world's seal quest (QDEF[w], v5_385, unchanged) is offered by the same Gatekeeper. World 15 has no seal quest: its chain ends the story.
+   A story quest is one step (a task + the hand-in). Finishing it gives coins + ore + a STORY ITEM (a collection entry in the quest log, P.q.si); the last quest of a chain
+   also gives the CHAPTER TITLE (shown by qTitle() until the seal quest's own title replaces it). State: P.q.s = {worldNo: story quests finished}, P.q.si = [item names],
+   the quest in progress is P.q.a = {w, sq (1-based story quest, 0 = seal quest), st, tk, fr, sg}.
+   Task kinds in the lists below: ['scout',n] zones  ['slay',n] kills  ['collect',n,item] drops handed in to the Smith  ['boss',i,item] named boss (W[w].b[i])
+     ['frags',[3 items]] one trophy from each of the first three bosses  ['pay',{c:coin factor,o:ore factor},button]  ['talk',button] a hand-in with nobody to fight.
+   v5_394 more kinds: ['mine',n] ore veins mined  ['egg',n] Pet Eggs caught (boss drops)  ['hatch',n,special?] eggs hatched (1 = only eggs that hatch a special pet)
+     ['pet',cls] own a special pet of class cls or better (0 F, 1 E, 2 D, 3 C, 4 B, 5 A, 6 S)  ['forge',lv,n] n gear slots tempered to +lv (n default 1; Blade / Robe count)
+     ['gear',n,rarity,grade,forgeLv] n WORN pieces of that rarity (0 Common, 1 Rare, 2 Epic, 3 Legendary) or better, grade (= world number) or better, forge level or better. */
+function qDefSay(s){
+  switch(s.k){
+    case 'collect':return s.item?'Bring me <b>{n} {items}</b> from {mons} ({zones}).':'Slay <b>{n}</b> of the {mons} ({zones}).';
+    case 'frags':return 'Win '+(s.need&&s.need<s.bosses.length?'any '+s.need+' of ':'')+'the '+(s.noun||'trophies')+' from {bosses}.';
+    case 'boss':return 'Slay <b>{boss}</b> and bring me the '+s.item+'.';
+    case 'scout':return 'Scout {zones}.';
+    case 'mine':return 'Mine <b>'+s.n+'</b> ore veins (the Mine button, key E, or tap a vein) and report back.';
+    case 'egg':return 'Catch <b>'+s.n+'</b> Pet Egg'+(s.n>1?'s':'')+': bosses drop them. Report back.';
+    case 'hatch':return 'Hatch <b>'+s.n+'</b> '+(s.sp?'special pet'+(s.n>1?'s':'')+' (not Chickens)':'egg'+(s.n>1?'s':''))+' in the Pet Nest (U) and report back.';
+    case 'pet':return 'Raise a special pet (Dragon, Fairy, Phoenix, Tiger or Wolf) to <b>Class '+PET_CLS[s.cls]+'</b> or better. Chickens do not count. Combine pets in the Pet Nest.';
+    case 'forge':return 'Temper '+(s.n>1?'<b>'+s.n+'</b> pieces of gear':'a piece of gear')+' to <b>+'+s.lv+'</b> at the forge (the Blade and Robe count).';
+    case 'gear':return 'Wear <b>'+s.n+'</b> '+qGearTxt(s)+' at the same time.';
+    case 'pay':return s.cost&&(s.cost.coins||s.cost.ore)?'The price is set. Pay it here.':'Speak to me when you are ready.';
+  }
+  return '';
+}
+function qStoryStep(w,j,sp,beat){
+  const k=sp[0],M=(j*2)%9,mons=[M,(M+1)%9],Z=n=>Array.from({length:n},(_,t)=>(j*3+t)%9);
+  let s;
+  if(k==='scout')s={k:'scout',zones:Z(sp[1]),to:'ren'};
+  else if(k==='slay')s={k:'collect',mons,n:sp[1],to:'ren'};
+  else if(k==='collect')s={k:'collect',mons,n:sp[1],p:.35,item:sp[2],to:'hua'};
+  else if(k==='boss')s={k:'boss',boss:sp[1],item:sp[2],to:'ren'};
+  else if(k==='frags')s={k:'frags',bosses:[0,1,2],need:3,noun:'trophies',items:sp[1],to:'ren'};
+  else if(k==='mine')s={k:'mine',n:sp[1],to:'hua'};
+  else if(k==='egg')s={k:'egg',n:sp[1],to:'ren'};
+  else if(k==='hatch')s={k:'hatch',n:sp[1],sp:sp[2]?1:0,to:'ren'};
+  else if(k==='pet')s={k:'pet',cls:sp[1],to:'ren'};
+  else if(k==='forge')s={k:'forge',lv:sp[1],n:sp[2]||1,to:'hua'};
+  else if(k==='gear')s={k:'gear',n:sp[1],r:sp[2]||0,g:sp[3]||0,lv:sp[4]||0,to:'hua'};
+  else if(k==='pay'){const f=sp[1]||{};s={k:'pay',to:'ren',cost:{ore:f.o?qOre(w,f.o):0,coins:f.c?qCoins(w,f.c):0},btn:sp[2]}}
+  else s={k:'pay',to:'ren',btn:sp[1]||'Continue'};
+  s.say='<i>'+beat+'</i> '+qDefSay(s);
+  return s;
+}
+function SQ(w,chapter,title,list,npc){
+  const base=QDEF[w]||npc||QEND;
+  const q=list.map((r,j)=>{
+    const last=j===list.length-1,b=W[w];
+    return {w,sq:j+1,n:list.length,name:r[0],tag:r[0],giver:base.giver,smith:base.smith,next:w+1,title:last?title:'',item:r[3],last,fin:'Complete the quest',
+      minLv:Math.min(MAXLV,b.lo),intro:r[1],outro:r[1],rCoins:qCoins(w,last?.4:.12),rOre:qOre(w,last?.5:.15),
+      steps:[qStoryStep(w,j,r[2],r[1])]};
+  });
+  SDEF[w]={w,chapter,title,npc:base,q};
+}
+SQ(1,'Ch 1: The Gathering of Destinies','Thread-Bearer',[
+ ['The Hilltop Bonfire','The Fates weave a tapestry beside the bonfire, and the storyteller reveals the unnamed hero.',['scout',2],'Golden Thread'],
+ ['Step Out of the Tapestry','The hero steps out of the woven image; the arch of light closes behind him.',['slay',12],'Tapestry Scrap'],
+ ['A Plain Sword','He carries no crown and no title, only a plain sword. Make it worth carrying.',['forge',2],'Plain Sword Charm'],
+ ['The Forest Path','“You will not be given the meaning of your journey. You must discover it.” Dig it out of the hillside.',['mine',6],'Storyteller’s Patch']]);
+SQ(2,'Ch 2: The First Trial','Nameless Wanderer',[
+ ['The Broken Bridge','A storm-broken bridge traps a cart. Strength matters most when placed in service of another.',['slay',15],'Bridge Beam'],
+ ['Warmth Against the Cold','He learns to endure hunger, cold and doubt. He keeps a stranger’s egg warm against his chest until it hatches.',['hatch',2],'Traveller’s Cloak Pin'],
+ ['The Flame-Circle Stone','A stone in the mountain pass is marked with a flame inside a circle.',['scout',3],'Flame-Circle Rubbing']]);
+SQ(3,'Ch 2: The Awakened Gate','Gate-Awakener',[
+ ['Voices Beyond the Pass','Through the stone he hears the distant sound of war.',['scout',3],'War-Horn Echo'],
+ ['A Line of Gold','A line of gold runs through the rock and the Gate of Destiny awakens. Break the rock and follow it.',['mine',10],'Gold Vein Shard'],
+ ['The Gate’s Guardian','The gate asks whether he truly learned to serve.',['boss',0,'Guardian’s Mark'],'Guardian’s Seal']]);
+SQ(4,'Ch 3: The Crucible of Battle','Wall-Defender',[
+ ['A Stranger at the Wall','He arrives as a stranger, but the suffering he sees makes that impossible.',['slay',25],'Burned Banner'],
+ ['Standing Beside Others','He learns to trust that courage can be shared.',['slay',30],'Shieldmate’s Token'],
+ ['Anger Makes a Poor Judge','Anger can make a sword quick but a judgment poor. Patience tempers steel: sharpen yours at the forge.',['forge',4],'Whetstone of Patience'],
+ ['The Farms Beyond the Walls','He walks the fields the enemy burned beyond the walls.',['scout',3],'Ash Seed']]);
+SQ(5,'Ch 3: The Crucible of Battle (II)','Line-Breaker',[
+ ['Hold or Retreat','He holds when fear says flee, and retreats when pride says fight.',['slay',35],'Strategist’s Map'],
+ ['Victory Watches','Lady Victory admires his steady hand from above the smoke. A line-holder should look the part: arm yourself.',['gear',3,1,3],'Victory’s Quill Feather'],
+ ['Break the Line','The enemy line begins to break.',['boss',0,'Lieutenant’s Standard'],'Broken Standard'],
+ ['Among the Fallen','The settlement is saved, but sorrow remains.',['scout',2],'Mourning Ribbon']]);
+SQ(6,'Ch 4: The Price of Liberation','Chain-Breaker',[
+ ['Beautiful from Afar','Green valleys, guarded gates, and laws that allow no choice.',['scout',3],'Guard-Gate Key'],
+ ['Stories in the Cellars','He listens before he acts: the imprisoned, the driven out, the forgotten. In the dark a small creature follows him home. Raise a true companion.',['pet',0],'Whispered Name List'],
+ ['Reclaim the Courage','He helps the people organize and protect one another.',['slay',30],'Broken Shackle'],
+ ['Closed Roads','Guards and closed roads: the fear of those punished for resisting.',['boss',0,'Warden’s Writ'],'Road Warden’s Seal']]);
+SQ(7,'Ch 4: The Price of Liberation (II)','Free-Voice',[
+ ['Liberation Is Not a Gift','Freedom must be defended by those who will live with it. The wardens hold the eggs of the free beasts; bring some out.',['egg',3],'Seed of Choice'],
+ ['Prison Towers','The towers fall one by one.',['slay',30],'Tower Brick'],
+ ['The Gates Open','The city gates open and the people’s voices rise above the walls.',['boss',0,'Tyrant’s Chain'],'Tyrant’s Chain'],
+ ['What They Build Beyond','Lady Freedom: “Now they must choose what to build beyond the gate.”',['pay',{c:.3},'Pay for the rebuilding'],'Freedom’s Radiance']]);
+SQ(8,'Ch 5: The Last Stand','Line-Holder',[
+ ['A Gathering of Fear','Every kingdom sent its last defenders to the final field.',['scout',3],'Soldier’s Letter Home'],
+ ['The Lives Behind Them','He speaks of families, homes and the chance of another dawn. Keep the hearths warm: hatch what the wardens brought.',['hatch',5],'Hearth Ember'],
+ ['Courage Is Not Fearlessness','Courage is choosing what matters while fear remains. The line needs better steel.',['forge',8,2],'Rallying Banner'],
+ ['The Darkness Gathers','The first wave of the darkness breaks against the line.',['boss',0,'Vanguard Horn'],'Dark Vanguard Horn']]);
+SQ(9,'Ch 5: The Last Stand (II)','Unyielding',[
+ ['The Center of the Line','He fights at the center, through smoke and rain.',['slay',40],'Rain-Soaked Sword Wrap'],
+ ['Rally the Faltering','He rallies those who faltered, and he arms himself so they can follow him.',['gear',5,1,6],'Rally Horn'],
+ ['The Breach','He holds the breach when the defenders begin to fall back.',['boss',0,'Breach-Lord’s Plate'],'Breach-Lord’s Plate'],
+ ['Surrounded','Surrounded, wounded and nearly spent, he refuses to yield.',['frags',['Wave One Sigil','Wave Two Sigil','Wave Three Sigil']],'Unyielding Scar'],
+ ['The Darkness Breaks','The tide turns and the field falls silent. Victory sees what it cost.',['boss',2,'Heart of the Darkness'],'Victory’s Solemn Light']]);
+SQ(10,'Ch 6: The Elusive Embrace of Peace','Seeker of Calm',[
+ ['The Still Water','No armies, no burning towers: still water and mist-wrapped mountains.',['scout',3],'Silver Water Vial'],
+ ['Calling for Peace','He calls for Lady Peace and the sanctuary stays distant. Reeds grow where the ore sleeps; cut a flute from the veins.',['mine',20],'Echo Reed Flute'],
+ ['Heavier Steps','Each step grows heavier; the calm is almost cruel.',['slay',30],'Weary Boot Charm']]);
+SQ(11,'Ch 6: The Elusive Embrace of Peace (II)','Longing Heart',[
+ ['Exhaustion or Healing?','Peace hesitates: exhaustion must not be mistaken for healing.',['slay',35],'Mist Lantern'],
+ ['Echoes of Old Worlds','Reflections of old trials rise to test him.',['frags',['Echo of the First Trial','Echo of the War','Echo of the Last Stand']],'Echo Fragment'],
+ ['The Sanctuary Across the Water','He still cannot cross the water. A rare hatchling may know the way.',['hatch',1,1],'Sanctuary Stone'],
+ ['The Voice Under the Arch','A voice from the far shore: “Why do you seek what cannot yet come to you?”',['scout',3],'Dark Arch Pebble']]);
+SQ(12,'Ch 7: A Promise Beyond Suffering','Death’s Promise',[
+ ['Silent Rivers','The river flows toward the realm of Lady Death.',['scout',3],'River-Stone'],
+ ['A Visitor Without Hunger','Death approaches without haste; her eyes hold neither judgment nor hunger.',['talk','Meet Lady Death'],'Night-Wind Thread'],
+ ['Not the End of Meaning','“I am the beginning of rest beyond suffering.” He tempers his arms for the last roads.',['forge',12,3],'Twilight Lantern']]);
+SQ(13,'Ch 8: The Love That Never Left','Loved in Shadow',[
+ ['The Sisters Gather','Death returns to Victory and Freedom with resolve in her face.',['scout',3],'Sisters’ Crest'],
+ ['What Can You Offer?','Victory and Freedom ask why Death would seek a mortal whose triumphs they have already seen. Show them what he has become.',['gear',4,2,9],'Questioning Mirror Shard'],
+ ['Every Shadow','“I have known him in every shadow: defeat, pain, fear. I have loved him through every trial.”',['frags',['Memory of Defeat','Memory of Pain','Memory of Fear']],'Shadow Memory'],
+ ['Peace Follows','Lady Peace is moved, and follows Death through the dark between worlds.',['slay',35],'Peace’s Radiance']]);
+SQ(14,'Ch 9: The Final Embrace','Final Rest',[
+ ['The Pale Moon','A desolate battlefield beneath a pale moon, where time stands still.',['scout',3],'Pale Moon Shard'],
+ ['Broken Stones','The hero lies among broken stones, his spirit nearly spent.',['slay',40],'Cracked Armor Plate'],
+ ['Peace Kneels','Peace understands: sometimes peace begins when the struggle is allowed to end. He lays his forged arms before her.',['forge',15,4],'Peace’s Hand'],
+ ['Come Now Into My Arms','“Come now into my arms, and rest, my dear hero eternal.”',['talk','Answer Lady Death'],'Death’s Whisper'],
+ ['He Allows Himself to Rest','He does not fall in battle this time. He simply allows himself to rest.',['pay',{c:.5,o:.5},'Lay down the sword'],'Last Breath']]);
+SQ(15,'Ch 10: Eternity’s Embrace','Eternity’s Embrace',[
+ ['Light Without Source','The Realm of Eternity: a light with no source and no shadow.',['scout',3],'Sourceless Light'],
+ ['Victory Lowers Her Sword','Lady Victory honors the courage it took to endure. She asks to see the arms he carried through every world.',['gear',11,1,12,5],'Lowered Sword Emblem'],
+ ['Freedom Understands','Lady Freedom sees that his last passage was no defeat: the chains of suffering fell away. A bond with a creature is the freest chain of all.',['pet',1],'Open Chain Emblem'],
+ ['The Four Sisters Together','Victory, Freedom, Peace and Death are not enemies, nor separate roads.',['slay',40],'Four-Sister Sigil'],
+ ['The Thread That Remains','The tapestry is complete, and one golden thread will always shine brighter.',['talk','Complete the tapestry'],'Eternal Golden Thread']],
+ {giver:'Chronicler Aeon',smith:'Threadkeeper Lys'});
+const SQ_TOTAL=Object.keys(SDEF).reduce((n,k)=>n+SDEF[k].q.length,0);
+/* v5_360 SKILL ICONS: every skill type (base + the 40 unique signature skills) has its OWN drawn icon and a short label that is shown at the bottom of the skill button.
+   SKI[type] = inner SVG markup on a 24x24 canvas (stroke = currentColor). SKL[type] = label (7 characters or fewer, so it fits inside the round button). */
+const SKI={
+/* --- Cultivator --- */
+pierce:'<path d="M4 20L18 6"/><path d="M19 5l-6 1.5 4.5 4.5z" fill="currentColor"/><path d="M4 20l3-3"/>',
+nova:'<circle cx="12" cy="12" r="3.2" fill="currentColor"/><path d="M12 2v4M12 18v4M2 12h4M18 12h4M5 5l2.8 2.8M16.2 16.2L19 19M19 5l-2.8 2.8M7.8 16.2L5 19"/>',
+mend:'<rect x="4" y="4" width="16" height="16" rx="5"/><path d="M12 8v8M8 12h8"/>',
+heal:'<circle cx="12" cy="12" r="9.5" stroke-dasharray="2.5 2.5"/><path d="M12 7v10M7 12h10"/>',
+meteor:'<circle cx="16" cy="16" r="4.2" fill="currentColor"/><path d="M12.5 12.5L3 3M13 8L8 3M8 13L3 8"/>',
+chain:'<path d="M12 2v7l-5 5M12 9l6 5M7 14v7M18 14v7"/><circle cx="12" cy="2.5" r="1" fill="currentColor"/>',
+might:'<path d="M12 3l7 9h-4.5v9h-5v-9H5z" fill="currentColor" fill-opacity=".35"/>',
+drain:'<path d="M16 3a9 9 0 1 0 5 13A7 7 0 0 1 16 3z" fill="currentColor" fill-opacity=".35"/>',
+fan:'<path d="M12 21L3 9a15 15 0 0 1 18 0z"/><path d="M12 21V7M12 21L7.5 7.8M12 21l4.5-13.2"/>',
+strike:'<path d="M5 5l14 14M19 5L5 19"/><path d="M3 8l5-5M21 8l-5-5M3 16l5 5M21 16l-5 5"/>',
+cleave:'<path d="M4 7c9 0 14 5 16 13C16 12 11 9 4 7z" fill="currentColor" fill-opacity=".4"/>',
+leap:'<path d="M3 20C5 5 19 5 21 20"/><path d="M16.5 16.5l4.5 3.5 1-5.5"/>',
+flurry:'<path d="M5 20L10 4M10.5 20L15.5 4M16 20L21 4"/>',
+/* --- Night Blade --- */
+kunai:'<path d="M12 2l3.5 9L12 17 8.5 11z" fill="currentColor" fill-opacity=".4"/><circle cx="12" cy="20" r="2.4"/>',
+shadowstep:'<ellipse cx="7" cy="17" rx="2.3" ry="3.4"/><ellipse cx="17" cy="7" rx="2.3" ry="3.4" fill="currentColor" fill-opacity=".5"/><path d="M10 13.5l1.2-1.2M12.8 10.8l1.2-1.2" stroke-dasharray="1 2"/>',
+venom:'<path d="M3 21L14 10"/><path d="M14 10l1.5-1.5"/><path d="M18 3c2.4 3.3 3.2 4.8 3.2 6.2a3.2 3.2 0 0 1-6.4 0C14.8 7.8 15.6 6.3 18 3z" fill="currentColor" fill-opacity=".5"/>',
+bladestorm:'<path d="M12 3a9 9 0 0 1 9 9M12 21a9 9 0 0 1-9-9"/><path d="M21 12l-2.4-3.2M21 12l-3.2-2.4M3 12l2.4 3.2M3 12l3.2 2.4"/><circle cx="12" cy="12" r="2" fill="currentColor"/>',
+smoke:'<circle cx="8" cy="14.5" r="4.3"/><circle cx="14" cy="10" r="5.2"/><circle cx="17.5" cy="16" r="3.8"/>',
+execute:'<path d="M12 3a7.5 7.5 0 0 0-4.5 13.5V20h9v-3.5A7.5 7.5 0 0 0 12 3z"/><circle cx="9" cy="11.5" r="1.7" fill="currentColor"/><circle cx="15" cy="11.5" r="1.7" fill="currentColor"/><path d="M10.5 20v-2.5M13.5 20v-2.5"/>',
+siphon:'<path d="M12 2.5c4.2 5 6.2 8.2 6.2 11.2a6.2 6.2 0 0 1-12.4 0c0-3 2-6.2 6.2-11.2z" fill="currentColor" fill-opacity=".45"/><path d="M9 14.5c0 1.8 1 3 2.6 3.4"/>',
+rush:'<path d="M2 8h9M1 12h12M2 16h9"/><path d="M14 5l7 7-7 7"/>',
+/* --- Iron Guardian --- */
+bash:'<path d="M10 3l7 2.5V11c0 4.5-3 7.4-7 8.5-4-1.1-7-4-7-8.5V5.5z"/><path d="M19.5 3.5l1.5-1.5M21.5 8h1.5M19 12l1.5 1.5" /><path d="M10 8v7M7 11.5h6"/>',
+quake:'<path d="M2 15l5 1.5 3-4.5 4 6 3-3.5 5 1.5"/><path d="M12 3v5M6.5 5l2 3.5M17.5 5l-2 3.5"/>',
+bulwark:'<rect x="3.5" y="5" width="17" height="14" rx="1"/><path d="M3.5 9.7h17M3.5 14.3h17M9 5v4.7M15 9.7v4.6M9 14.3V19"/>',
+roar:'<path d="M3 10v4h4l7 4V6L7 10z" fill="currentColor" fill-opacity=".35"/><path d="M17 9a4.2 4.2 0 0 1 0 6M19.5 6a8.5 8.5 0 0 1 0 12"/>',
+counter:'<path d="M4 12a8 8 0 1 1 3 6.3"/><path d="M4 18.5V12h6.5"/><path d="M12 9v6M9 12h6"/>',
+hammer:'<path d="M3 21l9-9"/><path d="M10 5.5l4-2.5 7 7-2.5 4z" fill="currentColor" fill-opacity=".4"/>',
+ironskin:'<path d="M7 3.5h10L21 8l-4 3.5V20.5H7V11.5L3 8z" fill="currentColor" fill-opacity=".3"/><path d="M12 8v9"/>',
+shockwave:'<path d="M2.5 19a9.5 9.5 0 0 1 19 0M6.5 19a5.5 5.5 0 0 1 11 0"/><circle cx="12" cy="19" r="1.5" fill="currentColor"/><path d="M12 4v2.5"/>',
+charge:'<path d="M4 4c0 6 3 9 8 9s8-3 8-9"/><path d="M12 13v8M9 17h6"/><path d="M4 4l2 1.5M20 4l-2 1.5"/>',
+/* --- Storm Archer --- */
+arrow:'<path d="M2 12h18"/><path d="M20 12l-5-4.5M20 12l-5 4.5"/><path d="M2 12L.8 8.5M2 12l-1.2 3.5M6 12L4.8 8.5M6 12l-1.2 3.5"/>',
+volley:'<path d="M12 21V6M12 6l-3.2 3.4M12 6l3.2 3.4M5.5 21V11M5.5 11l-2.2 2.4M5.5 11l2.2 2.4M18.5 21V11M18.5 11l-2.2 2.4M18.5 11l2.2 2.4"/>',
+eagle:'<path d="M1.5 12S5.5 5 12 5s10.5 7 10.5 7-4 7-10.5 7S1.5 12 1.5 12z"/><circle cx="12" cy="12" r="3.3" fill="currentColor" fill-opacity=".5"/>',
+rain:'<path d="M7 11a4 4 0 0 1-.6-7.9A5.2 5.2 0 0 1 16.5 4a3.6 3.6 0 0 1 .5 7z"/><path d="M8 14.5l-2 6M13 14.5l-2 6M18 14.5l-2 6"/>',
+blast:'<path d="M12 1.5l2.2 6 5.8-2.4-2.6 5.8 5.2 3.1-6 1.3.6 6.2-5.2-3.6L6.8 21l.7-6.2-6-1.4L6.7 10 4 4.2l5.8 2.4z" fill="currentColor" fill-opacity=".4"/>',
+gale:'<path d="M2 8h11a3 3 0 1 0-3-3M2 13h15a3 3 0 1 1-3 3M2 18h7"/>',
+trap:'<path d="M3 15a9 4 0 0 0 18 0"/><path d="M3 15l2.5-6 2.7 6 3.8-6 3.8 6 2.7-6 2.5 6"/>',
+stormarrow:'<path d="M3 21L19 5"/><path d="M19 5h-6.5M19 5v6.5"/><path d="M5 8l4-1-2 4 3.5-1L8 16" />',
+/* --- Spirit Summoner --- */
+wolves:'<path d="M4.5 3l3.7 4.5h7.6L19.5 3v10c0 4.5-3.4 8-7.5 8s-7.5-3.5-7.5-8z" fill="currentColor" fill-opacity=".25"/><circle cx="9" cy="12" r="1.3" fill="currentColor"/><circle cx="15" cy="12" r="1.3" fill="currentColor"/><path d="M10.5 17l1.5 1.2 1.5-1.2"/>',
+soulburst:'<circle cx="12" cy="12" r="4" fill="currentColor" fill-opacity=".5"/><circle cx="12" cy="12" r="8.5" stroke-dasharray="3 3"/><path d="M12 2v2M12 20v2M2 12h2M20 12h2"/>',
+soulheal:'<path d="M12 21S3.5 15.5 3.5 9.3A4.8 4.8 0 0 1 12 6.8 4.8 4.8 0 0 1 20.5 9.3C20.5 15.5 12 21 12 21z"/><path d="M12 10v5M9.5 12.5h5"/>',
+wail:'<path d="M5.5 21V10.5a6.5 6.5 0 0 1 13 0V21l-2.2-2.2L14 21l-2-2.2L10 21l-1.8-2.2z"/><circle cx="9.5" cy="10" r="1.2" fill="currentColor"/><circle cx="14.5" cy="10" r="1.2" fill="currentColor"/><ellipse cx="12" cy="14.5" rx="1.4" ry="1.8"/>',
+chains:'<rect x="2.5" y="8" width="11" height="8" rx="4"/><rect x="10.5" y="8" width="11" height="8" rx="4"/>',
+harvest:'<path d="M5 22L16 7"/><path d="M16 7c2.5-3 5-3.5 6.5-2.5-.8 4.5-4.5 7-9 6.5" fill="currentColor" fill-opacity=".4"/>',
+guardian:'<circle cx="12" cy="9" r="3.2"/><path d="M5.5 21c0-4.5 3-7 6.5-7s6.5 2.5 6.5 7z"/><ellipse cx="12" cy="3.3" rx="3.5" ry="1.1"/>',
+spiritbomb:'<circle cx="12" cy="11" r="6" fill="currentColor" fill-opacity=".45"/><path d="M12 2.5v2.2M3.5 11h2.2M18.3 11h2.2M6 5l1.6 1.6M18 5l-1.6 1.6"/><path d="M7 21c1.5-2 3.2-3 5-3s3.5 1 5 3"/>',
+/* --- signature skills --- */
+sg_c25:'<path d="M12 2l2.6 7.4L22 12l-7.4 2.6L12 22l-2.6-7.4L2 12l7.4-2.6z" fill="currentColor" fill-opacity=".4"/>',
+sg_c50:'<path d="M12 2.5l7.5 4.2v10.6L12 21.5l-7.5-4.2V6.7z"/><path d="M8.5 15.5l7-7M8.5 11.5l3.5-3.5"/>',
+sg_c100:'<path d="M12 18c-3.5-1.5-5.5-5-5-9 3 .5 4.5 2.5 5 5 .5-2.5 2-4.5 5-5 .5 4-1.5 7.5-5 9z" fill="currentColor" fill-opacity=".4"/><circle cx="12" cy="12" r="10" stroke-dasharray="1.5 3"/><path d="M12 18v3"/>',
+sg_c200:'<path d="M5.5 2.5v11M3 13.5h5L5.5 20zM12 4.5v11M9.5 15.5h5L12 22zM18.5 2.5v11M16 13.5h5L18.5 20z"/>',
+sg_c300:'<path d="M12 3l8.5 6.2-3.2 10H6.7L3.5 9.2z"/><circle cx="12" cy="3" r="1.6" fill="currentColor"/><circle cx="20.5" cy="9.2" r="1.6" fill="currentColor"/><circle cx="17.3" cy="19.2" r="1.6" fill="currentColor"/><circle cx="6.7" cy="19.2" r="1.6" fill="currentColor"/><circle cx="3.5" cy="9.2" r="1.6" fill="currentColor"/>',
+sg_c500:'<circle cx="8.5" cy="7.5" r="2.6"/><path d="M3.5 20c0-4.5 2.2-6.5 5-6.5s5 2 5 6.5z"/><circle cx="16.5" cy="7.5" r="2.6" stroke-dasharray="2 2"/><path d="M13 14.2c.8-.5 1.7-.7 2.5-.7 2.7 0 5 2 5 6.5h-4.5" stroke-dasharray="2 2"/>',
+sg_c750:'<path d="M12 2v14M9 16h6M12 16v6"/><path d="M12 2l-2 4.5M12 2l2 4.5"/><path d="M4 5l3.5 3M20 5l-3.5 3M3 11h3M18 11h3"/>',
+sg_c1000:'<circle cx="12" cy="12" r="10.5"/><path d="M7 11.5l5-5 5 5M7 17l5-5 5 5"/>',
+sg_n25:'<path d="M3 7l5 5-5 5" opacity=".3"/><path d="M9.5 7l5 5-5 5" opacity=".6"/><path d="M16 7l5 5-5 5"/>',
+sg_n50:'<path d="M12 20.5S3.5 15 3.5 9a4.5 4.5 0 0 1 8.5-2A4.5 4.5 0 0 1 20.5 9c0 6-8.5 11.5-8.5 11.5z"/><path d="M4 4l16 16"/>',
+sg_n100:'<circle cx="12" cy="12" r="9.5"/><circle cx="12" cy="12" r="5.5"/><circle cx="12" cy="12" r="1.8" fill="currentColor"/>',
+sg_n200:'<path d="M12 21L3.5 5M12 21L8 3M12 21V2M12 21L16 3M12 21L20.5 5"/><circle cx="3.5" cy="5" r=".9" fill="currentColor"/><circle cx="12" cy="2" r=".9" fill="currentColor"/><circle cx="20.5" cy="5" r=".9" fill="currentColor"/>',
+sg_n300:'<circle cx="12" cy="6" r="3.2"/><circle cx="18" cy="10.5" r="3.2"/><circle cx="15.7" cy="17.5" r="3.2"/><circle cx="8.3" cy="17.5" r="3.2"/><circle cx="6" cy="10.5" r="3.2"/><circle cx="12" cy="12.5" r="1.8" fill="currentColor"/>',
+sg_n500:'<path d="M12 2L5 12v9l3-2 2 2 2-3 2 3 2-2 3 2v-9z" fill="currentColor" fill-opacity=".25"/><circle cx="12" cy="12" r="2.8" fill="currentColor"/>',
+sg_n750:'<circle cx="12" cy="12" r="5" fill="currentColor" fill-opacity=".5"/><path d="M3.5 3.5l17 17M20.5 3.5l-17 17"/>',
+sg_n1000:'<path d="M3.5 3.5l5 5M8.5 3.5l-5 5M15.5 3.5l5 5M20.5 3.5l-5 5M3.5 15.5l5 5M8.5 15.5l-5 5M15.5 15.5l5 5M20.5 15.5l-5 5"/><circle cx="12" cy="12" r="2.5" fill="currentColor"/>',
+sg_g25:'<path d="M5.5 18.5L3.5 12l5-7 7.5 1.5 4.5 6-3 7z" fill="currentColor" fill-opacity=".3"/><path d="M8.5 5l2.5 6 5-5M11 11l-1.5 7M11 11l9.5 1.5"/>',
+sg_g50:'<path d="M4 21C4 10 12 14 12 3"/><path d="M6.5 14.5l-3-1M8.5 12l3-1.2M12 9l-3-2.2M12 6l3.5-.5M5 18.5l-2.5.5M20 8l-4 2M20 14l-4 1"/>',
+sg_g100:'<path d="M3 9h10V4.5l8.5 7.5-8.5 7.5V15H3z" fill="currentColor" fill-opacity=".4"/>',
+sg_g200:'<path d="M8 3h8M9 3c-.5 3-4 4.5-4 9.5C5 17.5 8 21.5 12 21.5s7-4 7-9C19 7.5 15.5 6 15 3"/><circle cx="12" cy="13.5" r="3"/>',
+sg_g300:'<path d="M6 21.5V2.5"/><path d="M6 3.5h13l-3.5 4.5 3.5 4.5H6z" fill="currentColor" fill-opacity=".4"/>',
+sg_g500:'<path d="M1.5 20.5L9 7.5l4 6.5 3-4.5 6.5 11z" fill="currentColor" fill-opacity=".3"/><path d="M12 2v3.5M7.5 3.5l1.2 2.5M16.5 3.5l-1.2 2.5"/>',
+sg_g750:'<path d="M5.5 21V9.5L4 4h4v2.5h2V4h4v2.5h2V4h4l-1.5 5.5V21z" fill="currentColor" fill-opacity=".25"/><path d="M10 21v-4.5a2 2 0 0 1 4 0V21"/>',
+sg_g1000:'<path d="M3 18.5L5 7l4.5 5L12 4l2.5 8L19 7l2 11.5z" fill="currentColor" fill-opacity=".35"/><path d="M4 21.5h16"/>',
+sg_a25:'<path d="M3 20.5C3 11 9 4.5 21 4c-.5 8-5 12.5-12.5 12.5z" fill="currentColor" fill-opacity=".3"/><path d="M3 20.5L15 9M10 15l5-.5M12.5 11.5l4.5-.5"/>',
+sg_a50:'<path d="M12 2c1.5 4 6.5 6.5 6.5 12a6.5 6.5 0 0 1-13 0c0-3 1.5-4.5 3-6.5.5 1.5 1.2 2 2.5 2C10 7 10 4.5 12 2z" fill="currentColor" fill-opacity=".4"/><path d="M12 21.5v-5M9.5 14.5L12 12l2.5 2.5"/>',
+sg_a100:'<path d="M5 2.5l3 11M5.5 13.5L4.5 10.5M5.5 13.5L8 11.5M12 2.5l3 11M12.5 13.5l-1-3M12.5 13.5L15 11.5M19 2.5l3 11M19.5 13.5l-1-3M19.5 13.5L22 11.5"/><path d="M3 20h18" stroke-dasharray="2 2.5"/>',
+sg_a200:'<circle cx="12" cy="4.5" r="2.6"/><circle cx="4.5" cy="17.5" r="2.6"/><circle cx="19.5" cy="17.5" r="2.6"/><circle cx="12" cy="13" r="1.6" fill="currentColor"/><path d="M12 7.1V11.5M6.5 16l4-2.2M17.5 16l-4-2.2" stroke-dasharray="1.5 2"/>',
+sg_a300:'<path d="M2.5 19L8.5 6l5 11 3.5-7.5"/><path d="M17 9.5l4.5-5M21.5 4.5h-5M21.5 4.5v5"/><circle cx="8.5" cy="6" r="1.3" fill="currentColor"/><circle cx="13.5" cy="17" r="1.3" fill="currentColor"/>',
+sg_a500:'<circle cx="12" cy="12" r="7.5"/><path d="M12 1.5v6M12 16.5v6M1.5 12h6M16.5 12h6"/><circle cx="12" cy="12" r="1.5" fill="currentColor"/>',
+sg_a750:'<path d="M12 2.5l2.8 5.8 6.4.9-4.6 4.5 1.1 6.3L12 17l-5.7 3 1.1-6.3L2.8 9.2l6.4-.9z" fill="currentColor" fill-opacity=".4"/>',
+sg_a1000:'<path d="M3 5h18M5.5 10h13M8.5 15h7M11 20h2"/><path d="M13.5 8l-2 3 3 .5-2 3" />',
+sg_s25:'<path d="M12 1.5V4M9.5 4h5M8.5 6.5h7c1 3.5 1 7.5 0 11h-7c-1-3.5-1-7.5 0-11z"/><path d="M9.5 20h5"/><path d="M12 9.5c1.3 1.8 2 2.6 2 3.8a2 2 0 0 1-4 0c0-1.2.7-2 2-3.8z" fill="currentColor"/>',
+sg_s50:'<path d="M12 21c-3.2 0-5.5-2.2-5.5-4.5 0-3 3-4.5 5.5-4.5s5.5 1.5 5.5 4.5c0 2.3-2.3 4.5-5.5 4.5z" fill="currentColor" fill-opacity=".35"/><circle cx="5" cy="10.5" r="2"/><circle cx="9.5" cy="5.5" r="2"/><circle cx="14.5" cy="5.5" r="2"/><circle cx="19" cy="10.5" r="2"/>',
+sg_s100:'<circle cx="12" cy="3.5" r="1.8"/><circle cx="19.5" cy="7.8" r="1.8"/><circle cx="19.5" cy="16.2" r="1.8"/><circle cx="12" cy="20.5" r="1.8"/><circle cx="4.5" cy="16.2" r="1.8"/><circle cx="4.5" cy="7.8" r="1.8"/><circle cx="12" cy="12" r="2.6" fill="currentColor" fill-opacity=".5"/>',
+sg_s200:'<path d="M12 2.5v19M2.5 12h19M5.3 5.3l13.4 13.4M18.7 5.3L5.3 18.7"/><circle cx="12" cy="12" r="4"/><circle cx="12" cy="12" r="8"/>',
+sg_s300:'<path d="M9 18V6.5l10-2.2V16"/><circle cx="6.5" cy="18" r="2.8" fill="currentColor" fill-opacity=".5"/><circle cx="16.5" cy="16" r="2.8" fill="currentColor" fill-opacity=".5"/>',
+sg_s500:'<path d="M2.5 14c3-7 6-7 9.5 0s6.5 7 9.5 0"/><circle cx="21.5" cy="14" r="1.5" fill="currentColor"/><path d="M20 11l1.5-3M22.5 12l1.2-2"/><path d="M8 9.5L7 6.5M12 12.2l.5-3.2M16 9.5l1-3"/>',
+sg_s750:'<path d="M7 3l2.5 3.5h5L17 3v7.5c0 3.5-2.3 6-5 6s-5-2.5-5-6z" fill="currentColor" fill-opacity=".3"/><path d="M2.5 9l1.5 2v4.5l2.5 3" opacity=".6"/><path d="M21.5 9L20 11v4.5L17.5 18.5" opacity=".6"/><path d="M12 16.5v5"/>',
+sg_s1000:'<path d="M4.5 21.5V11a7.5 7.5 0 0 1 15 0v10.5z"/><path d="M9 21.5V12.5a3 3 0 0 1 6 0v9"/><path d="M12 2v2M3 4l1.5 1.5M21 4l-1.5 1.5"/>'
+};
+const SKL={pierce:'Pierce',nova:'Nova',mend:'Mend',heal:'Ward',meteor:'Meteor',chain:'Chain',might:'Might',drain:'Drain',fan:'Fan',strike:'Strike',cleave:'Cleave',leap:'Leap',flurry:'Flurry',
+kunai:'Kunai',shadowstep:'Step',venom:'Venom',bladestorm:'Dance',smoke:'Smoke',execute:'Mark',siphon:'Fang',rush:'Rush',
+bash:'Bash',quake:'Quake',bulwark:'Bulwark',roar:'War Cry',counter:'Counter',hammer:'Hammer',ironskin:'Iron',shockwave:'Seismic',charge:'Charge',
+arrow:'Arrow',volley:'Volley',eagle:'Eagle',rain:'Rain',blast:'Explode',gale:'Gale',trap:'Trap',stormarrow:'Storm',
+wolves:'Wolves',soulburst:'Burst',soulheal:'Soul',wail:'Wail',chains:'Chains',harvest:'Harvest',guardian:'Guard',spiritbomb:'Bomb',
+sg_c25:'Breath',sg_c50:'Mirror',sg_c100:'Lotus',sg_c200:'Swords',sg_c300:'Cycle',sg_c500:'Clone',sg_c750:'Split',sg_c1000:'Ascend',
+sg_n25:'Image',sg_n50:'Vampire',sg_n100:'Death',sg_n200:'Needles',sg_n300:'Bloom',sg_n500:'Verdict',sg_n750:'Eclipse',sg_n1000:'Havoc',
+sg_g25:'Stone',sg_g50:'Thorns',sg_g100:'Rush',sg_g200:'Vessel',sg_g300:'Banner',sg_g500:'Crash',sg_g750:'Golems',sg_g1000:'Avatar',
+sg_a25:'Windrun',sg_a50:'Phoenix',sg_a100:'Skyfall',sg_a200:'Traps',sg_a300:'Bounce',sg_a500:'Sniper',sg_a750:'Stars',sg_a1000:'Tempest',
+sg_s25:'Lantern',sg_s50:'Frenzy',sg_s100:'Ghosts',sg_s200:'Web',sg_s300:'Chorus',sg_s500:'Dragon',sg_s750:'Legion',sg_s1000:'Gate'};
+/* skIco(type) -> the skill's SVG icon (inherits the skill colour through currentColor); '' when the type has none (the caller then falls back to the old glyph) */
+const skIco=t=>SKI[t]?'<svg class="ski" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'+SKI[t]+'</svg>':'';
 /* ---------- input ---------- */
 const keys={};
 window.addEventListener('keydown',e=>{
@@ -2957,7 +3980,7 @@ window.addEventListener('keydown',e=>{
   if(['arrowup','arrowdown','arrowleft','arrowright',' '].includes(k))e.preventDefault();
   keys[k]=true;
   if(e.repeat)return;
-  if(SLOTKEYS.includes(k))manualSkill(SLOTKEYS.indexOf(k));else if(k==='q')usePot('hp');else if(k==='z')usePot('qi');else if(k==='y')usePot('ck');else if(k==='x')useTp();else if(k==='b')toggleBag();else if(k==='n')openShop();else if(k==='m')toggleMap();else if(k==='k')toggleBook();else if(k==='i')togglePchat();else if(k==='v')toggle3D();else if(k==='p')togglePvpMode();else if(k==='l')cycleSkin(); /* v5_280 Look moved from C to L */ else if(k==='c'){if(P.runT>=SPRINT_SHOW_T||P.sprT>0)P.sprT=SPRINT_T} /* v5_280 C = Sprint (only while the button is showing) */
+  if(SLOTKEYS.includes(k))manualSkill(SLOTKEYS.indexOf(k));else if(k==='q')usePot('hp');else if(k==='z')usePot('qi');else if(k==='y')usePot('ck');else if(k==='x')useTp();else if(k==='b')toggleBag();else if(k==='n')openShop();else if(k==='j')qOpenDlg(null);else if(k==='m')toggleMap();else if(k==='k')toggleBook();else if(k==='i')togglePchat();else if(k==='v')toggle3D();else if(k==='p')togglePvpMode();else if(k==='l')cycleSkin(); /* v5_280 Look moved from C to L */ else if(k==='c'){if(P.runT>=SPRINT_SHOW_T||P.sprT>0)P.sprT=SPRINT_T} /* v5_280 C = Sprint (only while the button is showing) */
   else if(k===' ')doJump(); /* v5_169 Space = jump (attack nearest is F) */
   else if(k==='e')startMine();
   else if(k==='f'){const m=(P.sel&&!P.sel.dead&&!P.sel.isPl)?P.sel:nearest(320);if(m){P.target=m;P.task=null;P.mv=null;P.fatk=true}} /* F = attack nearest */
@@ -2986,10 +4009,10 @@ window.addEventListener('pointermove',e=>{
   if(e.pointerType!=='touch'||!camTouch.has(e.pointerId))return;
   camTouch.set(e.pointerId,{x:e.clientX,y:e.clientY});
   const i=camTouchInfo();if(!i||!camMid)return;
-  if(camDist>20&&i.d>20&&MODE3D)T3.zoom=clamp(T3.zoom*camDist/i.d,.55,2.2);
+  if(camDist>20&&i.d>20&&MODE3D)T3.zoom=clamp(T3.zoom*camDist/i.d,ZOOM_MIN,2.2);
   camMid={x:i.x,y:i.y};camDist=i.d;P.mv=null;
 });
-/* v5_110 CONTROLS. PC: left click = move (marker shows where) / select / attack, right-drag or middle-drag = rotate + tilt, wheel = zoom, plain right click on a player = PvP.
+/* v5_110 CONTROLS. PC: left click = move (marker shows where) / select / attack, right-drag or middle-drag = rotate + tilt, wheel = zoom, left click on a player = select, right click on a player = attack (PvP).
    Phone: one tap = move (or select a monster / player / ore), touch and drag = rotate + tilt, pinch = zoom, double tap on a monster or player = attack. */
 const TAP_SLOP=16; /* v5_312 touch: a tap may wobble up to 16 px (was 10: a normal finger tap on a phone was often read as a camera drag and ignored) */
 const lc={id:null,x:0,y:0,sx:0,sy:0,moved:0,ev:null};
@@ -3021,8 +4044,7 @@ cv.addEventListener('contextmenu',e=>{
   const q=MP?(scrPick(e,[...NET.peers.values()].filter(o=>!o.dead))||peerAt(wx,wy,w3?20:0)):null;
   /* v5_110 right button: drag = rotate the camera; a plain right click on a player = PvP select / attack. (Moving is the LEFT click again.) */
   if(!q)return;
-  if(P.sel===q)startPvp(q);   /* 2nd right click on the selected player: attack */
-  else P.sel=q;               /* 1st right click: select only */
+  P.sel=q;startPvp(q);        /* v5_336 right click on a player = select AND attack (left click only selects, see cvClick0) */
 });
 let tapO=null,tapT=0;
 /* v5_312 snapCam / cvClick: the tap is resolved with the camera of the moment you PRESSED (the player keeps running until you release, which moved the camera and put the destination beside the spot you pointed at) */
@@ -3037,12 +4059,15 @@ function cvClick0(e){
   const r=cv.getBoundingClientRect();
   const w3=(MODE3D&&T3.r)?pick3(e):null,sky3=MODE3D&&T3.r&&!w3,wx=w3?w3.x:sky3?NaN:e.clientX-r.left+cam.x,wy=w3?w3.y:sky3?NaN:e.clientY-r.top+cam.y,ex=w3?20:0; /* v5_312 a click on the sky has no ground point: NaN so it can no longer 'hit' the shop / an ore / a monster through made-up 2D coordinates */
   if(inTown()&&dist(NPC.x,NPC.y,wx,wy)<46+ex){openShop();return}
+  {const qn=qNpcAt(wx,wy,56+ex);if(qn){qTalk(qn);return}} /* v5_384 quest NPCs */
   /* touch: tapping another player SELECTS them (no right-click on a phone); the action bar under the target frame offers Inspect / Attack / Party / Friend / Whisper */
-  if(MP&&(PHONE||e.pointerType==='touch'||e.pointerType==='pen')){
-    const q=scrPick(e,[...NET.peers.values()].filter(o=>!o.dead))||peerAt(wx,wy,ex+14);
+  /* v5_336 mouse: a LEFT click on another player now SELECTS them too (right click attacks, see the contextmenu handler). Touch: tap selects, double tap attacks. */
+  if(MP){
+    const touch=PHONE||e.pointerType==='touch'||e.pointerType==='pen';
+    const q=scrPick(e,[...NET.peers.values()].filter(o=>!o.dead))||peerAt(wx,wy,touch?ex+14:ex+6);
     if(q){
       const now=performance.now();
-      if(P.sel===q&&tapO===q&&now-tapT<450){tapT=0;startPvp(q);return} /* v5_110 double tap on a player = attack (PvP) */
+      if(touch&&P.sel===q&&tapO===q&&now-tapT<450){tapT=0;startPvp(q);return} /* v5_110 double tap on a player = attack (PvP) */
       P.sel=q;if(P.target&&P.target!==q)P.target=null;tapO=q;tapT=now;return}
   }
   /* monsters: 1st left click SELECTS (nothing attacks yet), 2nd left click on the same monster ATTACKS it */
@@ -3052,19 +4077,19 @@ function cvClick0(e){
     if(m){
       const now=performance.now(),touch=e.pointerType==='touch'||e.pointerType==='pen';
       /* mouse: 2nd click on the selected monster attacks; touch: DOUBLE TAP (within 0.45 s) attacks, a single tap only selects */
-      if(P.sel===m&&(!touch||(tapO===m&&now-tapT<450))){P.target=m;P.task=null;P.mv=null;tapT=0}
+      if(P.sel===m&&(!touch||(tapO===m&&now-tapT<450))){P.target=m;P.task=null;P.mv=null;P.fol=null;tapT=0}
       else{P.sel=m;tapO=m;tapT=now}
       return}
   }
-  /* players are NOT targeted with the left button: PvP is right click only (contextmenu handler above) */
+  /* players: left click selects (above), right click attacks (contextmenu handler) */
   for(const o of ores){
-    if(o.cd<=0&&dist(o.x,o.y,wx,wy)<50+ex){P.sel=null;P.task=o;P.target=null;P.mv=null;P.mine=0;return}
+    if(o.cd<=0&&dist(o.x,o.y,wx,wy)<50+ex){P.sel=null;P.task=o;P.target=null;P.mv=null;P.fol=null;P.mine=0;return}
   }
   /* v5_110 left click / single tap on the ground = move there. A ripple + a marker on the ground show the destination. */
   let gx=wx,gy=wy;if(MODE3D&&T3.r&&!w3){const h=skyHeading(e);if(!h)return;gx=P.x+h.x*600;gy=P.y+h.y*600}
   {const dc=dist(gx,gy,C,C);if(dc>RIM-60){gx=C+(gx-C)/dc*(RIM-60);gy=C+(gy-C)/dc*(RIM-60)}} /* v5_312 the world-edge clamp now also applies to a normal ground click */ /* v5_276 clicked the sky / above the horizon: walk 600 units toward that direction */
   if(PHONE&&P.tapMove===false)return; /* v5_134 phone option 'Tap to move' is off: the joystick is the only way to walk (monsters, ore and the shop can still be tapped) */
-  P.sel=null;P.mv={x:gx,y:gy};P.target=null;P.task=null;stopMine('Auto-mine off.');
+  P.sel=null;P.mv={x:gx,y:gy};P.target=null;P.task=null;P.fol=null;stopMine('Auto-mine off.');
   ring(gx,gy,46,'#8ff0c4');ring(gx,gy,26,'#ffffff');
 }
 
@@ -3190,7 +4215,7 @@ function buildBar(){
   for(let i=0;i<NSLOT;i++){const s=SKILLS[EQ[i]],b=document.createElement('button');b.type='button';b.className='sk'+(i>=12?' big':'');
     if(i<12)place(b,SLOTPOS[i][0],SLOTPOS[i][1],40); /* R (12) and T (13) are positioned in CSS, left of the dodge pad */
     if(s)b.style.borderColor=s.col;b.title=(s?s.n:'Empty slot (K to equip)')+' ['+SLOTKEYS[i].toUpperCase()+']';
-    b.innerHTML='<b'+(s?' style="color:'+s.col+'"':'')+'>'+(s?GLYPH[s.t]||'\u2726':'')+'</b><span class="kn">'+SLOTKEYS[i].toUpperCase()+'</span><em class="cdn"></em><i class="cdv"></i>';
+    b.innerHTML='<b'+(s?' style="color:'+s.col+'"':'')+'>'+(s?skIco(s.t)||GLYPH[s.t]||'\u2726':'')+'</b>'+(s&&SKL[s.t]?'<span class="sl">'+SKL[s.t]+'</span>':'')+'<span class="kn">'+SLOTKEYS[i].toUpperCase()+'</span><em class="cdn"></em><i class="cdv"></i>';if(s&&SKL[s.t])b.classList.add('lb'); /* v5_360 unique icon + name label at the bottom */
     /* tap = cast, drag upward = toggle auto-cast for this slot */
     b.addEventListener('pointerdown',e=>{
       e.preventDefault();const sy=e.clientY,u=parseFloat(getComputedStyle($('hud')).getPropertyValue('--u'))||1,thr=Math.max(14,14*u);let flipped=false;
@@ -3220,7 +4245,7 @@ function renderBook(){
   const rows=$('bookRows');rows.innerHTML='';
   SKILLS.map((s,id)=>[s,id]).filter(x=>(x[0].c||0)===P.cls).sort((a,b)=>(P.lvl>=b[0].lv)-(P.lvl>=a[0].lv)||a[1]-b[1]).forEach(([s,id])=>{const ok=P.lvl>=s.lv,row=document.createElement('div');row.className='row'+(ok?'':' lock');
     if(s.sig)row.classList.add('sig');
-    const nm=document.createElement('b');nm.style.color=s.col;const ic=document.createElement('span');ic.className='sic';ic.textContent=GLYPH[s.t]||'\u2726';ic.style.color=s.col;ic.style.borderColor=s.col;nm.appendChild(ic);nm.appendChild(document.createTextNode(s.n));if(s.sig){const u=document.createElement('i');u.className='uq';u.textContent='\u2605 UNIQUE';nm.appendChild(u);row.title=(SIGD[s.c].find(y=>y[0]===s.t)||[])[5]||s.n}row.appendChild(nm);
+    const nm=document.createElement('b');nm.style.color=s.col;const ic=document.createElement('span');ic.className='sic';if(skIco(s.t))ic.innerHTML=skIco(s.t);else ic.textContent=GLYPH[s.t]||'\u2726';ic.style.color=s.col;ic.style.borderColor=s.col;nm.appendChild(ic);nm.appendChild(document.createTextNode(s.n));if(s.sig){const u=document.createElement('i');u.className='uq';u.textContent='\u2605 UNIQUE';nm.appendChild(u);row.title=(SIGD[s.c].find(y=>y[0]===s.t)||[])[5]||s.n}row.appendChild(nm);
     const b=document.createElement('button');b.type='button';const sl=EQ.indexOf(id);b.className='btn'+(sl>=0?' on':'');b.textContent=!ok?'Lv '+s.lv:(sl>=0?SLOTKEYS[sl].toUpperCase():'Equip');if(sl>=0)b.title='Equipped in slot '+SLOTKEYS[sl].toUpperCase()+' (click to move to the selected slot)';b.disabled=!ok;b.addEventListener('click',()=>equip(id));row.appendChild(b);
     const sm=document.createElement('small');sm.textContent=TL[s.t]+(s.m?' · '+s.m.toFixed(1)+'x ATK':'')+' · '+skCostLbl(s)+' · '+s.cd+'s cooldown';row.appendChild(sm);rows.appendChild(row)});
 }
@@ -3233,7 +4258,7 @@ const WD={tab:0,cls:0,raf:0,t:0};
 /* tab = [label, option names, look field]. v5_53: every class (Cultivator included) has the SAME tabs and the SAME options. Armor = all class colour schemes pooled. */
 function wdTabs(cl){
   if(!window.AL3D)return [];const A=AL3D;
-  return [['Gender',A.GENDERS,'g'],['Skin',A.SKINS.map(x=>x.n),'p'],['Hair',A.HAIRS,'h'],['Outfit',A.OUTFITS,'o'],['Headwear',A.HEADS,'w'],['Armor',A.ARMORS,'r'],['Aura',A.AURAS,'a']];
+  return [['Gender',A.GENDERS,'g'],['Skin',A.SKINS.map(x=>x.n),'p'],['Hair',A.HAIRS,'h'],['Outfit',A.OUTFITS,'o'],['Headwear',A.HEADS,'w'],['Armor',A.ARMORS,'r']];   /* v5_378 the Aura tab is gone */
 }
 /* the class tab being edited (WD.cls) is independent of the class you are playing (P.cls); each class has its own saved look */
 const wdLookOf=c=>c===P.cls?SKIN:normLook(LOOKS[c]|0);
@@ -3254,8 +4279,9 @@ function wdRender(){
   G.innerHTML='';const names=tabs[WD.tab][1],fk=tabs[WD.tab][2],cur=l[fk];
   names.forEach((n,i)=>{
     const only=fk==='w'?0:cur;   /* v5_289 every class: Hair / Outfit / Armor list only the worn option, Headwear only "None" (new avatars are coming) */
-    if('howr'.indexOf(fk)>=0&&i!==only)return;   /* v5_288 Cultivator = fixed VRM avatar: Hair / Outfit / Headwear / Armor show only the one it is wearing */
-    const b=document.createElement('button');b.type='button';if(i===only)b.className='on';
+    const show=fk==='o'?(i===0||i===7||i===cur):i===only;   /* v5_371 Cultivator: the Outfit tab offers the original look and Ronin. v5_372 every class: its original look and its own outfit (Ronin / Ninja / Gladiator / Robin / Mage) */
+    if('howr'.indexOf(fk)>=0&&!show)return;   /* v5_288 Cultivator = fixed VRM avatar: Hair / Outfit / Headwear / Armor show only the one it is wearing */
+    const b=document.createElement('button');b.type='button';if(i===(fk==='w'?0:cur))b.className='on';
     if(fk==='p'){const p=AL3D.SKINS[i],sw=document.createElement('span');sw.className='sw';
       for(const c of (cl>0?[p.skin,p.hair]:[p.robe,p.trim,p.sash])){const e=document.createElement('i');e.style.background=c;sw.appendChild(e)}
       const u=document.createElement('u');u.style.background=p.skin;sw.appendChild(u);b.appendChild(sw)}
@@ -3263,7 +4289,7 @@ function wdRender(){
       const q=AL3D.SKINS[l.p%AL3D.SKINS.length];
       for(const c of (p?[p.r,p.s,p.b]:[q.robe,q.sash,q.boot])){const e=document.createElement('i');e.style.background=c;sw.appendChild(e)}b.appendChild(sw)}
     if(fk==='a'){const sw=document.createElement('span');sw.className='sw';const c=AL3D.AURA_CFG[i];sw.style.background='radial-gradient(circle,'+(c.col||c.ring)+','+c.ring+' 55%,#10161a)';b.appendChild(sw)}
-    b.appendChild(document.createTextNode(n));
+    b.appendChild(document.createTextNode(fk==='o'&&i===7?(cl===2)?(l.g!==1?'Tuxedo':'Evening Gown'):['Ronin','Ninja','Gladiator','Robin','Mage'][cl]||n:n));   /* v5_372 outfit 7 is a different look in every class */
     b.addEventListener('click',()=>wdSet(fk,i));G.appendChild(b)});
   const cur2=G.querySelector('.on');if(cur2&&cur2.scrollIntoView)try{cur2.scrollIntoView({block:'nearest'})}catch(e){}
   const S=skinOf(lk);
@@ -3572,7 +4598,7 @@ function pat2d(cv,k,ox,oy){
    Other players see your height: one small 'jz' effect message (rate limited, only while you are off the ground). */
 const JUMP_T=.7,JUMP_H=88,JUMP_CD=.25,STEP=12,JUMP_V0=4*JUMP_H/JUMP_T,JUMP_G=8*JUMP_H/(JUMP_T*JUMP_T);
 function doJump(){
-  if(!started||P.dead>0||P.air||P.jcd>0)return;
+  if(!started||P.dead>0||P.xfer||P.air||P.jcd>0)return;
   P.air=true;P.vz=JUMP_V0;
   ring(P.x,P.y,34,'#d9f2ff');spark(P.x,P.y,'#e8f6ff',8,90,.35,2.8);SFX('dodge');
 }
@@ -3580,7 +4606,9 @@ const SOL_R=14;
 /* rect = [cx, cy, halfW, halfH, H], circle = [cx, cy, r, H]; offsets from the hub centre (C, C). The 3D hub (pagoda, forge, world gate, potion stall, lanterns) and the 2D hub are drawn differently, so each has its own list. */
 const SOL3={rects:[[0,0,78,78,9],[0,0,48,48,54],[225,90,39,32,42],[225,150,15,14,19],[-165,-99,36,22,21]],circ:[[0,-255,52,12],[0,-255,26,81],[0,-210,9,262],[-39,-277,9,262],[39,-277,9,262],[-270,90,10,105],[-180,90,10,105]]};
 for(let i=0;i<12;i++){const a=i/12*Math.PI*2,r=(TOWN/1.5-6)*1.5;SOL3.circ.push([Math.cos(a)*r,Math.sin(a)*r,8,39])}
+const QSOL=[[-225,165,11,60],[185,155,11,60]]; /* v5_384 quest NPCs (QNPC in 03_quests.js) */
 const SOL2={rects:[[0,-36,69,51,60],[-169,50,26,20,22],[NPC.x-C,NPC.y-C+6,26,13,24]],circ:[[180,45,16,14],[0,-255,52,12],[0,-255,26,81],[0,-210,9,262],[-39,-277,9,262],[39,-277,9,262]]};
+SOL3.circ.push(...QSOL);SOL2.circ.push(...QSOL);
 /* scenery: collision radius (fraction of drawn size 28 x scale) and top height per world kit (forest, crystal, ruins, fungal, snow) and prop; null height = never standable; radius 0 = walk-through.
    2D draws every prop the same way (tree, rock, flat flowers), so it has its own numbers. */
 const DECO_N=54; /* props per kit (v5_255: 24 -> 54); keep equal to the number of props AL3D.kit() builds */
@@ -3717,7 +4745,7 @@ function playerVert(dt){
 }
 /* push (x,y) out of every solid that is higher than me; returns true when it had to move */
 function decoPush(o,is3){
-  const kit=is3?kitOf(curWorld):0,z=o.jz||0;let hit=false;
+  const SR=o.sr||SOL_R,kit=is3?kitOf(curWorld):0,z=o.jz||0;let hit=false;
   const cx=(o.x/256)|0,cy=(o.y/256)|0;
   for(let gx=cx-1;gx<=cx+1;gx++)for(let gy=cy-1;gy<=cy+1;gy++){
     const a=DG.get(gx*512+gy);if(!a)continue;
@@ -3725,25 +4753,25 @@ function decoPush(o,is3){
       if(is3&&LOW&&ix%3)continue; /* phones draw only every 3rd prop in 3D, so only those are solid */
       const d=deco[ix],rr=decoR(d,is3,kit);if(rr<=0)continue;
       const H=decoH(d,is3,kit);if(z>=H-1||(!o.air&&H-z<=STEP))continue; /* above it, or a low step I simply walk up */
-      const r=rr+SOL_R,dx=o.x-d.x,dy=o.y-d.y,d2=dx*dx+dy*dy;if(d2>=r*r)continue;
+      const r=rr+SR,dx=o.x-d.x,dy=o.y-d.y,d2=dx*dx+dy*dy;if(d2>=r*r)continue;
       hit=true;const dd=Math.sqrt(d2);o.x=d.x+(dd>1e-3?dx/dd:1)*r;o.y=d.y+(dd>1e-3?dy/dd:0)*r;
     }
   }
   return hit;
 }
 function solidPush(o){
-  const is3=!!(MODE3D&&T3.r);let hit=false;
+  const SR=o.sr||SOL_R,is3=!!(MODE3D&&T3.r);let hit=false;
   for(let it=0;it<2;it++)if(decoPush(o,is3))hit=true;
   for(let it=0;it<2;it++){ /* v5_171 village buildings (rects, same rules as the hub structures) */
     const a=BG.get(((o.x/256)|0)*512+((o.y/256)|0));if(!a)break;const z=o.jz||0;let any=false;
     for(const b of a){
       if(z>=b.H-1||(!o.air&&b.H-z<=STEP))continue;
-      if(b.rd){const dx=o.x-b.x,dy=o.y-b.y,R=b.hw+SOL_R,d2=dx*dx+dy*dy;if(d2>=R*R)continue;hit=any=true;const d=Math.sqrt(d2);o.x=b.x+(d>1e-3?dx/d:1)*R;o.y=b.y+(d>1e-3?dy/d:0)*R;continue}
+      if(b.rd){const dx=o.x-b.x,dy=o.y-b.y,R=b.hw+SR,d2=dx*dx+dy*dy;if(d2>=R*R)continue;hit=any=true;const d=Math.sqrt(d2);o.x=b.x+(d>1e-3?dx/d:1)*R;o.y=b.y+(d>1e-3?dy/d:0)*R;continue}
       const x0=b.x-b.hw,x1=b.x+b.hw,y0=b.y-b.hh,y1=b.y+b.hh,qx=clamp(o.x,x0,x1),qy=clamp(o.y,y0,y1),dx=o.x-qx,dy=o.y-qy,d2=dx*dx+dy*dy;
-      if(d2>=SOL_R*SOL_R)continue;hit=any=true;
-      if(d2>1e-6){const d=Math.sqrt(d2);o.x=qx+dx/d*SOL_R;o.y=qy+dy/d*SOL_R}
+      if(d2>=SR*SR)continue;hit=any=true;
+      if(d2>1e-6){const d=Math.sqrt(d2);o.x=qx+dx/d*SR;o.y=qy+dy/d*SR}
       else{const l=o.x-x0,r=x1-o.x,t=o.y-y0,bt=y1-o.y,m=Math.min(l,r,t,bt);
-        if(m===l)o.x=x0-SOL_R;else if(m===r)o.x=x1+SOL_R;else if(m===t)o.y=y0-SOL_R;else o.y=y1+SOL_R}
+        if(m===l)o.x=x0-SR;else if(m===r)o.x=x1+SR;else if(m===t)o.y=y0-SR;else o.y=y1+SR}
     }
     if(!any)break;
   }
@@ -3753,21 +4781,33 @@ function solidPush(o){
     for(const q of L.rects){
       if(z>=q[4]-1||(!o.air&&q[4]-z<=STEP))continue;
       const cx=C+q[0],cy=C+q[1],x0=cx-q[2],x1=cx+q[2],y0=cy-q[3],y1=cy+q[3],qx=clamp(o.x,x0,x1),qy=clamp(o.y,y0,y1),dx=o.x-qx,dy=o.y-qy,d2=dx*dx+dy*dy;
-      if(d2>=SOL_R*SOL_R)continue;hit=true;
-      if(d2>1e-6){const d=Math.sqrt(d2);o.x=qx+dx/d*SOL_R;o.y=qy+dy/d*SOL_R}
+      if(d2>=SR*SR)continue;hit=true;
+      if(d2>1e-6){const d=Math.sqrt(d2);o.x=qx+dx/d*SR;o.y=qy+dy/d*SR}
       else{const l=o.x-x0,r=x1-o.x,t=o.y-y0,b=y1-o.y,m=Math.min(l,r,t,b); /* centre is inside: leave by the nearest side */
-        if(m===l)o.x=x0-SOL_R;else if(m===r)o.x=x1+SOL_R;else if(m===t)o.y=y0-SOL_R;else o.y=y1+SOL_R}
+        if(m===l)o.x=x0-SR;else if(m===r)o.x=x1+SR;else if(m===t)o.y=y0-SR;else o.y=y1+SR}
     }
     for(const q of L.circ){
       if(z>=q[3]-1||(!o.air&&q[3]-z<=STEP))continue;
-      const dx=o.x-(C+q[0]),dy=o.y-(C+q[1]),R=q[2]+SOL_R,d2=dx*dx+dy*dy;
+      const dx=o.x-(C+q[0]),dy=o.y-(C+q[1]),R=q[2]+SR,d2=dx*dx+dy*dy;
       if(d2>=R*R)continue;hit=true;const d=Math.sqrt(d2);o.x=C+q[0]+(d>1e-3?dx/d:1)*R;o.y=C+q[1]+(d>1e-3?dy/d:0)*R;
     }
   }
   return hit;
 }
+/* v5_381 MONSTERS ARE SOLID-BLOCKED TOO: the same push-out the player gets (buildings, props, hub structures), with the monster's own body radius. A chasing monster slides along a wall instead of walking through it.
+   Only monsters near you are checked (far ones cannot be seen or touched; they are pushed out as soon as they come within MON_SOLID_D). */
+const MON_SOLID_D=1500;
+/* v5_383 OUT OF MELEE REACH: while you stand on (or jump over) a structure taller than a step, ground monsters cannot hit you: they cannot climb and the walls now keep them out. The server and the old distance rule only measured flat distance, so a monster at the foot of a wall still hit you on the roof. */
+function overSolid(){return supportH(P.x,P.y,P.jz||0)>STEP}
+function monSolid(m){
+  if(m.dead||m.pend)return false;
+  if(Math.abs(m.x-P.x)>MON_SOLID_D||Math.abs(m.y-P.y)>MON_SOLID_D)return false;
+  m.sr=Math.max(10,Math.min(40,m.r*.9));m.jz=0;m.air=false;
+  return solidPush(m);
+}
 function updatePlayer(dt){
   if(P.dead>0){P.air=false;P.vz=0;P.jz=0;P.dead-=dt;if(P.dead<=0)respawn();return}
+  if(P.xfer){P.mv=null;P.target=null;P.task=null;P.mine=0;P.arRun=null;P.fol=null;return} /* v5_341 world transfer: standing still while the next world loads */
   P.atkCd-=dt;P.hurt-=dt;P.swing-=dt;
   P.pvpT=(MP&&PVPLVL>0&&P.dead<=0&&!inTown())?1:0; /* v5_158 legacy flag, now simply 'my mode lets me attack players' (the old 30 s flag and the always-on Arena are gone) */
   const ox0=P.x,oy0=P.y;
@@ -3799,7 +4839,16 @@ function updatePlayer(dt){
     {const r=camRot(ix,iy);ix=r[0];iy=r[1]}
     const l=Math.max(.001,Math.hypot(ix,iy));   /* v5_307 unit direction: the speed no longer follows the push, only the walk zone slows it (sf) */
     P.x+=ix/l*speed*sf*dt;P.y+=iy/l*speed*sf*dt;if(!(P.dashT>0&&P.dg===3))P.face=Math.atan2(iy,ix);   /* v5_304 a back dive keeps facing the front */
-    P.mv=null;P.task=null;P.mine=0;P.fatk=false;stopMine('Auto-mine off.');P.arMvNow=true; /* v5_311 you are steering by hand */
+    P.mv=null;P.task=null;P.mine=0;P.fatk=false;P.arRun=null;P.fol=null;stopMine('Auto-mine off.');P.arMvNow=true; /* v5_311 you are steering by hand */
+  }else if(P.fol&&folStep(dt,speed)){
+    /* v5_338 following the party leader (see folStep): out of range -> run to the leader; in range the normal fight / auto-hunt rules below apply */
+  }else if(P.arRun){
+    /* v5_335 running back to the auto-hunt anchor after a death (set in respawn). Steering by hand cancels it (the branch above), auto-hunt off / another world / 40 s
+       without arriving ends it (the realm clamp then puts the player back as before). Monsters are ignored on the way; the anchor itself is not changed. */
+    const r=P.arRun;r.t+=dt;
+    /* stuck watchdog: the distance to the anchor must shrink by 40 within every 2.5 s, else the run is given up (a building / structure in the way) and the realm clamp teleports as before */
+    const dl=Math.hypot(r.x-P.x,r.y-P.y);if(r.bd===undefined||dl<r.bd-40){r.bd=dl;r.st=0}else r.st=(r.st||0)+dt;
+    if(!auto||curWorld===ARENA||!autoAnc||r.t>40||r.st>2.5||moveToward(r.x,r.y,40,dt,speed))P.arRun=null;
   }else if(P.task){
     const o=P.task;
     if(o.cd>0){P.task=null;P.mine=0}
@@ -3808,7 +4857,7 @@ function updatePlayer(dt){
       if(P.mine>=1.6){
         const n=1+(rnd()<.4?1:0)+(P.lvl>20?1:0)+Math.floor(P.lvl/60);
         P.ore+=n;lootIcon('o','&#9670;',n,'#7fe0ee');o.cd=30;P.task=null;P.mine=0;if(MP)netSend({t:'mine',i:ores.indexOf(o)});
-        pop(o.x,o.y-20,'+'+n+' ore','#7fe0ee',14);say('Mined '+n+' darksteel ore.','#7fe0ee');
+        pop(o.x,o.y-20,'+'+n+' ore','#7fe0ee',14);say('Mined '+n+' darksteel ore.','#7fe0ee');qCount('mine',1);
       }
     }else P.mine=0;
   }else if(P.target&&!P.target.dead){
@@ -3826,12 +4875,12 @@ function updatePlayer(dt){
     else if(m.isPl&&(!MP||!NET.peers.has(m.id)||!pvpOk(m)))P.target=null; /* v5_158 a player target is only valid while my PvP mode allows it (outside the hub) */
     else if(dist(m.x,m.y,P.x,P.y)>(m.isPl?900:650)){P.target=null}
     else if(moveToward(m.x,m.y,rng?rng*BASIC_STAND:reach-6,dt,speed)===false){/* chasing */}
-    if(P.target&&dist(m.x,m.y,P.x,P.y)<=reach&&P.atkCd<=0){
+    if(P.target&&dist(m.x,m.y,P.x,P.y)<=reach&&P.atkCd<=0&&!(P.atkBlk>0)&&!trOpen()){ /* v5_362 no normal attack for SKILL_ATK_BLOCK (1 s) after a skill cast starts; it comes back by itself */
       P.face=Math.atan2(m.y-P.y,m.x-P.x);
       const c=rnd()<critChance(),dd=dist(m.x,m.y,P.x,P.y);let d=Math.round(atkVal()*(.9+rnd()*.2)*(c?critMul():1)*(1+babVal()/100));
-      if(rng){d=Math.max(1,Math.round(d*(1-BASIC_FALL*clamp(dd/reach,0,1))));for(let q=1;q<=6;q++)spark(P.x+(m.x-P.x)*q/6,P.y+(m.y-P.y)*q/6,BASIC_COL[P.cls],1,30,.25,2.2)} /* ranged normal attack: damage falloff + a short bolt trail */
+      if(rng){d=Math.max(1,Math.round(d*(1-BASIC_FALL*clamp(dd/reach,0,1))));{const l=Math.max(.06,dd/BASIC_PSPD);projs.push({x:P.x,y:P.y,vx:Math.cos(P.face)*BASIC_PSPD,vy:Math.sin(P.face)*BASIC_PSPD,life:l,l0:l,dmg:0,hit:new Set(),ang:P.face,col:BASIC_COL[P.cls],cos:true,sc:BASIC_PSC})}} /* ranged normal attack: damage falloff + a visible bolt (v5_343: cosmetic projectile flying to the target, replaces the old 6-spark trail; cos:true = it never hits anything) */
       if(m.isPl)hitPeer(m,d,c);else hitMonster(m,d,c);
-      P.qi=Math.min(maxQi(),P.qi+3);P.atkCd=atkCd();P.swing=.18;SFX('swing');fxs({k:'sw',f:+P.face.toFixed(2)});
+      P.qi=Math.min(maxQi(),P.qi+3);P.atkCd=atkCd();P.skT='';P.swing=.18;SFX('swing');fxs({k:'sw',f:+P.face.toFixed(2)});if(!rng)skfxCast({t:(basicSwN^=1)?'basic_a':'basic_b',cls:P.cls,x:P.x,y:P.y,face:P.face,tx:m.x,ty:m.y,r:70,col:MELEE_BASIC_COL[P.cls]}); /* v5_343 small sword slash on a melee normal attack */
     }
   }else if(P.mv){
     P.arMvNow=true; /* v5_311 click / tap to move is a move command too */
@@ -3863,8 +4912,11 @@ function updatePlayer(dt){
     }
   }
   if(P.cast>0)P.cast-=dt;
+  if(P.pend){const q=P.pend;q.t+=dt;if(P.dead>0){P.pend=null;teleClearOwn()}else if(q.t>=q.D){P.pend=null;P.teleOn=q.spec;try{useSkill(q.i,q.auto,true)}finally{P.teleOn=null}}} /* v5_349 second half of a telegraphed cast: the hit, only inside the shown area */
   if(P.skipT>0){P.skipT-=dt;if(P.skipT<=0)P.skipM=null} /* v5_315 */
-  P.dcd=Math.max(0,(P.dcd||0)-dt);P.skLock=Math.max(0,(P.skLock||0)-dt);
+  blinkTick(dt); /* v5_363 blink glide + trails */
+  trWatch(); /* v5_368 an open trade ends when you move, cast or die */
+  P.dcd=Math.max(0,(P.dcd||0)-dt);P.skLock=Math.max(0,(P.skLock||0)-dt);P.atkBlk=Math.max(0,(P.atkBlk||0)-dt);
   if(P.dashT>0){const e0=1-P.dashT/DASH_T;P.dashT-=dt;const e1=1-Math.max(0,P.dashT)/DASH_T,st=DASH_DIST*(dashEase(e1,P.dg)-dashEase(e0,P.dg));P.x+=P.dvx*st;P.y+=P.dvy*st;P.dgU=e1;
     /* v5_142 dash animation: ghost trail left along the path (fades behind you), streak sparks flung backwards, soft landing ring */
     spark(P.x,P.y,'#bfe9ff',3,18,.5,3.6);spark(P.x,P.y,'#ffffff',1,10,.35,2.4);spark(P.x-P.dvx*18,P.y-P.dvy*18,'#7fc4ff',2,70,.3,2.2);
@@ -3893,7 +4945,7 @@ function updateMonsters(dt){
     }
   }
   for(const m of mons){
-    if(m.flash>0)m.flash-=dt;
+    if(m.flash>0)m.flash-=dt;if(m.hitT>0)m.hitT-=dt;
     if(m.dead){
       m.dieT=Math.max(0,(m.dieT||0)-dt);
       m.respawn-=dt;
@@ -3921,11 +4973,12 @@ function updateMonsters(dt){
     }else if(m.state==='chase'){
       const reach=m.r+P.r+4;
       if(dp>reach){const dx=P.x-m.x,dy=P.y-m.y;m.x+=dx/dp*m.spd*dt;m.y+=dy/dp*m.spd*dt}
-      else if(m.cd<=0){
+      else if(m.cd<=0&&!overSolid()){ /* v5_383 not while you are up on a roof / platform */
         m.cd=m.boss?1.4:1.2;m.atkT=.25;
         hurtPlayer(Math.max(1,Math.round(m.atk*MON_ATK_MUL*(.85+rnd()*.3)*(1-defRedAt(defVal(),m.lvl))*monGap(m.lvl,P.lvl))),false,m.lvl,m);retaliate(m);
       }
     }
+    if(monSolid(m)&&m.state==='return'&&dist(m.x,m.y,m.hx,m.hy)<60)m.state='idle'; /* v5_381 monsters cannot walk into buildings / trees / hub structures; blocked right next to a home spot that is inside one = home */
   }
 }
 /* ---------- v5_165 SPIRIT VISUALS ----------
@@ -3973,7 +5026,7 @@ function updateMisc(dt){
         else{if(!sp.wr||sp.wr<=0){sp.wr=.12;ring(b.x,b.y,b.r+26,'#ff5a4a');if(sp.px!==undefined)sigLine(sp.px,sp.py,b.x,b.y,sp.col,8)}sp.wr-=dt;
           if(sp.wu<=0){sp.tg=null;sd(b,sp.dmg);spark(b.x,b.y,sp.col,14,200,.4,3.4);ring(b.x,b.y,44,sp.col);spark(sp.px||P.x,sp.py||P.y,'#ffffff',8,120,.3,4)}}
         continue}
-      if(sp.cd<=0&&!pvpOnly()){let b=(P.target&&!P.target.isPl&&!P.target.dead&&!P.target.pend&&dist(P.target.x,P.target.y,P.x,P.y)<sp.r)?P.target:null,bd=sp.r;if(!b)for(const m of mons){if(m.dead||m.pend)continue;const d=dist(m.x,m.y,P.x,P.y);if(d<bd){bd=d;b=m}}
+      if(sp.cd<=0&&!pvpOnly()&&!inTown()){let b=(P.target&&!P.target.isPl&&!P.target.dead&&!P.target.pend&&dist(P.target.x,P.target.y,P.x,P.y)<sp.r)?P.target:null,bd=sp.r;if(!b)for(const m of mons){if(m.dead||m.pend)continue;const d=dist(m.x,m.y,P.x,P.y);if(d<bd){bd=d;b=m}}
         if(b){sp.cd=sp.iv;sp.tg=b;sp.wu=Math.min(SPIRIT_WU,sp.iv*.6);sp.wr=0}}}
   }
   petFight(dt);
@@ -3995,6 +5048,7 @@ function updateMisc(dt){
     if(p.life<=0)projs.splice(i,1);
   }
   for(let i=fx.length-1;i>=0;i--){fx[i].t+=dt;if(fx[i].t>=fx[i].max)fx.splice(i,1)}
+  for(let i=tele.length-1;i>=0;i--){tele[i].t+=dt;if(tele[i].t>=tele[i].max||(P.dead>0&&tele[i].own))tele.splice(i,1)} /* v5_345 */
   for(let i=texts.length-1;i>=0;i--){const t=texts[i];t.t+=dt;t.y-=28*dt;if(t.t>1)texts.splice(i,1)}
   for(let i=items.length-1;i>=0;i--){
     const it=items[i];it.t+=dt;
@@ -4098,6 +5152,7 @@ function drawWorld(){
    ctx.fillStyle='#d9b24a';ctx.beginPath();ctx.moveTo(nx-10,ny-30);ctx.lineTo(nx,ny-44);ctx.lineTo(nx+10,ny-30);ctx.fill();
    circle(nx-14,ny+2,5,'#ff5a4a');circle(nx+14,ny+2,5,'#5aa8ff');
    ctx.fillStyle='#e3b559';ctx.fillText('Potion Merchant',nx,ny+34);ctx.fillStyle='#8d9aa2';ctx.fillText('click or press N',nx,ny+47);ctx.fillStyle='#e8e0ca'}
+  qDraw2(ox,oy); /* v5_384 quest NPCs */
   // ore
   for(const o of ores){
     const x=o.x+ox,y=o.y+oy;
@@ -4136,7 +5191,7 @@ function drawMonster(m){
   else if(m.state==='chase'&&!m.dead)m.dir=P.x>=m.x?1:-1;
   m.lx=m.x;m.ly=m.y;
   const st=TYPES.indexOf(m.t),sc=m.boss?(m.lvl>60?2.3:1.9):m.r/14,col=m.flash>0?'#ffffff':m.col;
-  const k=m.dead?Math.max(0,(m.dieT||0)/.5):1;
+  const k=m.dead?Math.max(0,(m.dieT||0)/.5):m.pend?Math.max(0,1-(m.pendT||0)/.35):1; /* v5_339 predicted kill fades out */
   if(m.boss&&!m.dead){
     ctx.strokeStyle='rgba(227,181,89,'+(.35+.2*Math.sin(time*3))+')';ctx.lineWidth=3;
     ctx.beginPath();ctx.ellipse(x,y+8*sc,30*sc*.8,10*sc*.8,0,0,6.2832);ctx.stroke();
@@ -4145,7 +5200,8 @@ function drawMonster(m){
   const bob=(st!==3&&st!==4&&st!==6)?Math.abs(Math.sin(m.ph))*2*m.mv:0;
   const lg=m.atkT>0?Math.sin((1-m.atkT/.25)*Math.PI)*5:0;
   ctx.save();
-  ctx.translate(x,y-bob*sc);ctx.scale(m.dir*sc,sc*(.45+.55*k));
+  let hr=0,hox=0,hoy=0;if(m.hitT>0&&m.hitT0>0){const q=1-m.hitT/m.hitT0;hr=Math.sin(q*Math.PI)*(1-q*.3)*(m.hitK||1)*(m.boss?.45:1);hox=(m.hitDx||0)*hr*8;hoy=(m.hitDy||0)*hr*8} /* v5_380 hit reaction: jolt away + squash */
+  ctx.translate(x+hox,y-bob*sc+hoy);ctx.scale(m.dir*sc*(1+.1*hr),sc*(.45+.55*k)*(1-.16*hr));
   ctx.globalAlpha=k;ctx.translate(lg,0);
   const mv=m.mv;
   if(st===0||st===5){
@@ -4241,7 +5297,7 @@ function drawMonster(m){
     }
   }
   ctx.restore();
-  if(m.dead)return;
+  if(m.dead||m.pend)return;
   const topY=y-(m.boss?32.6*sc:26*sc);
   if(m.state==='chase'||m.hp<m.maxhp)bar(x,topY,m.boss?56:34,m.hp/m.maxhp,m.boss?'#e3b559':'#d9503f');
   ctx.fillStyle=m.lvl>P.lvl+4?'#ff8a7a':'#e8e0ca';ctx.font='600 11px Figtree,system-ui,sans-serif';ctx.textAlign='center';
@@ -4401,7 +5457,7 @@ function drawPlayerE(Q,S){
   const x=Q.x-cam.x,y=Q.y-cam.y,mv=Q.mvAmt,t=Q.anim,dir=Q.dir;
   const ri=Math.floor((Q.lvl-1)/10),rl=mixc(S.robe,'#ffffff',.14);
   if(Q.bfT>0){ctx.strokeStyle='rgba(255,180,80,'+(.5+.3*Math.sin(time*8))+')';ctx.lineWidth=3;ctx.beginPath();ctx.arc(x,y,26,0,6.2832);ctx.stroke()}
-  if(Q.sh>0){ctx.strokeStyle='rgba(143,240,196,.7)';ctx.lineWidth=3;ctx.beginPath();ctx.arc(x,y,32,0,6.2832);ctx.stroke()}
+  if(Q.sh>0){ctx.strokeStyle='rgba(169,184,255,.75)';ctx.lineWidth=3;ctx.beginPath();ctx.arc(x,y,32,0,6.2832);ctx.stroke()}
   const AC=(window.AL3D&&AL3D.AURA_CFG[S.au])||{ring:'#5fd3a5'};
   if((ri>0||S.au>0)&&!(Q.jz>2)){ /* v5_170 the ground ring is hidden while jumping */
     const g=ctx.createRadialGradient(x,y,6,x,y,30+Math.min(ri,12)*4);
@@ -4500,7 +5556,7 @@ function drawFx(){
   const ox=-cam.x,oy=-cam.y;
   for(const p of projs){
     const x=p.x+ox,y=p.y+oy;
-    ctx.save();ctx.translate(x,y);ctx.rotate(p.ang);
+    ctx.save();ctx.translate(x,y);ctx.rotate(p.ang);if(p.sc)ctx.scale(p.sc,p.sc);
     ctx.globalAlpha=.88;ctx.fillStyle=p.col||'#cfe3f0';
     ctx.beginPath();ctx.moveTo(18,0);ctx.quadraticCurveTo(0,-16,-10,0);ctx.quadraticCurveTo(0,-6,-10,0);ctx.quadraticCurveTo(0,16,18,0);ctx.fill();
     ctx.restore();
@@ -4511,6 +5567,15 @@ function drawFx(){
     g.addColorStop(0,'rgba(255,215,120,0)');g.addColorStop(1,'rgba(255,225,150,'+(.7*(1-k))+')');
     ctx.fillStyle=g;ctx.fillRect(b.x+ox-w/2,b.y+oy-hg,w,hg);
   }
+  for(const e of tele){   /* v5_345 telegraph: flashing area of the skill being cast */
+    const k=e.t/e.max,env=Math.min(1,(1-k)*5),fl=.5+.5*Math.sin(e.t*22);
+    ctx.save();ctx.translate(e.x+ox,e.y+oy);ctx.fillStyle='#ff2a1a';ctx.strokeStyle='#fff';ctx.lineWidth=1.5;ctx.beginPath();
+    if(e.k==='c')ctx.arc(0,0,e.r,0,6.2832);
+    else if(e.k==='l'){ctx.rotate(e.ang);ctx.rect(0,-e.w,e.L,e.w*2)}
+    else{ctx.rotate(e.ang);ctx.moveTo(0,0);ctx.arc(0,0,e.r,-e.h,e.h);ctx.closePath()}
+    ctx.globalAlpha=env*(.15+.2*fl);ctx.fill();ctx.globalAlpha=env*(.35+.25*fl);ctx.stroke();ctx.restore(); /* v5_346 solid */
+  }
+  ctx.globalAlpha=1;
   for(const f of fx){
     const k=f.t/f.max;ctx.globalAlpha=1-k;
     if(f.kind==='whirl'){
@@ -4524,6 +5589,7 @@ function drawFx(){
     }
     ctx.strokeStyle=f.col;ctx.lineWidth=4;ctx.beginPath();ctx.arc(f.x+ox,f.y+oy,f.r*(.35+.65*k),0,6.2832);ctx.stroke();
   }
+  drawBlink(ox,oy); /* v5_363 */
   for(const q of parts){
     const k=q.life/q.max;ctx.globalAlpha=Math.min(1,k*1.2);ctx.fillStyle=q.col;
     ctx.beginPath();ctx.arc(q.x+ox,q.y+oy,q.size*(.4+k*.8),0,6.2832);ctx.fill();
@@ -4761,6 +5827,7 @@ function addTrailProps(wg,i,wl){
 let MODE3D=true;try{MODE3D=localStorage.getItem('al3d')!=='0'}catch(e){}
 const PRS=[1,1.15,1.3,1.5]; /* phone render scale steps (was a fixed 0.85); auto-lowered if the phone cannot hold ~45 fps */
 const prWant=()=>LOW?Math.min(PRS[T3.lv],Math.max(1,window.devicePixelRatio||1))*(PQ.lock&&PQ.rs?PQ.rs:1):T3.pr0; /* very low: render at 0.5x resolution */
+const ZOOM_MIN=.22; /* v5_319 closest camera (was .55): camera distance = 497 x zoom */
 const T3={r:null,fr:0,zoom:1,mp:new Map(),rp:new Map(),it:new Map(),or:new Map(),pj:new Map(),built:-1,cc:{}};let G3,hfn=()=>0;
 const WMAP=[['hills',40,.0017],['mesas',60,.0013],['ridged',55,.0021],['spires',90,.0011],['isles',50,.0012],['isles',60,.0019],['hills',55,.0015],['spires',100,.0013],['crater',70,.0014],['dunes',45,.0018],['mesas',70,.0017],['ridged',80,.0013]];
 const KITS=[[['Cone',1,3.2,1,1.6,0],['Dodeca',1.2,.8,1.2,.4,2],['Sphere',.9,.6,.9,.3,1]],[['Octa',.8,3,.8,1.5,1],['Octa',1.2,1,1.2,.5,0],['Dodeca',.6,.5,.6,.2,3]],[['Box',.8,3.4,.8,1.7,2],['Box',1.4,.7,1.4,.35,3],['Cyl',.5,1.2,.5,.6,0]],[['Cyl',.35,1.8,.35,.9,3],['Sphere',1.4,.9,1.4,1.6,0],['Sphere',.7,.5,.7,.25,1]],[['Cone',.5,3.8,.5,1.9,0],['Cyl',.45,2.2,.45,1.1,1],['Dodeca',1,.6,1,.3,2]]];
@@ -4768,6 +5835,17 @@ const KOF=[0,2,4,1,3,3,0,1,4,2,3,1];
 const kitOf=i=>i===ARENA?1:KOF[tIx(i)%12]%5; /* scenery kit of a world; v5_260 the PvP Arena uses the CRYSTAL kit (1) again (v5_259 had the forest kit) */
 /* v5_107 gh3 = the height of the DRAWN terrain mesh (triangle interpolation of its vertex grid), not the smooth height function. The mesh cells are 90-200 units wide, so on
    narrow hills the true function and the mesh disagreed and a character / monster could sink into the hill (and be hidden). Same triangles as THREE.PlaneGeometry. */
+/* v5_348 telegraph mesh DRAPED on the terrain: a grid (about 30 units) whose every vertex takes the ground height under it (+6), so no part of a lane / circle / fan sinks into a hill.
+   Built once per cast (the area never moves). edge=1: thin band along the rim of a circle. */
+function teleGeom(e,edge){
+  const LIFT=6,pos=[],idx=[];let rows,cols,fn;
+  if(e.k==='c'){cols=48;rows=edge?1:Math.max(3,Math.ceil(e.r/32));fn=(i,j)=>{const a=j/cols*6.2832,rr=edge?Math.max(0,e.r-2.5+2.5*i):e.r*i/rows;return [e.x+Math.cos(a)*rr,e.y+Math.sin(a)*rr]}}
+  else if(e.k==='l'){rows=Math.max(1,Math.ceil(e.L/30));cols=Math.max(1,Math.ceil(e.w*2/30));fn=(i,j)=>{const u=e.L*i/rows,v=-e.w+2*e.w*j/cols,c=Math.cos(e.ang),s=Math.sin(e.ang);return [e.x+c*u-s*v,e.y+s*u+c*v]}}
+  else{rows=Math.max(3,Math.ceil(e.r/32));cols=Math.max(2,Math.ceil(e.h*2/.1));fn=(i,j)=>{const a=e.ang-e.h+2*e.h*j/cols,rr=e.r*i/rows;return [e.x+Math.cos(a)*rr,e.y+Math.sin(a)*rr]}}
+  for(let i=0;i<=rows;i++)for(let j=0;j<=cols;j++){const q=fn(i,j);pos.push(q[0]-C,gh3(q[0],q[1])+LIFT,q[1]-C)}
+  const w=cols+1;for(let i=0;i<rows;i++)for(let j=0;j<cols;j++){const a=i*w+j;idx.push(a,a+w,a+1,a+1,a+w,a+w+1)}
+  const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(pos,3));g.setIndex(idx);return g}
+const RSEG=32,RING_LIFT=2.5; /* v5_359 skill ripple: segments around, height above the ground */
 const gh3=(x,y)=>{const g=T3.hg;if(!g)return hfn(x-C,y-C);
   const u=(x-C+g.S)/g.c,v=(y-C+g.S)/g.c,N=g.N;let ix=Math.floor(u),iz=Math.floor(v);
   if(ix<0)ix=0;else if(ix>N-1)ix=N-1;if(iz<0)iz=0;else if(iz>N-1)iz=N-1;
@@ -4796,7 +5874,13 @@ function init3(){
   G3={box:new THREE.BoxGeometry(1,1,1),cyl:new THREE.CylinderGeometry(.5,.5,1,8),cone:new THREE.ConeGeometry(.5,1,7),sph:new THREE.SphereGeometry(.5,10,8),dod:new THREE.DodecahedronGeometry(.5),oct:new THREE.OctahedronGeometry(.5),tor:new THREE.TorusGeometry(.8,.08,6,18),ring:new THREE.RingGeometry(.9,1,40).rotateX(-Math.PI/2)};
   AL3D.init(THREE,LOW);T3.rig=AL3D.makePlayer(SKW());T3.pl=T3.rig.root;T3.sc.add(T3.pl);
   const bm=()=>new THREE.MeshBasicMaterial({transparent:true,depthWrite:false,side:THREE.DoubleSide});
-  T3.rings=[];for(let i=0;i<40;i++){const m=new THREE.Mesh(G3.ring,bm());m.visible=false;T3.sc.add(m);T3.rings.push(m)}
+  /* v5_359 the skill ripples (fx rings) follow the terrain: every ring is its own strip of RSEG quads whose vertices are put on the ground each frame (see the ring loop in render3D), so on a slope or a hill the ripple hugs the ground instead of cutting into it on one side and floating on the other */
+  T3.rings=[];for(let i=0;i<40;i++){const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.BufferAttribute(new Float32Array((RSEG+1)*6),3));const id=[];for(let j=0;j<RSEG;j++){const q=j*2;id.push(q,q+1,q+2,q+1,q+3,q+2)}g.setIndex(id);
+    const m=new THREE.Mesh(g,new THREE.MeshBasicMaterial({transparent:true,depthWrite:false,side:THREE.DoubleSide,polygonOffset:true,polygonOffsetFactor:-2,polygonOffsetUnits:-2}));m.frustumCulled=false;m.visible=false;T3.sc.add(m);T3.rings.push(m)}
+  /* v5_345 telegraph pool (v5_348: draped on the terrain, see teleGeom): per slot a fill mesh + an edge band (circles only); plain transparent, no additive light */
+  T3.tl=[];{const tm=()=>new THREE.MeshBasicMaterial({transparent:true,depthWrite:false,side:THREE.DoubleSide,polygonOffset:true,polygonOffsetFactor:-2,polygonOffsetUnits:-2});
+    for(let i=0;i<12;i++){const o={d:new THREE.Mesh(new THREE.BufferGeometry(),tm()),r:new THREE.Mesh(new THREE.BufferGeometry(),tm()),e:null};
+      for(const k of ['d','r']){o[k].visible=false;o[k].frustumCulled=false;o[k].renderOrder=59;T3.sc.add(o[k])}T3.tl.push(o)}}
   T3.dest=new THREE.Mesh(G3.ring,bm());T3.dest.material.color.set('#8fffd0');T3.dest.visible=false;T3.sc.add(T3.dest);
   T3.sel=new THREE.Mesh(G3.ring,bm());T3.sel.material.color.set('#e3b559');T3.sc.add(T3.sel);
   const geo=new THREE.BufferGeometry();geo.setAttribute('position',new THREE.BufferAttribute(new Float32Array(3600),3));geo.setAttribute('color',new THREE.BufferAttribute(new Float32Array(3600),3));
@@ -4809,7 +5893,7 @@ const GSK=[['#a89b84','#8a5a3a','#d9c08a','#6a3a30','#c8b89a'],['#6e6c70','#4a46
  ['#2a2438','#1a1428','#4a3a68','#9a5aff','#120c1c'],['#c8c0a8','#8a6a44','#e8e0c8','#f4f0e0','#d8d0b8'],['#8a7a58','#6a5a38','#d8b868','#f0d070','#b8a070'],['#a89868','#c89a40','#f4e0a0','#fff2b0','#fffbe8']];
 function rebuild3(){
   T3.hg=null;
-  if(T3.world){T3.sc.remove(T3.world);T3.world.traverse(o=>{if(o.geometry&&o.geometry.dispose&&!Object.values(G3).includes(o.geometry))o.geometry.dispose()})}
+  if(T3.world){T3.sc.remove(T3.world);T3.world.traverse(o=>{if(o.geometry&&o.geometry.dispose&&!(o.geometry.userData&&o.geometry.userData.keep)&&!Object.values(G3).includes(o.geometry))o.geometry.dispose()})}
   const wg=new THREE.Group(),i=curWorld,w=W[i];hfn=mkH(i);T3.world=wg;
   const GS=gStats(i),wl=GS.wl; /* v5_261 water level + height statistics of this world */
   const S=RIM+120,N=LOW?(PQ.lock?PQ.terr:150):360,geo=new THREE.PlaneGeometry(S*2,S*2,N,N).rotateX(-Math.PI/2),pos=geo.attributes.position,col=new Float32Array(pos.count*3),zc=ZONES.map(z=>new THREE.Color(z.fill)),tc=new THREE.Color();
@@ -4836,8 +5920,10 @@ function rebuild3(){
   if(i===ARENA){const bg=new THREE.BoxGeometry(12,70,12),bm=new THREE.MeshBasicMaterial({color:0xff5a4a});for(let k=0;k<96;k++){const a=k/96*6.2832,x=Math.cos(a)*(RIM+10),z=Math.sin(a)*(RIM+10),pl=new THREE.Mesh(bg,bm);pl.position.set(x,hfn(x,z)+30,z);wg.add(pl)}}
   const dp=w.dp||['#16241d','#1c2f25','#4d5258','#5d636a'],kp=AL3D.kit(kitOf(i),dp,w.acc),dm=new THREE.MeshLambertMaterial({vertexColors:true});
   for(let k=0;k<DECO_N;k++){const list=deco.filter((d,ix)=>d.k===k&&(!LOW||ix%3===0)&&(wl<-1e4||gh3(d.x,d.y)>wl+1)),im=new THREE.InstancedMesh(kp[k],dm,list.length),du=new THREE.Object3D(),c=new THREE.Color();
-    list.forEach((d,n)=>{const q=d.s*28;du.position.set(d.x-C,gh3(d.x,d.y)-q*.05,d.y-C);du.scale.set(q,q,q);du.rotation.y=n;du.updateMatrix();im.setMatrixAt(n,du.matrix);c.setScalar(.8+((n*37)%10)/22);im.setColorAt(n,c)});
-    im.frustumCulled=false;wg.add(im)}
+    const tm=window.TREES3D&&[],tt=tm&&[]; /* v5_321 real tree models: the matrices + tints are kept for TREES3D.attach (a no-op for props that are not trees) */
+    list.forEach((d,n)=>{const q=d.s*28,tn=.8+((n*37)%10)/22;du.position.set(d.x-C,gh3(d.x,d.y)-q*.05,d.y-C);du.scale.set(q,q,q);du.rotation.y=n;du.updateMatrix();im.setMatrixAt(n,du.matrix);c.setScalar(tn);im.setColorAt(n,c);if(tm){tm.push(du.matrix.clone());tt.push(tn)}});
+    im.frustumCulled=false;wg.add(im);
+    if(tm)try{TREES3D.attach({kit:kitOf(i),k,wg,old:im,mats:tm,tints:tt,alive:()=>T3.world===wg,low:LOW})}catch(e){console.warn('trees',e)}}
   if(bld.length){ /* v5_172 buildings: every part is an instance of one of 9 shared shapes -> 9 draw calls for the whole building layer */
     const wcol=g=>{g.setAttribute('color',new THREE.BufferAttribute(new Float32Array(g.attributes.position.count*3).fill(1),3));return g},
       prism=()=>{const v=[],p=(a,b,c)=>v.push(...a,...b,...c),A=[-.5,0,-.5],B=[-.5,0,.5],Cc=[-.5,1,0],D=[.5,0,-.5],E=[.5,0,.5],F=[.5,1,0];
@@ -4846,7 +5932,7 @@ function rebuild3(){
         c:new THREE.ConeGeometry(.5,1,14).translate(0,.5,0),d:new THREE.SphereGeometry(.5,14,8,0,Math.PI*2,0,Math.PI/2).scale(1,2,1),g:prism(),o:new THREE.OctahedronGeometry(.5).translate(0,.5,0),
         f:new THREE.CylinderGeometry(.35,.5,1,4).rotateY(Math.PI/4).scale(1.4142,1,1.4142).translate(0,.5,0),h:new THREE.CylinderGeometry(.34,.5,1,14).translate(0,.5,0)},
       PA={},bl=[];for(const k in GE)PA[k]=[];
-    const STONE='#76706a',DARKC='#1d150f',LITC='#ffd78a';
+    const STONE='#76706a',DARKC='#1d150f',LITC='#ffd78a',SKST=skinCul(i);
     bld.forEach((b,idx)=>{
       const hw=b.hw,hh=b.hh,wh=b.wh,k=b.k,rd=b.rd,W=hw*2,D=hh*2,fx=b.fx,fy=b.fy,hr=q=>{const t=Math.sin(b.sd*12.9898+q*78.233)*43758.5453;return t-Math.floor(t)};
       let by=-1e9;const pts=[];if(rd){pts.push([0,0]);for(const f of[.35,.7,1.05])for(let q=0;q<12;q++)pts.push([Math.cos(q*.5236)*f,Math.sin(q*.5236)*f])}else for(let i=-4;i<=4;i++)for(let j=-4;j<=4;j++)pts.push([i/4*1.05,j/4*1.05]);let bmin=1e9;for(const[dx,dy]of pts){const gy2=gh3(b.x+dx*hw,b.y+dy*hh);by=Math.max(by,gy2);bmin=Math.min(bmin,gy2)}const fd=Math.max(41,Math.min(600,by-bmin+16)); /* v5_184 foundation reaches down to the lowest corner; v5_264 sampled densely (81 points / 37 rings) and cap 220 -> 600, so no building hangs over a hollow */
@@ -5002,12 +6088,14 @@ function rebuild3(){
         const hgt=by+oy-(lo-4);if(hgt<2)continue;const round=g0==='y'||g0==='h'||g0==='c'||g0==='d';
         sk.push([round?'y':'b',ox,oy+1-hgt,oz,sx*(g0==='c'||g0==='d'||g0==='h'?.9:1),hgt,sz*(g0==='c'||g0==='d'||g0==='h'?.9:1),'#6e6a62',0])}
         for(const q of sk)out.push(q)}
-      for(const q of out){const a=q[0];bl.push([a,X+q[1],by+q[2],Z+q[3],q[4],q[5],q[6],q[7],q[8]]);}
+      try{skinDetails(b,out,SKST,hr)}catch(e){console.warn('skin details',e)} /* v5_369 trim posts, cornice, windows with mullions, banners */
+      for(const q of out){const a=q[0];bl.push([a,X+q[1],by+q[2],Z+q[3],q[4],q[5],q[6],q[7],q[8],skinRole(b,q[7],SKST),hr(77),by]);} /* + role, per-building seed, base height for the skin shader */
     });
     const cnt={};for(const q of bl)cnt[q[0]]=(cnt[q[0]]||0)+1;
     const IM={},du=new THREE.Object3D(),col=new THREE.Color(),idx={};
-    for(const g in cnt){IM[g]=new THREE.InstancedMesh(wcol(GE[g]),new THREE.MeshLambertMaterial({vertexColors:true,side:g==='g'?THREE.DoubleSide:THREE.FrontSide}),cnt[g]);idx[g]=0}
-    for(const q of bl){const im=IM[q[0]],n=idx[q[0]]++;du.position.set(q[1],q[2],q[3]);du.scale.set(q[4],q[5],q[6]);du.rotation.set(0,q[8],0);du.updateMatrix();im.setMatrixAt(n,du.matrix);col.set(q[7]);im.setColorAt(n,col)}
+    const INF={}; /* v5_369 per-instance skin info (role, seed, base height) */
+    for(const g in cnt){const ge=wcol(GE[g]);ge.setAttribute('aInfo',new THREE.InstancedBufferAttribute(new Float32Array(cnt[g]*3),3));INF[g]=ge.attributes.aInfo.array;IM[g]=new THREE.InstancedMesh(ge,skinMat(i,g==='g'),cnt[g]);idx[g]=0}
+    for(const q of bl){const im=IM[q[0]],n=idx[q[0]]++;du.position.set(q[1],q[2],q[3]);du.scale.set(q[4],q[5],q[6]);du.rotation.set(0,q[8],0);du.updateMatrix();im.setMatrixAt(n,du.matrix);col.set(q[7]);im.setColorAt(n,col);const ia=INF[q[0]];ia[n*3]=q[9]||0;ia[n*3+1]=q[10]||0;ia[n*3+2]=q[11]||0}
     for(const g in IM){const im=IM[g];im.instanceMatrix.needsUpdate=true;if(im.instanceColor)im.instanceColor.needsUpdate=true;im.frustumCulled=false;wg.add(im)}
   }
   T3.sc.add(wg);T3.fog=new THREE.Color(w.f[4]).multiplyScalar(.9);
@@ -5017,10 +6105,14 @@ function mkMon(m){
   const ti=Math.max(0,TYPES.indexOf(m.t)),g=AL3D.makeMonster(ti,m.col,m.boss,curWorld),by=g.userData.h+(m.boss?1.3:.8);
   const sp=c=>{const q=new THREE.Sprite(new THREE.SpriteMaterial({color:c,depthTest:false}));q.center.set(0,.5);g.add(q);return q},bg=sp('#000'),fg=sp('#d9503f');
   bg.position.set(-1.2,by,0);bg.scale.set(2.4,.28,1);fg.position.set(-1.2,by,0);fg.scale.set(2.4,.2,1);
+  g.rotation.order='YXZ'; /* v5_380 tilt (x / z) in the monster's own frame, yaw on the outside, for the hit lean */
   const dm=g.userData.mat;g.userData.fg=fg;g.userData.bar=[bg,fg];g.userData.mat={dispose(){dm.dispose();bg.material.dispose();fg.material.dispose()}};
   return g}
-function updMon(g,m){const u=g.userData,k=m.dead?Math.max(0,Math.min(1,m.dieT*2.5)):1,s=m.r*(m.boss?1.15:1)*k+.01;
-  g.scale.set(s,s*(m.dead?.4:1),s);g.position.set(m.x-C,gh3(m.x,m.y),m.y-C);
+function updMon(g,m){const u=g.userData,k=m.dead?Math.max(0,Math.min(1,m.dieT*2.5)):m.pend?Math.max(0,1-(m.pendT||0)/.35):1,s=m.r*(m.boss?1.15:1)*k+.01;
+  let hr=0;if(m.hitT>0&&m.hitT0>0){const q=1-m.hitT/m.hitT0;hr=Math.sin(q*Math.PI)*(1-q*.3)*(m.hitK||1)*(m.boss?.45:1)} /* v5_380 hit reaction 0..~1.5: jolt away, squash, lean back */
+  g.scale.set(s*(1+.1*hr),s*(m.dead?.4:1)*(1-.16*hr),s*(1+.1*hr));
+  {const ho=hr*9*(m.hitDx!==undefined?1:0);g.position.set(m.x-C+(m.hitDx||0)*ho,gh3(m.x,m.y),m.y-C+(m.hitDy||0)*ho)}
+  if(hr>0||u.hl){const hx=m.hitDx||0,hz=m.hitDy||0,ry=g.rotation.y,lz=hx*Math.sin(ry)+hz*Math.cos(ry),lx=hx*Math.cos(ry)-hz*Math.sin(ry),th=.26*hr;g.rotation.x=th*lz;g.rotation.z=-th*lx;u.hl=hr>0}
   const dx=P.x-m.x,dy=P.y-m.y;
   /* facing: a monster looks where it is walking (chasing, wandering or heading home), so it never walks backwards.
      Heading is sampled every few units of travel (smooth for server-interpolated monsters too); while standing next to
@@ -5040,8 +6132,10 @@ function updMon(g,m){const u=g.userData,k=m.dead?Math.max(0,Math.min(1,m.dieT*2.
   const inV=T3.frus.intersectsSphere(T3.sph);if(g.visible!==inV)g.visible=inV;
   /* wide test: also keep animating just outside the screen so nothing pops in mid-pose */
   if(!inV){T3.sph.radius=sc*1.25+30+150;if(!T3.frus.intersectsSphere(T3.sph))return}
-  AL3D.animMonster(g,m,time,Math.hypot(dx,dy));
-  const f=m.hp/m.maxhp,v=!m.dead&&f<.999;u.bar.forEach(b=>b.visible=v);u.fg.scale.x=2.4*Math.max(.001,f)}
+  {const md=Math.hypot(dx,dy),al=T3.al|0;let ms=1;
+    if(ALOD&&!u.boss){const am=PQ.lock?PQ.am:(LOW?2:1);ms=(md>420?Math.max(am,al?2:1):1)+(al>1?1:0)}   /* v5_331 far monsters pose every 2nd (3rd) frame on a weak device / slow frame; near ones and bosses every frame (the pose is a function of time, so nothing is missed) */
+    if(ms<2||((T3.fr+((u.seed*977)|0))%ms)===0)AL3D.animMonster(g,m,time,md)}
+  const f=m.hp/m.maxhp,v=!m.dead&&!m.pend&&f<.999;u.bar.forEach(b=>b.visible=v);u.fg.scale.x=2.4*Math.max(.001,f)}
 /* v5_170 hide the ground rings (level aura + forge ring/band) of a 3D character while it is off the ground; restores them on landing */
 function jumpRings(R,jz){
   if(jz>2){if(!R.jh){R.jh=1;R.jv=[R.ogl.visible,R.ogb.visible]}R.aura.visible=false;R.ogl.visible=false;R.ogb.visible=false}
@@ -5069,9 +6163,12 @@ function skyHeading(e){const r=cv.getBoundingClientRect(),v=T3.v.set((e.clientX-
 const FXC={};
 function fx3dFrame(dl){
   if(FXC.off||!window.FX3)return;
-  try{FXC.T3=T3;FXC.THREE=THREE;FXC.P=P;FXC.C=C;FXC.gh3=gh3;FXC.dl=dl;FXC.time=time;FXC.projs=projs;FXC.mons=mons;FXC.items=items;FXC.ores=ores;FXC.beams=beams;FXC.fx=fx;FXC.LOW=LOW;FXC.PQ=PQ;FXC.world=curWorld;FXC.LK=LK;FX3.frame(FXC)}
+  try{FXC.T3=T3;FXC.THREE=THREE;FXC.P=P;FXC.C=C;FXC.gh3=gh3;FXC.dl=dl;FXC.time=time;FXC.projs=projs;FXC.mons=mons;FXC.items=items;FXC.ores=ores;FXC.beams=beams;FXC.blk=BLK_TR;FXC.fx=fx;FXC.LOW=LOW;FXC.PQ=PQ;FXC.world=curWorld;FXC.LK=LK;FX3.frame(FXC)}
   catch(e){FXC.off=true;console.warn('FX3 off:',e);try{FX3.dispose(FXC)}catch(_){}}
 }
+/* v5_327 skill cast effects (web/skillfx3d.js): spell sprites + slash meshes. Same safety as FX3: an error only switches this layer off. Off switch: ?skfx=0 or localStorage woa_skfx='0'. */
+function skfxCast(o){try{if(window.SKFX)SKFX.cast(o)}catch(e){}}
+function skfxFrame(){if(!window.SKFX)return;try{SKFX.frame({THREE,T3,C,gh3,LOW})}catch(e){console.warn('SKFX off:',e);try{SKFX.dispose()}catch(_){}window.SKFX=null}}
 function render3D(){
   try{
     if(!T3.r)init3();
@@ -5079,7 +6176,9 @@ function render3D(){
       if(LOW&&started&&nt>(T3.nx||0)){ /* adaptive resolution: step down when slow, step back up after 30 s without trouble */
         if(T3.ft>23&&T3.lv>0){T3.lv--;T3.nx=nt+3000;T3.bad=nt;T3.ft=16.7}
         else if(T3.ft<19&&T3.lv<(PQ.lock?PQ.lv:PRS.length-1)&&nt-(T3.bad||0)>30000){T3.lv++;T3.nx=nt+8000}
-        else T3.nx=nt+1000}}
+        else T3.nx=nt+1000}
+      /* v5_331 animation LOD level from the measured frame time (T3.al 0 / 1 / 2): up at once when the frame takes > 26 ms (< 38 fps) or > 38 ms, back down one step after 8 s of calm. Works on every device, LOW or not. */
+      {const wl=T3.ft>38?2:T3.ft>26?1:0,al=T3.al|0;if(wl>al){T3.al=wl;T3.alB=nt}else if(wl<al&&nt-(T3.alB||0)>8000){T3.al=al-1;T3.alB=nt}}}
     const want=prWant();
     if(T3.w!==VW||T3.h!==VH||T3.cpr!==want){T3.r.setPixelRatio(want);T3.cpr=want;T3.r.setSize(VW,VH,false);T3.cam.aspect=VW/VH;T3.cam.updateProjectionMatrix();T3.w=VW;T3.h=VH;$('g3').style.cssText='position:absolute;inset:0;width:100%;height:100%;pointer-events:none;display:block'}
     $('g3').style.display='block';
@@ -5094,32 +6193,48 @@ function render3D(){
       const cl=gh3(tx+ox+C,tz+oz+C)+30-(ty+st*D);if(cl>lift)lift=cl;
       T3.lift=lift>(T3.lift||0)?lift:(T3.lift||0)+(lift-(T3.lift||0))*.06;
       T3.cam.position.set(tx+ox+(Math.random()-.5)*sh,ty+st*D+T3.lift,tz+oz)}T3.cam.lookAt(tx,gy+24+(T3.cz||0),tz);if(camView.tilt<CAM_TILT_MIN)T3.cam.rotateX(CAM_TILT_MIN-camView.tilt);T3.cam.updateMatrixWorld();T3.pm.multiplyMatrices(T3.cam.projectionMatrix,T3.cam.matrixWorldInverse);T3.frus.setFromProjectionMatrix(T3.pm);
-    const pl=T3.pl;pl.position.set(tx,gy+(P.jz||0),tz);pl.rotation.y=smoothYaw(pl,Math.PI/2-P.face);pl.rotation.x=P.dead>0?-1.4:0;if(T3.rig.skin!==SKW())AL3D.setSkin(T3.rig,SKW());P.ft=armorFireTier(P);AL3D.animPlayer(T3.rig,P,time,realmIdx());jumpRings(T3.rig,P.jz||0);AL3D.hubUpdate(T3.hub,time);petRender3();
+    const pl=T3.pl;pl.position.set(tx,gy+(P.jz||0),tz);pl.rotation.y=smoothYaw(pl,Math.PI/2-P.face);pl.rotation.x=deadTilt(T3.rig,P.dead);if(T3.rig.skin!==SKW())AL3D.setSkin(T3.rig,SKW());P.ft=armorFireTier(P);AL3D.animPlayer(T3.rig,P,time,realmIdx());jumpRings(T3.rig,P.jz||0);AL3D.hubUpdate(T3.hub,time);npc3(time);petRender3();
     let rpl=NONE;
     if(MP&&NET.peers.size){const prg=LOW?800:1200,PMAX=LOW?PQ.peers:14;let nw=0;rpl=[];
       for(const q of NET.peers.values()){const had=T3.rp.has(q),e=prg+(had?150:0);if(Math.abs(q.x-P.x)>e||Math.abs(q.y-P.y)>e)continue;
         if(!had){if(nw>=1)continue;nw++}rpl.push(q)}
       if(rpl.length>PMAX){rpl.sort((a,b)=>Math.hypot(a.x-P.x,a.y-P.y)-Math.hypot(b.x-P.x,b.y-P.y));rpl.length=PMAX}}
     sync3(T3.rp,rpl,q=>{const R=AL3D.makePlayer(q.sk),g=R.root;g.userData.rig=R;g.userData.mat={dispose(){try{Object.values(R.m).forEach(x=>x.dispose&&x.dispose())}catch(e){}}};return g},
-      (g,q)=>{const R=g.userData.rig;if(R.skin!==q.sk)AL3D.setSkin(R,q.sk);g.position.set(q.x-C,gh3(q.x,q.y)+(q.jz||0),q.y-C);g.rotation.y=smoothYaw(g,Math.PI/2-q.face);g.rotation.x=q.dead>0?-1.4:0;q.ft=armorFireTier(q);AL3D.animPlayer(R,q,time,Math.floor((q.lvl-1)/10));jumpRings(R,q.jz||0)},
+      (g,q)=>{const R=g.userData.rig;if(R.skin!==q.sk)AL3D.setSkin(R,q.sk);const gy=gh3(q.x,q.y)+(q.jz||0);g.position.set(q.x-C,gy,q.y-C);g.rotation.y=smoothYaw(g,Math.PI/2-q.face);g.rotation.x=deadTilt(R,q.dead);
+      /* v5_331 other players: off screen = hidden (zero draw calls; the VRM meshes are not frustum culled), well off screen = not animated at all (as monsters do); the rest are posed at a stride that grows with distance, a slow device and a slow frame */
+      T3.sph.center.set(q.x-C,gy+45,q.y-C);T3.sph.radius=110;const inV=T3.frus.intersectsSphere(T3.sph);if(g.visible!==inV)g.visible=inV;
+      if(!inV){T3.sph.radius=260;if(!T3.frus.intersectsSphere(T3.sph))return}
+      {const pd=Math.hypot(q.x-P.x,q.y-P.y),am=PQ.lock?PQ.am:(LOW?2:1);R.lodS=ALOD?Math.min(4,(am>1?(pd<260?am-1:am):1)+(pd>520?1:0)+(T3.al|0)):1}
+      q.ft=armorFireTier(q);AL3D.animPlayer(R,q,time,Math.floor((q.lvl-1)/10));jumpRings(R,q.jz||0)},
       null);
     peerPets3(rpl===NONE?NONE:rpl); /* v5_201 other players' pets */
     {const rg=((LOW?650:900)+(LOW?200:300)*T3.zoom)*(PQ.lock?PQ.mon:1);sync3(T3.mp,mons,mkMon,updMon,m=>(!m.dead||m.dieT>0)&&Math.abs(m.x-P.x)<rg+(T3.mp.has(m)?150:0)&&Math.abs(m.y-P.y)<rg-100+(T3.mp.has(m)?150:0))}
     sync3(T3.or,ores,()=>AL3D.makeOre(),(q,o)=>q.position.set(o.x-C,gh3(o.x,o.y),o.y-C),o=>o.cd<=0&&Math.abs(o.x-P.x)<(LOW?900:1400)+(T3.or.has(o)?150:0)&&Math.abs(o.y-P.y)<(LOW?850:1300)+(T3.or.has(o)?150:0));
     sync3(T3.it,items,it=>AL3D.makeItem(it.k,it.slot,it.col),(q,it)=>{q.position.set(it.x-C,gh3(it.x,it.y)+14+Math.sin(it.t*5)*3,it.y-C);AL3D.animItem(q,it,time)});
-    sync3(T3.pj,projs,p=>AL3D.makeProj(p.col),(q,p)=>{q.position.set(p.x-C,gh3(p.x,p.y)+22,p.y-C);q.rotation.y=Math.atan2(p.vx,p.vy)});
-    let n=0;for(const f of fx){if(n>=T3.rings.length||(PQ.lock&&n>=PQ.rings))break;const m=T3.rings[n++],k=Math.min(1,f.t/f.max);m.visible=true;m.position.set(f.x-C,gh3(f.x,f.y)+4,f.y-C);m.scale.setScalar(Math.max(1,f.r*(.3+.7*Math.min(1,k*1.4))));m.material.color.set(f.col);m.material.opacity=1-k}
+    sync3(T3.pj,projs,p=>AL3D.makeProj(p.col),(q,p)=>{q.position.set(p.x-C,gh3(p.x,p.y)+22,p.y-C);q.rotation.y=Math.atan2(p.vx,p.vy);q.scale.setScalar(p.sc||1)});
+    let n=0;for(const f of fx){if(n>=T3.rings.length||(PQ.lock&&n>=PQ.rings))break;const m=T3.rings[n++],k=Math.min(1,f.t/f.max),R=Math.max(1,f.r*(.3+.7*Math.min(1,k*1.4))),pa=m.geometry.attributes.position.array;m.visible=true;
+      for(let j=0;j<=RSEG;j++){const an=j/RSEG*6.2831853,co=Math.cos(an),si=Math.sin(an),o=j*6;
+        for(let e=0;e<2;e++){const rr=R*(e?1:.9),wx=f.x+co*rr,wy=f.y+si*rr;pa[o+e*3]=wx-C;pa[o+e*3+1]=gh3(wx,wy)+RING_LIFT;pa[o+e*3+2]=wy-C}}
+      m.geometry.attributes.position.needsUpdate=true;m.material.color.set(f.col);m.material.opacity=1-k}
     for(;n<T3.rings.length;n++)T3.rings[n].visible=false;
+    for(let i=0;i<T3.tl.length;i++){   /* v5_345 telegraph, v5_348 clamped to the ground + more transparent */
+      const o=T3.tl[i],e=tele[i];o.d.visible=o.r.visible=false;if(!e)continue;
+      if(o.e!==e){o.d.geometry.dispose();o.d.geometry=teleGeom(e,0);o.r.geometry.dispose();o.r.geometry=e.k==='c'?teleGeom(e,1):new THREE.BufferGeometry();o.e=e}
+      const k=e.t/e.max,env=Math.min(1,(1-k)*5),fl=.5+.5*Math.sin(e.t*22),fa=env*(.15+.2*fl),ea=env*(.35+.25*fl),lt=.1+.3*fl,W=T3.tlw||(T3.tlw=new THREE.Color(1,1,1));
+      o.d.visible=true;o.d.material.color.set('#ff2a1a').lerp(W,.12*fl);o.d.material.opacity=fa;
+      if(e.k==='c'){o.r.visible=true;o.r.material.color.set('#ffffff');o.r.material.opacity=ea}
+    }
     if(P.mv&&P.dead<=0){const d=T3.dest,k=(time*1.6)%1;d.visible=true;d.position.set(P.mv.x-C,gh3(P.mv.x,P.mv.y)+5,P.mv.y-C);d.scale.setScalar(16+k*22);d.material.opacity=.95-k*.7} else T3.dest.visible=false; /* v5_110 where you are walking to */
     const tg=P.target||P.sel;T3.sel.visible=!!(tg&&!tg.dead);if(T3.sel.visible){T3.sel.position.set(tg.x-C,gh3(tg.x,tg.y)+5,tg.y-C);T3.sel.scale.setScalar(tg.r+12);T3.sel.material.opacity=.8;const atk=!!(P.target&&!P.target.dead);if(T3.selAtk!==atk){T3.selAtk=atk;T3.sel.material.color.set(atk?'#ff3a2a':'#e3b559')}} /* v5_112 red ring while attacking, gold while only selected */
     const pa=T3.pp.geometry.attributes,np=Math.min(parts.length,LOW?(PQ.lock?PQ.parts:350):1200);
     for(let i=0;i<np;i++){const q=parts[i],k=1-q.life/q.max;pa.position.setXYZ(i,q.x-C,gh3(q.x,q.y)+14+k*26,q.y-C);let c=T3.cc[q.col];if(!c)c=T3.cc[q.col]=new THREE.Color(q.col);pa.color.setXYZ(i,c.r,c.g,c.b)}
     pa.position.needsUpdate=pa.color.needsUpdate=true;T3.pp.geometry.setDrawRange(0,np);
-    fx3dFrame(dl);
+    fx3dFrame(dl);skfxFrame();
     T3.r.render(T3.sc,T3.cam);
     ctx.clearRect(-9,-9,VW+18,VH+18);ctx.textAlign='center';ctx.font='600 11px Figtree,system-ui,sans-serif';
     for(const m of mons){if(m.dead||!(m.boss||m===P.target||m===P.sel)||Math.hypot(m.x-P.x,m.y-P.y)>900)continue;const s=proj3(m.x,m.y,m.r*(m.boss?4.8:3.9)),t='Lv '+m.lvl+' '+m.name+' \u00b7 DEF '+effMonDef(m);if(!s)continue;ctx.fillStyle='#000';ctx.fillText(t,s.x+1,s.y+1);ctx.fillStyle=m.boss?'#e3b559':'#e8e0ca';ctx.fillText(t,s.x,s.y)}
     if(inTown()){const s=proj3(NPC.x,NPC.y,56);if(s){ctx.fillStyle='#000';ctx.fillText('Potion Merchant \u00b7 N',s.x+1,s.y+1);ctx.fillStyle='#e3b559';ctx.fillText('Potion Merchant \u00b7 N',s.x,s.y)}}
+    qLabels3(); /* v5_384 quest NPC names + ! / ? marks */
     if(MP)for(const q of NET.peers.values()){if(Math.hypot(q.x-P.x,q.y-P.y)>1400)continue;const s=proj3(q.x,q.y,60);if(!s)continue;
       if(q.dead<=0){ctx.fillStyle='rgba(0,0,0,.6)';ctx.fillRect(s.x-17,s.y+2,34,5);ctx.fillStyle=q.pvp?'#ff6a5a':'#5fd3a5';ctx.fillRect(s.x-17,s.y+2,34*clamp(q.hp/q.mh,0,1),5)}
       ctx.font='600 11px Figtree,system-ui,sans-serif';ctx.fillStyle=q.pvp?'#ff8a7a':PARTY.ids.has(q.id)?'#8ff0b0':'#bfe3ff';ctx.fillText((q.pvp?'\u2694 ':'')+'Lv'+q.lvl+' '+q.name,s.x,s.y-3);if(q.bub)drawBubble(s.x,s.y-18,q)}
@@ -5132,7 +6247,7 @@ function render3D(){
 }
 function toggle3D(){MODE3D=!MODE3D;try{localStorage.setItem('al3d',MODE3D?'1':'0')}catch(e){}if(!MODE3D)$('g3').style.display='none'}
 $('bPvp').addEventListener('click',togglePvpPanel);$('bView').addEventListener('click',toggle3D);$('bSkin').addEventListener('click',cycleSkin);
-cv.addEventListener('wheel',e=>{T3.zoom=clamp(T3.zoom*(e.deltaY>0?1.1:.9),.55,2.2)},{passive:true});
+cv.addEventListener('wheel',e=>{T3.zoom=clamp(T3.zoom*(e.deltaY>0?1.1:.9),ZOOM_MIN,2.2)},{passive:true});
 
 /* ---------- lighting & atmosphere ---------- */
 function drawMist(){
@@ -5162,7 +6277,7 @@ function collectLights(){
     else if(m.t===TYPES[7])add(m.x,m.y,80,'255,90,70',.6);
     else if(m.t===TYPES[8])add(m.x,m.y,80,'200,160,255',.7);
   }
-  for(const p of projs)add(p.x,p.y,110,'180,220,255',.9);
+  for(const p of projs)add(p.x,p.y,110*(p.sc||1),'180,220,255',.9);
   for(const f of fx)add(f.x,f.y,f.r*1.4,hexRgb(f.col),Math.max(0,1-f.t/f.max));
   for(const b of beams)add(b.x,b.y,200,'255,220,140',1-b.t/b.max);
   for(const it of items)it.k==='g'?add(it.x,it.y,70,'255,235,170',.8):add(it.x,it.y,34,it.k==='c'?'255,210,90':'120,230,245',.6);
@@ -5213,11 +6328,251 @@ function drawVitals(){
     ctx.fillStyle=g;ctx.fillRect(0,0,VW,VH);
   }
 }
+/* v5_393 HUB NPCs AS VRM AVATARS: the Gatekeeper (QNPC 'ren'), the Smith (QNPC 'hua') and the Potion Merchant are drawn with the players' VRM bodies in their own
+   simple outfits (web/NPC_*.vrm, made by tools/make_npc_outfits.py; model keys npc* in web/vrm3d.js). Each one is a normal player rig (AL3D.makePlayer) that stands still
+   and plays the idle clips of web/anim3d.js; it turns to face you while you are near and talks (Idle_Talking_Loop) when you stand right next to it.
+   The Gatekeeper and the Smith change name per world (qBase), so their body follows the name: NPC_FEM lists the female names (He / She outfit).
+   Rig class bits = 7 (no class): setSkin loads no player model, no class extras (wisps, sparks, wolf), and anim3d uses the default class moves. */
+const NPC_FEM=new Set(['Hua','Kessa','Lyra','Coralie','Sylva','Aela','Isolde','Ilys','Nyx','Mei','Ibra','Vey','Ashka']);
+const npcFem=n=>NPC_FEM.has(String(n||'').split(' ').pop());
+const NPC3=[
+  {k:'ren',get x(){return QNPC[0].x},get y(){return QNPC[0].y},yaw:Math.PI/2,get key(){return npcFem(QNPC[0].n)?'npcGateShe':'npcGateHe'},rest:'fold',skin:1},   /* faces away from the gate, arms folded */
+  {k:'hua',get x(){return QNPC[1].x},get y(){return QNPC[1].y},yaw:Math.PI,get key(){return npcFem(QNPC[1].n)?'npcSmithShe':'npcSmithHe'},rest:null,skin:2},     /* faces the plaza, beside the anvil */
+  {k:'shop',get x(){return NPC.x},get y(){return NPC.y+21},yaw:-Math.PI/2,key:'npcMerchHe',rest:null,skin:0}];                                             /* behind the counter, facing the customers */
+function npc3(time){
+  if(!window.VRM3D)return;
+  if(!T3.npc){T3.npc=NPC3.map((d,i)=>{const R=AL3D.makePlayer((7<<21)|(d.skin&63));R.root.visible=false;T3.sc.add(R.root);
+    return {d,R,yw:d.yaw,emId:0,emN:'',P:{mvAmt:0,anim:0,swing:0,cast:0,wlv:0,alv:0,ft:0,hurt:0,bfT:0,sh:0,dead:0,dg:0,emo:null}}})}
+  const town=Math.abs(P.x-C)<TOWN+1300&&Math.abs(P.y-C)<TOWN+1300;   /* the hub stands in every world: drawn while it can be on screen (not only while you are inside it) */
+  for(const o of T3.npc){
+    const d=o.d,R=o.R,g=R.root;
+    if(!town){if(g.visible)g.visible=false;continue}
+    const key=d.key;if(R.npcKey!==key){R.npcKey=key;VRM3D.sync(R,key)}
+    const gy=gh3(d.x,d.y);g.position.set(d.x-C,gy,d.y-C);
+    T3.sph.center.set(d.x-C,gy+30,d.y-C);T3.sph.radius=70;const inV=T3.frus.intersectsSphere(T3.sph);if(g.visible!==inV)g.visible=inV;
+    if(!inV)continue;
+    /* turn: toward you while you are within 260, else back to its own direction (slow, ~0.5 s) */
+    const pd=dist(P.x,P.y,d.x,d.y),near=pd<260&&!(P.dead>0),tg=near?Math.atan2(P.y-d.y,P.x-d.x):d.yaw;
+    let da=tg-o.yw;da=Math.atan2(Math.sin(da),Math.cos(da));o.yw+=da*Math.min(1,(R.dtA||.016)*5);g.rotation.y=Math.PI/2-o.yw;
+    /* loop: talks when you stand next to it, otherwise its resting loop (or the plain idle with the occasional fidget) */
+    const want=pd<150?'talk':(d.rest||'');
+    if(want!==o.emN){o.emN=want;o.P.emo={n:want||null,id:++o.emId}}
+    AL3D.animPlayer(R,o.P,time,0);
+  }
+}
 /* v5_275 SMOOTH TURNING: the character (yours and other players') turns toward its facing over ~0.15 s by the shortest way round instead of snapping. Only the 3D model is smoothed; P.face (aiming, attacks) stays instant. */
 function smoothYaw(o,tg){const now=performance.now(),dt=Math.min(.1,Math.max(0,(now-(o._yt||now))/1000));o._yt=now;
   if(o._yw===undefined||!isFinite(o._yw)){o._yw=tg;return tg}
   let da=tg-o._yw;da=Math.atan2(Math.sin(da),Math.cos(da));
   o._yw+=da*(1-Math.exp(-dt*18));return o._yw}
+/* v5_369 BUILDING SKINS (3D view only).
+   Every building part used to be one flat colour. Now each part knows its ROLE (wall / roof / trim / accent / stone / door / window / cloth) and the material
+   shader paints a pattern on it, chosen by the CULTURE of the world (Ashen Reach = lacquered panels + curved tiles, Dragonbone = bone ribs, Voidmaw = obsidian plates ...).
+   The shader also adds moss (low on walls, on top faces), cracks, weathering streaks, and fades the pattern out with distance so far buildings do not shimmer.
+   Extra geometry (skinDetails): corner trim posts, a cornice, window frames with mullions on the side and back faces, and banners beside the door.
+   Everything is code-made (no image files) and still drawn with 9 instanced meshes. */
+const SK_STONE='#76706a',SK_DARK='#1d150f',SK_LIT='#ffd78a',SK_SKIRT='#6e6a62',SK_WELL='#6b6f7a',SK_GLASS='#27384a';
+/* wall pattern: 0 plaster 1 brick 2 stone blocks 3 planks 4 glass panels 5 obsidian plates 6 bone ribs 7 riveted metal 8 sandstone courses 9 lacquer panels
+   roof pattern: 0 shingle 1 curved tiles 2 thatch 3 standing-seam metal 4 scales 5 glass facets
+   moss / crack: 0..1 amounts; bn = banner colour ('' = no banners) */
+const SKIN_CUL=[
+ {w:8,r:0,moss:.18,crack:.9,bn:''},          /* 0  Arena: ruined sandstone */
+ {w:9,r:1,moss:.10,crack:.10,bn:'#b83227'},  /* 1  Ashen Reach: lacquered pagodas */
+ {w:2,r:3,moss:0,crack:.45,bn:'#9a1a1a'},    /* 2  Crimson Dominion: war forts */
+ {w:4,r:5,moss:0,crack:0,bn:'#5a62d0'},      /* 3  Starfall */
+ {w:7,r:3,moss:0,crack:.5,bn:'#d9661a'},     /* 4  Ember Throne: smelters */
+ {w:2,r:1,moss:0,crack:0,bn:'#e8c46a'},      /* 5  Heavenfall: marble sky temples */
+ {w:3,r:4,moss:.38,crack:.05,bn:'#2a9cb0'},  /* 6  Tideglass: stilt harbour */
+ {w:3,r:2,moss:.65,crack:.05,bn:'#7ab030'},  /* 7  Verdant */
+ {w:7,r:3,moss:0,crack:.15,bn:'#9aa8c8'},    /* 8  Stormcrown */
+ {w:2,r:4,moss:.12,crack:.75,bn:'#8a1a28'},  /* 9  Bloodmoon: cathedrals, ruins */
+ {w:8,r:1,moss:0,crack:.28,bn:'#f0b830'},    /* 10 Sunforged */
+ {w:4,r:5,moss:0,crack:0,bn:'#b49ae0'},      /* 11 Mirrorveil */
+ {w:5,r:4,moss:0,crack:.3,bn:'#7a3ad0'},     /* 12 Voidmaw: obsidian */
+ {w:6,r:4,moss:.05,crack:.38,bn:'#c8b878'},  /* 13 Dragonbone */
+ {w:1,r:1,moss:0,crack:.12,bn:'#d09a30'},    /* 14 Chronos: clockwork */
+ {w:2,r:5,moss:0,crack:.05,bn:'#f0e090'}];   /* 15 Heaven-Sundering */
+const skinCul=i=>SKIN_CUL[i===ARENA?0:Math.max(1,Math.min(15,i))]; /* same mapping as genVillages: CUL[arena?0:min(i,15)] */
+/* which role a part has, from its colour (the building code already uses fixed colours for each kind of part) */
+function skinRole(b,c,st){
+  if(c===b.wc)return 1;if(c===b.rc)return 2;if(c===b.tc)return 3;if(c===b.ac)return 4;
+  if(c===SK_STONE||c===SK_SKIRT||c===SK_WELL)return 5;if(c===SK_DARK)return 6;if(c===SK_LIT||c===SK_GLASS)return 7;
+  if(st&&st.bn&&c===st.bn)return 8;return 0}
+/* extra parts: trim posts, cornice, windows with mullions, banners. out = the part list of one building ([g,ox,oy,oz,sx,sy,sz,colour,ry]) */
+function skinDetails(b,out,st,hr){
+  const hw=b.hw,hh=b.hh,W=hw*2,D=hh*2,fx=b.fx,fy=b.fy;
+  const body=out.find(q=>q[0]==='b'&&q[2]===0&&Math.abs(q[1])<.5&&Math.abs(q[3])<.5&&Math.abs(q[4]-W)<1&&Math.abs(q[6]-D)<1&&q[7]===b.wc);
+  if(!body||b.rd)return;
+  const H=body[5];if(H<50||W<46||D<46)return;
+  const A=(ox,oy,oz,sx,sy,sz,c)=>out.push(['b',ox,oy,oz,sx,sy,sz,c,0]);
+  /* corner posts + cornice (timber / stone frame) */
+  for(const sx of[-1,1])for(const sz of[-1,1])A(sx*hw,0,sz*hh,8,H,8,b.tc);
+  A(0,H-6,0,W+6,6,D+6,b.tc);
+  /* a panel on a face: face = [axis, sign]; t = offset along it, oy = height, w/h = size, depth d */
+  const P=(face,t,oy,w,h,c,d)=>{const off=(face[0]==='x'?hw:hh)+(d||.8);
+    if(face[0]==='x')out.push(['b',face[1]*off,oy,t,3,h,w,c,0]);else out.push(['b',t,oy,face[1]*off,w,h,3,c,0])};
+  const frontAxis=fx?'x':'z',frontSign=fx?fx:fy;
+  const faces=[];
+  if(fx){faces.push(['x',-fx],['z',1],['z',-1])}else{faces.push(['z',-fy],['x',1],['x',-1])}
+  const rows=H>=110&&!LOW?[H*.36,H*.7]:[H*.55];
+  let wi=0;
+  for(const f of faces){
+    const len=f[0]==='x'?D:W,n=Math.max(1,Math.min(4,Math.floor(len/42)));
+    for(const oy of rows)for(let q=0;q<n;q++){
+      const t=(q-(n-1)/2)*(len*.78/Math.max(1,n-1+.35)),w=12,h=15;
+      P(f,t,oy,w+5,h+5,b.tc,.5);                                  /* frame */
+      P(f,t,oy+2.5,w,h,hr(wi++)<.34?SK_LIT:SK_GLASS,1.3);          /* pane: some lit, some dark glass */
+      if(!LOW){P(f,t,oy+2.5,1.8,h,b.tc,2.2);P(f,t,oy+2.5+h/2-.9,w,1.8,b.tc,2.2)} /* mullions (cross) */
+    }}
+  /* banners hanging beside the door */
+  if(st.bn){
+    const fw=frontAxis==='x'?D:W;
+    if(fw>=70){
+      const bh=Math.min(H*.5,74);
+      for(const s of[-1,1]){const t=s*fw*.36,F=[frontAxis,frontSign];
+        P(F,t,H*.3,11,bh,st.bn,1.8);          /* cloth */
+        P(F,t,H*.3+bh,16,3.5,b.tc,2.2)}       /* hanging bar */
+    }}
+}
+/* the material: three's Lambert material + a procedural pattern injected into its shaders */
+function skinMat(i,double){
+  const st=skinCul(i);
+  const m=new THREE.MeshLambertMaterial({vertexColors:true,side:double?THREE.DoubleSide:THREE.FrontSide});
+  m.onBeforeCompile=sh=>{
+    sh.uniforms.uWall={value:st.w};sh.uniforms.uRoof={value:st.r};sh.uniforms.uMoss={value:st.moss};sh.uniforms.uCrack={value:st.crack};sh.uniforms.uLow={value:LOW?1:0};
+    sh.vertexShader=sh.vertexShader
+      .replace('void main() {','attribute vec3 aInfo;\nvarying vec3 vWP;\nvarying vec3 vWN;\nvarying vec3 vInfo;\nvoid main() {')
+      .replace('#include <begin_vertex>',`#include <begin_vertex>
+        vec4 skWP4=vec4(transformed,1.0);
+        mat3 skM=mat3(modelMatrix);
+        #ifdef USE_INSTANCING
+          skWP4=instanceMatrix*skWP4;
+          skM=skM*mat3(instanceMatrix);
+        #endif
+        vWP=(modelMatrix*skWP4).xyz;
+        vWN=normalize(skM*objectNormal);
+        vInfo=aInfo;`);
+    sh.fragmentShader=sh.fragmentShader
+      .replace('void main() {',SKIN_GLSL+'\nvoid main() {')
+      .replace('#include <color_fragment>',`#include <color_fragment>
+        diffuseColor.rgb=skinColor(diffuseColor.rgb);`);
+  };
+  m.customProgramCacheKey=()=>'skin3d_v1';
+  return m}
+const SKIN_GLSL=`
+uniform float uWall;
+uniform float uRoof;
+uniform float uMoss;
+uniform float uCrack;
+uniform float uLow;
+varying vec3 vWP;
+varying vec3 vWN;
+varying vec3 vInfo;
+float skH(vec2 p){p=fract(p*vec2(123.34,456.21));p+=dot(p,p+45.32);return fract(p.x*p.y);}
+float skN(vec2 p){vec2 i=floor(p);vec2 f=fract(p);f=f*f*(3.0-2.0*f);
+  return mix(mix(skH(i),skH(i+vec2(1.0,0.0)),f.x),mix(skH(i+vec2(0.0,1.0)),skH(i+vec2(1.0,1.0)),f.x),f.y);}
+float skBrick(vec2 uv,vec2 sz,float seed,float contrast){
+  vec2 q=uv/sz;float row=floor(q.y);q.x+=mod(row,2.0)*0.5;
+  vec2 id=vec2(floor(q.x),row);vec2 f=fract(q);
+  float m=min(min(f.x,1.0-f.x)*sz.x,min(f.y,1.0-f.y)*sz.y);
+  float mortar=smoothstep(0.3,1.3,m);
+  float tone=1.0-contrast+contrast*2.0*skH(id+seed);
+  return mix(0.5,tone,mortar);}
+float skWall(float pat,vec2 uv,float seed){
+  if(pat<0.5){return 0.92+0.16*skN(uv*0.15+seed);}
+  else if(pat<1.5){return skBrick(uv,vec2(14.0,7.0),seed,0.16);}
+  else if(pat<2.5){return skBrick(uv,vec2(26.0,13.0),seed,0.13)*(0.94+0.1*skN(uv*0.4));}
+  else if(pat<3.5){
+    float b=uv.x/9.0;float id=floor(b);float f=fract(b);
+    float seam=smoothstep(0.0,0.07,min(f,1.0-f));
+    float grain=0.88+0.2*skN(vec2(uv.x*0.9+id*7.0,uv.y*0.06+seed));
+    return mix(0.55,grain*(0.92+0.12*skH(vec2(id,seed))),seam);}
+  else if(pat<4.5){
+    vec2 q=uv/vec2(20.0,26.0);vec2 f=fract(q);
+    float fr=min(min(f.x,1.0-f.x)*20.0,min(f.y,1.0-f.y)*26.0);
+    float frame=smoothstep(0.5,1.6,fr);vec2 id=floor(q);
+    float g=0.85+0.3*skH(id+seed)+0.12*f.y;
+    return mix(0.45,g,frame);}
+  else if(pat<5.5){
+    float p=skBrick(uv,vec2(30.0,22.0),seed,0.10);
+    float vein=1.0-smoothstep(0.0,0.03,abs(skN(uv*0.06+seed*5.0)-0.5));
+    return p*(0.85+0.1*skN(uv*0.3))+vein*0.9;}
+  else if(pat<6.5){return 0.8+0.15*sin(uv.y*0.5)+0.2*skN(vec2(uv.x*0.08,uv.y*0.2)+seed);}
+  else if(pat<7.5){
+    vec2 sz=vec2(36.0,24.0);vec2 q=uv/sz;vec2 f=fract(q);vec2 id=floor(q);
+    float e=min(min(f.x,1.0-f.x)*sz.x,min(f.y,1.0-f.y)*sz.y);
+    float seam=smoothstep(0.3,1.1,e);
+    vec2 c=min(f,1.0-f)*sz;float rivet=1.0-smoothstep(1.0,2.0,length(c-vec2(4.0)));
+    float tone=0.9+0.2*skH(id+seed);
+    return mix(0.5,tone,seam)+rivet*0.25;}
+  else if(pat<8.5){return skBrick(uv,vec2(34.0,15.0),seed,0.10)*(0.92+0.14*skN(uv*vec2(0.12,0.5)+seed));}
+  else{
+    vec2 q=uv/vec2(42.0,60.0);vec2 f=fract(q);
+    float fr=min(min(f.x,1.0-f.x)*42.0,min(f.y,1.0-f.y)*60.0);
+    float frame=smoothstep(0.8,3.0,fr);
+    float sheen=0.9+0.25*sin(uv.y*0.12+skN(uv*0.1)*3.0);
+    return mix(0.55,sheen,frame);}
+}
+float skRoof(float pat,vec2 uv,float seed){
+  if(pat<0.5){
+    float row=floor(uv.y/6.0);float x=uv.x/10.0+mod(row,2.0)*0.5;float id=floor(x);float fy=fract(uv.y/6.0);
+    float shade=0.7+0.4*smoothstep(0.0,0.5,fy);
+    float edge=mix(0.7,1.0,smoothstep(0.0,0.08,min(fract(x),1.0-fract(x))));
+    return shade*(0.85+0.3*skH(vec2(id,row)+seed))*edge;}
+  else if(pat<1.5){
+    float row=floor(uv.y/9.0);float x=uv.x/12.0+mod(row,2.0)*0.5;float f=fract(x);
+    float curve=0.78+0.32*sin(f*3.14159);float fy=fract(uv.y/9.0);
+    float shade=0.72+0.35*smoothstep(0.0,0.55,fy);
+    return curve*shade*(0.92+0.16*skH(vec2(floor(x),row)+seed));}
+  else if(pat<2.5){return 0.78+0.3*skN(vec2(uv.x*1.2,uv.y*0.15)+seed)+0.12*skN(vec2(uv.x*3.5,uv.y*0.4));}
+  else if(pat<3.5){
+    float f=fract(uv.x/15.0);float d=min(f,1.0-f)*15.0;float seam=smoothstep(0.2,1.2,d);
+    return mix(0.5,0.9+0.2*skN(vec2(uv.x*0.1,uv.y*0.03)+seed),seam);}
+  else if(pat<4.5){
+    vec2 q=vec2(uv.x/12.0,uv.y/8.0);float row=floor(q.y);q.x+=mod(row,2.0)*0.5;vec2 f=fract(q);
+    float rim=smoothstep(0.0,0.4,f.y);
+    return (0.65+0.4*rim)*(0.8+0.2*sin(f.x*3.14159))*(0.88+0.24*skH(vec2(floor(q.x),row)+seed));}
+  else{
+    vec2 q=uv/18.0;vec2 id=floor(q);vec2 f=fract(q);float diag=step(f.x,f.y);
+    return 0.72+0.5*skH(id+diag*17.0+seed);}
+}
+vec3 skinColor(vec3 base){
+  float role=vInfo.x;float seed=vInfo.y*40.0;float baseY=vInfo.z;
+  vec3 n=normalize(vWN);float aY=abs(n.y);
+  vec2 uv;
+  if(aY>0.9){uv=vWP.xz;}
+  else if(aY<0.4){uv=(abs(n.x)>abs(n.z))?vec2(vWP.z,vWP.y):vec2(vWP.x,vWP.y);}
+  else{vec2 td=normalize(vec2(n.z,-n.x)+vec2(0.0001));uv=vec2(dot(vWP.xz,td),vWP.y/max(sqrt(1.0-n.y*n.y),0.3));}
+  float pat=1.0;
+  if(role>0.5&&role<1.5){pat=skWall(uWall,uv,seed);}
+  else if(role>1.5&&role<2.5){pat=skRoof(uRoof,uv,seed);}
+  else if(role>2.5&&role<3.5){pat=0.8+0.28*skN(vec2(uv.x*1.2,uv.y*0.05)+seed)+0.1*skN(vec2(uv.x*0.1,uv.y*0.9));}
+  else if(role>3.5&&role<4.5){pat=0.92+0.2*skN(uv*0.3+seed)+0.1*sin(uv.y*0.4+uv.x*0.1);}
+  else if(role>4.5&&role<5.5){pat=skBrick(uv,vec2(30.0,16.0),seed,0.14)*(0.9+0.2*skN(uv*0.25));}
+  else if(role>5.5&&role<6.5){float bands=smoothstep(0.0,0.8,abs(fract(uv.y/14.0)-0.5)*14.0-5.0);pat=skWall(3.0,uv,seed)*mix(0.55,1.0,bands);}
+  else if(role>6.5&&role<7.5){pat=0.9+0.2*skN(uv*0.3+seed);}
+  else if(role>7.5){pat=0.84+0.16*sin(uv.x*3.0)*sin(uv.y*3.0)+0.08*skN(uv*0.4);}
+  else{pat=0.95+0.1*skN(uv*0.2);}
+  float dist=length(cameraPosition-vWP);
+  pat=mix(pat,1.0,smoothstep(1000.0,2400.0,dist));
+  vec3 col=base*pat;
+  bool stoney=(role>0.5&&role<2.5)||(role>4.5&&role<5.5);
+  if(stoney){
+    float low=1.0-smoothstep(0.0,110.0,vWP.y-baseY);
+    float topf=smoothstep(0.55,0.95,n.y);
+    float mn=skN(uv*0.08+seed*3.0)*0.65+skN(uv*0.31+seed)*0.35;
+    float moss=uMoss*(low*0.9+topf*0.55)*smoothstep(0.42,0.68,mn);
+    if(uLow<0.5&&role<2.5&&role>0.5){
+      float cr=(1.0-smoothstep(0.0,0.03,abs(skN(uv*vec2(0.035,0.03)+seed*2.0)-0.5)))*uCrack;
+      col*=1.0-0.55*cr;
+      col*=1.0-0.18*uCrack*skN(vec2(uv.x*0.35,uv.y*0.015)+seed);
+    }
+    vec3 mc=vec3(0.27,0.44,0.18)*(0.75+0.5*skN(uv*0.5));
+    col=mix(col,mc,clamp(moss,0.0,0.85)*(1.0-smoothstep(1000.0,2400.0,dist)*0.5));
+  }
+  return col;
+}
+`;
 /* ---------- HUD ---------- */
 const el={hp:$('hp'),qi:$('qi'),xp:$('xp'),tg:$('tg'),tgHp:$('tgHp')};
 const power=()=>Math.round(atkVal()*6+defVal()*4+maxHp()*.25);
@@ -5260,7 +6615,7 @@ function hud(){
   st($('partyN'),MP?NET.peers.size+1:1);
   const d=new Date();st($('clk'),pad2(d.getHours())+':'+pad2(d.getMinutes()));st($('ign'),AUTH.ign||'');
   /* connection / ping */
-  let nt='solo',nc='net off';
+  let nt='offline',nc='net off';
   if(NET.joined){if(NET.ping===undefined){nt='online';nc='net'}else{nt=NET.ping+' ms';nc='net'+(NET.ping>250?' bad':NET.ping>100?' mid':'')}}
   if(nt!==lastPing){lastPing=nt;st($('ping'),nt);$('net').className=nc}
   /* target frame */
@@ -5296,7 +6651,7 @@ function hud(){
   if(P.gsT>0)bs.push(['\u21e0',fmtT(P.gsT),'#9fe8c8','Gale Step','Your Piercing / Volley arrows hit harder (+40%).',fmtT(P.gsT)]);
   if(P.inv>.5)bs.push(['\u2727',fmtT(P.inv),'#ffffff','Untouchable','You cannot take damage.',fmtT(P.inv)]);
   for(const k in HB){const h=HB[k],l=h[4]-HBCLK;if(l<=0){delete HB[k];continue}bs.push([h[0],fmtT(l),h[1],h[2],h[3],fmtT(l)])}
-  if(P.sh>0&&P.shT>0)bs.push(['\u25c8',fmtT(P.shT),'#8ff0c4','Shield','Absorbs '+Math.round(P.sh).toLocaleString()+' damage.',fmtT(P.shT)]);
+  if(P.sh>0&&P.shT>0)bs.push(['\u25c8',fmtT(P.shT),'#a9b8ff','Shield','Absorbs '+Math.round(P.sh).toLocaleString()+' damage.',fmtT(P.shT)]);
   const bk=bs.map(x=>x[0]+x[3]).join('|'); /* v5_164 rebuilt only when the SET of buffs changes (a rebuild every second swallowed phone taps); the numbers update in place */
   if(bk===buffKey){const ch=$('buffs').children;for(let i=0;i<bs.length&&i<ch.length;i++){const em=ch[i].firstElementChild;if(em&&em.textContent!==String(bs[i][1]))em.textContent=bs[i][1]}}
   if(bk!==buffKey){buffKey=bk;const bx=$('buffs');bx.innerHTML='';for(const x of bs){const e=document.createElement('div');e.className='bf';e.dataset.n=x[3];e.style.color=x[2];e.textContent=x[0];const em=document.createElement('em');em.textContent=x[1];e.appendChild(em);bx.appendChild(e)}}
@@ -5310,7 +6665,7 @@ function hud(){
   st($('viewLb'),MODE3D?'3D':'2D');
   renderOnline();
   if(rsvEl){const ri=P.rsv>=0?P.rsv:P.rsvA,rk=ri>=0?SKILLS[EQ[ri]]:null,key=rk?EQ[ri]+(P.rsv>=0?'m':'a'):'';
-    if(key!==rsvKey){rsvKey=key;rsvEl.hidden=!rk;if(rk){rsvEl.style.borderColor=rk.col;rsvEl.classList.toggle('man',P.rsv>=0);rsvEl.innerHTML='<b style="color:'+rk.col+'">'+(GLYPH[rk.t]||'\u2726')+'</b><u>Reserved</u>'}}} /* v5_189 */
+    if(key!==rsvKey){rsvKey=key;rsvEl.hidden=!rk;if(rk){rsvEl.style.borderColor=rk.col;rsvEl.classList.toggle('man',P.rsv>=0);rsvEl.innerHTML='<b style="color:'+rk.col+'">'+(skIco(rk.t)||GLYPH[rk.t]||'\u2726')+'</b><u>Reserved</u>'}}} /* v5_189 */
   if(sprEl){const vis=P.runT>=SPRINT_SHOW_T||P.sprT>0;if(vis!==sprEl._vis){sprEl._vis=vis;sprEl.style.display=vis?'':'none'}const on=P.sprT>0;if(on!==sprEl._on){sprEl._on=on;sprEl.classList.toggle('on',on)}const t=on?String(Math.ceil(P.sprT)):'';if(t!==sprEl._t){sprEl._t=t;sprEl.children[2].textContent=t}} /* v5_277 */
   skBtns.forEach((b,i)=>{const id=EQ[i],k=SKILLS[id],cd=k?Math.max(0,SCD[id]):0;
     sh(b.lastElementChild,k?(cd/k.cd*100)+'%':'0');
@@ -5335,7 +6690,7 @@ function onlineApply(){$('online').classList.toggle('off',!ONL_OPEN);$('bParty')
 $('bParty').addEventListener('click',()=>{
   ONL_OPEN=!ONL_OPEN;try{localStorage.setItem('al_online',ONL_OPEN?'1':'0')}catch(e){}
   onlineApply();NET.olKey='';renderOnline();
-  if(ONL_OPEN&&!MP)say('The Online list needs the multiplayer server (you are playing solo).','#8d9aa2');
+  if(ONL_OPEN&&!MP)say('The Online list needs the multiplayer server (you are offline).','#8d9aa2');
 });
 onlineApply();
 $('bMap').addEventListener('click',toggleMap);
@@ -5400,7 +6755,7 @@ window.addEventListener('resize',fitHud);fitHud();
 
 /* v5_240 CLOSE (X) BUTTONS: every pop-up window gets a round X at its top right. Windows (modals) click their own Close / Cancel button, so the same cleanup runs. */
 (function(){
-  const MAP={forge:'forgeClose',worlds:'worldClose',wardrobe:'wdClose',book:'bookClose',bag:'bagClose',wh:'whClose',nest:'nestClose',shop:'shopClose',buyDlg:'buyCancel',xcDlg:'xcCancel'};
+  const MAP={forge:'forgeClose',worlds:'worldClose',wardrobe:'wdClose',book:'bookClose',bag:'bagClose',wh:'whClose',nest:'nestClose',trade:'trClose',mkt:'mkClose',shop:'shopClose',buyDlg:'buyCancel',xcDlg:'xcCancel'};
   for(const id in MAP){
     const m=$(id),c=m&&m.querySelector('.card');if(!c)continue;
     const x=document.createElement('button');x.type='button';x.className='wx';x.textContent='\u2715';x.title='Close';x.setAttribute('aria-label','Close');
@@ -5454,29 +6809,56 @@ function netJoin(){
 function setNetStatus(){
   const s=$('netStat');if(!s)return;
   if(NET.on){const on=Math.max(NET.online|0,NET.joined?1:0);s.textContent='Online \u00b7 '+on+' adventurer'+(on===1?'':'s')+' in the world';s.style.color='#5fd3a5'}
-  else{s.textContent=NET.giveUp?'No server found \u00b7 playing solo':(NET.fails>=3?'Server unreachable \u00b7 playing solo, retrying\u2026':'Connecting to server\u2026');s.style.color='#8d9aa2'}
+  else{s.textContent=NET.giveUp?'No server found':(NET.fails>=3?'Server unreachable \u00b7 retrying\u2026':'Connecting to server\u2026');s.style.color='#8d9aa2'}
 }
 function netConnect(){
   if(NET.rt){clearTimeout(NET.rt);NET.rt=0}
   if(NET.giveUp)return;
   if(NET.ws&&NET.ws.readyState<=1)return; /* already connecting / connected */
-  if(!/^https?:$/.test(location.protocol)){NET.giveUp=true;setNetStatus();return} /* opened as a file: solo only */
+  if(!/^https?:$/.test(location.protocol)){NET.giveUp=true;setNetStatus();return} /* opened as a file: there is no server to talk to (the game stays paused behind the wall, see netWallTick) */
   let ws;
   try{ws=new WebSocket((location.protocol==='https:'?'wss://':'ws://')+location.host+'/ws')}catch(e){netRetry();return}
   NET.ws=ws;NET.lastMsg=Date.now();
   ws.onopen=()=>{NET.on=true;NET.fails=0;NET.lastMsg=Date.now();setNetStatus()};
-  ws.onmessage=e=>{NET.lastMsg=Date.now();let m;try{m=JSON.parse(e.data)}catch(_){return}try{netMsg(m)}catch(err){console.error(err)}};
+  ws.onmessage=e=>{if(NET.ws!==ws)return; /* v5_391 a late message (e.g. 'kick' for the old session) from a socket we already replaced */
+    NET.lastMsg=Date.now();let m;try{m=JSON.parse(e.data)}catch(_){return}try{netMsg(m)}catch(err){console.error(err)}};
   ws.onclose=()=>{
     if(NET.ws!==ws)return; /* an old socket: already handled */
     const was=NET.on;NET.on=false;NET.joined=false;NET.ws=null;
     setParty([]);pinvHide();
-    if(MP){MP=false;NET.peers.clear();buildWorld(curWorld);P.target=null;P.pvpT=0;say('Connection lost \u2014 playing solo while reconnecting\u2026','#d9503f')}
+    if(P.xfer){NET.pendingEnter=-1;xferHide(true)} /* v5_341 */
+    if(MP){ /* v5_386 NO SOLO MODE: the game is PAUSED (netFrozen + the 'Reconnecting' wall) instead of rebuilding a local world; the server's 'world' message resumes it */
+      MP=false;NET.lost=true;NET.peers.clear();
+      P.mv=null;P.target=null;P.task=null;P.mine=0;try{stopMine()}catch(e){}P.pvpT=0;
+      say('Connection lost \u2014 reconnecting\u2026','#d9503f');
+    }
     if(!was)NET.fails++;
     setNetStatus();
     netRetry();
   };
   ws.onerror=()=>{};
 }
+/* v5_386 NO SOLO MODE. The game only runs while the shared server world is loaded (MP). Logged in but not in a server world (first connect, dropped connection,
+   page opened as a file) = the simulation is paused and a full-screen wall says why; it lifts by itself when the server's 'world' message arrives. */
+let netWallOn=false,netWallKey='';
+function netFrozen(){return started&&AUTH.ok&&!MP}
+function netWallTick(){
+  const on=netFrozen();let t='',s='';
+  if(on){
+    if(NET.giveUp){t='Cannot reach the server';s=/^https?:$/.test(location.protocol)?'Reload the page to try again.':'Open the game from the server address (http://\u2026) instead of as a file.'}
+    else if(NET.on){t='Joining the world\u2026';s='Connected \u00b7 waiting for the shared world.'}
+    else if(NET.lost){t='Connection lost';s='Reconnecting\u2026 your game is paused and resumes by itself.'}
+    else{t='Connecting to server\u2026';s='The game starts as soon as the server answers.'}
+  }
+  const k=on?t+'|'+s:'';
+  if(k===netWallKey)return;
+  netWallKey=k;netWallOn=on;
+  const el=$('netWall');if(!el)return;
+  if(on){$('nwT').textContent=t;$('nwS').textContent=s;el.hidden=false;void el.offsetWidth;el.classList.add('on')}
+  else{NET.lost=false;el.classList.remove('on');el.hidden=true}
+}
+/* keyboard shortcuts are dead while the wall is up (capture phase, before every game handler; the browser's own keys like F5 still work) */
+window.addEventListener('keydown',e=>{if(netWallOn)e.stopImmediatePropagation()},true);
 /* v5_233 never give up: keep retrying with a growing pause (2.5 s, 5 s ... max 15 s) so the game goes back online by itself when the internet / server is back.
    Also retries at once when the browser reports it is online again or the tab becomes visible. Only a deliberate stop (opened as a file, kicked / logged in elsewhere) sets NET.giveUp. */
 function netRetry(){
@@ -5488,15 +6870,18 @@ window.addEventListener('online',netNudge);
 document.addEventListener('visibilitychange',()=>{if(!document.hidden)netNudge()});
 /* watchdog: a dead connection (internet lost but the socket never closed) sends nothing back; the server answers our 2 s ping, so 20 s of silence means it is dead */
 setInterval(()=>{
-  const w=NET.ws;if(!w||!NET.joined||Date.now()-(NET.lastMsg||0)<20000)return;
+  const w=NET.ws;if(!w||!NET.joined||Date.now()<(NET.grace||0)||Date.now()-(NET.lastMsg||0)<20000)return; /* v5_391 NET.grace: just woke up, the resume probe (11_keepalive.js) decides */
   try{w.close()}catch(e){}
   setTimeout(()=>{if(NET.ws===w&&w.onclose)w.onclose()},3000);
 },5000);
 /* network ticks run on a timer, not requestAnimationFrame, so a backgrounded tab keeps reporting its position */
 /* v5_251 the position sender now ticks from a Worker: main-thread timers of a hidden tab are slowed to ~1 per second (or 1 per minute after a while), which made other players look frozen / stuck on everybody else's screen */
 (function(){
+  let ppTick=0;
   const sendPos=()=>{
     if(!NET.joined)return;
+    if(P.pet&&P.pf&&(ppTick^=1)){const f=P.pf,fg=!inTown()&&P.dead<=0&&(combatT>0||time-petFightAt<4);   /* v5_353 PET SYNC: where my pet really is (+ its attack counter / fight flag / facing in 'yw': NOT 'w', the server parses a top-level "w" as an int and drops the whole message on a fractional one), relayed to nearby players as a cosmetic fx message */
+      fxs({k:'pp',x:+f.x.toFixed(1),y:+f.y.toFixed(1),n:petAtkN&1023,f:fg?1:0,yw:f.yaw===undefined?undefined:+f.yaw.toFixed(2)})}
     netSend({t:'p',x:+P.x.toFixed(1),y:+P.y.toFixed(1),f:+P.face.toFixed(2),hp:Math.round(P.hp),
       fl:(P.dead>0?1:0)|(P.bfT>0?2:0)|(P.sh>0?4:0)|(document.hidden?16:0)});
   };
@@ -5590,8 +6975,63 @@ function renderParty(){
       a.insertBefore(k,l);
     }b.className='pb';f.style.width=clamp(x.hp/x.mh,0,1)*100+'%';b.appendChild(f);
     r.appendChild(a);r.appendChild(b);box.appendChild(r);
+    if(!me)pmBind(r,x);
   }
-  partyPlace();
+  pmCheck();partyPlace();
+}
+/* v5_337 click a party mate in the party window: a small menu with Whisper / Move / Inspect. Move = walk to where that player is now (same world only); Inspect = the gear window (needs them in your world). */
+const PM={id:-1,el:null};
+function pmClose(){PM.id=-1;if(PM.el)PM.el.style.display='none'}
+function pmCheck(){if(PM.id>=0&&!PARTY.m.some(x=>x.id===PM.id))pmClose()}
+function pmPeer(x,why){const q=(MP&&x.w===curWorld)?NET.peers.get(x.id):null;if(!q)say(x.n+' is not in your world, so you cannot '+why+' them.','#8d9aa2');return q}
+function pmOpen(r,x){
+  const hud=$('hud');
+  if(!PM.el){
+    const m=document.createElement('div');m.id='pmenu';hud.appendChild(m);PM.el=m;
+    document.addEventListener('pointerdown',e=>{if(PM.id>=0&&!(e.target.closest&&(e.target.closest('#pmenu')||e.target.closest('#party .pmr'))))pmClose()},true);
+    addEventListener('keydown',e=>{if(e.key==='Escape'&&PM.id>=0)pmClose()});
+  }
+  const m=PM.el;m.innerHTML='';PM.id=x.id;
+  const mk=(txt,fn)=>{const b=document.createElement('button');b.type='button';b.textContent=txt;b.addEventListener('click',e=>{e.stopPropagation();pmClose();fn()});b.addEventListener('pointerdown',e=>e.stopPropagation());m.appendChild(b)};
+  const hd=document.createElement('div');hd.className='pmh';hd.textContent=x.n;m.appendChild(hd);
+  mk('\u{1F4AC} Whisper',()=>whisperTo(x.n));
+  mk('\u{1F3C3} Move',()=>{if(P.dead>0)return;const q=pmPeer(x,'move to');if(!q)return;P.sel=null;P.target=null;P.task=null;stopMine('Auto-mine off.');P.mv={x:q.x,y:q.y};ring(q.x,q.y,46,'#8ff0c4')});
+  mk('\u{1F50D} Inspect',()=>{const q=pmPeer(x,'inspect');if(q)pgOpen(q)});
+  /* v5_338 only the party LEADER's row offers Follow, and only to the other members */
+  if(x.id===PARTY.lead&&!isLeader()){
+    if(P.fol&&P.fol.id===x.id)mk('\u23F9 Stop following',()=>{P.fol=null;say('You stopped following '+x.n+'.','#8d9aa2')});
+    else mk('\u{1F463} Follow',()=>{if(P.dead>0)return;const q=pmPeer(x,'follow');if(!q)return;P.sel=null;P.target=null;P.task=null;P.mv=null;stopMine('Auto-mine off.');P.fol={id:x.id,go:true};say('Following '+x.n+'. Walk, click the ground or pick a target to stop.','#5fd3a5')});
+  }
+  m.style.display='flex';
+  const hr=hud.getBoundingClientRect(),rr=r.getBoundingClientRect(),w=m.offsetWidth||130,h=m.offsetHeight||120;
+  let lx=rr.right-hr.left+6;if(lx+w>hr.width)lx=Math.max(0,rr.left-hr.left-w-6);
+  m.style.left=lx+'px';m.style.top=clamp(rr.top-hr.top,0,Math.max(0,hr.height-h))+'px';
+}
+/* v5_338 FOLLOW THE LEADER: run after the party leader (same world). It starts when you are more than FOL_FAR away and runs until you are within FOL_NEAR; in between your normal
+   fighting / auto-hunt rules apply, so you can fight next to the leader. It ends when you steer, click the ground / a monster / an ore, die, the leader changes or is not in your world. */
+const FOL_FAR=260,FOL_NEAR=110;
+function folStep(dt,speed){
+  const f=P.fol;if(!f)return false;
+  if(!MP||PARTY.m.length<2||PARTY.lead!==f.id||PARTY.lead===NET.id){P.fol=null;return false}
+  const q=NET.peers.get(f.id);
+  if(!q){const m=PARTY.m.find(x=>x.id===f.id);P.fol=null;say('Stopped following'+(m?' '+m.n:'')+': not in your world.','#8d9aa2');return false}
+  if(q.dead)return false;
+  const d=dist(q.x,q.y,P.x,P.y);
+  if(!f.go&&d>FOL_FAR){f.go=true;P.target=null;P.fatk=false}
+  if(!f.go)return false;
+  if(moveToward(q.x,q.y,FOL_NEAR,dt,speed)){f.go=false;return false}
+  P.arMvNow=true; /* counts as walking: the auto-hunt realm limit waits and the anchor is set where you stop */
+  return true;
+}
+function pmBind(r,x){
+  r.classList.add('pk');let dn=null;
+  r.addEventListener('pointerdown',e=>{dn={x:e.clientX,y:e.clientY}}); /* the window is also dragged by its rows: only a click that did not move opens the menu */
+  r.addEventListener('click',e=>{
+    if(e.target.closest&&e.target.closest('button'))return;
+    if(dn&&Math.hypot(e.clientX-dn.x,e.clientY-dn.y)>6)return;
+    if(PM.id===x.id){pmClose();return}
+    pmOpen(r,x);
+  });
 }
 $('pinvY').addEventListener('click',()=>partyCmd('accept'));
 $('pinvN').addEventListener('click',()=>partyCmd('decline'));
@@ -5654,7 +7094,7 @@ const PG_ORDER=['wpn','wpn2','robe','ear','neck','ring','brace','glove','belt','
 const pgStats=statArr;
 /* another player's POWER: same formula as the Power on your own HUD (ATK*6 + DEF*4 + max HP*0.25), worked out from the gear and levels they share.
    Max HP is the value their own client reports. Temporary buffs are not counted. */
-function peerStat(q,key){let v=0;for(const s of GEAR){const o=q.eq&&q.eq[s.k];if(o&&o.g>0){v+=o.st[key]||0;const a=s.st[key];if(a&&!FLAT_STATS[key])v+=forgeEff(o.lv)*a[1]}}return v}
+function peerStat(q,key){let v=0;for(const s of GEAR){const o=q.eq&&q.eq[s.k];if(s.core)v+=forgeBase(s,key,s.core==='wlv'?q.wlv:q.alv);else if(o&&o.g>0)v+=forgeBase(s,key,o.lv);if(o&&o.g>0){v+=o.st[key]||0;const a=s.st[key];if(a&&!FLAT_STATS[key])v+=forgeEff(o.lv)*a[1]}}return v}
 const peerForgePct=(q,k)=>flatForgePct(k,s=>{const o=q.eq&&q.eq[s.k];return s.core?{g:o&&o.g>0?o.g:0,lv:s.core==='wlv'?q.wlv:q.alv}:(o||{g:0,lv:0})});
 function peerPower(q){
   const ri=Math.floor((q.lvl-1)/10),cb=CLB[(q.sk>>>21)&7]||{};
@@ -5682,8 +7122,8 @@ function pgRender(){
   for(const k of PG_ORDER){
     const g=GEAR.find(z=>z.k===k),o=q.eq&&q.eq[k];
     if(o){n++;add({ic:ICONS[k](RAR[o.r].c),cls:RAR[o.r].cls||'rare',name:gearName(g,o),lv:o.lv,col:RAR[o.r].c,sub:RAR[o.r].n+' \u00b7 Grade '+o.g+' \u00b7 '+g.n,stats:pgStats(o.st,o.lv,g)})}
-    else if(k==='wpn'&&q.wlv>0){n++;add({ic:ICONS.blade('#e3b559'),cls:'epic',name:'Primary Weapon (Blade)',lv:q.wlv,col:'#e3b559',sub:'Starting blade \u00b7 forge level +'+q.wlv,stats:corePctArr(GQ.wpn,forgeFrac(q.wlv))})}
-    else if(k==='robe'&&q.alv>0){n++;add({ic:ICONS.robe('#e3b559'),cls:'epic',name:'Robe',lv:q.alv,col:'#e3b559',sub:'Starting robe \u00b7 forge level +'+q.alv,stats:corePctArr(GQ.robe,forgeFrac(q.alv))})}
+    else if(k==='wpn'&&q.wlv>0){n++;add({ic:ICONS.blade('#e3b559'),cls:'epic',name:'Primary Weapon (Blade)',lv:q.wlv,col:'#e3b559',sub:'Starting blade \u00b7 forge level +'+q.wlv,stats:corePctArr(GQ.wpn,forgeFrac(q.wlv),q.wlv)})}
+    else if(k==='robe'&&q.alv>0){n++;add({ic:ICONS.robe('#e3b559'),cls:'epic',name:'Robe',lv:q.alv,col:'#e3b559',sub:'Starting robe \u00b7 forge level +'+q.alv,stats:corePctArr(GQ.robe,forgeFrac(q.alv),q.alv)})}
     else add({slotLetter:g.ic,name:g.n,sub:'Empty'});
   }
   pw.textContent='\u26A1 Power '+peerPower(q).toLocaleString();
@@ -5727,6 +7167,7 @@ function tgActRender(t){
   if(!inP)mk('\u2694 Attack','atk',()=>startPvp(t));
   if(!inP&&PARTY.m.length<4)mk('\uFF0B Party','',()=>partyCmd('invite',t.name));
   if(!isF&&!sent)mk('\u2665 Friend','',()=>frCmd('friend',t.name));
+  mk('\u21C4 Trade','',()=>tradeRequest(t.name)); /* v5_364 */
   mk('\u{1F4AC} Whisper','',()=>whisperTo(t.name));
   mk('\u2715','x',()=>{P.sel=null;P.target=null});
 }
@@ -5798,13 +7239,14 @@ function netMsg(m){
       MP=true;
       if(entering)arriveWorld(m.w,m.mons);else buildWorld(m.w,m.mons);
       for(const e of (m.ores||[]))if(ores[e[0]])ores[e[0]].cd=e[1];
+      if(!entering)xferHide(); /* v5_341 */
       if(!entering)say('Joined the shared world of '+W[m.w].n+' \u00b7 '+(NET.peers.size+1)+' here.',W[m.w].acc);
       break}
     case 's':onSnap(m);break;
     case 'wl':{if(!MP)break;for(const i of (m.ps||[]))if(i&&i.id!==NET.id&&!NET.peers.has(i.id))NET.peers.set(i.id,mkPeer(i));break}
     case 'h':{
       const o=monAt(m.i);if(!o||o.dead)break;
-      o.flash=.1;spark(o.x,o.y,m.c?'#ffd36b':'#ffd9a0',m.c?8:4,150,.3,2.4);
+      o.flash=.1;monHitFx(o,!!m.c,false,P.x,P.y);spark(o.x,o.y,m.c?'#ffd36b':'#ffd9a0',m.c?8:4,150,.3,2.4);
       pop(o.x,o.y-o.r-8,String(m.d)+(m.c?'!':''),'#c8d6e5',m.c?15:12);break}
     case 'd':{const o=monAt(m.i);if(o&&!o.dead)killMonster(o,true);break}
     case 'k':{const o=monAt(m.i);if(o)rewardKill(o,m.l===0);break}  /* l:0 = you hit this boss but someone else landed the last hit */
@@ -5818,7 +7260,10 @@ function netMsg(m){
       }
       announceBosses(out);break}
     case 'bx':{const o=monAt(m.i);if(o&&!o.dead){o.dead=true;o.dieT=0;o.respawn=1e9;o.pend=false;if(P.target===o)P.target=null;say(o.name+' (Lv '+o.lvl+') has vanished.','#8d9aa2')}break}
-    case 'hurt':if(MP&&P.dead<=0){const o=monAt(m.i);if(o)o.atkT=.25;hurtPlayer(Math.max(1,m.d|0),false,o?o.lvl:P.lvl,o);retaliate(o)}break;
+    case 'hurt':if(MP&&P.dead<=0&&!inTown()){const o=monAt(m.i); /* v5_340 the hub is safe: a hit the server sent before it learned you were in the hub (slow link) is ignored */
+      if(overSolid())break; /* v5_383 up on a roof / platform: ground monsters (the server's included) cannot reach you */
+      if(o&&!monCanReach(o))break; /* v5_382 the server does not know the buildings: its monster may stand inside one (next to you / under your feet) while the one you SEE is held outside by the wall. No reach on screen = no hit. */
+      if(o)o.atkT=.25;hurtPlayer(Math.max(1,m.d|0),false,o?o.lvl:P.lvl,o);retaliate(o)}break;
     case 'o':if(ores[m.i])ores[m.i].cd=+m.cd||30;break;
     case 'pj':{const i=m.p;if(i&&i.id!==NET.id&&MP){NET.peers.set(i.id,mkPeer(i));say(String(i.n)+' entered the world.','#5fd3a5')}break}
     case 'pl':{const q=NET.peers.get(m.id);if(q){NET.peers.delete(m.id);say(q.name+' left.','#8d9aa2');if(PG.id===m.id)pgClose()}break}
@@ -5865,6 +7310,8 @@ function netMsg(m){
       if(q)setBubble(q,txt,'#8ff0b0',false);break}
     case 'pinv':pinvShow(m.n,m.s);break;
     case 'fl':setFriends(m);break;
+    case 'trade':tradeNet(m);break; /* v5_364 */
+    case 'mkt':mktNet(m);break; /* v5_364 */
     case 'freq':finvShow(m.n);break;
     case 'cmd':runCmd(String(m.m));break;
     case 'chat':{
@@ -5914,6 +7361,7 @@ const PEER_DELAY=.2; /* v5_166 was .12 (< 2 updates): any late packet ran the bu
    and only a huge jump (respawn, Home Scroll, world change: > PEER_SNAP) snaps. A standing player that starts moving (first step is short) still does not slide from the old spot. */
 const PEER_BLINK=110,PEER_SNAP=900,PEER_RUN=450,PEER_STILL=70;
 function peerBlinkFx(ox,oy,nx,ny){
+  if(time-blkNetT<.9)return; /* v5_363 the 'bk' message already draws the real trail */
   const d=Math.hypot(nx-ox,ny-oy),col='#c7b8ff';
   if(d<=700)for(let j=0;j<=10;j++)spark(ox+(nx-ox)*j/10,oy+(ny-oy)*j/10,col,2,60,.4,2.4);
   ring(ox,oy,36,col);ring(nx,ny,50,col,'whirl');spark(nx,ny,col,10,200,.4,2.6);
@@ -5932,6 +7380,8 @@ function peerSample(q,x,y){
   }
   b.push({t:tt,x,y});if(b.length>16)b.shift();
 }
+/* v5_331 once per drawn frame, after all the game steps of that frame: moving = faster than 3 units per second over the whole frame (before: more than .05 units in one step) */
+function peerMotion(){for(const q of NET.peers.values()){const t=q.accT||0;if(t>0)q.mvAmt+=((q.accD/t>3?1:0)-q.mvAmt)*Math.min(1,t*10);q.accD=0;q.accT=0}}
 function updatePeers(dt){
   const k=Math.min(1,dt*12),rt=performance.now()/1000-PEER_DELAY;
   for(const q of NET.peers.values()){
@@ -5948,21 +7398,28 @@ function updatePeers(dt){
     }else{const dx=q.tx-q.x,dy=q.ty-q.y;
       if(dx*dx+dy*dy>160000){q.x=q.tx;q.y=q.ty}else{q.x+=dx*k;q.y+=dy*k}}
     const mvd=Math.hypot(q.x-ox,q.y-oy);
-    q.mvAmt+=((mvd>.05?1:0)-q.mvAmt)*Math.min(1,dt*10);q.anim+=mvd*.07;
+    q.accD=(q.accD||0)+mvd;q.accT=(q.accT||0)+dt;q.anim+=mvd*.07;   /* v5_331 'is it moving' is judged once per drawn frame in peerMotion(), not per game step: with several steps in a frame the smoothing above moves them 78 % / 17 % / 4 % of the gap, which made walk / idle flicker (shivering) */
     if(q.dg){const u=(performance.now()/1000-q.dgS)/DASH_T;if(u>=1||q.dead)q.dg=0;else q.dgU=u}   /* v5_304 another player's dodge animation */
     q.swing-=dt;q.hurt-=dt;
     {if(q.jzAt&&performance.now()/1000-q.jzAt>5)q.jzT=0;q.jz=(q.jz||0)+((q.jzT||0)-(q.jz||0))*Math.min(1,dt*18)} /* v5_170 their height, from 'jz' messages */
     if(Math.cos(q.face)>.1)q.dir=1;else if(Math.cos(q.face)<-.1)q.dir=-1;
   }
 }
+/* v5_382 can the monster I SEE reach me? Server reach (m.r + 14 + 4, from server positions) + slack for interpolation / latency / my own movement. Used to drop 'hurt' hits from a monster the walls keep away from me. */
+const MON_HIT_SLACK=40;
+function monCanReach(o){return dist(o.x,o.y,P.x,P.y)<=o.r+P.r+4+MON_HIT_SLACK+Math.min(o.spd||0,260)*.2}
 function updateMonstersMP(dt){
   const k=Math.min(1,dt*12);
   for(const m of mons){
-    if(m.flash>0)m.flash-=dt;
+    if(m.flash>0)m.flash-=dt;if(m.hitT>0)m.hitT-=dt;
     if(m.predT>0)m.predT-=dt;
+    /* v5_339 a predicted kill (hp 0, waiting for the server's 'd') fades out at once instead of standing there at 0 hp while a slow connection delivers the message. It comes back by itself if the
+       server says it is still alive (onSnap hp > 0 clears pend). If nothing confirms it for 4 s it is hidden as a ghost; a later snapshot entry brings it back (onSnap 'respawned'). */
+    if(m.pend){m.pendT=(m.pendT||0)+dt;if(m.pendT>4){m.dead=true;m.dieT=0;m.pend=false;m.pendT=0;if(P.target===m)P.target=null}}else m.pendT=0;
     if(m.dead){m.dieT=Math.max(0,(m.dieT||0)-dt);continue}
     m.atkT=Math.max(0,(m.atkT||0)-dt);
     if(m.tx!==undefined){const dx=m.tx-m.x,dy=m.ty-m.y;if(dx*dx+dy*dy>90000){m.x=m.tx;m.y=m.ty}else{m.x+=dx*k;m.y+=dy*k}}
+    monSolid(m); /* v5_381 the server does not know the buildings: keep the drawn / hit position of a monster out of them (it slides along the wall) */
   }
 }
 /* other players' skill effects: purely visual, they never deal damage here (their own client reports that to the server) */
@@ -5974,6 +7431,7 @@ function playFx(m){
       for(const g of an)if(typeof g==='number')projs.push({x,y,vx:Math.cos(g)*520,vy:Math.sin(g)*520,life:.7,l0:.7,dmg:0,hit:new Set(),ang:g,col,cos:true});
       if(q&&typeof an[0]==='number'){q.face=an[0];q.swing=.2}
       break}
+    case 'bk':blinkRemote(m.p,col);break; /* v5_363 another player's blink trail */
     case 'ri':ring(x,y,clamp(+m.r||100,20,400),col,m.q==='whirl'?'whirl':0);if(m.s)spark(x,y,col,18,240,.5,2.6);break;
     case 'mt':{const r=clamp(+m.r||110,20,400);ring(x,y,r,col);ring(x,y,r*.6,col);delayed.push({t:.7,f:()=>{ring(x,y,r,col,'whirl');spark(x,y,col,30,300,.7,3.2)}});break}
     case 'ch':{
@@ -5983,7 +7441,26 @@ function playFx(m){
         ring(p[i+2],p[i+3],40,col);
       }
       break}
-    case 'sw':if(q){q.swing=.18;q.face=+m.f||0}break;
+    case 'sw':if(q){q.swing=.18;q.skT='';q.face=+m.f||0;const bc=(q.sk>>>21)&7;if(BASIC_RANGE[bc]&&projs.length<200&&dist(q.x,q.y,P.x,P.y)<1600){const l=BASIC_RANGE[bc]*BASIC_STAND/BASIC_PSPD;projs.push({x:q.x,y:q.y,vx:Math.cos(q.face)*BASIC_PSPD,vy:Math.sin(q.face)*BASIC_PSPD,life:l,l0:l,dmg:0,hit:new Set(),ang:q.face,col:BASIC_COL[bc],cos:true,sc:BASIC_PSC})}else if(bc<3&&dist(q.x,q.y,P.x,P.y)<900)skfxCast({t:(basicSwN^=1)?'basic_a':'basic_b',cls:bc,x:q.x,y:q.y,face:q.face,r:70,col:MELEE_BASIC_COL[bc]})}break; /* v5_343 other players' ranged normal attack: a cosmetic bolt over the usual standing distance */
+    case 'pp':{ /* v5_353 another player's real pet position / attack counter (cosmetic) */
+      const px=+m.x,py=+m.y;if(!q||!q.pet||!isFinite(px)||!isFinite(py))break;   /* (x / y above turn a bad number into 0: check the raw values) */
+      const n=(+m.n|0)&1023,fresh=peerPetLive(q);
+      if(fresh&&q.pr.n!==n){q.petAtkAt=time;q.petAtkN=(q.petAtkN|0)+1;q.fightUntil=time+4}   /* their pet struck: play its attack animation */
+      if(+m.f)q.fightUntil=Math.max(q.fightUntil||0,time+1.2);
+      q.pr={x:clamp(px,-1e5,1e5),y:clamp(py,-1e5,1e5),n,w:(m.yw===undefined||!isFinite(+m.yw))?undefined:+m.yw,t:performance.now()};
+      break}
+    case 'tl':{ /* v5_352 another player's telegraph: the red area of the skill they just pressed (before its hit lands). Cosmetic only. */
+      if(!TELE_ON)break;const A=Array.isArray(m.a)?m.a.slice(0,6):[];
+      for(let i=tele.length-1;i>=0;i--)if(tele[i].oid===m.id)tele.splice(i,1);
+      for(const g of A){if(!Array.isArray(g))continue;const n=g.slice(1).map(Number);if(n.length<3||n.some(v=>!isFinite(v)))continue;let e=null;
+        if(g[0]==='c')e={k:'c',x:n[0],y:n[1],r:clamp(n[2],5,700)};
+        else if(g[0]==='l'&&n.length>=5)e={k:'l',x:n[0],y:n[1],ang:n[2],L:clamp(n[3],5,900),w:clamp(n[4],3,300)};
+        else if(g[0]==='a'&&n.length>=5)e={k:'a',x:n[0],y:n[1],ang:n[2],r:clamp(n[3],5,900),h:clamp(n[4],.02,1.6)};
+        if(e&&tele.length<12)tele.push(Object.assign({col:'#ff2a1a',t:0,max:SKILL_WIND+.3,oid:m.id},e))}
+      break}
+    case 'an':if(q){q.skT=String(m.s||'').slice(0,14);q.skTi=(q.skTi|0)+1;q.swing=.2;if(dist(q.x,q.y,P.x,P.y)<1600)skfxCast({t:q.skT,cls:(q.sk>>>21)&7,x:q.x,y:q.y,face:q.face,r:150,col:col})}break;   /* v5_322 another player's skill: its move (anim3d.js) */
+    case 'em':if(q){q.emo={n:String(m.e||'').slice(0,12)||null,id:(q.emo?q.emo.id:0)+1}}break;   /* v5_322 another player's emote (/dance ...) */
+    case 'ac':if(q){q.act={n:String(m.e||'').slice(0,12),id:(q.act?q.act.id:0)+1}}break;   /* v5_322 another player's one-shot move (drinking ...) */
     case 'dg':if(q){q.dg=clamp(m.d|0,1,3);q.dgS=performance.now()/1000;q.dgU=0;q.face=+m.f||0}break; /* v5_304 dodge: 1 forward roll, 2 side roll, 3 back dive */
     case 'jz':if(q){q.jzT=clamp(+m.z||0,0,400);q.jzAt=performance.now()/1000}break; /* v5_170 another player's height above the ground (jumping / standing on a structure) */
     case 'sp':{ /* v5_165 another player's spirits (visual only) */
@@ -6058,6 +7535,7 @@ const CMDHELP=[
  'Party:  /invite name  \u00b7 /accept  \u00b7 /decline  \u00b7 /leave  \u00b7 /p message or the Party chat tab  \u00b7 leader: /kick name  \u00b7 /leader name  \u00b7 /disband',
  'Friends:  /friend name (send a request)  \u00b7 /friend accept [name]  \u00b7 /friend decline [name]  \u00b7 /unfriend name  \u00b7 /friends (open the window)',
  'Private:  /w name message  \u00b7 /r message (reply)  \u00b7 or tap a name in the Here list',
+ 'Quest:  J or tap the quest line under your HP bar = quest log  \u00b7 /quest (log)  \u00b7 /questreset (start the quests over; worlds that need a quest are sealed again)  \u00b7 admin: /questskip [fill] \u00b7 /questdone [n|all]',
  'Fun:  /fireworks  \u00b7 /roll [sides]  \u00b7 /flip',
  'Server:  /who  \u00b7 /announce message  \u00b7 /backup (copy all player data to your private GitHub repository)'];
 const CMDNUM=(v,d)=>{const n=parseFloat(v);return isFinite(n)?n:d};
@@ -6156,6 +7634,12 @@ const CMDS={
     const keys=a.length?forgeSlots(a[0]):GEAR.map(q=>q.k);
     if(!keys||keys.length===0){say('Usage: /forgereset [slot|all]   slots: '+GEAR.map(q=>q.k).join(' '),'#d9503f');return}
     forgeApply(keys,0);say('Forge level reset to +0 on '+(keys.length===GEAR.length?'all slots':keys.join(', '))+'.','#e3b559')},
+  quest(){qOpenDlg(null)},
+  /* v5_386 admin testing: /questskip = finish the quest step in progress (starts this world's quest if none; ignores level / distance / cost; the last step pays the reward), /questskip fill = only fill its progress,
+     /questdone [n|all] = mark quests 1..n finished (default: this world's) so the next worlds open */
+  questskip(a){qDevSkip(a[0]==='fill')},
+  questdone(a){qDevDone(a[0])},
+  questreset(){P.q={d:{},a:null,t:0};save();qHud();say('Quests reset (the worlds that need a quest are sealed again, starting at World 2).','#e3b559')},
   who(){say('/who needs the multiplayer server.','#8d9aa2')},
   announce(){say('/announce needs the multiplayer server.','#8d9aa2')},
   backup(){say('/backup needs the multiplayer server.','#8d9aa2')}
@@ -6375,8 +7859,12 @@ function cpSend(){
   if(/^\/(w|pm|msg|tell|whisper)(\s|$)/i.test(t)&&!online){say('Private messages need the multiplayer server.','#8d9aa2');inp.value='';return}
   const fc=t.match(/^\/(friend|friends|unfriend|addfriend)(?:\s+(.*))?$/i);
   if(fc){inp.value='';frCmd(fc[1].toLowerCase()==='addfriend'?'friend':fc[1].toLowerCase(),fc[2]);return}
+  const tc=t.match(/^\/(trade|market|mk)(?:\s+(.*))?$/i); /* v5_364 */
+  if(tc){inp.value='';if(tc[1].toLowerCase()==='trade')tradeRequest((tc[2]||'').trim().replace(/^"(.*)"$/,'$1'));else mkOpen();return}
   const pc=t.match(/^\/(invite|accept|decline|leave|kick|leader|promote|disband|party|p)(?:\s+(.*))?$/i);
   if(pc){inp.value='';partyCmd(pc[1].toLowerCase(),(pc[2]||'').trim().replace(/^"(.*)"$/,'$1'));return}
+  const emc=t.match(/^\/(?:emote\s+|e\s+)?([a-z]+)\s*$/i);
+  if(emc&&emoteCmd(emc[1].toLowerCase())){inp.value='';return}
   if(t[0]==='/'){if(online)netSend({t:'chat',m:t});else runCmd(t)}
   else if(NET.on)netSend({t:'chat',m:t});else say('Chat needs the multiplayer server.','#8d9aa2');
   done();
@@ -6425,6 +7913,8 @@ function cpQuick(){
   for(const t of ['Anyone want to party?','Boss spotted!','Help, I need backup!','Thanks!','GG','Brb'])cpItem(p,t,undefined,()=>{cpPopHide();if(CP.cur==='sys')cpSwitch('world');$('cpIn').value=t;cpSend()});
   p.appendChild(cpEl('h5','','Commands'));
   cpItem(p,'/w name message','Whisper',()=>{cpPopHide();if(CP.cur==='sys')cpSwitch('world');const i=$('cpIn');i.value='/w ';i.focus()});
+  cpItem(p,'/trade name','Trade',()=>{cpPopHide();if(CP.cur==='sys')cpSwitch('world');const i=$('cpIn');i.value='/trade ';i.focus()});
+  cpItem(p,'/market','Market board',()=>{cpPopHide();mkOpen()});
   cpItem(p,'/r message','Reply',()=>{cpPopHide();if(CP.cur==='sys')cpSwitch('world');const i=$('cpIn');i.value='/r ';i.focus()});
 }
 /* clicking a shared "[Location] World (x, y)" message walks the character there (same world only) */
@@ -6523,6 +8013,256 @@ async function keepAwake(){
 document.addEventListener('visibilitychange',()=>{if(!document.hidden&&AWAKE.want)keepAwake()});
 window.addEventListener('pointerdown',()=>{if(started&&AWAKE.want&&!AWAKE.lock&&(!AWAKE.vid||AWAKE.vid.paused))keepAwake()},{passive:true});
 
+/* v5_364 TRADING (server: trade.go).
+   Tradable: spare gear in the bag, coins, ore, pet eggs, pets. Not tradable: equipped gear, potions, the warehouse, premium gold, anything flagged bound (it.bd).
+   The server never opens the character save, so the things that are "in flight" sit in the server's escrow and arrive through the DELIVERY BOX:
+   boxApply() adds what the box holds to the character, saves, and only then tells the server what it took ("ack"), so nothing is lost if the page closes in between. */
+const TRS={peer:'',a:null,b:null,ra:false,rb:false,ph:0,stage:0,pick:false,inv:'',invTimer:0};
+const TRR={x0:0,y0:0,sk0:0,abort:false}; /* v5_368 where you stood when the trade opened */
+const trOpen=()=>!!TRS.a;
+const trNew=()=>({u:[],c:0,o:0,e:0,pt:{}});
+const MK={lastAck:null,ackN:0,ackWait:false,ackT:0,seen:new Set(),tab:'b',list:[],t0:0,q:'',rar:'',sort:'new',pend:null,sellU:null,price:'',hrs:24,box:null,claiming:false,warned:0};
+const trFmt=n=>(+n||0).toLocaleString();
+const trQ=(u)=>bagArr().find(x=>x.u===u);
+const trOut=it=>({slot:it.slot,g:it.g,r:it.r,st:it.st});
+function trSan(o){ /* an item that came from another player / the server: rebuilt field by field, exactly like a save is loaded */
+  if(!o||typeof o!=='object')return null;const q=GEAR.find(z=>z.k===o.slot);if(!q)return null;
+  const it={slot:q.k,g:clamp(o.g|0,1,NW),r:clamp(o.r|0,0,RAR.length-1),st:{}};
+  if(o.st&&typeof o.st==='object')for(const k in o.st)if(k in STATBASE||k in SPECIAL){const v=+o.st[k];if(v>=0&&v<1e6)it.st[k]=r2(v)}
+  addQrg(it,q);it.col=RAR[it.r].c;return it}
+const trName=it=>{const q=GEAR.find(z=>z.k===it.slot);return gearName(q,it)};
+function trItemRow(it,right){
+  const d=document.createElement('div');d.className='trit';
+  const a=document.createElement('div');a.className='trin';const b=document.createElement('b');b.textContent=trName(it)+' (G'+it.g+')';b.style.color=it.col;
+  const s=document.createElement('small');s.textContent=statTxt(it.st,0,null);a.appendChild(b);a.appendChild(s);d.appendChild(a);if(right)d.appendChild(right);return d}
+function trBtn(txt,fn,cls){const b=document.createElement('button');b.type='button';b.className='btn'+(cls?' '+cls:'');b.textContent=txt;b.addEventListener('click',e=>{e.stopPropagation();fn()});return b}
+const trOnline=()=>NET.on&&NET.joined;
+/* ---------------- the offer of this player ---------------- */
+function trMine(){ /* the offer as it would be sent now; null when the character no longer owns something in it */
+  const m=TRS.a,out={it:[],c:m.c|0,o:m.o|0,e:m.e|0,pt:{}};
+  for(const u of m.u){const it=trQ(u);if(!it||it.bd)return null;out.it.push(trOut(it))}
+  if(out.c>P.coins||out.o>P.ore||out.e>(P.eggs|0)||out.c<0||out.o<0||out.e<0)return null;
+  for(const k in m.pt){const n=m.pt[k]|0;if(n<=0)continue;if(n>(petsObj()[k]||0))return null;out.pt[k]=n}
+  return out}
+function trSend(m,tr){netSend(tr===undefined?{t:'trade',m:m}:{t:'trade',m:m,tr:tr})}
+function trSendOffer(){const o=trMine();if(!o){say('Something in your offer is no longer yours. Offer cleared.','#d9503f');TRS.a=trNew();TRS.ra=false;trSend('off',{o:{}});return}trSend('off',{o:o})}
+function trTakeOut(o){ /* the offer leaves the character (it is now held by the server) */
+  const A=bagArr();
+  for(const u of TRS.a.u){const i=A.findIndex(x=>x.u===u);if(i>=0)A.splice(i,1)}
+  P.coins-=o.c;P.ore-=o.o;P.eggs=(P.eggs|0)-o.e;
+  for(const k in o.pt){const p=petParse(k);petTake(p.s,p.c,o.pt[k])}
+  if(typeof nestRender==='function')try{nestRender()}catch(e){}
+  if(!$('bag').hidden)try{renderBag()}catch(e){}}
+function trOpenUi(){const m=$('trade');if(m)m.hidden=false;trRender()}
+function trCloseUi(){const m=$('trade');if(m)m.hidden=true}
+function tradeRequest(name){
+  if(!trOnline()){say('Trading needs the multiplayer server.','#8d9aa2');return}
+  name=String(name||'').trim();if(!name){say('Usage: /trade playername  (or tap a player and choose Trade)','#8d9aa2');return}
+  netSend({t:'trade',m:'req',name:name})}
+/* ---------------- stand still while trading (v5_368) ---------------- */
+function trLockStart(){TRR.x0=P.x;TRR.y0=P.y;TRR.sk0=P.skTi|0;TRR.abort=false;P.mv=null;P.task=null;P.target=null} /* you stop; no auto attack or auto skill while the window is open */
+function trAbort(why){if(!TRS.a||TRR.abort)return;TRR.abort=true;say('Trade cancelled: '+why+'.','#e3b559',5000);trSend('can')}
+function trWatch(){ /* every frame: moving, casting a skill or dying ends the trade */
+  if(!TRS.a)return;
+  if(P.dead>0){trAbort('you were defeated');return}
+  if((P.skTi|0)!==TRR.sk0){trAbort('you used a skill');return}
+  if(P.mv||Math.hypot(P.x-TRR.x0,P.y-TRR.y0)>12)trAbort('you moved')}
+function trHit(){if(TRS.a)trAbort('you were attacked')}
+/* ---------------- messages from the server ---------------- */
+function tradeNet(m){
+  switch(m.m){
+    case 'sent':say('Trade request sent to '+m.n+'.','#e3b559');break;
+    case 'declined':say(m.n+' declined the trade.','#8d9aa2');break;
+    case 'err':say(String(m.x||'Trade error'),'#d9503f',6000);break;
+    case 'inv':trInvShow(String(m.n));break;
+    case 'st':{
+      TRS.peer=String(m.n);TRS.ra=!!m.ra;TRS.rb=!!m.rb;TRS.ph=m.ph|0;
+      /* my side keeps its own uid list; only the amounts echoed by the server are used to check it is in sync */
+      if(!TRS.a){TRS.a=trNew();trLockStart()}
+      const b=m.b||{};TRS.b={it:(b.it||[]).map(trSan).filter(Boolean),c:+b.c||0,o:+b.o||0,e:+b.e||0,pt:b.pt&&typeof b.pt==='object'?b.pt:{}};
+      trInvHide();if($('trade').hidden){TRS.stage=0;TRS.pick=false}trOpenUi();break}
+    case 'go':{
+      const o=trMine();
+      if(!o){say('Your offer changed, so the trade was cancelled.','#d9503f');trSend('can');return}
+      trTakeOut(o);TRS.stage=1;save();trSend('put',{o:o});trRender();break}
+    case 'done':say('Trade complete. Collecting your items...','#8ff0b0',6000);trFinish();break;
+    case 'end':say('Trade ended: '+String(m.x||''),'#e3b559',6000);trFinish();break;
+  }}
+function trFinish(){TRR.abort=false;TRS.a=null;TRS.b=null;TRS.stage=0;TRS.ph=0;TRS.ra=TRS.rb=false;trCloseUi();setTimeout(mktBoxPoll,250);setTimeout(mktBoxPoll,2500)}
+function trInvShow(n){
+  trInvHide();TRS.inv=n;const t=$('trInvT');t.innerHTML='<b></b> wants to trade with you.';t.firstChild.textContent=n;
+  $('trInv').hidden=false;TRS.invTimer=setTimeout(trInvHide,30000);say(n+' wants to trade. Accept or decline at the top of the screen.','#e3b559',8000)}
+function trInvHide(){clearTimeout(TRS.invTimer);TRS.inv='';const e=$('trInv');if(e)e.hidden=true}
+/* ---------------- the trade window ---------------- */
+function trAddPet(k,n){const have=petsObj()[k]||0,cur=TRS.a.pt[k]||0;n=Math.max(0,Math.min(n|0,have-cur));if(n<=0)return;TRS.a.pt[k]=cur+n;trSendOffer()}
+function trAmtRow(lbl,key,max){
+  const w=document.createElement('label');w.className='tram';w.appendChild(document.createTextNode(lbl+' '));
+  const i=document.createElement('input');i.type='number';i.min=0;i.max=max;i.value=TRS.a[key]||0;i.disabled=TRS.stage>0||TRS.ra;
+  i.addEventListener('change',()=>{TRS.a[key]=clamp(Math.floor(+i.value||0),0,max);trSendOffer()});w.appendChild(i);
+  const s=document.createElement('small');s.textContent=' / '+trFmt(max);w.appendChild(s);return w}
+function trSide(body,off,mine){
+  const col=document.createElement('div');col.className='trcol'+(mine?' me':'');
+  const h=document.createElement('h3');h.textContent=mine?'You offer':(TRS.peer||'?')+' offers';col.appendChild(h);
+  const ok=mine?!(TRS.stage>0||TRS.ra):false;
+  const items=mine?off.u.map(trQ).filter(Boolean):off.it;
+  if(!items.length&&!off.c&&!off.o&&!off.e&&!Object.keys(off.pt).length){const e=document.createElement('div');e.className='trempty';e.textContent='Nothing yet';col.appendChild(e)}
+  for(const it of items){const x=ok?trBtn('\u2715',()=>{TRS.a.u=TRS.a.u.filter(u=>u!==it.u);trSendOffer()},'sm'):null;col.appendChild(trItemRow(it,x))}
+  const line=(t)=>{const d=document.createElement('div');d.className='trline';d.textContent=t;col.appendChild(d)};
+  if(!mine){if(off.c)line('Coins: '+trFmt(off.c));if(off.o)line('Ore: '+trFmt(off.o));if(off.e)line('Pet Eggs: '+trFmt(off.e))}
+  for(const k in off.pt){if(!(off.pt[k]>0))continue;const p=petParse(k);if(p.s<0||p.s>=PET_SP.length)continue;
+    const d=document.createElement('div');d.className='trline';d.textContent=petName(p.s,p.c)+' x'+off.pt[k];
+    if(ok){d.appendChild(trBtn('\u2715',()=>{delete TRS.a.pt[k];trSendOffer()},'sm'))}col.appendChild(d)}
+  if(mine&&ok){
+    col.appendChild(trAmtRow('Coins','c',P.coins));col.appendChild(trAmtRow('Ore','o',P.ore));col.appendChild(trAmtRow('Pet Eggs','e',P.eggs|0));
+    const stacks=Object.keys(petsObj()).filter(k=>(petsObj()[k]||0)-(TRS.a.pt[k]||0)>0);
+    if(stacks.length){
+      const w=document.createElement('div');w.className='tram';const s=document.createElement('select');
+      for(const k of stacks){const p=petParse(k),o=document.createElement('option');o.value=k;o.textContent=petName(p.s,p.c)+' (have '+((petsObj()[k]||0)-(TRS.a.pt[k]||0))+')';s.appendChild(o)}
+      const n=document.createElement('input');n.type='number';n.min=1;n.value=1;n.style.width='52px';
+      w.appendChild(s);w.appendChild(n);w.appendChild(trBtn('Add pet',()=>trAddPet(s.value,+n.value||1),'sm'));col.appendChild(w)}
+    col.appendChild(trBtn(TRS.pick?'Hide gear list':'Add gear from bag',()=>{TRS.pick=!TRS.pick;trRender()},'sm'));
+    if(TRS.pick){
+      const box=document.createElement('div');box.className='trpick';
+      const spare=bagArr().filter(it=>!it.bd&&!TRS.a.u.includes(it.u));
+      if(!spare.length){const e=document.createElement('div');e.className='trempty';e.textContent='No spare gear in the bag.';box.appendChild(e)}
+      for(const it of spare){const r=trItemRow(it,null);r.classList.add('click');r.addEventListener('click',()=>{if(TRS.a.u.length>=12){say('You can offer 12 gear pieces at most.','#8d9aa2');return}TRS.a.u.push(it.u);trSendOffer()});box.appendChild(r)}
+      col.appendChild(box)}
+  }
+  body.appendChild(col)}
+function trRender(){
+  const body=$('trBody');if(!body||$('trade').hidden)return;body.innerHTML='';
+  if(!TRS.a){const m=document.createElement('div');m.className='trempty';m.textContent='No trade open. Tap a player and choose Trade, or type /trade name.';body.appendChild(m);return}
+  const wrap=document.createElement('div');wrap.className='trwrap';
+  trSide(wrap,TRS.a,true);trSide(wrap,TRS.b,false);body.appendChild(wrap);
+  const st=document.createElement('div');st.className='trstat';
+  st.textContent=TRS.stage>0?'Handing over... please wait.':TRS.ra&&TRS.rb?'Both ready':TRS.ra?'You are ready. Waiting for '+TRS.peer+'...':TRS.rb?TRS.peer+' is ready. Check their offer, then press Ready.':'Stay still: moving, using a skill or being attacked cancels the trade. Build your offer, check theirs, then press Ready.';
+  body.appendChild(st);
+  const bt=document.createElement('div');bt.className='bagbtns';
+  if(TRS.stage===0){bt.appendChild(trBtn(TRS.ra?'Not ready':'Ready',()=>{if(!TRS.ra&&!trMine()){say('Something in your offer is no longer yours.','#d9503f');return}trSend('rdy',{r:TRS.ra?0:1})},'pri'));bt.appendChild(trBtn('Cancel trade',()=>trSend('can')))}
+  body.appendChild(bt)}
+/* ---------------- delivery box ---------------- */
+function mktBoxPoll(){if(trOnline()&&started)netSend({t:'mkt',m:'box'})}
+function boxHas(b){return !!(b&&((b.it&&b.it.length)||(b.cr&&b.cr.length)||b.c||b.o||b.e||(b.pt&&Object.keys(b.pt).length)))}
+function boxSum(b){const s={c:+b.c||0,o:+b.o||0,e:+b.e||0,pt:Object.assign({},b.pt||{})};for(const r of b.cr||[]){s.c+=+r.c||0;s.o+=+r.o||0;s.e+=+r.e||0;for(const k in (r.pt||{}))s.pt[k]=(s.pt[k]||0)+(r.pt[k]|0)}return s}
+function boxApply(b){
+  if(MK.claiming||!boxHas(b))return;MK.claiming=true;
+  try{
+    const ids=[],ack={ids:ids,c:0,o:0,e:0,pt:{}};let nItems=0,full=false;
+    for(const bi of b.it||[]){
+      if(MK.seen.has(bi.id)){ids.push(bi.id);continue} /* v5_365 already collected (an older box reply arrived late): never add it twice, just tell the server again */
+      const it=trSan(bi.it);
+      if(!it){ids.push(bi.id);continue} /* not a valid item for this game: drop it from the box */
+      if(bagCount()>=BAG_CAP){full=true;continue}
+      it.u=bagUid++;bagArr().push(it);ids.push(bi.id);MK.seen.add(bi.id);nItems++}
+    if(MK.seen.size>2000)MK.seen=new Set([...MK.seen].slice(-500));
+    let gc=0,go=0,ge=0,gp=0; /* v5_367 numbered payouts (b.cr): collected once, remembered by id, so a repeated or late box reply can never pay twice */
+    for(const cr of b.cr||[]){
+      if(MK.seen.has(cr.id)){ids.push(cr.id);continue}
+      const c1=Math.max(0,+cr.c||0),o1=Math.max(0,+cr.o||0),e1=Math.max(0,+cr.e||0);
+      if(P.coins+c1>2000000000||P.ore+o1>2000000000||(P.eggs|0)+e1>99999){full=true;continue} /* would overflow the save: stays in the box */
+      P.coins+=c1;P.ore+=o1;P.eggs=(P.eggs|0)+e1;gc+=c1;go+=o1;ge+=e1;
+      for(const k in (cr.pt||{})){const n=Math.max(0,Math.min(cr.pt[k]|0,99999));if(n<=0||!petKeyClean(k))continue;const p=petParse(k);if(p.s<0||p.s>=PET_SP.length)continue;petAdd(p.s,p.c,n);gp+=n}
+      ids.push(cr.id);MK.seen.add(cr.id)}
+    const c=Math.max(0,Math.min(+b.c||0,2000000000-P.coins)),o=Math.max(0,Math.min(+b.o||0,2000000000-P.ore)),e=Math.max(0,Math.min(+b.e||0,99999-(P.eggs|0)));
+    P.coins+=c;P.ore+=o;P.eggs=(P.eggs|0)+e;ack.c=c;ack.o=o;ack.e=e;
+    for(const k in (b.pt||{})){
+      const n=Math.max(0,Math.min(b.pt[k]|0,99999));if(n<=0)continue;
+      if(!petKeyClean(k)){ack.pt[k]=n;continue} /* not a pet this game knows: clear it from the box */
+      const p=petParse(k);if(p.s<0||p.s>=PET_SP.length){ack.pt[k]=n;continue}petAdd(p.s,p.c,n);ack.pt[k]=n}
+    if(!ids.length&&!c&&!o&&!e&&!Object.keys(ack.pt).length){if(full&&Date.now()-MK.warned>60000){MK.warned=Date.now();say('Your delivery box has items waiting, but your bag is full.','#e3b559',7000)}return}
+    try{save()}catch(x){console.error(x)}
+    MK.ackWait=true;MK.ackT=Date.now();MK.lastAck=ack;MK.ackN=0; /* v5_365 box replies that were already on their way are ignored until the server answers this ack */
+    netSend({t:'mkt',m:'ack',tr:ack});
+    const tc=c+gc,to=o+go,te=e+ge,bits=[];if(nItems)bits.push(nItems+' item'+(nItems>1?'s':''));if(tc)bits.push(trFmt(tc)+' coins');if(to)bits.push(trFmt(to)+' ore');if(te)bits.push(te+' pet egg'+(te>1?'s':''));if(Object.keys(ack.pt).length||gp)bits.push('pets');
+    if(bits.length)say('Delivery box: received '+bits.join(', ')+'.','#8ff0b0',7000);
+    if(full&&Date.now()-MK.warned>60000){MK.warned=Date.now();say('Some items stay in your delivery box until you free bag space.','#e3b559',7000)}
+    if(typeof nestRender==='function')try{nestRender()}catch(x){}
+    if(!$('bag').hidden)try{renderBag()}catch(x){}
+  }finally{MK.claiming=false}}
+/* ---------------- market board ---------------- */
+function mktNet(m){
+  switch(m.m){
+    case 'l':MK.list=Array.isArray(m.l)?m.l:[];MK.t0=Date.now()-0;MK.now=+m.now||0;mkRender();break;
+    case 'box':{
+      MK.box=m.b||null;if(m.ak)MK.ackWait=false;
+      if(MK.ackWait&&!m.ak&&Date.now()-MK.ackT>5000&&MK.lastAck){ /* v5_366 no answer yet: say it again (the server clamps to what is there) instead of collecting the same box a second time */
+        if(MK.ackN<4){MK.ackN++;MK.ackT=Date.now();netSend({t:'mkt',m:'ack',tr:MK.lastAck})}else MK.ackWait=false}
+      if(!MK.ackWait)boxApply(MK.box);mkRender();break}
+    case 'ok':if(m.k==='sell'){say('Item listed on the market.','#8ff0b0');MK.pend=null;MK.sellU=null;MK.tab='m'}else if(m.k==='buy'){say('Purchased! The item is on its way to your bag.','#8ff0b0');MK.pend=null}else if(m.k==='cancel')say('Listing cancelled. The item is in your delivery box.','#e3b559');mkRender();break;
+    case 'err':{
+      say(String(m.x||'Market error'),'#d9503f',6000);
+      if(MK.pend&&MK.pend.k==='buy'&&m.k==='buy'){P.coins=Math.min(2000000000,P.coins+MK.pend.price);save()} /* the purchase did not happen: the coins come back */
+      if(m.k==='sell'||m.k==='buy')MK.pend=null;mkRender();break}
+    case 'sale':say(String(m.n)+' bought your item for '+trFmt(m.p)+' coins. The coins are in your delivery box.','#ffd27a',8000);mktBoxPoll();break;
+  }}
+function mkLeft(l){const s=Math.max(0,(l.e||0)-(MK.now||0)-Math.floor((Date.now()-MK.t0)/1000));return s>=3600?Math.floor(s/3600)+'h '+Math.floor(s%3600/60)+'m':Math.max(1,Math.floor(s/60))+'m'}
+function mkOpen(tab){if(!trOnline()){say('The market needs the multiplayer server.','#8d9aa2');return}if(tab)MK.tab=tab;$('mkt').hidden=false;netSend({t:'mkt',m:'list'});mkRender()}
+function mkClose(){$('mkt').hidden=true}
+function mkBuy(l){
+  if(MK.pend)return;if(P.coins<l.p){say('Not enough coins.','#d9503f');return}
+  P.coins-=l.p;MK.pend={k:'buy',price:l.p};save();netSend({t:'mkt',m:'buy',tr:{id:l.id,p:l.p}});mkRender()}
+function mkSell(){
+  const it=trQ(MK.sellU);if(!it||MK.pend)return;const p=Math.floor(+MK.price||0);
+  if(p<1||p>1000000000){say('Enter a price from 1 to 1,000,000,000 coins.','#d9503f');return}
+  const A=bagArr(),i=A.indexOf(it);A.splice(i,1);MK.pend={k:'sell'};save();
+  netSend({t:'mkt',m:'sell',tr:{it:trOut(it),p:p,h:MK.hrs}});if(!$('bag').hidden)try{renderBag()}catch(e){}mkRender()}
+function mkRender(){
+  const body=$('mkBody');if(!body||$('mkt').hidden)return;body.innerHTML='';
+  const tabs=document.createElement('div');tabs.className='nesttabs';
+  const boxN=MK.box?(MK.box.it||[]).length:0;
+  for(const [k,t] of [['b','Browse'],['s','Sell'],['m','My listings'],['x','Delivery box'+(boxHas(MK.box)?' *':'')]]){const b=trBtn(t,()=>{MK.tab=k;mkRender()},MK.tab===k?'pri':'');tabs.appendChild(b)}
+  body.appendChild(tabs);
+  const cn=document.createElement('div');cn.className='trline';cn.textContent='Your coins: '+trFmt(P.coins);body.appendChild(cn);
+  const list=document.createElement('div');list.className='mklist';
+  if(MK.tab==='b'){
+    const f=document.createElement('div');f.className='mkfilter';
+    const q=document.createElement('input');q.type='text';q.placeholder='Search...';q.value=MK.q;q.addEventListener('change',()=>{MK.q=q.value;mkRender()});f.appendChild(q);
+    const r=document.createElement('select');for(const [v,t] of [['','All rarities']].concat(RAR.map((x,i)=>[String(i),x.n]))){const o=document.createElement('option');o.value=v;o.textContent=t;r.appendChild(o)}r.value=MK.rar;r.addEventListener('change',()=>{MK.rar=r.value;mkRender()});f.appendChild(r);
+    const s=document.createElement('select');for(const [v,t] of [['new','Newest'],['lo','Price: low'],['hi','Price: high']]){const o=document.createElement('option');o.value=v;o.textContent=t;s.appendChild(o)}s.value=MK.sort;s.addEventListener('change',()=>{MK.sort=s.value;mkRender()});f.appendChild(s);
+    f.appendChild(trBtn('Refresh',()=>netSend({t:'mkt',m:'list'}),'sm'));body.appendChild(f);
+    let rows=MK.list.map(l=>({l:l,it:trSan(l.it)})).filter(x=>x.it&&!x.l.o);
+    const qq=MK.q.trim().toLowerCase();if(qq)rows=rows.filter(x=>(trName(x.it)+' '+statTxt(x.it.st,0,null)).toLowerCase().includes(qq));
+    if(MK.rar!=='')rows=rows.filter(x=>String(x.it.r)===MK.rar);
+    if(MK.sort==='lo')rows.sort((a,b)=>a.l.p-b.l.p);else if(MK.sort==='hi')rows.sort((a,b)=>b.l.p-a.l.p);
+    if(!rows.length){const e=document.createElement('div');e.className='trempty';e.textContent='Nothing for sale.';list.appendChild(e)}
+    for(const x of rows){
+      const btn=trBtn(trFmt(x.l.p)+' coins',()=>mkBuy(x.l),'pri sm');btn.disabled=!!MK.pend||P.coins<x.l.p;
+      const row=trItemRow(x.it,btn);const sm=document.createElement('small');sm.className='trsub';sm.textContent='Seller: '+x.l.n+' - '+mkLeft(x.l)+' left';row.firstChild.appendChild(sm);list.appendChild(row)}
+  }else if(MK.tab==='s'){
+    const spare=bagArr().filter(it=>!it.bd);
+    if(!spare.length){const e=document.createElement('div');e.className='trempty';e.textContent='No spare gear in the bag to sell.';list.appendChild(e)}
+    for(const it of spare){const r=trItemRow(it,null);r.classList.add('click');if(MK.sellU===it.u)r.classList.add('sel');r.addEventListener('click',()=>{MK.sellU=it.u;mkRender()});list.appendChild(r)}
+    const f=document.createElement('div');f.className='mkfilter';
+    const p=document.createElement('input');p.type='number';p.min=1;p.placeholder='Price in coins';p.value=MK.price;p.addEventListener('input',()=>{MK.price=p.value});f.appendChild(p);
+    const h=document.createElement('select');for(const v of [6,24,72]){const o=document.createElement('option');o.value=v;o.textContent=v+' hours';h.appendChild(o)}h.value=MK.hrs;h.addEventListener('change',()=>{MK.hrs=+h.value});f.appendChild(h);
+    const go=trBtn('List item',mkSell,'pri');go.disabled=!MK.sellU||!!MK.pend;f.appendChild(go);body.appendChild(list);body.appendChild(f);return
+  }else if(MK.tab==='m'){
+    const rows=MK.list.filter(l=>l.o).map(l=>({l:l,it:trSan(l.it)})).filter(x=>x.it);
+    if(!rows.length){const e=document.createElement('div');e.className='trempty';e.textContent='You have nothing listed.';list.appendChild(e)}
+    for(const x of rows){const row=trItemRow(x.it,trBtn('Cancel',()=>netSend({t:'mkt',m:'cancel',tr:{id:x.l.id}}),'sm'));const sm=document.createElement('small');sm.className='trsub';sm.textContent=trFmt(x.l.p)+' coins - '+mkLeft(x.l)+' left';row.firstChild.appendChild(sm);list.appendChild(row)}
+  }else{
+    const b=MK.box||{};
+    if(!boxHas(b)){const e=document.createElement('div');e.className='trempty';e.textContent='Your delivery box is empty. Sales, returned items and trades arrive here and are collected automatically.';list.appendChild(e)}
+    for(const bi of b.it||[]){const it=trSan(bi.it);if(it)list.appendChild(trItemRow(it,null))}
+    const sm=boxSum(b);
+    for(const [t,v] of [['Coins',sm.c],['Ore',sm.o],['Pet Eggs',sm.e]])if(v){const d=document.createElement('div');d.className='trline';d.textContent=t+': '+trFmt(v);list.appendChild(d)}
+    for(const k in sm.pt){const p=petParse(k);if(p.s>=0&&p.s<PET_SP.length){const d=document.createElement('div');d.className='trline';d.textContent=petName(p.s,p.c)+' x'+sm.pt[k];list.appendChild(d)}}
+    body.appendChild(list);if(boxHas(b)){const bt=document.createElement('div');bt.className='bagbtns';bt.appendChild(trBtn('Collect now',()=>boxApply(MK.box),'pri'));body.appendChild(bt)}return
+  }
+  body.appendChild(list)}
+/* ---------------- wiring ---------------- */
+$('trInvY').addEventListener('click',()=>{trSend('acc');trInvHide()});
+$('trInvN').addEventListener('click',()=>{trSend('dec');trInvHide()});
+$('trClose').addEventListener('click',()=>{if(TRS.stage>0){say('Hand-over in progress, please wait a moment.','#8d9aa2');return}if(TRS.a)trSend('can');trCloseUi()});
+$('mkClose').addEventListener('click',mkClose);
+$('trade').addEventListener('click',e=>{if(e.target===$('trade')&&TRS.stage===0&&!TRS.a)trCloseUi()});
+$('mkt').addEventListener('click',e=>{if(e.target===$('mkt'))mkClose()});
+$('bMkt').addEventListener('click',()=>{if(started){$('menu').hidden=true;$('mkt').hidden?mkOpen():mkClose()}});
+$('bTrade').addEventListener('click',()=>{if(!started)return;$('menu').hidden=true;
+  if(TRS.a){trOpenUi();return}
+  say('To trade: tap a player standing next to you and choose Trade (or type /trade name).','#e3b559',6000)}); /* v5_370 no name prompt any more */
+setInterval(()=>{if(started&&trOnline())mktBoxPoll()},45000);
+setTimeout(()=>{if(started&&trOnline())mktBoxPoll()},4000);
 /* ---------- loop ---------- */
 let last=performance.now(),hudT=0,saveT=0,rafPrev=0,rafAvg=16.7;
 function stepGame(dt){
@@ -6530,6 +8270,7 @@ function stepGame(dt){
     time+=dt;HBCLK+=dt;
     updatePlayer(dt);if(MP){updateMonstersMP(dt);updatePeers(dt)}else updateMonsters(dt);updateMisc(dt);
     hudT+=dt;if(hudT>.08){hud();hudT=0}
+    qTick(dt); /* v5_385 scout steps */
     saveT+=dt;if(saveT>8){save();saveT=0}
     if(window.SND)SND.tick(dt,true,combatNow(dt));
   }else if(window.SND)SND.tick(dt,false,false);
@@ -6537,8 +8278,10 @@ function stepGame(dt){
 function frame(now){
   if(rafPrev){const d=now-rafPrev;if(d>0&&d<100)rafAvg+=(d-rafAvg)*.05}rafPrev=now;
   if(PHONE&&rafAvg<9.6&&now-last<14.5){requestAnimationFrame(frame);return} /* display runs at 120Hz+: render every other refresh (~60 fps) */
-  const dt=Math.min(.05,(now-last)/1000);last=now;
-  stepGame(dt);
+  /* v5_331 REAL-TIME ON SLOW PHONES: the game used to take ONE step of at most .05 s per frame, so below 20 fps everything (walking, combat, animation) ran in slow motion. Now the elapsed time (up to .15 s) is played as several steps of at most .05 s: same step size as before, but the clock keeps up with the real one. */
+  const el=Math.min(.15,(now-last)/1000);last=now;
+  if(!netFrozen()){const n=Math.max(1,Math.ceil(el/.05-1e-6)),dt=el/n;for(let i=0;i<n;i++)stepGame(dt);if(MP)peerMotion()}   /* v5_386 paused while there is no server world */
+  netWallTick();   /* equal steps (no tiny left-over step), never more than .05 s each */
   drawFrame();
   requestAnimationFrame(frame);
 }
@@ -6554,7 +8297,9 @@ function frame(now){
   w.onmessage=()=>{
     if(!document.hidden)return;
     const now=performance.now();let el=Math.min(120,(now-last)/1000);last=now;
+    if(netFrozen())return; /* v5_386 */
     while(el>0){const dt=Math.min(.05,el);el-=dt;try{stepGame(dt)}catch(e){console.error(e);break}}
+    if(MP)try{peerMotion()}catch(e){}
   };
   document.addEventListener('visibilitychange',()=>{last=performance.now()});
 })();
@@ -6609,7 +8354,7 @@ async function begin(){
   applyLook(SKIN);started=true;$('title').hidden=true;
   NET.name=AUTH.ign;authSet('al_name',NET.name);
   if(NET.on&&!NET.joined)netJoin();
-  keepAwake();
+  keepAwake();keepAliveStart(); /* v5_391 */
   fixBagOverflow();P.hp=maxHp();P.qi=maxQi();hpRestore();snapSeen();hud();
   say('Welcome to the Lotus Sanctum. Step outside and hunt.','#e8e0ca');
 }
@@ -6742,4 +8487,80 @@ netConnect();
 window.WOA_API={get P(){return P},get SCD(){return SCD},get EQ(){return EQ},get AUTH(){return AUTH},get started(){return started},get MP(){return MP},PHONE:PHONE,
   inTown:()=>inTown(),pvpOnly:()=>pvpOnly(),say:(t,c)=>say(t,c)};
 requestAnimationFrame(frame);
+/* ---------- v5_391 STAY CONNECTED WHEN THE PHONE / PC IS LOCKED ----------
+   A locked phone or PC hides the page; the browser / OS then throttles or freezes it and the connection dies. What this part does (best effort, a web page cannot force it):
+   1. a looping near-silent <audio> + Media Session: the OS keeps a page that is playing audio alive with the screen off (Android Chrome, iOS Safari / home-screen app).
+      It may show a small "World of Ascension" media card on the lock screen. ?ka=0 (or localStorage woa_ka='0') turns this part off.
+   2. a Web Lock: Chrome does not freeze / discard a page that holds one.
+   3. a Worker heartbeat (workers are not throttled): the ping + dead-connection watchdog + reconnect keep running while the page is hidden
+      (main-thread timers of a hidden tab are slowed to 1 per minute, so the old reconnect could wait a minute).
+   4. on waking (visible / pageshow / focus / online / resume): a ping probe. If the socket is still alive the game carries on at once (no 'Connection lost' wall);
+      if nothing answers within 4 s the socket is closed and re-opened immediately.
+   The server side (ws.go / game.go): a sleeping client now gets 90 s instead of 40 s before the server drops it. */
+const KA={on:true,aud:null,lock:false,seq:0,tryAt:0};
+try{KA.on=!/[?&]ka=0(&|$)/.test(location.search)&&localStorage.getItem('woa_ka')!=='0'}catch(e){}
+function kaWavUrl(){
+  const n=8000,b=new Uint8Array(44+n*2),dv=new DataView(b.buffer),w=(o,t)=>{for(let i=0;i<t.length;i++)b[o+i]=t.charCodeAt(i)};
+  w(0,'RIFF');dv.setUint32(4,36+n*2,true);w(8,'WAVEfmt ');dv.setUint32(16,16,true);dv.setUint16(20,1,true);dv.setUint16(22,1,true);
+  dv.setUint32(24,8000,true);dv.setUint32(28,16000,true);dv.setUint16(32,2,true);dv.setUint16(34,16,true);w(36,'data');dv.setUint32(40,n*2,true);
+  for(let i=0;i<n;i++)dv.setInt16(44+i*2,(i&1)?2:-2,true); /* about -84 dBFS: inaudible, but not digital silence (some systems stop a silent stream) */
+  return URL.createObjectURL(new Blob([b],{type:'audio/wav'}));
+}
+function kaPlay(){
+  if(!KA.on||!started||!KA.aud)return;
+  if(KA.aud.paused){try{const p=KA.aud.play();if(p&&p.catch)p.catch(()=>{})}catch(e){}}
+  try{if(navigator.mediaSession)navigator.mediaSession.playbackState='playing'}catch(e){}
+}
+function netProbe(){ /* just woke up: is the socket still alive? */
+  if(!started||!AUTH.ok||NET.giveUp)return;
+  const w=NET.ws;
+  if(!w||w.readyState>1){NET.fails=0;netConnect();return}
+  if(w.readyState===0)return;
+  const t0=Date.now();NET.grace=t0+6000;
+  netSend({t:'pg',i:t0%1000000000});
+  setTimeout(()=>{
+    if(NET.ws!==w||(NET.lastMsg||0)>=t0)return; /* answered (or already replaced): fine */
+    try{w.close()}catch(e){}
+    setTimeout(()=>{if(NET.ws===w&&w.onclose)w.onclose()},1000); /* a dead socket never fires onclose by itself */
+  },4000);
+}
+function keepAliveStart(){
+  if(!KA.on||KA.aud)return;
+  try{
+    const a=new Audio(kaWavUrl());a.loop=true;a.setAttribute('playsinline','');KA.aud=a;
+    a.addEventListener('pause',()=>{setTimeout(kaPlay,300)}); /* an OS interruption (call, other app) must not end it for good */
+    kaPlay();
+    const ms=navigator.mediaSession;
+    if(ms){
+      try{ms.metadata=new MediaMetadata({title:'World of Ascension',artist:'Staying connected'})}catch(e){}
+      try{ms.setActionHandler('pause',()=>{kaPlay()})}catch(e){}
+      try{ms.setActionHandler('play',()=>{kaPlay()})}catch(e){}
+    }
+  }catch(e){KA.aud=null}
+  try{if(navigator.locks&&!KA.lock){KA.lock=true;navigator.locks.request('woa-alive',()=>new Promise(()=>{})).catch(()=>{KA.lock=false})}}catch(e){KA.lock=false}
+}
+window.addEventListener('pointerdown',kaPlay,{passive:true}); /* if the browser refused to start the audio before a touch, the next touch starts it */
+document.addEventListener('visibilitychange',()=>{if(!document.hidden){kaPlay();netProbe()}else if(KA.on)kaPlay()});
+window.addEventListener('pageshow',()=>{kaPlay();netProbe()});
+window.addEventListener('focus',netProbe);
+window.addEventListener('online',netProbe);
+document.addEventListener('resume',()=>{kaPlay();netProbe()}); /* Page Lifecycle: the page was frozen and is running again */
+(function(){ /* heartbeat while the page is hidden */
+  let w=null;
+  try{w=new Worker(URL.createObjectURL(new Blob(['setInterval(function(){postMessage(0)},1000)'],{type:'text/javascript'})))}catch(e){return}
+  w.onmessage=()=>{
+    if(!document.hidden||!started||!AUTH.ok||NET.giveUp)return;
+    const now=Date.now(),s=NET.ws;
+    if(!NET.on&&!(s&&s.readyState<=1)){ /* no socket: reconnect from here, the main-thread retry timer may be a minute late */
+      if(now-KA.tryAt>2500){KA.tryAt=now;NET.fails=0;try{netConnect()}catch(e){}}
+      return;
+    }
+    if(!NET.joined)return;
+    if(!(++KA.seq&1))netSend({t:'pg',i:now%1000000000}); /* every 2 s, like the visible tab */
+    if(s&&now>=(NET.grace||0)&&now-(NET.lastMsg||0)>=20000){ /* the visible-tab watchdog, but not throttled */
+      try{s.close()}catch(e){}
+      setTimeout(()=>{if(NET.ws===s&&s.onclose)s.onclose()},3000);
+    }
+  };
+})();
 })();

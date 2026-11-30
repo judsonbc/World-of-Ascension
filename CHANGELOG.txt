@@ -1,3 +1,12 @@
+v5_396  FORGE BASELINE STATS (FLAT ATK / DEF / HP PER FORGE LEVEL)
+  - Every forge level now also adds a FLAT amount to each slot that has that stat: forge level x 2 ATK, x 0.5 DEF, x 3 HP (FORGE_BASE in 01_core.js, tune there). Slots without the
+    stat get nothing for it. At +10: Ring / Bracelet / Weapon +20 ATK; Boots +5 DEF; Necklace +30 HP; Legguards / Belt / Robe +5 DEF and +30 HP; Earrings / Gloves nothing.
+    Forge cap +100 = +200 ATK, +50 DEF, +300 HP per slot. The Blade / Robe count even with nothing equipped (they are forged in the same way).
+  - It sits in gearStat() (before the % multipliers, like the gear's own flat stats), so atkVal / defVal / maxHp, the stat sheet and PvP all pick it up. Other players' gear (peerStat) uses it too,
+    so what you inspect matches what they fight with. The existing % forge bonus is unchanged and stacks on top.
+  - Shown in: gear stat lines ("+20 ATK (forge base)"), the forge window (Now / Next level / Forge gain) for gear and for the Blade / Robe, gear descriptions ("forge at +100") and the inspect panel.
+  - Client only; web/game.js rebuilt.
+
 v5_395  QUEST LIST PER WORLD (QUEST LOG, J) WITH STATUS COLOURS
   - The quest log now ends with a list of every world that has quests (Worlds 1-15): its story quests in order, then its seal quest (star). One collapsible section per world
     (your current world / the world of the quest in progress starts open), the header shows finished/total and a lock when the world is still sealed. Each row has the quest name,
