@@ -15,6 +15,7 @@ function qDefSay(s){
     case 'frags':return 'Win '+(s.need&&s.need<s.bosses.length?'any '+s.need+' of ':'')+'the '+(s.noun||'trophies')+' from {bosses}.';
     case 'boss':return 'Slay <b>{boss}</b> and bring me the '+s.item+'.';
     case 'scout':return 'Scout {zones}.';
+    case 'hunt':return 'Kill <b>'+s.n+'</b> of the {mons} ({zones}) and collect <b>'+s.m+' {items}</b> from them.';
     case 'mine':return 'Mine <b>'+s.n+'</b> ore veins (the Mine button, key E, or tap a vein) and report back.';
     case 'egg':return 'Catch <b>'+s.n+'</b> Pet Egg'+(s.n>1?'s':'')+': bosses drop them. Report back.';
     case 'hatch':return 'Hatch <b>'+s.n+'</b> '+(s.sp?'special pet'+(s.n>1?'s':'')+' (not Chickens)':'egg'+(s.n>1?'s':''))+' in the Pet Nest (U) and report back.';
@@ -33,6 +34,7 @@ function qStoryStep(w,j,sp,beat){
   else if(k==='collect')s={k:'collect',mons,n:sp[1],p:.35,item:sp[2],to:'hua'};
   else if(k==='boss')s={k:'boss',boss:sp[1],item:sp[2],to:'ren'};
   else if(k==='frags')s={k:'frags',bosses:[0,1,2],need:3,noun:'trophies',items:sp[1],to:'ren'};
+  else if(k==='hunt')s={k:'hunt',mons:[sp[1]],n:sp[2],m:sp[3],item:sp[4],p:sp[5]||.6,to:'ren'}; /* v5_398 ['hunt',monsterIndex,kills,drops,itemName,dropChance] */
   else if(k==='mine')s={k:'mine',n:sp[1],to:'hua'};
   else if(k==='egg')s={k:'egg',n:sp[1],to:'ren'};
   else if(k==='hatch')s={k:'hatch',n:sp[1],sp:sp[2]?1:0,to:'ren'};
@@ -48,17 +50,37 @@ function SQ(w,chapter,title,list,npc){
   const base=QDEF[w]||npc||QEND;
   const q=list.map((r,j)=>{
     const last=j===list.length-1,b=W[w];
-    return {w,sq:j+1,n:list.length,name:r[0],tag:r[0],giver:base.giver,smith:base.smith,next:w+1,title:last?title:'',item:r[3],last,fin:'Complete the quest',
-      minLv:Math.min(MAXLV,b.lo),intro:r[1],outro:r[1],rCoins:qCoins(w,last?.4:.12),rOre:qOre(w,last?.5:.15),
+    return {w,sq:j+1,n:list.length,name:r[0],tag:r[0],smith:base.smith,next:w+1,title:last?title:'',item:r[3],last,fin:'Complete the quest',
+      minLv:Math.min(MAXLV,r[4]&&r[4].lv||b.lo),giver:(r[4]&&r[4].who)||base.giver,talk:r[4]&&r[4].talk,done:r[4]&&r[4].done,intro:r[1],outro:r[1],rCoins:qCoins(w,last?.4:.12),rOre:qOre(w,last?.5:.15),
       steps:[qStoryStep(w,j,r[2],r[1])]};
   });
   SDEF[w]={w,chapter,title,npc:base,q};
 }
 SQ(1,'Ch 1: The Gathering of Destinies','Thread-Bearer',[
- ['The Hilltop Bonfire','The Fates weave a tapestry beside the bonfire, and the storyteller reveals the unnamed hero.',['scout',2],'Golden Thread'],
- ['Step Out of the Tapestry','The hero steps out of the woven image; the arch of light closes behind him.',['slay',12],'Tapestry Scrap'],
- ['A Plain Sword','He carries no crown and no title, only a plain sword. Make it worth carrying.',['forge',2],'Plain Sword Charm'],
- ['The Forest Path','“You will not be given the meaning of your journey. You must discover it.” Dig it out of the hillside.',['mine',6],'Storyteller’s Patch']]);
+ ['The Hilltop Bonfire','The Fates weave a tapestry beside the bonfire, and the storyteller reveals the unnamed hero.',['scout',2],'Golden Thread',{who:'Storyteller',
+  talk:[['Storyteller','“Welcome, unnamed one. The Fates weave a life unlike any other. Look upon the tapestry: three weavers draw your face from threads of gold, shadow and blood-red light.”'],['Hero','“Whose life is it? Mine?”'],['Storyteller','“I can tell you whose life it is, but not what it means. Begin by seeing the land that will test you. Walk the nearest zones beyond the hub, then come back and tell me what you saw.”']],
+  done:[['Hero','“I have seen the paths beyond the hub.”'],['Storyteller','“Then you have already done more than the weavers expected. The hub will shelter you, but the world beyond it will teach you.”']]}],
+ ['Step Out of the Tapestry','The hero steps out of the woven image, drawn by a single golden thread; the arch of light closes behind him.',['slay',12],'Tapestry Scrap',{who:'Storyteller',
+  talk:[['Storyteller','“A hero who only watches his own tapestry is still a picture. Step out of it. The creatures near the hub have grown bold since the arch of light closed behind you.”'],['Hero','“I do not know who I am.”'],['Storyteller','“Then learn it by what you do. Drive back a dozen of them and the realm will begin to know your name.”']],
+  done:[['Hero','“The creatures near the hub are driven back.”'],['Storyteller','“Good. Blood on a sword is not a name, but it is a beginning. Now look at what you carry.”']]}],
+ ['A Plain Sword','He carries no crown and no title, only a plain sword. Make it worth carrying.',['forge',2],'Plain Sword Charm',{who:'Lady Victory',
+  talk:[['Lady Victory','“No crown and no title, only a plain sword. A hero should know what he carries. Temper it and see what is in it.”'],['Hero','“It is only a plain sword.”'],['Lady Victory','“Every great blade was plain once. Take your gear to Forgemaster Hua at the anvil and temper a piece to +2.”']],
+  done:[['Hero','“The steel holds. It is better than when I began.”'],['Forgemaster Hua','“Honest work. A plain sword tempered with patience is no longer plain. Lady Victory will be pleased.”']]}],
+ ['The Forest Path','“You will not be given the meaning of your journey. You must discover it.” Dig it out of the hillside. The golden thread trails after him between the trees, faint but unbroken.',['mine',6],'Storyteller’s Patch',{who:'Storyteller',
+  talk:[['Storyteller','“You will not be given the meaning of your journey. You must discover it.”'],['Hero','“Where do I look?”'],['Storyteller','“In the hillside, where the realm keeps its ore and its secrets. Dig six veins and take what you find to Forgemaster Hua.”']],
+  done:[['Hero','“I dug ore from the hillside. The golden thread still follows me.”'],['Forgemaster Hua','“Then it has chosen you. The inner paths are quiet now, but the Forest Scout has been asking after the one the thread follows. Speak to him when you reach level 10.”']]}],
+ ['The Deeper Paths','The hero travels farther from the center. The forest grows denser, and the monsters are more dangerous than those near the hub. The golden thread is faint but still visible between the trees.',['hunt',1,8,5,'Trail Marker',.6],'Forest Scout’s Whistle',{lv:10,who:'Forest Scout',
+  talk:[['Forest Scout','“The inner paths are only the beginning. The Hill Bandits have gathered farther from the hub, where the trees grow thick and the old trail disappears.”'],['Hero','“What do you need from me?”'],['Forest Scout','“Clear the path by defeating the Hill Bandits and bring me their Trail Markers. The markers will help us understand what stirs in the deeper forest.”']],
+  done:[['Hero','“The deeper path is clear. I have brought the Trail Markers.”'],['Forest Scout','“Good. You have learned that distance from the hub brings greater danger. Yet the golden thread still leads onward.”'],['Hero','“I saw its light beyond the trees.”'],['Forest Scout','“Then follow it. The next clearing is waiting. Come back at level 15; the Tapestry Keeper will want to hear what you saw.”']]}],
+ ['Echoes in the Clearing','At the third ring, the hero finds a clearing beneath the stars. A strand of gold hangs in the air like a living thread from the tapestry. The Stone Boars guard the stones around it.',['hunt',2,10,6,'Echo Stone',.6],'Keeper’s Thread Spool',{lv:15,who:'Tapestry Keeper',
+  talk:[['Tapestry Keeper','“I watch the threads that connect this realm to the Fates’ tapestry. A strand has begun to shimmer in the clearing beyond the deeper forest.”'],['Hero','“Is it connected to the tapestry I emerged from?”'],['Tapestry Keeper','“It is. But Stone Boars now haunt that place. Defeat them and return with their Echo Stones. Then the thread’s direction may become clear.”']],
+  done:[['Hero','“The Stone Boars are defeated. I gathered the Echo Stones and saw the golden strand rise.”'],['Tapestry Keeper','“The tapestry has answered you. The thread points toward the outer forest, where the first world’s boundary waits.”'],['Hero','“Then I will keep going.”'],['Tapestry Keeper','“Go carefully. The farther you travel from the center, the more the realm will demand of you. When you reach level 20, speak to Gatewarden Ren at the World Gate; the boundary is his to watch.”']]}],
+ ['The Outer Boundary','The hero reaches the outer ring. The hub is now distant behind him, and the monsters are stronger. Through the trees he can see a stone arch half-hidden by roots and shadow.',['hunt',3,12,8,'Jade Rune Scale',.65],'Warden’s Boundary Stone',{lv:20,who:'Gatewarden Ren',
+  talk:[['Gatewarden Ren','“You have reached the edge of the known paths. Beyond this ring stands the old stone arch, but the Jade Serpents block the approach.”'],['Hero','“Does the arch lead to another world?”'],['Gatewarden Ren','“It is a Gate of Destiny. It will not open merely because you have found it. Defeat the Jade Serpents, gather their Jade Rune Scales, and return to me. Something still guards the threshold.”']],
+  done:[['Hero','“The outer path is clear. I have brought the Jade Rune Scales.”'],['Gatewarden Ren','“You have cleared the way, but the Gate of Destiny remains sealed. I felt the ground tremble while you were away. A boss creature has awakened near the arch.”'],['Hero','“Then that is my trial.”'],['Gatewarden Ren','“Yes. Prepare yourself, then speak to me again when you reach level 25. I will authorize the expedition.”']]}],
+ ['The Guardian of the Gate','The stone arch rises above the forest floor. Before it waits Bandit King Rho, his presence shaking the roots and stones. The golden thread runs from the arch to the hero’s hand.',['boss',1,'Gate Key-Stone'],'Gate of Destiny Token',{lv:25,who:'Gatewarden Ren',
+  talk:[['Gatewarden Ren','“The time has come. Bandit King Rho stands between you and the Gate of Destiny. No ordinary creature guards this threshold.”'],['Hero','“I will face him. What must I bring back?”'],['Gatewarden Ren','“Defeat Bandit King Rho and take the Gate Key-Stone. Return to me and show it. Only then can the arch be woken.”']],
+  done:[['Hero','“Bandit King Rho has fallen. I have returned with the Gate Key-Stone.”'],['Gatewarden Ren','“You have completed the trial of the outer ring. The arch is awake, but the Hollow Emperor’s seal still holds the Gate of Destiny.”'],['Hero','“What waits beyond it?”'],['Gatewarden Ren','“A new kingdom, unfamiliar roads, and the first trial of the next world. Break the seal, and your journey is only beginning. Come to me at level 30 and I will show you how.”']]}]]);
 SQ(2,'Ch 2: The First Trial','Nameless Wanderer',[
  ['The Broken Bridge','A storm-broken bridge traps a cart. Strength matters most when placed in service of another.',['slay',15],'Bridge Beam'],
  ['Warmth Against the Cold','He learns to endure hunger, cold and doubt. He keeps a stranger’s egg warm against his chest until it hatches.',['hatch',2],'Traveller’s Cloak Pin'],

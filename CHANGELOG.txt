@@ -1,3 +1,43 @@
+v5_400  DIALOGUE FOR THE OLD WORLD 1 QUESTS
+  - The first four story quests and the Hollow Seal quest only had one intro paragraph and a generic "Good. That is what I needed." Now every World 1 quest has an accept conversation and a
+    turn-in conversation (Hero lines in green), like quests 5-8. NPC at the Ren spot per quest: 1 Hilltop Bonfire and 2 Step Out of the Tapestry = Storyteller, 3 A Plain Sword = Lady Victory
+    (turned in to Forgemaster Hua), 4 The Forest Path = Storyteller (turned in to Hua, who points the hero to the Forest Scout at level 10), seal quest = Gatewarden Ren / Forgemaster Hua.
+  - The Hollow Seal quest has 3 steps, so its turn-in dialogue is per step (roads cleared -> Hua forges the Hollow Key -> the Emperor falls). Engine: a step can carry done:[[speaker,line],...]
+    (a one-step quest still uses the quest's done); the accept / turn-in lines fill {next}, {smith} and {giver}.
+  - World 2-15 quests are unchanged (one paragraph each). Files: web-src/client/03_quests.js, 03_quests_story.js; web/game.js rebuilt. Client only.
+
+v5_399  WORLD 1 STORY CONTINUITY (TEXT ONLY, NO RULES CHANGED)
+  After adding quests 5-8 the nine World 1 quests did not read as one story. Fixes:
+  - The golden thread is introduced in quests 2 and 4 (it was first mentioned in quest 5), so "the thread still leads onward" has something to refer to.
+  - One gate NPC: quests 7 and 8 were spoken by "Gate Warden" while the seal quest uses "Gatewarden Ren" (the same person at the World Gate). Both now say Gatewarden Ren.
+  - Hand-offs: the turn-in of quests 4, 5, 6, 7 and 8 now tells the hero who to see next and at what level (10, 15, 20, 25, 30). Quest 4 got a turn-in dialogue for this.
+  - The Hollow Seal quest follows from quest 8: its intro mentions the Gate Key-Stone and the arch, its first step says the bandits fight over the fallen king's roads (instead of "prove
+    yourself", as if you had never fought them) and its fragment step admits that Bandit King Rho carries a fragment too, apart from the Key-Stone you already took.
+  - Files: web-src/client/03_quests.js (seal quest text), 03_quests_story.js. web/game.js rebuilt. Client only.
+
+v5_398  WORLD 1: FOUR NEW STORY QUESTS AFTER QUEST 4 (LV 10 / 15 / 20 / 25)
+  - World 1's story chain goes from 4 to 8 quests. The first four quests and the Hollow Seal quest (Lv 30, 3 steps) are NOT changed. Story items: 59 -> 63.
+      5. The Deeper Paths          Lv 10   Forest Scout      kill 8 Hill Bandit (Hollow Pass) + collect 5 Trail Markers (60% drop)
+      6. Echoes in the Clearing    Lv 15   Tapestry Keeper   kill 10 Stone Boar (Stoneback Ridge) + collect 6 Echo Stones (60%)
+      7. The Outer Boundary        Lv 20   Gate Warden       kill 12 Jade Serpent (Jadewater Marsh) + collect 8 Jade Rune Scales (65%)
+      8. The Guardian of the Gate  Lv 25   Gate Warden       slay Bandit King Rho (boss, level 26) and take the Gate Key-Stone
+    Text is the Eternity's Embrace Chapter 1 hub dialogue (the Monster / Item / Boss placeholders are the names above). Quest 8 now ends by pointing at the Hollow Seal (the seal quest still follows at Lv 30).
+  - Engine: new step kind ['hunt', monsterIndex, kills, drops, itemName, dropChance] = kills count up to n AND the item drops until m are in hand (either can finish first; both are needed).
+    A story quest row can carry options {lv, who, talk, done}: lv = its own level gate (the other World 1 quests stay Lv 1), who = the NPC name worn by the Ren spot for that quest (two NPCs
+    only, as agreed), talk = accept dialogue and done = turn-in dialogue, both as [[speaker, line], ...] (Hero lines in green). The quest log, tracker, world list and /questskip know 'hunt'.
+  - Saves: finished quests stay finished. Heroes who had finished the first 4 story quests now meet quest 5 next (the seal quest waits until all 8 are done). The chapter title (Thread-Bearer) and
+    the chapter-end reward now come with quest 8 instead of quest 4. A hero who is already inside the Hollow Seal quest, or has finished it, is not affected.
+  - Files: web-src/client/03_quests.js, 03_quests_story.js; web/game.js rebuilt. Client only.
+
+v5_397  RESERVED SKILL OUT OF RANGE: WALK CLOSER, THEN CAST
+  - A reserved damaging skill whose target (the attack target, or else the selected monster / player) is outside THAT skill's reach is no longer dropped: it stays reserved, the hero walks
+    toward the target (stopping at 90% of the skill's reach) and casts the moment it is in range. Pressing a skill key / tapping a skill that is ready but out of range now reserves it too
+    (message: "<skill>: target is out of range, moving closer.") instead of only failing.
+  - Cancelled by: steering by hand (WASD / joystick), pressing another skill (replaces it), the 10 s reservation timeout (RSV_MAX), no Qi / cooldown, or the target dying. Nothing is spent while walking.
+    No walking while casting, teleporting or dashing, and not in the same frame another walk already moved you (so the normal chase never doubles your speed).
+  - Heals / buffs and the hub rules are unchanged; auto-cast skills keep their old rule (they simply wait until the target is in reach).
+  - Files: web-src/client/02_combat.js (skOor, manualSkill, range message), 05_render2d.js (reserved-skill block in updatePlayer); web/game.js rebuilt. Client only.
+
 v5_396  FORGE BASELINE STATS (FLAT ATK / DEF / HP PER FORGE LEVEL)
   - Every forge level now also adds a FLAT amount to each slot that has that stat: forge level x 2 ATK, x 0.5 DEF, x 3 HP (FORGE_BASE in 01_core.js, tune there). Slots without the
     stat get nothing for it. At +10: Ring / Bracelet / Weapon +20 ATK; Boots +5 DEF; Necklace +30 HP; Legguards / Belt / Robe +5 DEF and +30 HP; Earrings / Gloves nothing.

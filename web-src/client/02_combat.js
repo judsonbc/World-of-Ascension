@@ -207,13 +207,23 @@ const SIGTL={ /* signature skills that damage: [shapes] from the numbers in thei
 /* v5_189 RESERVED SKILL: a skill pressed / tapped while it (or the global lock) is not ready is RESERVED and cast the moment it is ready; pressing another skill replaces the reservation.
    With no manual reservation the HUD shows the auto-cast skill that will fire next, also labelled Reserved. A reservation expires after RSV_MAX seconds. */
 const RSV_MAX=10;
+/* v5_397 RESERVED SKILL OUT OF RANGE: a damaging skill whose target (the attack target, or else the selected monster / player) is outside THAT skill's reach is no longer dropped.
+   It stays reserved and the hero WALKS toward the target (stopping at 90% of the reach) and casts the moment it is in range. skOor(id) = {t,stop} while out of range, else null.
+   Steering by hand (WASD / joystick) cancels it; so do the reservation timeout (RSV_MAX), a dead target, no Qi / cooldown, a cast in progress is waited for. */
+function skOor(id){
+  const s=SKILLS[id];if(!s||!(s.m>0)||HEAL_SKILL_T[s.t]||inTown())return null;
+  const tg=aimT();if(!tg)return null;
+  const rc=skillReach(s.t,s.tier,P.cls<3,MELEE_SKILL_RANGE);if(!rc)return null;
+  if(dist(tg.x,tg.y,P.x,P.y)<=rc[0]+(rc[1]?tg.r:0))return null;
+  return {t:tg,stop:Math.max(20,rc[0]*.9)};
+}
 function manualSkill(i){
   const id=EQ[i],old=P.rsv,oldT=P.rsvT;P.rsv=-1; /* a manual press that casts or reserves replaces the reserved skill; one that does nothing leaves it alone */
   if(id<0||useSkill(i))return;
   P.rsv=old;P.rsvT=oldT;
   if(P.dead>0||!started)return;
   /* v5_191 only a READY skill (off cooldown, Qi / HP paid) can be reserved; it then waits only for the 1 s lock between casts. A skill on cooldown or without Qi / HP cannot be clicked at all. */
-  if(SCD[id]<=0&&skCanPay(SKILLS[id])&&P.skLock>0&&i<AUTO_SLOTS){P.rsv=i;P.rsvT=RSV_MAX}
+  if(SCD[id]<=0&&skCanPay(SKILLS[id])&&((P.skLock>0&&i<AUTO_SLOTS)||skOor(id))){P.rsv=i;P.rsvT=RSV_MAX} /* v5_397 also reserved when the target is out of this skill's range: the hero walks into range */
 }
 function useSkill(i,auto,res){ /* res (v5_349) = the second half of a telegraphed cast: the hit itself, called by the wind-up timer */
   if(P.dead>0||!started)return false;
@@ -243,7 +253,7 @@ function useSkill(i,auto,res){ /* res (v5_349) = the second half of a telegraphe
   if((auto||P.fatk||(P.target&&!P.target.dead))&&s.m>0&&!HEAL_SKILL_T[t]){
     const rc=skillReach(t,tr,mel,mr);
     if(rc){const ok=tg0?dist(tg0.x,tg0.y,P.x,P.y)<=rc[0]+(rc[1]?tg0.r:0):!!nearest(rc[0]);
-      if(!ok){if(!auto&&!(P.rngMsg>0)){say(s.n+': target is out of range.','#8d9aa2');P.rngMsg=1.5}return false}}
+      if(!ok){if(!auto&&!(P.rngMsg>0)){say(s.n+(SCD[id]<=0&&skCanPay(s)?': target is out of range, moving closer.':': target is out of range.'),'#8d9aa2');P.rngMsg=1.5}return false}}
   }
   if(_tl&&!res&&!prio&&SKILL_WIND>0){ /* v5_349 first half: show the area, root + play the move, lock the skills; the hit comes from the timer in the update loop (P.pend) */
     teleClearOwn();for(const q of _tl)if(tele.length<12)tele.push(Object.assign({col:s.col,t:0,max:SKILL_WIND+.3,own:1},q));

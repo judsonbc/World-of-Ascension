@@ -323,7 +323,7 @@ function updatePlayer(dt){
   }
   {const rd=Math.hypot(P.x-(P.rlx===undefined?P.x:P.rlx),P.y-(P.rly===undefined?P.y:P.rly));P.rlx=P.x;P.rly=P.y; /* v5_278 how long you have been running without stopping (teleports / knock-backs are ignored) */
    if(rd>dt*40&&rd<dt*moveSpd()*4)P.runT=(P.runT||0)+dt;else if(rd<=dt*40)P.runT=0}
-  P.arMvNow=false;
+  P.arMvNow=false;const mx0=P.x,my0=P.y; /* v5_397 position at the start of the frame: the reserved-skill approach only walks when nothing else moved you */
   const speed=P.cast>0?0:moveSpd(); /* rooted while casting */
   let ix=(keys['d']||keys['arrowright']?1:0)-(keys['a']||keys['arrowleft']?1:0)+joy.x;
   let iy=(keys['s']||keys['arrowdown']?1:0)-(keys['w']||keys['arrowup']?1:0)+joy.y;
@@ -397,7 +397,12 @@ function updatePlayer(dt){
   P.rsvA=-1;
   if(P.rsv>=0){const rid=EQ[P.rsv];P.rsvT-=dt;
     if(P.dead>0||P.rsvT<=0||rid<0||SCD[rid]>0||!skCanPay(SKILLS[rid]))P.rsv=-1;
-    else if(!(P.skLock>0)||P.rsv>=AUTO_SLOTS){const r=P.rsv;P.rsv=-1;useSkill(r)}} /* v5_189 reserved skill fires first, as soon as it is ready */
+    else{
+      const oor=skOor(rid); /* v5_397 target out of THIS skill's reach: keep the reservation and walk into range, cast on arrival */
+      if(oor){
+        if(wantsMove())P.rsv=-1; /* steering by hand cancels it */
+        else if(P.tp<=0&&!P.pend&&!(P.cast>0)&&P.x===mx0&&P.y===my0&&!(P.dashT>0)){P.mv=null;P.arMvNow=true;moveToward(oor.t.x,oor.t.y,oor.stop,dt,speed)}
+      }else if(!(P.skLock>0)||P.rsv>=AUTO_SLOTS){const r=P.rsv;P.rsv=-1;useSkill(r)}}} /* v5_189 reserved skill fires first, as soon as it is ready */
   if((auto||P.fatk||(P.target&&!P.target.dead))&&P.tp<=0){ /* v5_111 skills with AUTO lit cast in EVERY attack mode: auto-hunt, F, Space, click / double-click attack, Attack button, PvP attack and fight-back */
     const t=P.target;
     if(t&&!t.dead){
