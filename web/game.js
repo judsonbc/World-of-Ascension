@@ -351,6 +351,11 @@ const CORE_FORGED={atk:1,def:1,hp:1};
    Tune FORGE_MAX_PCT, FORGE_CURVE (1 = linear, higher = more back-loaded) and FORGE_PCT_REF here. */
 const fg2=v=>Math.round(v*100)/100;
 const FORGE_MAX_PCT=.40,FORGE_CURVE=2,FORGE_PCT_REF=140;
+/* v5_396 FORGE BASELINE: on top of the % forge bonus, every forge level adds a flat amount of ATK / DEF / HP (forge level x FORGE_BASE) to each slot that has that stat
+   (e.g. +10 on a piece with ATK = +20 ATK; a piece without ATK / DEF / HP gets nothing for that stat). The Blade / Robe always count (their stats are ATK / DEF + HP). It is added before
+   the % multipliers, like the gear's own flat stats. Tune FORGE_BASE here. */
+const FORGE_BASE={atk:2,def:.5,hp:3};
+const forgeBase=(q,k,lv)=>q.st[k]&&FORGE_BASE[k]?FORGE_BASE[k]*clamp(lv|0,0,FORGE_MAX):0;
 const forgeFrac=lv=>Math.pow(clamp(lv|0,0,FORGE_MAX)/FORGE_MAX,FORGE_CURVE); /* 0..1 along the forge curve */
 const forgeEff=lv=>forgeFrac(lv)*FORGE_PCT_REF; /* 'steps' of per-level bonus for the % stats */
 const forgeGain=lv=>forgeFrac(lv+1)-forgeFrac(lv); /* fraction of the curve the NEXT forge level adds */
@@ -361,8 +366,8 @@ function flatForgePct(k,slot){let t=0;for(const q of GEAR){const o=slot(q);if(o&
 const forgeP=k=>flatForgePct(k,q=>P.gear[q.k]);
 const GQ={};for(const q of GEAR)GQ[q.k]=q;
 /* forge % text of the Blade / Robe (core slots) for a curve fraction */
-const corePctArr=(q,fr)=>q.k==='wpn'?['+'+fg2(slotFlatPctF(q,'atk',fr)*100)+'% ATK']:['+'+fg2(slotFlatPctF(q,'def',fr)*100)+'% DEF','+'+fg2(slotFlatPctF(q,'hp',fr)*100)+'% HP'];
-function gearStat(key){let v=0;for(const q of GEAR){const o=P.gear[q.k],a=q.st[key];if(o.g>0){v+=o.st[key]||0;if(a&&!FLAT_STATS[key])v+=forgeEff(o.lv)*a[1]}}return v} /* v5_148 ATK / HP / DEF forge is a % (forgeP), the other stats keep a per-level add */
+const corePctArr=(q,fr,lv)=>{const b=k=>lv==null?'':'+'+fg2(forgeBase(q,k,lv))+' '+k.toUpperCase()+', ';return q.k==='wpn'?[b('atk')+'+'+fg2(slotFlatPctF(q,'atk',fr)*100)+'% ATK']:[b('def')+'+'+fg2(slotFlatPctF(q,'def',fr)*100)+'% DEF',b('hp')+'+'+fg2(slotFlatPctF(q,'hp',fr)*100)+'% HP']}; /* lv given: also the flat forge baseline */
+function gearStat(key){let v=0;for(const q of GEAR){const o=P.gear[q.k],a=q.st[key];if(q.core||o.g>0)v+=forgeBase(q,key,o.lv);if(o.g>0){v+=o.st[key]||0;if(a&&!FLAT_STATS[key])v+=forgeEff(o.lv)*a[1]}}return v} /* v5_148 ATK / HP / DEF forge is a % (forgeP), the other stats keep a per-level add */
 const gearName=(q,o)=>RAR[o.r|0].n+' '+TIER[o.g-1]+' '+q.n;
 const critChance=()=>Math.min(.75,.15+P.lvl*.0001+gearStat('crit')/100+(CLB[P.cls].crit||0)+(P.ceT>0?.25:0));
 const atkCd=()=>.55/(1+Math.min(60,gearStat('aspd'))/100);
@@ -1063,7 +1068,7 @@ function dropGear(m){
   }
 }
 const fmtSt=(k,v)=>SPECIAL[k]?Math.round(v*100)/100:Math.round(v*10)/10;
-function statArr(st,lv,q){const a=[];for(const k of Object.keys(st)){const f=q&&q.st[k];if(f&&FLAT_STATS[k]){a.push('+'+fmtSt(k,st[k])+STAT_LBL[k]);const p=slotFlatPct(q,k,lv)*100;if(p>0)a.push('+'+fg2(p)+'% '+STAT_LBL[k].trim()+' (forge)')}else a.push('+'+fmtSt(k,st[k]+(f?forgeEff(lv)*f[1]:0))+STAT_LBL[k])}return a}
+function statArr(st,lv,q){const a=[];for(const k of Object.keys(st)){const f=q&&q.st[k];if(f&&FLAT_STATS[k]){a.push('+'+fmtSt(k,st[k])+STAT_LBL[k]);const p=slotFlatPct(q,k,lv)*100;if(p>0)a.push('+'+fg2(p)+'% '+STAT_LBL[k].trim()+' (forge)');const fb=forgeBase(q,k,lv);if(fb>0)a.push('+'+fg2(fb)+STAT_LBL[k]+' (forge base)')}else a.push('+'+fmtSt(k,st[k]+(f?forgeEff(lv)*f[1]:0))+STAT_LBL[k])}return a}
 function statTxt(st,lv,q){return statArr(st,lv,q).join(', ')}
 const BAG_CAP=100,WH_CAP=100;let bagUid=1; /* v5_232 bag holds 100 slots (was 50); the hub Warehouse holds 100 spare gear pieces */
 const bagArr=()=>P.bag||(P.bag=[]);
@@ -1893,7 +1898,7 @@ function forgeCost(lv,armor){
 }
 function gearDesc(q,o){
   const ks=Object.keys(q.st);
-  return RAR[o.r].n+' \u00b7 Grade '+o.g+' \u00b7 now '+statTxt(o.st,o.lv,q)+' \u00b7 forge at +'+FORGE_MAX+': '+ks.map(k=>FLAT_STATS[k]?'+'+fg2(slotFlatPctF(q,k,1)*100)+'% '+STAT_LBL[k].trim():'+'+fg2(q.st[k][1]*FORGE_PCT_REF)+STAT_LBL[k]).join(', ');
+  return RAR[o.r].n+' \u00b7 Grade '+o.g+' \u00b7 now '+statTxt(o.st,o.lv,q)+' \u00b7 forge at +'+FORGE_MAX+': '+ks.map(k=>FLAT_STATS[k]?(forgeBase(q,k,1)?'+'+fg2(forgeBase(q,k,FORGE_MAX))+' '+STAT_LBL[k].trim()+', ':'')+'+'+fg2(slotFlatPctF(q,k,1)*100)+'% '+STAT_LBL[k].trim():'+'+fg2(q.st[k][1]*FORGE_PCT_REF)+STAT_LBL[k]).join(', ');
 }
 let frT=0;
 function forgePop(ok,nm,lv){ /* big SUCCESS / FAILED popup over the forge window; does not block clicks and fades after ~1.7 s */
@@ -1981,15 +1986,15 @@ function renderForge(){
       bar();
       add('fgs','<b>Now:</b> '+statTxt(o.st,lv,q),'desc');
       if(lv<FORGE_MAX)add('fgs','<b>Next level:</b> '+statTxt(o.st,lv+1,q),'desc');
-      if(lv<FORGE_MAX){const d=forgeGain(lv);add('fgs','<b>Forge gain:</b> <span class="fgg">'+Object.keys(q.st).map(k=>FLAT_STATS[k]?'+'+fg2(slotFlatPctF(q,k,d)*100)+'% '+STAT_LBL[k].trim():'+'+fg2(d*FORGE_PCT_REF*q.st[k][1])+STAT_LBL[k]).join(', ')+'</span>','desc');if(lv>=10)add('fgs','Higher forge levels give more than lower ones.','desc')}
+      if(lv<FORGE_MAX){const d=forgeGain(lv);add('fgs','<b>Forge gain:</b> <span class="fgg">'+Object.keys(q.st).map(k=>FLAT_STATS[k]?(forgeBase(q,k,1)?'+'+fg2(forgeBase(q,k,1))+' '+STAT_LBL[k].trim()+', ':'')+'+'+fg2(slotFlatPctF(q,k,d)*100)+'% '+STAT_LBL[k].trim():'+'+fg2(d*FORGE_PCT_REF*q.st[k][1])+STAT_LBL[k]).join(', ')+'</span>','desc');if(lv>=10)add('fgs','Higher forge levels give more than lower ones.','desc')}
     }else{
       const lvTxt=add('fgl','+'+lv+(lv<FORGE_MAX?' \u2192 +'+(lv+1):' MAX'));
       bar();
-      const now=corePctArr(q,forgeFrac(lv)).join(', ');
-      const nxt=corePctArr(q,forgeFrac(lv+1)).join(', ');
+      const now=corePctArr(q,forgeFrac(lv),lv).join(', ');
+      const nxt=corePctArr(q,forgeFrac(lv+1),lv+1).join(', ');
       add('fgs','Your starting '+(t.k==='wpn'?'Blade':'Robe')+'. A boss drop can replace it.','desc');
       add('fgs','<b>Now:</b> '+now,'desc');if(lv<FORGE_MAX)add('fgs','<b>Next level:</b> '+nxt,'desc');
-      if(lv<FORGE_MAX){const d=forgeGain(lv);add('fgs','<b>Forge gain:</b> <span class="fgg">'+corePctArr(q,d).join(', ')+'</span>','desc');if(lv>=10)add('fgs','Higher forge levels give more than lower ones.','desc')}
+      if(lv<FORGE_MAX){const d=forgeGain(lv);add('fgs','<b>Forge gain:</b> <span class="fgg">'+corePctArr(q,d,1).join(', ')+'</span>','desc');if(lv>=10)add('fgs','Higher forge levels give more than lower ones.','desc')}
     }
     if(lv<FORGE_MAX){
       const c=forgeCost(lv,t.armor),okO=P.ore>=c.ore,okC=P.coins>=c.coins;
@@ -7089,7 +7094,7 @@ const PG_ORDER=['wpn','wpn2','robe','ear','neck','ring','brace','glove','belt','
 const pgStats=statArr;
 /* another player's POWER: same formula as the Power on your own HUD (ATK*6 + DEF*4 + max HP*0.25), worked out from the gear and levels they share.
    Max HP is the value their own client reports. Temporary buffs are not counted. */
-function peerStat(q,key){let v=0;for(const s of GEAR){const o=q.eq&&q.eq[s.k];if(o&&o.g>0){v+=o.st[key]||0;const a=s.st[key];if(a&&!FLAT_STATS[key])v+=forgeEff(o.lv)*a[1]}}return v}
+function peerStat(q,key){let v=0;for(const s of GEAR){const o=q.eq&&q.eq[s.k];if(s.core)v+=forgeBase(s,key,s.core==='wlv'?q.wlv:q.alv);else if(o&&o.g>0)v+=forgeBase(s,key,o.lv);if(o&&o.g>0){v+=o.st[key]||0;const a=s.st[key];if(a&&!FLAT_STATS[key])v+=forgeEff(o.lv)*a[1]}}return v}
 const peerForgePct=(q,k)=>flatForgePct(k,s=>{const o=q.eq&&q.eq[s.k];return s.core?{g:o&&o.g>0?o.g:0,lv:s.core==='wlv'?q.wlv:q.alv}:(o||{g:0,lv:0})});
 function peerPower(q){
   const ri=Math.floor((q.lvl-1)/10),cb=CLB[(q.sk>>>21)&7]||{};
@@ -7117,8 +7122,8 @@ function pgRender(){
   for(const k of PG_ORDER){
     const g=GEAR.find(z=>z.k===k),o=q.eq&&q.eq[k];
     if(o){n++;add({ic:ICONS[k](RAR[o.r].c),cls:RAR[o.r].cls||'rare',name:gearName(g,o),lv:o.lv,col:RAR[o.r].c,sub:RAR[o.r].n+' \u00b7 Grade '+o.g+' \u00b7 '+g.n,stats:pgStats(o.st,o.lv,g)})}
-    else if(k==='wpn'&&q.wlv>0){n++;add({ic:ICONS.blade('#e3b559'),cls:'epic',name:'Primary Weapon (Blade)',lv:q.wlv,col:'#e3b559',sub:'Starting blade \u00b7 forge level +'+q.wlv,stats:corePctArr(GQ.wpn,forgeFrac(q.wlv))})}
-    else if(k==='robe'&&q.alv>0){n++;add({ic:ICONS.robe('#e3b559'),cls:'epic',name:'Robe',lv:q.alv,col:'#e3b559',sub:'Starting robe \u00b7 forge level +'+q.alv,stats:corePctArr(GQ.robe,forgeFrac(q.alv))})}
+    else if(k==='wpn'&&q.wlv>0){n++;add({ic:ICONS.blade('#e3b559'),cls:'epic',name:'Primary Weapon (Blade)',lv:q.wlv,col:'#e3b559',sub:'Starting blade \u00b7 forge level +'+q.wlv,stats:corePctArr(GQ.wpn,forgeFrac(q.wlv),q.wlv)})}
+    else if(k==='robe'&&q.alv>0){n++;add({ic:ICONS.robe('#e3b559'),cls:'epic',name:'Robe',lv:q.alv,col:'#e3b559',sub:'Starting robe \u00b7 forge level +'+q.alv,stats:corePctArr(GQ.robe,forgeFrac(q.alv),q.alv)})}
     else add({slotLetter:g.ic,name:g.n,sub:'Empty'});
   }
   pw.textContent='\u26A1 Power '+peerPower(q).toLocaleString();
