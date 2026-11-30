@@ -790,6 +790,25 @@ function makeProj(col){
 /* v5_254 MORE SCENERY: 21 extra props per kit (24 per kit, 120 in all). Props 0-2 of every kit are the originals; 3-23 are new.
    Colour indexes 0-3 are the world palette dp[] (0/1 = vegetation dark/light, 2/3 = stone dark/light), 'acc' = the world accent.
    The collision radius / standable top of every prop is in DECO_R3 / DECO_H3 (05_render2d.js) and must keep the same order. */
+/* v5_405 LEAFY BUSH: a real bush instead of two green balls. A few twigs from the root carry about 46 small leaves that point outward and up over a dome, plus a few berries / flowers (fl).
+   Every leaf is its own diamond, so the wind shader (06_render3d.js) can make the leaves flutter. c1 / c2 = leaf colours (palette index or colour), wid / hgt scale the dome.
+   Same output format as B(): {g,c,p,s,r,k}. Deterministic: every bush of a kind looks the same, the instance rotation does the rest. */
+function leafy(c1,c2,fl,wid,hgt){
+  wid=wid||1;hgt=hgt||1;const out=[];let sd=7;const rnd=()=>(sd=(sd*16807)%2147483647)/2147483647;
+  const aimv=u=>[Math.atan2(u[2],u[1]),0,-Math.asin(Math.max(-1,Math.min(1,u[0])))];
+  for(let n=0;n<5;n++){ /* twigs from the root to the inside of the dome */
+    const a=n*1.2566+.4,tx=Math.cos(a)*.42*wid,tz=Math.sin(a)*.42*wid,ty=.72*hgt,L=Math.hypot(tx,ty,tz);
+    out.push({g:'cyl',c:'#5a4430',p:[tx/2,ty/2,tz/2],s:[.07,L,.07],r:aimv([tx/L,ty/L,tz/L])})}
+  const N=46;
+  for(let n=0;n<N;n++){
+    const t=(n+.5)/N,a=n*2.39996+rnd()*.5,y=(.2+t*.9)*hgt,yn=Math.min(.98,y/(hgt*1.18)),rr=.78*wid*Math.sqrt(1-yn*yn)+.08;
+    const th=.55+(1-t)*.5+rnd()*.35,L=.44+rnd()*.2,ox=Math.cos(a),oz=Math.sin(a),sn=Math.sin(th),cs=Math.cos(th);
+    const bx=ox*rr*.5,by=y*.85,bz=oz*rr*.5,u=[ox*sn,cs,oz*sn];
+    out.push({g:'oct',c:n%2?c1:c2,p:[bx+u[0]*L/2,by+u[1]*L/2,bz+u[2]*L/2],s:[.2,L,.075],r:aimv(u),k:.82+rnd()*.36})}
+  if(fl)for(let n=0;n<7;n++){
+    const a=n*2.7+.5,y=(.45+rnd()*.55)*hgt,yn=Math.min(.98,y/(hgt*1.18)),rr=.78*wid*Math.sqrt(1-yn*yn)+.1;
+    out.push({g:'sphL',c:fl,p:[Math.cos(a)*rr,y,Math.sin(a)*rr],s:[.17,.17,.17]})}
+  return out}
 const KX=(()=>{
   const B=(g,c,x,y,z,w,h,d,r,k)=>{const o={g,c,p:[x,y,z],s:[w,h,d]};if(r)o.r=r;if(k)o.k=k;return o};
   const RG=(n,rad,f)=>Array.from({length:n},(_,q)=>{const a=q/n*6.2832;return f(Math.cos(a)*rad,Math.sin(a)*rad,a,q)});
@@ -805,7 +824,7 @@ const KX=(()=>{
     [B('cyl',WOOD,0,.55,0,.35,1.1,.35),B('sph',0,0,1.8,0,1.9,1.5,1.9),B('sph',1,.5,2.1,.3,1.2,1,1.2)], /* 9 round oak */
     [B('cyl','#e8e4d8',-.4,.9,0,.14,1.8,.14),B('cyl','#e8e4d8',.35,1,.2,.14,2,.14),B('cyl','#e8e4d8',0,.8,-.4,.12,1.6,.12),B('sph',1,-.4,2,0,.9,.8,.9),B('sph',0,.35,2.2,.2,.9,.8,.9),B('sph',1,0,1.8,-.4,.8,.7,.8)], /* 10 birch grove */
     [...RG(5,.7,(x,z,a,q)=>[B('taper','#efe6d2',x,.18,z,.16,.36,.16),B('hemi',q%2?'acc':'#d96a5a',x,.34,z,.5,.28,.5)]).flat()], /* 11 mushroom ring */
-    [B('sph',1,0,.5,0,1.5,1,1.5),B('sph',0,.3,.65,.2,1,.8,1),B('sphL','#d6405a',.4,.9,.5,.2,.2,.2),B('sphL','#d6405a',-.3,.85,.5,.2,.2,.2),B('sphL','#d6405a',.1,1.1,-.3,.2,.2,.2),B('sphL','#d6405a',-.5,.7,-.2,.2,.2,.2)], /* 12 berry bush */
+    leafy(1,0,'#d6405a',1.05,1), /* 12 berry bush */
     [B('cone6',2,0,1.3,0,.9,2.6,.9),B('cone6',3,.6,.5,.2,.6,1,.6),B('dod',2,-.5,.25,.2,.8,.5,.7)], /* 13 rock spire */
     [B('dod',2,0,.3,0,1.1,.6,1),B('dod',3,.05,.8,0,.8,.45,.75),B('dod',2,0,1.15,0,.5,.3,.5)], /* 14 cairn */
     [B('cyl',WOOD,0,.8,0,.15,1.6,.15),B('box','#8a6a4a',.25,1.35,0,.9,.4,.1,[0,.3,0]),B('box','#8a6a4a',-.2,1.05,0,.6,.28,.1,[0,-.25,0])], /* 15 signpost */
@@ -813,7 +832,7 @@ const KX=(()=>{
     [...RG(7,.35,(x,z,a)=>B('cone',q=>1,x,.5,z,.2,1.3,.2,[Math.sin(a)*1.0,0,-Math.cos(a)*1.0])).map((o,q)=>{o.c=q%2;return o})], /* 17 fern */
     [B('disc','#2d6a7a',0,.03,0,2.2,1,2.2),B('disc',1,.4,.05,.2,.6,1,.6),B('disc',1,-.5,.05,-.3,.5,1,.5),B('sphL','acc',.4,.1,.2,.2,.2,.2)], /* 18 lily pond */
     [...RG(6,.5,(x,z)=>B('dod',2,x,.15,z,.4,.3,.4)),B('sphL','acc',0,.25,0,.4,.4,.4),B('cone','#ffb04a',0,.35,0,.35,.6,.35)], /* 19 campfire */
-    [B('cone4',0,0,.6,0,.5,1.2,.5,[.2,0,.1]),B('cone4',0,.4,.5,.2,.4,1,.4,[0,0,-.5]),B('cone4',0,-.4,.5,-.1,.4,1,.4,[0,0,.5]),B('cone4',0,.1,.45,-.4,.4,.9,.4,[-.5,0,0]),B('sphL','acc',.2,.9,.2,.2,.2,.2)], /* 20 bramble */
+    leafy(0,1,'#d6405a',.95,.9), /* 20 bramble */
     [B('cyl6',3,0,.03,0,.8,.08,.8),B('cyl6',2,.8,.03,.3,.7,.08,.7),B('cyl6',3,1.4,.03,-.3,.6,.08,.6),B('cyl6',2,-.7,.03,-.3,.7,.08,.7)], /* 21 stepping stones */
     [B('cyl',WOOD,-.9,.45,0,.12,.9,.12),B('cyl',WOOD,.9,.45,0,.12,.9,.12),B('box',WOOD,0,.7,0,1.9,.1,.08),B('box',WOOD,0,.4,0,1.9,.1,.08)], /* 22 fence */
     [B('cyl',WOOD,0,.7,0,.3,1.4,.3),B('sph','#f5b8c8',0,1.9,0,1.9,1.4,1.9),B('sph','#ffd6e0',.5,2.1,.3,1.2,1,1.2),B('sph','#f5a0b8',-.5,1.8,-.3,1.1,.9,1.1)] /* 23 blossom tree */
@@ -899,7 +918,7 @@ const KX=(()=>{
     [B('disc',ICE,0,.03,0,2.4,1,2.4),B('disc','#dff3fb',.3,.04,.2,1.4,1,1.2)], /* 11 frozen pond */
     [B('dod',3,0,.25,0,1.1,.5,1),B('dod',2,0,.65,0,.8,.4,.75),B('dod',3,0,.95,0,.5,.3,.5),B('sphL',WHITE,0,1.15,0,.4,.15,.4)], /* 12 snow cairn */
     [B('oct',ICE,-.6,1.1,0,.5,2.2,.5,[0,0,.1]),B('oct',ICE,.6,1.3,0,.5,2.6,.5,[0,0,-.1]),B('oct',WHITE,0,.4,0,.5,.8,.5)], /* 13 ice spires */
-    [B('sph',WHITE,0,.5,0,1.5,1,1.5),B('sph',0,.4,.6,.3,.7,.6,.7),B('sphL','acc',-.3,.9,.4,.2,.2,.2)], /* 14 snowy bush */
+    [...leafy(0,1,'acc',1.05,.95),B('sph',WHITE,0,1,0,1.2,.22,1.2)], /* 14 snowy bush */
     [B('cyl',WOOD,0,.2,0,.4,1.6,.4,[0,0,H]),B('cyl',WOOD,.1,.55,.1,.4,1.5,.4,[0,.4,H]),B('cyl',WOOD,-.1,.35,-.3,.35,1.4,.35,[0,-.3,H]),B('sph',WHITE,0,.8,0,1.4,.3,.9)], /* 15 log pile */
     [...RG(5,.3,(x,z,a,q)=>[B('cone',2,x,.25,z,.04,.5,.04),B('sphL','acc',x,.55,z,.2,.2,.2,null,.9)]).flat()], /* 16 frost flowers */
     [B('oct',ICE,0,1,0,.5,2,.5),B('oct',WHITE,.4,.6,.1,.35,1.2,.35,[0,0,-.3]),B('oct',ICE,-.4,.5,0,.3,1,.3,[0,0,.3])], /* 17 frost spire */
@@ -926,7 +945,7 @@ const KY=(()=>{
   /* frond(): a flat leaf (cone) that starts at point p and points outward at angle a, tilted th from vertical, length len */
   const frond=(c,p,a,th,len,w)=>{const u=[Math.cos(a)*Math.sin(th),Math.cos(th),Math.sin(a)*Math.sin(th)];return B('cone',c,p[0]+u[0]*len/2,p[1]+u[1]*len/2,p[2]+u[2]*len/2,w,len,w*.45,aim(u))};
   /* ---- plant builders (c = palette index or colour) ---- */
-  const shrub=(c1,c2,fl)=>[B('sph',c1,0,.5,0,1.4,1,1.4),B('sph',c2,.35,.65,.2,.9,.8,.9),...(fl?[B('sphL',fl,.45,.95,.4,.2,.2,.2),B('sphL',fl,-.3,.85,.45,.2,.2,.2),B('sphL',fl,.1,1.1,-.3,.2,.2,.2)]:[])];
+  const shrub=(c1,c2,fl)=>leafy(c1,c2,fl,1,1); /* v5_405 a real bush: leaves on twigs (see leafy()) */
   const bed=(c,f1,f2)=>[B('disc',c,0,.04,0,2,1,2),...RG(6,.55,(x,z,a,q)=>[B('cone',c,x,.25,z,.06,.5,.06),B('sphL',q%2?f1:f2,x,.55,z,.22,.22,.22)]).flat()];
   const grass=(c1,c2)=>RG(9,.3,(x,z,a,q)=>B('cone',q%2?c1:c2,x,.5,z,.1,1+(q%3)*.25,.1,tilt(a,.25)));
   const reeds=(c,tip)=>RG(6,.35,(x,z,a,q)=>[B('cyl',c,x,.8+q%3*.15,z,.06,1.6+q%3*.3,.06,tilt(a,.06)),B('sphL',tip,x,1.7+q%3*.3,z,.14,.35,.14)]).flat();
@@ -941,7 +960,7 @@ const KY=(()=>{
   const lotus=(c,f)=>[B('disc',c,0,.03,0,1.6,1,1.6),B('disc',c,.7,.04,.3,.8,1,.8),B('disc',c,-.6,.04,-.4,.7,1,.7),B('sphL',f,.1,.2,0,.4,.35,.4),B('sphL',WHITE,.1,.3,0,.2,.2,.2)];
   const moss=(c1,c2)=>[B('disc',c1,0,.03,0,2.4,1,2.4),B('disc',c2,.4,.05,.2,1.4,1,1.2),B('sph',c2,-.5,.1,-.3,.7,.3,.6)];
   const vinepost=(c,v)=>[B('cyl',c,0,.9,0,.3,1.8,.3),...RG(6,.2,(x,z,a,q)=>B('sphL',v,x,.3+q*.28,z,.35,.3,.35))];
-  const hedge=(c1,c2)=>[B('box',c1,0,.5,0,2.2,1,.8),B('sph',c2,-.6,1.05,0,.9,.5,.7),B('sph',c2,.5,1.05,0,.9,.5,.7),B('sph',c1,0,1.1,0,.8,.4,.6)];
+  const hedge=(c1,c2)=>[...leafy(c1,c2,null,.8,.95).map(o=>(o.p=[o.p[0]-.65,o.p[1],o.p[2]],o)),...leafy(c2,c1,null,.8,.95).map(o=>(o.p=[o.p[0]+.65,o.p[1],o.p[2]],o))]; /* v5_405 two leafy bushes side by side */
   const spire=(c,t)=>[B('cone6',c,0,1.6,0,.9,3.2,.9),B('cone6',t,.4,.9,.2,.6,1.8,.6)];
   const thorn=(c,t)=>[B('cone4',c,0,.6,0,.5,1.2,.5,[.2,0,.1]),B('cone4',c,.4,.5,.2,.4,1,.4,[0,0,-.5]),B('cone4',c,-.4,.5,-.1,.4,1,.4,[0,0,.5]),B('cone4',c,.1,.45,-.4,.4,.9,.4,[-.5,0,0]),B('cone4',c,-.1,.4,.4,.35,.8,.35,[.5,0,0]),B('sphL',t,.2,.9,.2,.2,.2,.2)];
   const mv=(L,dx,dz)=>L.map(o=>Object.assign({},o,{p:[o.p[0]+dx,o.p[1],o.p[2]+dz]}));
@@ -1051,7 +1070,7 @@ const KY=(()=>{
   ];
   const KY4=[ /* ---- SNOW: 18 plants (hardy, frost and winter flora) ---- */
     E(fern(1,ICE),0,N),E([...shrub(0,1,'#d6405a'),B('sph',WHITE,0,.98,0,1.1,.22,1.1)],.65,.8),E(spruce(0,WHITE).map(o=>(o.s=o.s.map(v=>v*.6),o.p=o.p.map(v=>v*.6),o)),.2,N),
-    E(spruce(0,WHITE),.4,N),E([B('sph',0,0,.55,0,1.4,1,1.4),...RG(8,.45,(x,z,a,q)=>B('cone4',1,x,1.0,z,.3,.55,.3,[.3,a,.3])),B('sphL','#d6405a',.2,.9,.5,.16,.16,.16),B('sphL','#d6405a',-.3,.85,.45,.16,.16,.16),B('sphL','#d6405a',.45,.8,-.1,.16,.16,.16)],.65,.8),E(grass(ICE,'#c8d8a8'),0,N),
+    E(spruce(0,WHITE),.4,N),E(leafy(0,1,'#d6405a',1.05,1),.65,.8),E(grass(ICE,'#c8d8a8'),0,N),
     E([B('disc',WHITE,0,.03,0,1.8,1,1.8),...RG(6,.5,(x,z,a,q)=>[B('cone',1,x,.25,z,.05,.5,.05),B('sphL',WHITE,x,.55,z,.2,.25,.2)]).flat()],0,N),
     E(bare('#e8e4d8',WHITE),.3,N),E(dwarf(0,WHITE),.7,.5),
     E([limb(WOOD,[0,0,0],[.5,1.2,0],.3),limb(WOOD,[.5,1.2,0],[.3,2,0],.25),B('cone6',0,.3,2.4,0,1.7,1.1,1.7),B('cone6',WHITE,.3,2.8,0,1.1,.8,1.1)],.4,N),
@@ -1086,7 +1105,7 @@ function kit(i,dp,acc){
   const K=[
    [[{g:'cyl',c:'#4a3a2c',p:[0,.45,0],s:[.3,.9,.3]},{g:'cone',c:0,p:[0,1.25,0],s:[1.6,1.4,1.6]},{g:'cone',c:1,p:[0,1.95,0],s:[1.25,1.25,1.25]},{g:'cone',c:0,p:[0,2.6,0],s:[.85,1.15,.85]}],
     [{g:'dod',c:2,p:[0,.45,0],s:[1.5,.95,1.3]},{g:'dod',c:3,p:[.7,.3,.4],s:[.9,.65,.8]},{g:'dod',c:2,p:[-.6,.25,.5],s:[.7,.5,.7]}],
-    [{g:'sph',c:1,p:[0,.4,0],s:[1.4,.8,1.4]},{g:'sph',c:0,p:[.5,.55,.3],s:[.9,.7,.9]},{g:'sphL',c:'acc',p:[.2,.85,.5],s:[.28,.28,.28]},{g:'sphL',c:'acc',p:[-.4,.75,.2],s:[.24,.24,.24]},{g:'sphL',c:'acc',p:[.6,.9,-.1],s:[.22,.22,.22]}]],
+    leafy(1,0,'acc',1,.9)],
    [[{g:'oct',c:3,p:[0,.95,0],s:[.55,1.9,.55]},{g:'oct',c:'acc',k:.7,p:[.5,.65,.2],s:[.4,1.3,.4],r:[.3,0,-.35]},{g:'oct',c:3,p:[-.45,.55,.1],s:[.36,1.1,.36],r:[0,0,.4]},{g:'dod',c:2,p:[0,.2,0],s:[1.3,.4,1.3]}],
     [{g:'box',c:2,p:[0,.45,0],s:[1.8,.9,1.2],r:[0,.4,.08]},{g:'box',c:3,p:[.3,.95,.1],s:[1,.35,.8],r:[0,-.3,0]}],
     [{g:'oct',c:3,p:[0,.45,0],s:[.35,.95,.35]},{g:'oct',c:'acc',k:.65,p:[.35,.3,.1],s:[.25,.6,.25],r:[0,0,-.3]},{g:'dod',c:2,p:[-.3,.15,.1],s:[.7,.35,.7]}]],

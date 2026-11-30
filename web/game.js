@@ -747,7 +747,9 @@ function buildWorld(i,spawn){
     if(d<TOWN+40||(i===ARENA&&(n%12||arenaKept>=ARENA_PROPS)))continue; /* v5_260 the Arena keeps exactly ARENA_PROPS (600) props: every 12th candidate until the cap (v5_259 kept 1 in 8, about 1,200) */
     if(i===ARENA)arenaKept++;
     const k=Math.floor(R2()*54),x=C+Math.cos(a)*d,y=C+Math.sin(a)*d,r=R2(); /* same 4 draws as before */
-    deco.push({k,x,y,s:(Math.imul(n,2654435761)>>>0)%100<SCENERY_BIG?1.6+r*.6:.7+r*.4}); /* v5_258 two sizes: SMALL .7-1.1, BIG 1.6-2.2 (about double), picked by a hash of n so no extra random draw */
+    const big=(Math.imul(n,2654435761)>>>0)%100<SCENERY_BIG;
+    if(big&&d<TOWN+360)continue; /* v5_407 no BIG props (trees, boulders ...) within 360 of the hub's edge: a giant tree could stand right between the start camera and the hub. The 4 draws above are already made, so every other prop keeps its place. */
+    deco.push({k,x,y,s:big?1.6+r*.6:.7+r*.4}); /* v5_258 two sizes: SMALL .7-1.1, BIG 1.6-2.2 (about double), picked by a hash of n so no extra random draw */
   }
   genVillages(i,rngSeed(55555+i*104729));
   buildDecoGrid();buildBldGrid();
@@ -5152,9 +5154,10 @@ function drawWorld(){
     const kk=d.k%3;
     if(kk===0){
       ctx.fillStyle=dp[0];
-      ctx.beginPath();ctx.moveTo(x,y-34*d.s);ctx.lineTo(x+15*d.s,y);ctx.lineTo(x-15*d.s,y);ctx.fill();
+      const wsw=(.3+.42*Math.sin(performance.now()/1000*1.15+(d.x*.8+d.y*.6)*.0021)+.26*Math.sin(performance.now()/1000*2.4+(d.x*.8+d.y*.6)*.0038+1.3))*d.s; /* v5_404 the treetops lean with the wind (3D has the full wind) */
+      ctx.beginPath();ctx.moveTo(x+wsw*5,y-34*d.s);ctx.lineTo(x+15*d.s,y);ctx.lineTo(x-15*d.s,y);ctx.fill();
       ctx.fillStyle=dp[1];
-      ctx.beginPath();ctx.moveTo(x,y-48*d.s);ctx.lineTo(x+11*d.s,y-18*d.s);ctx.lineTo(x-11*d.s,y-18*d.s);ctx.fill();
+      ctx.beginPath();ctx.moveTo(x+wsw*9,y-48*d.s);ctx.lineTo(x+11*d.s+wsw*3,y-18*d.s);ctx.lineTo(x-11*d.s+wsw*3,y-18*d.s);ctx.fill();
     }else if(kk===1){
       ctx.fillStyle=dp[2];ctx.beginPath();ctx.ellipse(x,y,16*d.s,10*d.s,0,0,6.2832);ctx.fill();
       ctx.fillStyle=dp[3];ctx.beginPath();ctx.ellipse(x-3*d.s,y-3*d.s,9*d.s,5*d.s,0,0,6.2832);ctx.fill();
@@ -5877,7 +5880,7 @@ function addTrailProps(wg,i,wl){
     if(rnd()<.5){if(st.length<NS)st.push([x,y,z,rnd()])}else if(tf.length<NT)tf.push([x,y,z,rnd()])}
   const mkI=(geo,mat,list,fn)=>{if(!list.length)return;const im=new THREE.InstancedMesh(geo,mat,list.length),du=new THREE.Object3D(),c=new THREE.Color();
     list.forEach((q,k)=>{fn(du,c,q,k);du.updateMatrix();im.setMatrixAt(k,du.matrix);im.setColorAt(k,c)});im.frustumCulled=false;wg.add(im)};
-  const sm=new THREE.MeshLambertMaterial({color:'#ffffff'}),tm=new THREE.MeshLambertMaterial({color:'#ffffff'});
+  const sm=new THREE.MeshLambertMaterial({color:'#ffffff'}),tm=windMat(new THREE.MeshLambertMaterial({color:'#ffffff'}),1,.4,LOW?0:.03); /* v5_404 the grass tufts sway in the wind */
   mkI(new THREE.DodecahedronGeometry(1,0),sm,st,(du,c,q,k)=>{const r=2.5+q[3]*q[3]*8;du.position.set(q[0],q[1]+r*.2,q[2]);du.scale.set(r,r*.6,r*(.7+((k*37)%10)/20));du.rotation.set(0,k*2.399,0);const g=.46+((k*53)%10)/30;c.setRGB(g,g*.96,g*.9)});
   mkI(new THREE.ConeGeometry(1.6,1,5).translate(0,.5,0),tm,tf,(du,c,q,k)=>{const h=9+q[3]*14;du.position.set(q[0],q[1]-.5,q[2]);du.scale.set(1+q[3]*.8,h,1+q[3]*.8);du.rotation.set((q[3]-.5)*.5,k*2.399,(((k*17)%10)/10-.5)*.5);c.setRGB(.22+((k*29)%10)/50,.42+((k*41)%10)/30,.12+((k*13)%10)/60)});
   mkI(new THREE.ConeGeometry(1.4,1,5).translate(0,.5,0),tm,tf,(du,c,q,k)=>{const h=7+q[3]*10;du.position.set(q[0]+3,q[1]-.5,q[2]+2);du.scale.set(1,h,1);du.rotation.set(.35,k*1.3,-.3);c.setRGB(.3+((k*23)%10)/50,.5+((k*31)%10)/30,.16)});
@@ -5888,6 +5891,39 @@ const PRS=[1,1.15,1.3,1.5]; /* phone render scale steps (was a fixed 0.85); auto
 const prWant=()=>LOW?Math.min(PRS[T3.lv],Math.max(1,window.devicePixelRatio||1))*(PQ.lock&&PQ.rs?PQ.rs:1):T3.pr0; /* very low: render at 0.5x resolution */
 const ZOOM_MIN=.22; /* v5_319 closest camera (was .55): camera distance = 497 x zoom */
 const T3={r:null,fr:0,zoom:1,mp:new Map(),rp:new Map(),it:new Map(),or:new Map(),pj:new Map(),built:-1,cc:{}};let G3,hfn=()=>0;
+/* v5_404 WIND: trees, bushes, grass, ferns, reeds and flowers sway. One shared clock (WIND3D.value, seconds) and one vertex-shader snippet used by the primitive plants (here), the grass tufts on the trail
+   (05_terrain3d.js) and the real tree models (web/trees3d.js). The wind blows one way (WIND3D.dir) in slow gusts that travel across the land (phase from the instance's world position), so a whole
+   meadow ripples instead of every plant wobbling on its own. The bend grows with the square of the height (roots stay put, tips move) and is worked out in WORLD units and turned back into the
+   instance's local space (inverse of its matrix), so random rotation / scale of an instance never changes the wind direction. Leaves also flutter a little (uWF). ?wind=0 switches it off. */
+const WIND3D=window.WIND3D=window.WIND3D||{value:0,off:/[?&]wind=0/.test(location.search)};
+WIND3D.vs='uniform float uWT,uWH,uWA,uWF;\n';
+WIND3D.body='#include <begin_vertex>\n#ifdef USE_INSTANCING\n'+
+  'vec3 wA0=instanceMatrix[0].xyz,wA1=instanceMatrix[1].xyz,wA2=instanceMatrix[2].xyz;\n'+
+  'float wH=clamp(position.y/uWH,0.,1.5);\n'+
+  'float wP=(instanceMatrix[3].x*.8+instanceMatrix[3].z*.6)*.0021;\n'+
+  'float wG=.3+.42*sin(uWT*1.15+wP)+.26*sin(uWT*2.4+wP*1.8+1.3);\n'+
+  'wG*=.8+.2*sin(uWT*.29+wP*.35);\n'+
+  'vec3 wD=vec3(.9,0.,.44),wS=vec3(-.44,0.,.9);\n'+
+  'float wAm=wG*wH*wH*uWA*uWH*length(wA1);\n'+
+  'float wSd=sin(uWT*1.7+wP*1.4)*wH*wH*uWA*.3*uWH*length(wA1);\n'+
+  'vec3 wW=wD*wAm+wS*wSd;\n'+
+  'transformed.x+=dot(wA0,wW)/dot(wA0,wA0);transformed.z+=dot(wA2,wW)/dot(wA2,wA2);\n'+
+  'transformed.x+=sin(uWT*5.3+position.y*9.+position.z*7.+wP*2.)*uWF*wH*uWH;\n'+
+  'transformed.z+=cos(uWT*4.6+position.x*8.+position.y*6.+wP*2.)*uWF*wH*uWH;\n#endif';
+/* a MeshLambert material that sways: h = height of the prop's geometry in its own units, a = tip lean as a fraction of the height, f = leaf flutter (fraction of the height) */
+function windMat(base,h,a,f){
+  if(WIND3D.off)return base;
+  const m=base.clone();
+  m.onBeforeCompile=sh=>{sh.uniforms.uWT=WIND3D;sh.uniforms.uWH={value:h};sh.uniforms.uWA={value:a};sh.uniforms.uWF={value:f};
+    sh.vertexShader=WIND3D.vs+sh.vertexShader.replace('#include <begin_vertex>',WIND3D.body)};
+  m.customProgramCacheKey=()=>'woaWind2';
+  return m}
+(function tickWind(){WIND3D.value=performance.now()/1000;requestAnimationFrame(tickWind)})();
+/* which scenery props are living plants: [kit][prop index]. Props 24-41 of every kit are the flora; the first 24 are mixed (see models3d.js), so the plants among them are listed here. */
+const PLANT_EX=[[],[37,40],[25,26,31,38,39,40],[],[]]; /* flora that stays still: crystal limbs (kit 1); cacti, wall, pots (kit 2) */
+const PLANT_LOW=[[0,2,4,6,7,9,10,12,16,17,20,23],[12,16,18],[],[9,11,15],[3,14,16,19]];
+const BUSHES=[[2,12,20,34,35],[31],[41],[41],[14,25,28]]; /* the leafy bushes (models3d.js leafy()), per kit */
+const isPlant=(kit,k)=>k>=24&&k<=41?!PLANT_EX[kit].includes(k+0):PLANT_LOW[kit].includes(k);
 const WMAP=[['hills',40,.0017],['mesas',60,.0013],['ridged',55,.0021],['spires',90,.0011],['isles',50,.0012],['isles',60,.0019],['hills',55,.0015],['spires',100,.0013],['crater',70,.0014],['dunes',45,.0018],['mesas',70,.0017],['ridged',80,.0013]];
 const KITS=[[['Cone',1,3.2,1,1.6,0],['Dodeca',1.2,.8,1.2,.4,2],['Sphere',.9,.6,.9,.3,1]],[['Octa',.8,3,.8,1.5,1],['Octa',1.2,1,1.2,.5,0],['Dodeca',.6,.5,.6,.2,3]],[['Box',.8,3.4,.8,1.7,2],['Box',1.4,.7,1.4,.35,3],['Cyl',.5,1.2,.5,.6,0]],[['Cyl',.35,1.8,.35,.9,3],['Sphere',1.4,.9,1.4,1.6,0],['Sphere',.7,.5,.7,.25,1]],[['Cone',.5,3.8,.5,1.9,0],['Cyl',.45,2.2,.45,1.1,1],['Dodeca',1,.6,1,.3,2]]];
 const KOF=[0,2,4,1,3,3,0,1,4,2,3,1];
@@ -5950,6 +5986,25 @@ const GSK=[['#a89b84','#8a5a3a','#d9c08a','#6a3a30','#c8b89a'],['#6e6c70','#4a46
  ['#3a3230','#5a2a1c','#8a4a2a','#ff6a2a','#2a2422'],['#c8c4d4','#e0c890','#f0e8c8','#fff0b0','#ffffff'],['#7a8c94','#c8b080','#e4d8a8','#4ab0c8','#cfe8ee'],['#7a7a66','#6a4a2a','#a8b050','#e08ab0','#9aa07a'],
  ['#5a6270','#3a4250','#7a8494','#2a3040','#aeb8c8'],['#5a3038','#4a1a22','#7a3a40','#8a1a28','#3a1a20'],['#b8945a','#c8782a','#f0d890','#fff0c0','#e8c070'],['#a89ac8','#8a9ad8','#d8c8f0','#e0f4ff','#f0e8ff'],
  ['#2a2438','#1a1428','#4a3a68','#9a5aff','#120c1c'],['#c8c0a8','#8a6a44','#e8e0c8','#f4f0e0','#d8d0b8'],['#8a7a58','#6a5a38','#d8b868','#f0d070','#b8a070'],['#a89868','#c89a40','#f4e0a0','#fff2b0','#fffbe8']];
+/* v5_406 BUSH GRASS: real 3D blades around every leafy bush. The tallest blades are a quarter of the bush's height; the blades crowd the base of the bush (they start just outside its trunk,
+   not inside the leaves) and thin out + get shorter (down to 30 %) towards the edge of the patch (1.5 x the bush radius). One InstancedMesh per bush kind (one draw call), blades are 3-sided open cones,
+   colours come from the world palette (dp[0] / dp[1]), the shared wind shader makes them sway. Phones (LOW): 1/3 of the blades and no sway. Total blades per kind are capped. ?bushgrass=0 turns it off. */
+function addBushGrass(wg,list,geo,wl,dp){
+  if(/[?&]bushgrass=0/.test(location.search)||!list.length)return;
+  geo.computeBoundingBox();const bb=geo.boundingBox,H=Math.max(.5,bb.max.y),R=Math.max(.3,Math.max(bb.max.x-bb.min.x,bb.max.z-bb.min.z)/2);
+  const per=Math.max(6,Math.min(LOW?24:72,Math.floor((LOW?9000:40000)/list.length))),tot=per*list.length;
+  const im=new THREE.InstancedMesh(new THREE.ConeGeometry(1,1,3,1,true).translate(0,.5,0),windMat(new THREE.MeshLambertMaterial({color:'#ffffff'}),1,.4,LOW?0:.03),tot);
+  const du=new THREE.Object3D(),c=new THREE.Color(),c1=new THREE.Color(dp[1]),c0=new THREE.Color(dp[0]);let sd=list.length*7919+(list[0].x|0)*31+13,m=0;
+  const rnd=()=>(sd=(Math.imul(sd,1664525)+1013904223)>>>0)/4294967296;
+  for(const d of list){
+    const q=d.s*28,bx=d.x-C,bz=d.y-C,rin=R*q*.5,rout=R*q*1.5,hmax=H*q*.25;
+    for(let n=0;n<per;n++){
+      const t=Math.pow(rnd(),1.7),r=rin+(rout-rin)*t,a=rnd()*6.2832,x=bx+Math.cos(a)*r,z=bz+Math.sin(a)*r,y=gh3(x+C,z+C);
+      if(wl>-1e4&&y<wl+1){du.scale.set(0,0,0);du.updateMatrix();im.setMatrixAt(m,du.matrix);c.setScalar(0);im.setColorAt(m,c);m++;continue}
+      const hb=hmax*(1-.7*t)*(.8+.2*rnd()),w=Math.max(.5,hb*.1);
+      du.position.set(x,y-.4,z);du.scale.set(w,hb,w);du.rotation.set((rnd()-.5)*.5,rnd()*6.2832,(rnd()-.5)*.5);du.updateMatrix();im.setMatrixAt(m,du.matrix);
+      c.copy(c1).lerp(c0,rnd()*.45).multiplyScalar(.9+rnd()*.3);im.setColorAt(m,c);m++}}
+  im.count=m;im.frustumCulled=false;wg.add(im)}
 function rebuild3(){
   T3.hg=null;
   if(T3.world){T3.sc.remove(T3.world);T3.world.traverse(o=>{if(o.geometry&&o.geometry.dispose&&!(o.geometry.userData&&o.geometry.userData.keep)&&!Object.values(G3).includes(o.geometry))o.geometry.dispose()})}
@@ -5978,10 +6033,14 @@ function rebuild3(){
   T3.hub=AL3D.buildHub(w.acc,TOWN/1.5);T3.hub.scale.set(1.5,1.5,1.5);wg.add(T3.hub);
   if(i===ARENA){const bg=new THREE.BoxGeometry(12,70,12),bm=new THREE.MeshBasicMaterial({color:0xff5a4a});for(let k=0;k<96;k++){const a=k/96*6.2832,x=Math.cos(a)*(RIM+10),z=Math.sin(a)*(RIM+10),pl=new THREE.Mesh(bg,bm);pl.position.set(x,hfn(x,z)+30,z);wg.add(pl)}}
   const dp=w.dp||['#16241d','#1c2f25','#4d5258','#5d636a'],kp=AL3D.kit(kitOf(i),dp,w.acc),dm=new THREE.MeshLambertMaterial({vertexColors:true});
-  for(let k=0;k<DECO_N;k++){const list=deco.filter((d,ix)=>d.k===k&&(!LOW||ix%3===0)&&(wl<-1e4||gh3(d.x,d.y)>wl+1)),im=new THREE.InstancedMesh(kp[k],dm,list.length),du=new THREE.Object3D(),c=new THREE.Color();
+  const wkit=kitOf(i);
+  for(let k=0;k<DECO_N;k++){const list=deco.filter((d,ix)=>d.k===k&&(!LOW||ix%3===0)&&(wl<-1e4||gh3(d.x,d.y)>wl+1)),du=new THREE.Object3D(),c=new THREE.Color();
+    let pm=dm;if(isPlant(wkit,k)){kp[k].computeBoundingBox();const hk=Math.max(.8,kp[k].boundingBox.max.y);const bush=BUSHES[wkit].includes(k);pm=windMat(dm,hk,bush?.13:hk<1.3?.3:hk<2.2?.17:.075,LOW?0:bush?.06:hk<2.2?.02:.012)} /* v5_405 bushes (real leaves now) lean a little and their leaves flutter a lot */ /* v5_404 grass / flowers / ferns lean far, bushes less, trees least */
+    const im=new THREE.InstancedMesh(kp[k],pm,list.length);
     const tm=window.TREES3D&&[],tt=tm&&[]; /* v5_321 real tree models: the matrices + tints are kept for TREES3D.attach (a no-op for props that are not trees) */
     list.forEach((d,n)=>{const q=d.s*28,tn=.8+((n*37)%10)/22;du.position.set(d.x-C,gh3(d.x,d.y)-q*.05,d.y-C);du.scale.set(q,q,q);du.rotation.y=n;du.updateMatrix();im.setMatrixAt(n,du.matrix);c.setScalar(tn);im.setColorAt(n,c);if(tm){tm.push(du.matrix.clone());tt.push(tn)}});
     im.frustumCulled=false;wg.add(im);
+    if(BUSHES[wkit].includes(k)&&list.length)try{addBushGrass(wg,list,kp[k],wl,dp)}catch(e){console.warn('bush grass',e)} /* v5_406 */
     if(tm)try{TREES3D.attach({kit:kitOf(i),k,wg,old:im,mats:tm,tints:tt,alive:()=>T3.world===wg,low:LOW})}catch(e){console.warn('trees',e)}}
   if(bld.length){ /* v5_172 buildings: every part is an instance of one of 9 shared shapes -> 9 draw calls for the whole building layer */
     const wcol=g=>{g.setAttribute('color',new THREE.BufferAttribute(new Float32Array(g.attributes.position.count*3).fill(1),3));return g},

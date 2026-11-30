@@ -98,7 +98,7 @@ function startWind(){
   if(windOn)return;windOn=true;const t0=performance.now();
   (function tick(){WIND.value=(performance.now()-t0)/1000;requestAnimationFrame(tick)})();
 }
-const SWAY_VS='#include <begin_vertex>\n'+
+const SWAY_VS='#include <begin_vertex>\n'+ /* old tiny sway: only used when the game's shared wind (WIND3D, 06_render3d.js) is missing */
   '#ifdef USE_INSTANCING\nfloat swPh=instanceMatrix[3].x*.011+instanceMatrix[3].z*.017;\n#else\nfloat swPh=0.;\n#endif\n'+
   'float swH=max(position.y,0.);\n'+
   'float swA=(sin(uTreeT*1.15+swPh)+.55*sin(uTreeT*2.3+swPh*1.9))*.002*swH*swH;\n'+
@@ -108,8 +108,14 @@ function matOf(tex,key,leaf,sway){
   const mk=key+(leaf?'L':'B')+(sway?'S':'');if(MATS[mk])return MATS[mk];
   const m=new T.MeshLambertMaterial({map:tex,side:leaf?T.DoubleSide:T.FrontSide,alphaTest:leaf?.42:0});
   if(sway){
-    m.onBeforeCompile=sh=>{sh.uniforms.uTreeT=WIND;sh.vertexShader='uniform float uTreeT;\n'+sh.vertexShader.replace('#include <begin_vertex>',SWAY_VS)};
-    m.customProgramCacheKey=()=>'woaTreeSway';
+    const W3=window.WIND3D;
+    if(W3&&W3.vs&&!W3.off){ /* v5_404 the shared wind: the crown bends downwind in travelling gusts, leaves flutter (bark does not) */
+      m.onBeforeCompile=sh=>{sh.uniforms.uWT=W3;sh.uniforms.uWH={value:6.5};sh.uniforms.uWA={value:.085};sh.uniforms.uWF={value:leaf?.012:0};sh.vertexShader=W3.vs+sh.vertexShader.replace('#include <begin_vertex>',W3.body)};
+      m.customProgramCacheKey=()=>'woaWind2';
+    }else if(!(W3&&W3.off)){
+      m.onBeforeCompile=sh=>{sh.uniforms.uTreeT=WIND;sh.vertexShader='uniform float uTreeT;\n'+sh.vertexShader.replace('#include <begin_vertex>',SWAY_VS)};
+      m.customProgramCacheKey=()=>'woaTreeSway';
+    }
   }
   return MATS[mk]=m;
 }
