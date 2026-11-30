@@ -659,7 +659,7 @@ const effMonDef=m=>Math.round(m.def*monGapDef(m.lvl-P.lvl));
 const monRed=m=>{const d=effMonDef(m);return d/(d+MON_DEF_K+P.lvl*MON_DEF_K_PER_LV)};
 function monsterAt(x,y,boss,blv){
   const d=dist(x,y,C,C);
-  const z=d<600?0:d<900?1:d<1200?2:d<1450?3:d<1800?4:d<2200?5:d<2600?6:d<3000?7:8;
+  let z=0;while(z<8&&d>=ZD[z])z++; /* v5_403 ring by the scaled ring distances (was the unscaled 600/900/..., which put every monster past 3000 units in the last ring); same as newMon in game.go */
   const t=TYPES[boss?(boss.ti!==undefined?boss.ti:BOSSES.indexOf(boss)):z];
   const lvl=boss?(blv||boss.lvl):levelAt(d);
   const k=(boss?12:1)*(lvl>300?1+(lvl-300)*.02:1);
@@ -688,8 +688,8 @@ function announceBosses(list){
 function spawnBossWave(){
   const alive=mons.filter(m=>m.boss&&!m.dead).length,n=Math.min(1+Math.floor(rnd()*BOSS_MAX),BOSS_MAX-alive),w=W[curWorld],out=[];
   for(let k=0;k<n;k++){
-    const a=rnd()*Math.PI*2,d=700+rnd()*(RIM-340-700),lv=w.lo+Math.floor(rnd()*(w.hi-w.lo+1));
-    const m=monsterAt(C+Math.cos(a)*d,C+Math.sin(a)*d,BOSSES[Math.floor(rnd()*BOSSES.length)],lv);
+    const a=rnd()*Math.PI*2,d=700+rnd()*(RIM-340-700),bi=Math.floor(rnd()*BOSSES.length),lo=Math.max(w.lo,qBossMin(bi)),lv=lo+Math.floor(rnd()*(w.hi-lo+1));
+    const m=monsterAt(C+Math.cos(a)*d,C+Math.sin(a)*d,BOSSES[bi],lv);
     m.life=BOSS_LIFE;mons.push(m);out.push(m);
   }
   announceBosses(out);

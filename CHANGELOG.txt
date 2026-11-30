@@ -1,3 +1,28 @@
+v5_403  FIX: MONSTER TYPE BY RING (CLIENT) - HILL BANDITS WERE LV 3
+  - monsterAt() chose a monster's type with the old unscaled ring distances (600 / 900 / 1200 ... 3000) although the map is MAP_K = 5 times bigger and rings, zone names, levels and the server
+    (newMon in game.go) use the scaled ones (3000 / 4500 / ...). Result: Hill Bandits stood 600-900 units from the hub (Lv ~3), Stone Boars Lv ~3, Jade Serpents Lv ~4, Frost Revenants Lv ~7,
+    and every monster past 3000 units was a Void Qilin. Now type = ring by ZD, so each type lives in its own ring and has the level the zone list and the quests assume
+    (Hill Bandit Lv 10-15, Stone Boar 15-20, Jade Serpent 20-24, Frost Revenant 36-42 in World 1). This also makes the v5_401 / v5_402 quest-level rules true in play.
+  - Files: web-src/client/01_core.js (monsterAt); web/game.js rebuilt. Client only; the server was already right.
+
+v5_402  QUEST BOSSES SPAWN AT THE QUEST'S LEVEL
+  - Solo boss waves are random-level (any level of the world), so quest bosses (e.g. Bandit King Rho for the Lv 25 World 1 quest, the seal quest bosses) often appeared far below the quest level.
+    While a quest in this world hunts a boss, a wave's boss of that type now spawns at the quest's level or higher (qBossMin in 03_quests.js, used by spawnBossWave). The v5_401 "too weak" check stays as a safety net.
+  - Shared (server) worlds still roll boss levels in game.go, so there the v5_401 check applies.
+
+v5_401  QUEST MONSTERS MUST BE AT LEAST THE QUEST'S LEVEL
+  - Rule: every monster a quest asks you to kill has to be at least the level requirement (minLv) of that quest. An audit of all 14 seal quests and all story quests found 8 kill steps
+    that sent heroes after weaker monsters (e.g. the Lv 30 Hollow Seal quest asked for Hill Bandits, Lv 10-15). Fixed by pointing those steps at monster types whose whole level range is >= minLv:
+      W1 Hollow Seal (Lv 30)  Hill Bandit -> Frost Revenant (36-42); item Bandit Token -> Road Token, text adjusted
+      W2 Warlord's Tithe (80) Crimson Raider/Siege Golem -> Rime Wraith/Siege Golem        W3 Falling Star (130)  -> Glass Revenant/Cosmic Titan
+      W4 Cooling the Throne (180) -> Obsidian Revenant/Forge Colossus                        W6 Drowned Tide (360)  -> Pearl Revenant/Leviathan Colossus
+      W7 Withering Gate (460) -> Heartwood Revenant/Elder Colossus                           W9 Red Moon Rite (660) -> Lich Revenant/Ossuary Colossus
+      W11 Hundred Faces (860) -> Reflection Revenant/Prism Colossus/Mirrorborn Qilin
+    The story quests already followed the rule and are unchanged.
+  - Bosses: boss waves are random-level (any level of the world), so a boss step now only counts a boss whose level is >= the quest's minLv; a weaker one gives the message
+    "<boss> (Lv N) is too weak for this quest. Find one of Lv X or higher." The quest log shows "(Lv X+)" on boss rows.
+  - Files: web-src/client/03_quests.js (qKill, qRows, quest data); web/game.js rebuilt. Client only.
+
 v5_400  DIALOGUE FOR THE OLD WORLD 1 QUESTS
   - The first four story quests and the Hollow Seal quest only had one intro paragraph and a generic "Good. That is what I needed." Now every World 1 quest has an accept conversation and a
     turn-in conversation (Hero lines in green), like quests 5-8. NPC at the Ren spot per quest: 1 Hilltop Bonfire and 2 Step Out of the Tapestry = Storyteller, 3 A Plain Sword = Lady Victory
