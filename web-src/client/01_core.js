@@ -745,7 +745,9 @@ function buildWorld(i,spawn){
     if(d<TOWN+40||(i===ARENA&&(n%12||arenaKept>=ARENA_PROPS)))continue; /* v5_260 the Arena keeps exactly ARENA_PROPS (600) props: every 12th candidate until the cap (v5_259 kept 1 in 8, about 1,200) */
     if(i===ARENA)arenaKept++;
     const k=Math.floor(R2()*54),x=C+Math.cos(a)*d,y=C+Math.sin(a)*d,r=R2(); /* same 4 draws as before */
-    deco.push({k,x,y,s:(Math.imul(n,2654435761)>>>0)%100<SCENERY_BIG?1.6+r*.6:.7+r*.4}); /* v5_258 two sizes: SMALL .7-1.1, BIG 1.6-2.2 (about double), picked by a hash of n so no extra random draw */
+    const big=(Math.imul(n,2654435761)>>>0)%100<SCENERY_BIG;
+    if(big&&d<TOWN+360)continue; /* v5_407 no BIG props (trees, boulders ...) within 360 of the hub's edge: a giant tree could stand right between the start camera and the hub. The 4 draws above are already made, so every other prop keeps its place. */
+    deco.push({k,x,y,s:big?1.6+r*.6:.7+r*.4}); /* v5_258 two sizes: SMALL .7-1.1, BIG 1.6-2.2 (about double), picked by a hash of n so no extra random draw */
   }
   genVillages(i,rngSeed(55555+i*104729));
   buildDecoGrid();buildBldGrid();

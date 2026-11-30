@@ -173,7 +173,7 @@ function addTrailProps(wg,i,wl){
     if(rnd()<.5){if(st.length<NS)st.push([x,y,z,rnd()])}else if(tf.length<NT)tf.push([x,y,z,rnd()])}
   const mkI=(geo,mat,list,fn)=>{if(!list.length)return;const im=new THREE.InstancedMesh(geo,mat,list.length),du=new THREE.Object3D(),c=new THREE.Color();
     list.forEach((q,k)=>{fn(du,c,q,k);du.updateMatrix();im.setMatrixAt(k,du.matrix);im.setColorAt(k,c)});im.frustumCulled=false;wg.add(im)};
-  const sm=new THREE.MeshLambertMaterial({color:'#ffffff'}),tm=new THREE.MeshLambertMaterial({color:'#ffffff'});
+  const sm=new THREE.MeshLambertMaterial({color:'#ffffff'}),tm=windMat(new THREE.MeshLambertMaterial({color:'#ffffff'}),1,.4,LOW?0:.03); /* v5_404 the grass tufts sway in the wind */
   mkI(new THREE.DodecahedronGeometry(1,0),sm,st,(du,c,q,k)=>{const r=2.5+q[3]*q[3]*8;du.position.set(q[0],q[1]+r*.2,q[2]);du.scale.set(r,r*.6,r*(.7+((k*37)%10)/20));du.rotation.set(0,k*2.399,0);const g=.46+((k*53)%10)/30;c.setRGB(g,g*.96,g*.9)});
   mkI(new THREE.ConeGeometry(1.6,1,5).translate(0,.5,0),tm,tf,(du,c,q,k)=>{const h=9+q[3]*14;du.position.set(q[0],q[1]-.5,q[2]);du.scale.set(1+q[3]*.8,h,1+q[3]*.8);du.rotation.set((q[3]-.5)*.5,k*2.399,(((k*17)%10)/10-.5)*.5);c.setRGB(.22+((k*29)%10)/50,.42+((k*41)%10)/30,.12+((k*13)%10)/60)});
   mkI(new THREE.ConeGeometry(1.4,1,5).translate(0,.5,0),tm,tf,(du,c,q,k)=>{const h=7+q[3]*10;du.position.set(q[0]+3,q[1]-.5,q[2]+2);du.scale.set(1,h,1);du.rotation.set(.35,k*1.3,-.3);c.setRGB(.3+((k*23)%10)/50,.5+((k*31)%10)/30,.16)});

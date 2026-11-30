@@ -596,9 +596,10 @@ function drawWorld(){
     const kk=d.k%3;
     if(kk===0){
       ctx.fillStyle=dp[0];
-      ctx.beginPath();ctx.moveTo(x,y-34*d.s);ctx.lineTo(x+15*d.s,y);ctx.lineTo(x-15*d.s,y);ctx.fill();
+      const wsw=(.3+.42*Math.sin(performance.now()/1000*1.15+(d.x*.8+d.y*.6)*.0021)+.26*Math.sin(performance.now()/1000*2.4+(d.x*.8+d.y*.6)*.0038+1.3))*d.s; /* v5_404 the treetops lean with the wind (3D has the full wind) */
+      ctx.beginPath();ctx.moveTo(x+wsw*5,y-34*d.s);ctx.lineTo(x+15*d.s,y);ctx.lineTo(x-15*d.s,y);ctx.fill();
       ctx.fillStyle=dp[1];
-      ctx.beginPath();ctx.moveTo(x,y-48*d.s);ctx.lineTo(x+11*d.s,y-18*d.s);ctx.lineTo(x-11*d.s,y-18*d.s);ctx.fill();
+      ctx.beginPath();ctx.moveTo(x+wsw*9,y-48*d.s);ctx.lineTo(x+11*d.s+wsw*3,y-18*d.s);ctx.lineTo(x-11*d.s+wsw*3,y-18*d.s);ctx.fill();
     }else if(kk===1){
       ctx.fillStyle=dp[2];ctx.beginPath();ctx.ellipse(x,y,16*d.s,10*d.s,0,0,6.2832);ctx.fill();
       ctx.fillStyle=dp[3];ctx.beginPath();ctx.ellipse(x-3*d.s,y-3*d.s,9*d.s,5*d.s,0,0,6.2832);ctx.fill();

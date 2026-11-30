@@ -1,3 +1,30 @@
+v5_407  NO GIANT TREE OVER THE HUB AT START-UP
+  - The big scenery props (the double-size trees / boulders) are no longer placed within 360 units of the hub's edge (01_core.js buildWorld), in every world. Small props are unchanged and every other prop keeps its place
+    (the random numbers are still drawn before a prop is dropped). Widen or narrow it with the 360.
+  - NOT run in a browser: the tree was found by reasoning, not seen. If one still stands in the way, tell me the world and where it is.
+
+v5_406  GRASS AROUND BUSHES
+  - Every leafy bush now has real 3D grass around it (addBushGrass in web-src/client/06_render3d.js). The tallest blades are a quarter of the bush's height. The grass is densest right next to the bush
+    (it starts just outside the base, not inside the leaves) and gets thinner and shorter (down to 30 %) towards the edge of the patch (1.5 x the bush radius).
+  - One instanced mesh per bush kind (one draw call), colours from the world palette, blades sway with the wind. Phones (LOW): a third of the blades and no sway. ?bushgrass=0 turns it off.
+  - NOT run in a browser while writing: please look at a few worlds (forest, snow, crystal) once. If it is too dense / too wide, change per, rin and rout in addBushGrass.
+
+v5_405  REAL BUSHES
+  - Bushes were two green balls with grey bumps, so in the wind they wobbled like jelly. They are now built like real bushes (leafy() in web/models3d.js): five twigs from the root carry 46 small
+    diamond leaves pointing outward and up over a dome, plus berries / flowers where the bush had them. Each leaf is its own piece, so the wind makes the leaves flutter (06_render3d.js BUSHES: a small lean
+    plus a strong flutter).
+  - Redrawn: the forest bush (prop 2), berry bush (12), bramble (20), snowy bush (14), every world's shrub (flora 31 / 35 / 41 / 25), the forest hedge (two bushes side by side) and the snow holly (28).
+  - Files: web/models3d.js, web-src/client/06_render3d.js; web/game.js rebuilt. Client only.
+
+v5_404  WIND: TREES, BUSHES, GRASS, FERNS, REEDS AND FLOWERS SWAY
+  - The real tree models already had a sway shader, but it moved a treetop by about one world unit, so nothing was visible, and the primitive plants and the grass tufts had none.
+    Now one shared wind (WIND3D in 06_render3d.js) drives all of them: it blows one way in slow gusts that travel across the land, so a meadow ripples. The bend grows with height (roots stay,
+    tips move) and is computed in world units, so every instance leans the same way however it is rotated or scaled. Grass / flowers / ferns lean the most, bushes less, trees least, and leaves flutter a little.
+  - Applies to: tree models (trees3d.js), the flora props 24-41 of every kit (cacti, crystal limbs, walls and pots stay still), the plant props among the first 24 (grass tuft, flower patch, fern, bramble,
+    berry bush, snowy bush, frost flowers, spore flower ...), and the 3D grass tufts along the trail. The 2D view leans the tree tops. Low quality skips the leaf flutter. ?wind=0 switches the wind off.
+  - Not moved: the grass painted on the ground texture, and the hub's own flowers.
+  - Files: web-src/client/06_render3d.js, 05_terrain3d.js, 05_render2d.js, web/trees3d.js; web/game.js rebuilt. Client only.
+
 v5_403  FIX: MONSTER TYPE BY RING (CLIENT) - HILL BANDITS WERE LV 3
   - monsterAt() chose a monster's type with the old unscaled ring distances (600 / 900 / 1200 ... 3000) although the map is MAP_K = 5 times bigger and rings, zone names, levels and the server
     (newMon in game.go) use the scaled ones (3000 / 4500 / ...). Result: Hill Bandits stood 600-900 units from the hub (Lv ~3), Stone Boars Lv ~3, Jade Serpents Lv ~4, Frost Revenants Lv ~7,
