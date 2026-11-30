@@ -349,6 +349,11 @@ const CORE_FORGED={atk:1,def:1,hp:1};
    Tune FORGE_MAX_PCT, FORGE_CURVE (1 = linear, higher = more back-loaded) and FORGE_PCT_REF here. */
 const fg2=v=>Math.round(v*100)/100;
 const FORGE_MAX_PCT=.40,FORGE_CURVE=2,FORGE_PCT_REF=140;
+/* v5_396 FORGE BASELINE: on top of the % forge bonus, every forge level adds a flat amount of ATK / DEF / HP (forge level x FORGE_BASE) to each slot that has that stat
+   (e.g. +10 on a piece with ATK = +20 ATK; a piece without ATK / DEF / HP gets nothing for that stat). The Blade / Robe always count (their stats are ATK / DEF + HP). It is added before
+   the % multipliers, like the gear's own flat stats. Tune FORGE_BASE here. */
+const FORGE_BASE={atk:2,def:.5,hp:3};
+const forgeBase=(q,k,lv)=>q.st[k]&&FORGE_BASE[k]?FORGE_BASE[k]*clamp(lv|0,0,FORGE_MAX):0;
 const forgeFrac=lv=>Math.pow(clamp(lv|0,0,FORGE_MAX)/FORGE_MAX,FORGE_CURVE); /* 0..1 along the forge curve */
 const forgeEff=lv=>forgeFrac(lv)*FORGE_PCT_REF; /* 'steps' of per-level bonus for the % stats */
 const forgeGain=lv=>forgeFrac(lv+1)-forgeFrac(lv); /* fraction of the curve the NEXT forge level adds */
@@ -359,8 +364,8 @@ function flatForgePct(k,slot){let t=0;for(const q of GEAR){const o=slot(q);if(o&
 const forgeP=k=>flatForgePct(k,q=>P.gear[q.k]);
 const GQ={};for(const q of GEAR)GQ[q.k]=q;
 /* forge % text of the Blade / Robe (core slots) for a curve fraction */
-const corePctArr=(q,fr)=>q.k==='wpn'?['+'+fg2(slotFlatPctF(q,'atk',fr)*100)+'% ATK']:['+'+fg2(slotFlatPctF(q,'def',fr)*100)+'% DEF','+'+fg2(slotFlatPctF(q,'hp',fr)*100)+'% HP'];
-function gearStat(key){let v=0;for(const q of GEAR){const o=P.gear[q.k],a=q.st[key];if(o.g>0){v+=o.st[key]||0;if(a&&!FLAT_STATS[key])v+=forgeEff(o.lv)*a[1]}}return v} /* v5_148 ATK / HP / DEF forge is a % (forgeP), the other stats keep a per-level add */
+const corePctArr=(q,fr,lv)=>{const b=k=>lv==null?'':'+'+fg2(forgeBase(q,k,lv))+' '+k.toUpperCase()+', ';return q.k==='wpn'?[b('atk')+'+'+fg2(slotFlatPctF(q,'atk',fr)*100)+'% ATK']:[b('def')+'+'+fg2(slotFlatPctF(q,'def',fr)*100)+'% DEF',b('hp')+'+'+fg2(slotFlatPctF(q,'hp',fr)*100)+'% HP']}; /* lv given: also the flat forge baseline */
+function gearStat(key){let v=0;for(const q of GEAR){const o=P.gear[q.k],a=q.st[key];if(q.core||o.g>0)v+=forgeBase(q,key,o.lv);if(o.g>0){v+=o.st[key]||0;if(a&&!FLAT_STATS[key])v+=forgeEff(o.lv)*a[1]}}return v} /* v5_148 ATK / HP / DEF forge is a % (forgeP), the other stats keep a per-level add */
 const gearName=(q,o)=>RAR[o.r|0].n+' '+TIER[o.g-1]+' '+q.n;
 const critChance=()=>Math.min(.75,.15+P.lvl*.0001+gearStat('crit')/100+(CLB[P.cls].crit||0)+(P.ceT>0?.25:0));
 const atkCd=()=>.55/(1+Math.min(60,gearStat('aspd'))/100);
