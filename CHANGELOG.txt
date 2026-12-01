@@ -1,3 +1,8 @@
+v5_422  HP / QI POTION ICONS + BUTTON ROWS OPEN BY DEFAULT
+  - The HP and MP buttons show the red Health Potion and blue Qi potion flasks (the same pictures as in the bag) instead of the plain flask symbol. Labels, counts and cooldowns are unchanged.
+  - The top-right buttons and the phone bottom-row social buttons start open. The saved open / hidden keys were renamed (al_trcol3, al_bbcol2), so players who had hidden them see them open once;
+    after that their own choice is remembered again. Files: web/index.html, web-src/client/07_hud.js; web/game.js rebuilt. Client only.
+
 v5_416  REWARDS SHOWN IN THE QUEST LOG
   - Every expanded quest in the quest log now starts with its Reward line (marked "received" once finished), also for quests not started yet: coins, darksteel ore, the story item (story quests),
     one piece of gear of that world (Rare or better, Epic or better for the last quest of a chapter), one Pet Egg, the exp (5 % of the next level, 20 % for a chapter's last quest, 50 % for a seal quest),
@@ -2468,3 +2473,10 @@ v5_417b: quest rewards are drawn as icons (coins, ore, gear, Pet Egg, Health / M
 v5_417c: quest reward icons are drawn as small bag-style boxes (same colours as the bag slots: red potions / chicken, blue mana, gold coins / ore, purple egg, rarity colour for gear) with the amount at the bottom right; coins / ore use the compact form (1.2M), the hover text has the full number.
 v5_417d: quest reward boxes halved (17 px, 7 px amount text).
 v5_417e: quest reward boxes 22 px (8 px amount text).
+
+v5_418: (client only) Bag > Options has a new checkbox "Sky, fog and glow effects" that turns the web/fx3d.js layer (sky, fog, glow sprites, light pillars) off / on (reloads). Same switch as ?fx3=0 / localStorage woa_fx3. The Resolution profiles are unchanged (Auto on a phone keeps its previous full-quality knobs).
+
+v5_419: (client only) 1) the sky / fog / glow checkbox in the menu now applies at once, with no reload (fx3d.js got reset(); only a page address that says ?fx3=0 still needs a reload to turn it on). 2) menu window: Hotkeys, Display, Sounds and Auto-use are collapsible sections (closed at first, state remembered). The Hotkeys list is complete and corrected (it listed Forge as F and had no Shift dodge, Sprint, X Home Scroll, H warehouse, J quest log, L look, P ATK players only or camera keys) and now also shows on phones. Fight back sits under Auto-use, Tap to move / Smaller joystick under Display.
+v5_420: the menu hides the Hotkeys section in phone mode (touch devices).
+v5_421: (client only) phone landscape bottom row now reads Friends, Chat, Quest, Online, Party, Peace | thin arrow | HP, Chicken, MP, Home (Mine / Hunt follow, as before). The thin arrow in the middle hides / shows the six social buttons (remembered; a red dot on it shows unread chat / friend / party badges while hidden). Files: web/index.html (#bbT + CSS), web-src/client/07_hud.js; web/game.js rebuilt. Layout checked in a headless browser with the HUD alone, NOT in the running game.
+v5_421b: (client only) phone landscape: the bottom row now ends right next to the Mine button (about 11u gap, like Mine-Hunt; the skill cluster is scaled 1.1 on phones, so Mine starts 511u from the right edge). Phone portrait: the left social column and the potion column use the same gap (14u) so their rows line up. web/index.html only.

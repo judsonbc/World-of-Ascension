@@ -122,6 +122,9 @@ $('bMap').addEventListener('click',toggleMap);
 $('bBell').classList.add('on');
 $('bBell').addEventListener('click',()=>{const l=$('log');l.hidden=!l.hidden;$('bBell').classList.toggle('on',!l.hidden)});
 function syncMenuOpts(){$('autoPot').checked=!!P.autoPot;$('apHp').value=P.apHp||35;$('apHpV').textContent=(P.apHp||35)+'%';$('apQi').value=P.apQi||20;$('apQiV').textContent=(P.apQi||20)+'%';$('fightBack').checked=!!P.fightBack;$('tapMove').checked=P.tapMove!==false;$('joySmall').checked=!!P.joySmall;$('perfSel').value=PERF}
+/* v5_419 the menu's collapsible sections (Hotkeys, Display, Sounds, Auto-use): closed at first, the open / closed state is remembered */
+{let o={};try{o=JSON.parse(localStorage.getItem('woa_menu_open')||'{}')||{}}catch(e){}
+  document.querySelectorAll('#menu details.msec').forEach(d=>{d.open=!!o[d.dataset.k];d.addEventListener('toggle',()=>{o[d.dataset.k]=d.open?1:0;try{localStorage.setItem('woa_menu_open',JSON.stringify(o))}catch(e){}})})}
 $('bGear').addEventListener('click',()=>{const m=$('menu');m.hidden=!m.hidden;if(!m.hidden)syncMenuOpts()});
 $('bSaver').addEventListener('click',()=>{if(!started)return;$('menu').hidden=true;saverOn(true)});
 /* volume sliders (menu): music and sound effects are separate and remembered */
@@ -195,7 +198,22 @@ window.addEventListener('resize',fitHud);fitHud();
 (function(){
   const tr=$('tr'),t=$('bTrT');if(!tr||!t)return;
   const ap=c=>{tr.classList.toggle('col',c);t.firstChild.textContent=c?'\u2039':'\u203a';t.setAttribute('aria-expanded',c?'false':'true')};
-  let c=false;try{c=localStorage.getItem('al_trcol2')==='1'}catch(e){}
+  let c=false;try{c=localStorage.getItem('al_trcol3')==='1'}catch(e){}
   ap(c);
-  t.addEventListener('click',()=>{c=!c;try{localStorage.setItem('al_trcol2',c?'1':'0')}catch(e){}ap(c)});
+  t.addEventListener('click',()=>{c=!c;try{localStorage.setItem('al_trcol3',c?'1':'0')}catch(e){}ap(c)});
+})();
+
+/* v5_421 bottom row (phone landscape): the thin arrow between the social buttons and the potions hides / shows Friends, Chat, Quest, Online, Party, Peace (remembered).
+   A red dot on the arrow tells about unread chat / friend / party badges while the group is hidden. */
+(function(){
+  const bar=$('bbar'),t=$('bbT'),ls=$('ls');if(!bar||!t)return;
+  const ap=c=>{bar.classList.toggle('col',c);t.firstChild.textContent=c?'\u2039':'\u203a';t.setAttribute('aria-expanded',c?'false':'true')};
+  let c=false;try{c=localStorage.getItem('al_bbcol2')==='1'}catch(e){}
+  ap(c);
+  t.addEventListener('click',()=>{c=!c;try{localStorage.setItem('al_bbcol2',c?'1':'0')}catch(e){}ap(c)});
+  if(ls&&window.MutationObserver){
+    const dot=()=>{let on=false;ls.querySelectorAll('.bd').forEach(b=>{if(b.id!=='partyN'&&b.style.display!=='none'&&b.textContent.trim()!=='0'&&b.textContent.trim()!=='')on=true});t.classList.toggle('dot',on)};
+    new MutationObserver(dot).observe(ls,{subtree:true,childList:true,characterData:true,attributes:true,attributeFilter:['style']});
+    dot();
+  }
 })();
