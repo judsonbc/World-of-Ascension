@@ -1,3 +1,80 @@
+v5_416  REWARDS SHOWN IN THE QUEST LOG
+  - Every expanded quest in the quest log now starts with its Reward line (marked "received" once finished), also for quests not started yet: coins, darksteel ore, the story item (story quests),
+    one piece of gear of that world (Rare or better, Epic or better for the last quest of a chapter), one Pet Egg, the exp (5 % of the next level, 20 % for a chapter's last quest, 50 % for a seal quest),
+    the title (chapter title / seal title) and, for a seal quest, the world it opens.
+  - The quest at the top of the log shows the same line, and the accept conversation's reward line (it only listed coins, ore and the story item) now lists everything, for seal quests too.
+    One function (qRewards in 03_quests.js) builds all of them and mirrors qCompleteStory / qComplete. Client only; web/game.js rebuilt. NOT seen in a browser.
+
+v5_415  TITLES MOVED UNDER THE HERO'S NAME (BOTTOM-LEFT)
+  - The two title chips (the realm, e.g. Immortal Ascendant, and the quest title, e.g. Tithebreaker) left the player panel at the top-left and now sit directly under the hero's name at the bottom-left,
+    between the name and the clock / EXP / ping line. The name moved up one row (bottom 44u), the chips took its old place (bottom 23u), and the loot chips were raised to bottom 68u so they do not overlap.
+    The buff icons stay in the player panel. Same hover text on the quest title as before. Files: web/index.html (#ttl, #realm, #ign, #loot), web-src/client/03_quests.js (qHud); web/game.js rebuilt.
+    Client only. NOT seen in a browser: phones in landscape share this bottom-left corner with the potion row, so check it there.
+
+v5_414  QUEST BUTTON UNDER CHAT + EXPANDABLE QUESTS IN THE QUEST LOG
+  - New Quest button (scroll icon) directly under the Chat button in the left strip (web/index.html #bQuest, handler in 04_input_wardrobe.js). It opens the quest log (same as J or tapping the quest line); tapping it again closes it.
+    On a phone in landscape it joins the bottom row like the other left buttons.
+  - In the quest log, every quest of every world can be expanded (arrow on the left of its row). An expanded quest shows its storyline and every conversation the hero has already had:
+    the accept conversation, the hand-in of each finished step (seal quests) and the final hand-in. A finished quest shows all of them, the ongoing quest shows what is done so far, and a quest not started yet says so.
+    Worlds 3-15 only have their story paragraphs so far, so an expanded finished quest there shows the storyline (seal quests also their ending text) until they get conversations like Worlds 1 and 2.
+  - The log remembers which worlds / quests you opened while it is redrawn (e.g. after a kill counts). Files: web/index.html, web-src/client/03_quests.js (qLogBody, qToggleLog, qWorldList), 04_input_wardrobe.js; web/game.js rebuilt.
+    Client only. The logic was tested with stubs; the button position and the look were NOT seen in a browser.
+
+v5_413  WORLD 2 SEAL QUEST (THE WARLORD'S TITHE) HAS DIALOGUE
+  - The last quest of World 2, the one that opens World 3 (Starfall Expanse), only had one intro and one outro paragraph. Now it has an accept conversation and a turn-in conversation for every step,
+    like the Hollow Seal quest (Hero lines in green): the war camps scouted (Marshal Kessa), the Truce Standard stitched (Armorer Brann), two warlords humbled (Kessa), the Crimson Regent slain (Kessa).
+  - It continues from the end of The Gate of Destiny, where the Gate Warden sends the hero to Kessa because the warlords still keep the road shut and charge a tithe in blood. The last turn-in ends with the
+    Gate Warden's farewell from the Chapter 2 PDF ("You entered this kingdom without a name..."). The PDF's last line ("The Realm of Conflict awaits") is changed to point at World 3 and the war beyond it,
+    because World 3's own first quest ("Voices Beyond the Pass") is where the hero first hears the war. Tasks, rewards, levels and title (Tithebreaker) are unchanged.
+    Files: web-src/client/03_quests.js; web/game.js rebuilt. Client only. NOT run in a browser.
+
+v5_412  HATCH QUEST FIX + WORLD 2 QUEST ORDER AND STORYLINE
+  - BUG: hatching eggs in the Pet Nest (U) never counted for a "hatch" quest (Warmth Against the Cold). The Nest has its own hatch function (03_pets_nest.js nestHatch); only an old, unused bag function
+    called the quest counter. nestHatch now calls qCount('hatch', ...) the same way (a special-pet quest counts only special pets). Eggs hatched BEFORE the quest was accepted still do not count.
+  - World 2 order is now: 1 Arrival in the New Kingdom (Lv 50, Kingdom Guide), 2 The Carters' Road (Lv 52), 3 Warmth Against the Cold (Lv 55), 4 The Flame-Circle Stone (Lv 58), all three by Marshal Kessa,
+    then 5 The Mountain Roads (60), 6 The Village in Need (70), 7 The Test of Endurance (80), 8 The Gate of Destiny (90).
+  - New storyline for the three Kessa quests so they lead into the PDF quests: the carters' road is blocked so no caravan reaches the village (-> The Village in Need); an egg a turned-back traveller left at the
+    gate teaches endurance (-> the Mountain Guide); the flame-in-a-circle waystones point to the pass (-> Road Scout, Gate Warden). The Kingdom Guide's turn-in now sends the hero to Kessa first; Kessa's last quest sends him to the Road Scout at Lv 60.
+  - The Broken Bridge became The Carters' Road: slay 15 Rust Wolves and Crimson Raiders (new slay option ['slay', n, monA, monB]; both are at least Lv 52), item Caravan Pass (was Bridge Beam). Hatch 2 and scout 3 zones are unchanged
+    (the scouted zones are now Rustleaf Gorge, Bloodmoss Hollow and Warlord Road).
+  - Saves: story items that no quest gives any more are dropped on load, and quests finished in the old order count in the new order (test saves only).
+    Files: web-src/client/03_pets_nest.js, 03_quests.js, 03_quests_story.js; web/game.js rebuilt. Client only. NOT run in a browser.
+
+v5_411  WORLD 2: THE THREE OLD QUESTS ARE BACK, WITH DIALOGUE
+  - The old World 2 quests removed in v5_408 are restored as quests 1-3 of the chain, the five Chapter 2 hub quests follow as quests 4-8 (World 2: 8 story quests, story items 65 -> 68):
+      1. The Broken Bridge        slay 15 (unchanged task)            item Bridge Beam
+      2. Warmth Against the Cold  hatch 2 eggs in the Pet Nest        item Traveller's Cloak Pin
+      3. The Flame-Circle Stone   scout 3 zones                       item Flame-Circle Rubbing
+    Levels: they keep the world's starting level (51), like before. Marshal Kessa (the hub's quest giver, who also gives the seal quest) speaks all three; she hands the hero on to the Kingdom Guide at the end of quest 3.
+    Each now has an accept and a turn-in conversation (Hero lines in green), like the World 1 quests. The tasks, rewards and levels are exactly the old ones.
+  - Because the old story items belong to the old quests again, the Chapter 2 quests 3 / 4 / 5 got new items: Steward's Thanks Token, Mountain Guide's Climbing Rope, Gate Warden's Sigil.
+  - Saves: a hero from before v5_408 (old three finished) continues with the Arrival quest. A test save from v5_408-409 (new quests finished) now counts those finished quests from the top of the new order.
+    Files: web-src/client/03_quests_story.js; web/game.js rebuilt. Client only. NOT run in a browser.
+
+v5_410  EVERY STORY QUEST GIVES GEAR AND A PET EGG
+  - Only the seal quests gave a piece of gear and a Pet Egg; the 63+2 story quests of all 15 worlds paid just coins, ore, a story item and exp. Now every story quest also gives one piece of gear of its own world
+    (Rare or better; the last quest of each chapter Epic or better) and one Pet Egg (a full bag sells the egg for ore, as for any egg). Coins, ore, exp, story item and the chapter title are unchanged.
+    The seal quests are unchanged. Heroes who already finished a quest do not get it afterwards. Files: web-src/client/03_quests.js (qCompleteStory); web/game.js rebuilt. Client only. NOT run in a browser.
+
+v5_409  WORLD 2 QUESTS: 5 x KILLS AND DROPS
+  - The five World 2 hunt quests (v5_408) now ask for 5 times as many kills and drops (drop chances unchanged): 1 Rust Wolf 50 + 30 Road Waymarks, 2 Crimson Raider 60 + 35 Milestone Shards,
+    3 Blood Serpent 70 + 40 Salvaged Bridge Planks, 4 Rime Wraith 80 + 45 Frozen Ration Tins, 5 Siege Golem 90 + 50 Gate-Stone Chips. A hero already inside one of them keeps his counts (they are clamped to the new totals).
+    Files: web-src/client/03_quests_story.js; web/game.js rebuilt. Client only.
+
+v5_408  WORLD 2: THE FIVE CHAPTER 2 HUB QUESTS (LV 50 / 60 / 70 / 80 / 90)
+  - World 2's story chain goes from 3 quests to 5, taken from the Eternity's Embrace Chapter 2 "The First Trial" hub dialogue (same process as World 1, v5_398 / v5_400). Story items: 63 -> 65.
+      1. Arrival in the New Kingdom  Lv 50  Kingdom Guide   kill 10 Rust Wolf (lv 52-60) + collect 6 Road Waymarks (60%)
+      2. The Mountain Roads          Lv 60  Road Scout      kill 12 Crimson Raider (lv 60-65) + collect 7 Milestone Shards (60%)
+      3. The Village in Need         Lv 70  Village Steward kill 14 Blood Serpent (lv 70-74) + collect 8 Salvaged Bridge Planks (60%)
+      4. The Test of Endurance       Lv 80  Mountain Guide  kill 16 Rime Wraith (lv 86-92) + collect 9 Frozen Ration Tins (55%)
+      5. The Gate of Destiny         Lv 90  Gate Warden     kill 18 Siege Golem (lv 92-99) + collect 10 Gate-Stone Chips (55%)
+    The PDF leaves the task fields blank, so the monsters, counts and drop items above are my choice (edit the ['hunt', monster, kills, drops, item, chance] rows in 03_quests_story.js).
+    Every monster is at least the quest's level (v5_401 rule): the PDF's ring order would have put Ironhide Boar (65-70) on the Lv 70 quest and Magma Tiger (79-86) on the Lv 80 one, so those two are Blood Serpent and Rime Wraith.
+  - Dialogue: every accept / turn-in line is the PDF's, Hero lines in green. Added by me: the assignment in the NPC's last accept line, the level for the next NPC in each turn-in, and at the end of quest 5 the hero asks
+    if the gate is open and the Gate Warden sends him to Marshal Kessa (the Warlord's Tithe seal quest, unchanged, still follows the chain). The PDF says quest 5 opens the gate; here the seal quest does that.
+  - Saves: finished quests stay finished. The old quests kept their story items (Bridge Beam, Traveller's Cloak Pin, Flame-Circle Rubbing) as items of quests 3, 4 and 5. A hero who finished the old 3 now meets quest 4 next (Lv 80);
+    a hero who finished the seal quest is unaffected. Files: web-src/client/03_quests_story.js; web/game.js rebuilt. Client only. NOT run in a browser.
+
 v5_407  NO GIANT TREE OVER THE HUB AT START-UP
   - The big scenery props (the double-size trees / boulders) are no longer placed within 360 units of the hub's edge (01_core.js buildWorld), in every world. Small props are unchanged and every other prop keeps its place
     (the random numbers are still drawn before a prop is dropped). Widen or narrow it with the 360.

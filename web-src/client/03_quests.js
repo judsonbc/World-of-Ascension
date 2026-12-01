@@ -37,11 +37,12 @@ Q(1,{tag:'Hollow Seal',name:'The Hollow Seal',giver:'Gatewarden Ren',smith:'Forg
 Q(2,{tag:'Warlord’s Tithe',name:'The Warlord’s Tithe',giver:'Marshal Kessa',smith:'Armorer Brann',title:'Tithebreaker',fin:'Claim the road',
  intro:'The warlords of this land keep the road to {next} shut and charge a tithe in blood. Break their hold and I will open it.',
  outro:'The tithe is paid in full and the warlords are broken. The road to {next} lies open.',
+ talk:[['Marshal Kessa','“The Gate Warden sent word that you were coming. The Gate of Destiny stands awake in the pass, but the warlords of this land keep the road to {next} shut and charge a tithe in blood from anyone who tries to use it.”'],['Hero','“What do they charge?”'],['Marshal Kessa','“Whatever they please: coin, a cart, a son for their warbands. No one has ever paid it twice and walked away.”'],['Hero','“Then I will not pay it. How do we break their hold?”'],['Marshal Kessa','“Not with one blow. We learn where their camps stand, we make a banner they must respect, we humble their captains, and then we take the Regent’s crown. We begin with the camps.”']],
  steps:[
-  {k:'scout',zones:[2,3,4],to:'ren',say:'Before we strike, I need eyes on the war camps. Scout {zones}, then report to me.'},
-  {k:'collect',mons:[6,7],n:24,p:.3,item:'Warband Banner',to:'hua',cost:qc(2,0,.5),make:'Truce Standard',verb:'Stitch',say:'Armorer Brann sews captured banners into a standard the warlords must respect. Tear <b>{n} {items}</b> from {mons} ({zones}).'},
-  {k:'frags',bosses:[0,1,2],need:2,noun:'trophies',items:['Rustfang’s Pelt','Vask’s Warhorn','Matriarch’s Hide'],to:'ren',say:'Three warlords hold the road. Humble any two of them: {bosses}.'},
-  {k:'boss',boss:3,item:'Regent’s Crown',to:'ren',say:'Only the Regent is left. Take his crown from <b>{boss}</b> on the far rim.'}]});
+  {k:'scout',zones:[2,3,4],to:'ren',done:[['Hero','“I have scouted the war camps on Warlord Road, in the Scarlet Marsh and across the Ironbone Fields.”'],['Marshal Kessa','“Three camps, three captains, and a Regent behind them all. Good. Armorer Brann can sew captured banners into a Truce Standard that the warlords must respect. Bring him the banners from the Rime Wraiths and Siege Golems that carry them.”']],say:'Before we strike, I need eyes on the war camps. Scout {zones}, then report to me.'},
+  {k:'collect',mons:[6,7],n:24,p:.3,item:'Warband Banner',to:'hua',cost:qc(2,0,.5),make:'Truce Standard',verb:'Stitch',done:[['Hero','“I have the Warband Banners.”'],['Armorer Brann','“Torn, bloodied, and sewn in three colours of thread. Give me a moment at the table... There. A Truce Standard. Any warlord who sees it must hear you out, or answer to every banner that has ever fallen. Carry it to the captains.”']],say:'Armorer Brann sews captured banners into a standard the warlords must respect. Tear <b>{n} {items}</b> from {mons} ({zones}).'},
+  {k:'frags',bosses:[0,1,2],need:2,noun:'trophies',items:['Rustfang’s Pelt','Vask’s Warhorn','Matriarch’s Hide'],to:'ren',done:[['Hero','“The warlords have bent the knee. I have their trophies.”'],['Marshal Kessa','“Their captains have bowed, and their warbands will not move without them. Only the Crimson Regent remains, on the far rim. He will not bow. Prepare yourself, and take a party if you can.”']],say:'Three warlords hold the road. Humble any two of them: {bosses}.'},
+  {k:'boss',boss:3,item:'Regent’s Crown',to:'ren',done:[['Hero','“The Crimson Regent has fallen. I have his crown.”'],['Marshal Kessa','“Then the tithe is paid in full, and not by us. The warlords are broken, and the road to {next} lies open. The Gate Warden is waiting for you at the pass.”'],['Gate Warden','“You entered this kingdom without a name, a title, or allies. You leave it knowing that strength is not measured only by what you can endure, but by what you choose to do for others.”'],['Hero','“I still do not know who I am. But I have learned that even a stranger can make a difference.”'],['Gate Warden','“Then step through. {next} awaits beyond the gate, and beyond it a kingdom at war.”']],say:'Only the Regent is left. Take his crown from <b>{boss}</b> on the far rim.'}]});
 Q(3,{tag:'The Falling Star',name:'The Falling Star',giver:'Astromancer Lyra',smith:'Starsmith Oren',title:'Starcatcher',fin:'Call down the star bridge',
  intro:'The sky above {next} is not safe to cross. A bridge of fallen starlight could carry you over, but it needs gathering.',
  outro:'The star bridge burns bright. {next} awaits beyond it.',
@@ -180,7 +181,7 @@ function qLoad(s){
   if(o&&typeof o==='object'){
     if(o.d&&typeof o.d==='object')for(const k in o.d){const w=k|0;if(QDEF[w]&&o.d[k])q.d[w]=1}
     if(o.s&&typeof o.s==='object')for(const k in o.s){const w=k|0;if(SDEF[w])q.s[w]=clamp(o.s[k]|0,0,SDEF[w].q.length)} /* v5_392 story quests finished per world */
-    if(Array.isArray(o.si))q.si=o.si.filter(x=>typeof x==='string').slice(0,200)
+    if(Array.isArray(o.si)){const kn=new Set();for(const w in SDEF)for(const d of SDEF[w].q)kn.add(d.item);q.si=o.si.filter(x=>typeof x==='string'&&kn.has(x)).slice(0,200)} /* v5_412 only items a story quest still gives */
     if(o.a&&typeof o.a==='object'){
       const w=o.a.w|0,sq=o.a.sq|0,d=sq?(SDEF[w]&&SDEF[w].q[sq-1]):QDEF[w];
       if(d&&!(sq?(q.s[w]|0)>=sq:q.d[w])&&(sq||qChainDoneIn(q,w))){
@@ -302,7 +303,7 @@ function qHud(){
     el.style.cssText='position:absolute;left:calc(10*var(--u));top:calc(118*var(--u));width:calc(214*var(--u));font:600 calc(10.5*var(--u)) var(--body,sans-serif);color:#e3b559;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;pointer-events:auto;cursor:pointer;text-shadow:0 1px 2px #000';
     el.addEventListener('click',()=>qOpenDlg(null));hud.appendChild(el)}
   const t=qObjective();el.hidden=!t;el.textContent=t?'◆ '+t:'';
-  let tg=$('qTag');const row=$('brow'),ti=qTitle();
+  let tg=$('qTag');const row=$('ttl'),ti=qTitle(); /* v5_415 the quest title chip joins the realm chip under the hero's name */
   if(ti&&row){if(!tg){tg=document.createElement('span');tg.id='qTag';tg.className='rt';tg.style.color='#e3b559';row.appendChild(tg)}tg.textContent=ti;tg.title='Finished '+qList(Object.keys(qs().d).map(k=>QDEF[k]&&QDEF[k].name).filter(Boolean))}
   else if(tg)tg.remove();
 }
@@ -413,6 +414,32 @@ function qBrief(d){
   }
   return 'Hand-in';
 }
+function qRewards(d){ /* v5_416 what handing in this quest pays, as short texts (keep equal to qCompleteStory / qComplete) */
+  const r=[d.rCoins.toLocaleString()+' coins',d.rOre+' darksteel ore'];
+  if(d.sq&&d.item)r.push('story item: '+d.item);
+  r.push('1 piece of World '+d.w+' gear ('+RAR[(d.sq&&d.last)?2:1].n+' or better)');
+  r.push('1 Pet Egg');
+  r.push(Math.round((d.sq?(d.last?.2:.05):.5)*100)+'% of the exp for your next level');
+  if(d.sq&&d.last)r.push('chapter title: '+d.title);else if(!d.sq)r.push('title: '+d.title);
+  if(!d.sq&&W[d.next])r.push('opens '+W[d.next].n);
+  return r}
+const qLogOpen={}; /* v5_414 which worlds / quests the player expanded in the quest log (kept while the log is re-drawn) */
+function qLogBody(d,k,cur,act){ /* the storyline and the conversations of one quest that the hero has already had */
+  const box=document.createElement('div');box.style.cssText='margin:2px 0 8px 16px;padding:4px 10px;border-left:2px solid '+QCOL[k]+';font-size:12px;line-height:1.45;color:#d9d2bd';
+  const add=h=>{const e=document.createElement('div');e.style.margin='0 0 6px';e.innerHTML=h;box.appendChild(e)};
+  const head=t=>add('<small style="color:#8d9aa2;text-transform:uppercase;letter-spacing:.08em">'+t+'</small>');
+  const talk=L=>L.forEach(l=>add('<b style="color:'+(l[0]==='Hero'?'#9fe8c8':'#e3b559')+';font-size:10.5px;letter-spacing:.04em">'+l[0].toUpperCase()+'</b><br>'+qFill(d,null,l[1])));
+  add('<small style="color:#8d9aa2;text-transform:uppercase;letter-spacing:.08em">Reward'+(k==='done'?' · received':'')+'</small><br><span style="color:#e3b559">'+qRewards(d).join(' · ')+'</span>');
+  if(k!=='done'&&!cur){add('<i style="opacity:.7">Not started yet. The conversations appear here once you have had them.</i>');return box}
+  head('Storyline');add('<i>'+qFill(d,null,d.intro)+'</i>');
+  if(d.talk){head('Accepted');talk(d.talk)}
+  const multi=d.steps.length>1,fin=k==='done',nS=fin?d.steps.length:Math.max(0,((act&&act.st)|0)-1);
+  if(multi)for(let i=0;i<nS;i++){const s=d.steps[i];if(s.done){head('Step '+(i+1)+' of '+d.steps.length+' finished');talk(s.done)}}
+  else if(fin){const L=d.done||d.steps[0].done;if(L){head('Finished');talk(L)}}
+  if(fin&&!d.sq&&!d.steps.some(s=>s.done))add('<i>'+qFill(d,null,d.outro)+'</i>'); /* seal quests that have no conversations yet (Worlds 3-15) */
+  if(!fin&&!d.talk&&!(multi&&nS))add('<i style="opacity:.7">No conversation yet: this quest is in progress.</i>');
+  return box}
+function qToggleLog(){if(!started)return;const u=qUi();if(!u.el.hidden&&u.npc===null){qClose();return}qOpenDlg(null)} /* the Quest button under Chat */
 function qWorldList(body){
   const lbl={done:'finished',on:'ongoing',lock:'locked'},act=qAny();
   const lg=document.createElement('div');lg.style.cssText='margin:10px 0 4px;font-size:12px;display:flex;gap:12px;flex-wrap:wrap';
@@ -421,14 +448,22 @@ function qWorldList(body){
     const list=[...(SDEF[w]?SDEF[w].q:[]),...(QDEF[w]?[QDEF[w]]:[])];if(!list.length)continue;
     const st=list.map(qStat),nd=st.filter(x=>x==='done').length,hasOn=st.includes('on'),col=nd===list.length?QCOL.done:hasOn?QCOL.on:QCOL.lock;
     const dt=document.createElement('details');dt.style.cssText='margin:3px 0;border:1px solid #2a3338;border-radius:6px;padding:3px 8px';
-    dt.open=w===curWorld||!!(act&&act.w===w);
+    dt.open=qLogOpen['w'+w]!==undefined?qLogOpen['w'+w]:(w===curWorld||!!(act&&act.w===w));
     const sm=document.createElement('summary');sm.style.cssText='cursor:pointer;font-weight:700;color:'+col;
     sm.textContent='World '+w+' · '+W[w].n+'  ('+nd+'/'+list.length+')'+(worldOpen(w)?'':'  🔒');dt.appendChild(sm);
-    list.forEach((d,i)=>{
-      const k=st[i],r=document.createElement('div');r.style.cssText='display:flex;justify-content:space-between;gap:10px;padding:2px 0 2px 10px;color:'+QCOL[k]+';font-size:12.5px';
-      const cur=act&&act.w===w&&(act.sq|0)===(d.sq|0);
-      r.innerHTML='<span>'+(k==='done'?'✓ ':k==='on'?'▶ ':'🔒 ')+(d.sq?d.sq+'. ':'★ ')+d.name+'<br><small style="opacity:.8">'+qBrief(d)+'</small></span><span style="white-space:nowrap">'+(k==='on'?(cur?'ongoing':'available'):lbl[k])+'</span>';
-      dt.appendChild(r)});
+    sm.addEventListener('click',()=>{qLogOpen['w'+w]=!dt.open});
+    list.forEach((d,i)=>{ /* v5_414 every quest can be expanded: storyline + the conversations you have already had (accept, finished steps, hand-in) */
+      const k=st[i],cur=act&&act.w===w&&(act.sq|0)===(d.sq|0),key='q'+w+'.'+(d.sq|0);
+      const qd=document.createElement('details');qd.style.cssText='margin:0';qd.open=!!qLogOpen[key];
+      const r=document.createElement('summary');r.style.cssText='cursor:pointer;list-style:none;display:flex;justify-content:space-between;gap:10px;padding:2px 0 2px 4px;color:'+QCOL[k]+';font-size:12.5px';
+      const ar=document.createElement('span');ar.style.cssText='width:12px;flex:0 0 12px;opacity:.8';ar.textContent=qd.open?'▾':'▸';
+      const tx=document.createElement('span');tx.style.flex='1 1 auto';
+      tx.innerHTML=(k==='done'?'✓ ':k==='on'?'▶ ':'🔒 ')+(d.sq?d.sq+'. ':'★ ')+d.name+'<br><small style="opacity:.8">'+qBrief(d)+'</small>';
+      const rt=document.createElement('span');rt.style.whiteSpace='nowrap';rt.textContent=k==='on'?(cur?'ongoing':'available'):lbl[k];
+      r.append(ar,tx,rt);qd.appendChild(r);
+      r.addEventListener('click',()=>{qLogOpen[key]=!qd.open;ar.textContent=qd.open?'▸':'▾'}); /* runs before the browser flips it */
+      qd.appendChild(qLogBody(d,k,cur,act));
+      dt.appendChild(qd)});
     body.appendChild(dt);
   }
 }
@@ -484,7 +519,7 @@ function qRender(){
         if(nd.sq)para('<small style="color:#8d9aa2">'+SDEF[nd.w].chapter+' · quest '+nd.sq+' of '+nd.n+'</small>');
         if(nd.talk)talk(nd.talk,nd);else para(nd.sq?'<i>'+nd.intro+'</i>':qFill(nd,null,nd.intro));
         nd.steps.forEach(s=>para('• '+qSay(nd,s)));
-        if(nd.sq)para('<small style="color:#8d9aa2">Reward: coins, darksteel ore and the story item <b>'+nd.item+'</b>'+(nd.last?' · chapter title <b>'+nd.title+'</b>':'')+'</small>');
+        para('<small style="color:#8d9aa2">Reward: '+qRewards(nd).join(' · ')+'</small>');
         btn('Accept: '+nd.name,()=>{if(!qNear('ren'))return;if(qAny())return;qs().a={w:nd.w,sq:nd.sq||0,st:1,tk:0,fr:0,sg:0};say('Quest accepted: '+nd.name+'.','#e3b559',7000);save();qHud();qRender()},true)}
     }else if(dd&&qDone(dd.w)){
       para(k==='ren'?qFill(dd,null,dd.outro):'The seal is broken and the road is open. The forge is yours, hero.');
@@ -497,6 +532,7 @@ function qRender(){
     if(!d)para('No quest in this world. Finished: <b>'+Object.keys(qs().d).length+'/'+QLAST+'</b> seal quests.');
     else{
       para('<b>'+d.name+'</b> · '+W[d.w].n+(d.sq?' · '+SDEF[d.w].chapter+' ('+d.sq+'/'+d.n+')':(W[d.next]?' → '+W[d.next].n:'')));
+      if(!qDDone(d))para('<small style="color:#e3b559">Reward: '+qRewards(d).join(' · ')+'</small>');
       if(a)progress(d,a);
       else if(qDDone(d))para(d.sq?'Finished.':(W[d.next]?'Finished. The World Gate to <b>'+W[d.next].n+'</b> is open.':'Finished.'));
       else para(P.lvl>=d.minLv?'Speak to <b>'+d.giver+'</b> at the World Gate in the hub of '+W[d.w].n+'.':'Reach level '+d.minLv+', then speak to <b>'+d.giver+'</b> at the World Gate.');
@@ -533,6 +569,8 @@ function qCompleteStory(){ /* v5_392 a story quest is finished: coins, ore, the 
   bagLog('+'+d.rCoins.toLocaleString()+' coins, +'+d.rOre+' darksteel ore (story quest)','#e3b559');
   if(d.item&&!q.si.includes(d.item))q.si.push(d.item);
   bagLog('Story item: '+d.item,'#9fe8c8');
+  {const g=GEAR[Math.floor(rnd()*GEAR.length)];takeGear(rollGear(g,a.w,.9,Math.max(d.last?2:1,rollRarity())))} /* v5_410 every story quest also gives one piece of gear of its world (Rare or better, the last quest of a chapter Epic or better) and a Pet Egg, like the seal quests */
+  giveEgg(null);
   ring(P.x,P.y,90,'#ffffff');spark(P.x,P.y,'#ffe9a8',26,200,.9,3,100);
   if(d.last){
     ring(P.x,P.y,120,'#e3b559');spark(P.x,P.y,'#ffffff',40,260,1,3.4,110);

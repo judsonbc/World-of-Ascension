@@ -17,6 +17,7 @@ window.addEventListener('keydown',e=>{
 });
 window.addEventListener('keyup',e=>{keys[e.key.toLowerCase()]=false});
 $('bChat').addEventListener('click',toggleChat);
+$('bQuest').addEventListener('click',()=>qToggleLog()); /* v5_414 Quest button under Chat: opens / closes the quest log */
 window.addEventListener('blur',()=>{for(const k in keys)keys[k]=false});
 
 let cam={x:0,y:0};
