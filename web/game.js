@@ -3208,8 +3208,10 @@ const QDEF={};
 const SDEF={}; /* v5_392 story chains per world, filled in 03_quests_story.js */
 const qCoins=(w,m)=>Math.round((2+2*(W[w].lo+.6*(W[w].hi-W[w].lo)))*80*m/500)*500; /* about 80 kills of coin drops at the level where the quest starts, times m */
 const qOre=(w,m)=>Math.round((16+4*w)*m);
+const qRewPots=d=>d.sq?(d.last?{hp:10,qi:10,ck:2}:{hp:5,qi:5,ck:1}):{hp:20,qi:20,ck:3}; /* v5_417 potions + Fried Chicken paid with every quest */
+const qGivePots=d=>{const r=qRewPots(d);for(const k of ['hp','qi','ck'])addPot(k,r[k])};
 const qc=(w,om,cm)=>({ore:qOre(w,om),coins:qCoins(w,cm)});
-function Q(w,o){const b=W[w];QDEF[w]=Object.assign({w,next:w+1,minLv:Math.min(MAXLV,b.lo+Math.round(.6*(b.hi-b.lo))),rCoins:qCoins(w,.6),rOre:6+4*w},o)}
+function Q(w,o){const b=W[w];QDEF[w]=Object.assign({w,next:w+1,minLv:Math.min(MAXLV,b.lo+Math.round(.6*(b.hi-b.lo))),rCoins:qCoins(w,.6)*10,rOre:(6+4*w)*10},o)}
 Q(1,{tag:'Hollow Seal',name:'The Hollow Seal',giver:'Gatewarden Ren',smith:'Forgemaster Hua',title:'Sealbreaker',fin:'Break the seal',
  intro:'The Gate Key-Stone woke the old arch, but the Hollow Emperor’s seal still binds the Gate of Destiny, the World Gate to {next}. I can break the seal, but not alone.',
  outro:'The Hollow Seal is broken, hero. The way to {next} is open. Walk through the gate whenever you are ready.',
@@ -3579,7 +3581,8 @@ function qStat(d){
   if(!a&&worldOpen(d.w)&&qNextDef(d.w)===d)return 'on';
   return 'lock';
 }
-function qBrief(d){
+function qBrief(d,k){
+  if(k==='lock')return 'Locked'; /* v5_417 the task of a locked quest is hidden in the quest log */
   if(!d.sq)return 'Seal quest · '+d.steps.length+' steps';
   const s=d.steps[0];
   switch(s.k){
@@ -3598,22 +3601,39 @@ function qBrief(d){
   }
   return 'Hand-in';
 }
-function qRewards(d){ /* v5_416 what handing in this quest pays, as short texts (keep equal to qCompleteStory / qComplete) */
-  const r=[d.rCoins.toLocaleString()+' coins',d.rOre+' darksteel ore'];
-  if(d.sq&&d.item)r.push('story item: '+d.item);
-  r.push('1 piece of World '+d.w+' gear ('+RAR[(d.sq&&d.last)?2:1].n+' or better)');
-  r.push('1 Pet Egg');
-  r.push(Math.round((d.sq?(d.last?.2:.05):.5)*100)+'% of the exp for your next level');
-  if(d.sq&&d.last)r.push('chapter title: '+d.title);else if(!d.sq)r.push('title: '+d.title);
-  if(!d.sq&&W[d.next])r.push('opens '+W[d.next].n);
+/* v5_417 rewards as icons: qRewList gives [icon svg, count text, hover text] per reward; qRewards keeps the plain texts, qRewHtml draws the icon chips (the hover text is the title / alt text) */
+const qSvgIc=(inner)=>'<svg viewBox="0 0 64 64">'+inner+'</svg>';
+const QIC_STAR=qSvgIc('<polygon points="32,5 40,24 60,25 44,38 49,58 32,47 15,58 20,38 4,25 24,24" fill="#f6d27a" stroke="#7a5a10" stroke-width="2.5"/>'); /* exp */
+const QIC_SCROLL=qSvgIc('<rect x="14" y="8" width="36" height="48" rx="4" fill="#f1e4c3" stroke="#8a5a2b" stroke-width="2"/><path d="M22 20h20M22 29h20M22 38h14" stroke="#8a5a2b" stroke-width="3" stroke-linecap="round"/>'); /* story item */
+const QIC_TITLE=qSvgIc('<path d="M20 6h24v22c0 8-6 13-12 15-6-2-12-7-12-15z" fill="#e3b559" stroke="#7a5a10" stroke-width="2.5"/><path d="M32 12l3.5 7 7.5 1-5.5 5 1.5 7.5-7-4-7 4 1.5-7.5-5.5-5 7.5-1z" fill="#fff6d6"/><rect x="26" y="46" width="12" height="6" fill="#b3302c"/><rect x="20" y="52" width="24" height="6" rx="2" fill="#8a5a2b"/>'); /* title */
+const QIC_GATE=qSvgIc('<path d="M10 58V26a22 22 0 0 1 44 0v32z" fill="#4a3a6a" stroke="#d2b4ff" stroke-width="3"/><path d="M20 58V28a12 12 0 0 1 24 0v30z" fill="#9a7be0" fill-opacity=".8"/><circle cx="32" cy="38" r="4" fill="#fff6d6"/>'); /* opens a world */
+function qRewList(d){ /* [icon svg, count text, hover text, box class (same colours as the bag slots)] */
+  const p=qRewPots(d),gr=(d.sq&&d.last)?2:1,ic=k=>ICONS[k]();
+  const r=[[ic('coin'),qK(d.rCoins),d.rCoins.toLocaleString()+' coins','leg'],[ic('ore'),qK(d.rOre),d.rOre.toLocaleString()+' darksteel ore','leg']];
+  if(d.sq&&d.item)r.push([QIC_SCROLL,'','story item: '+d.item,'pa']);
+  r.push([ICONS.blade(RAR[gr].c),'1','1 piece of World '+d.w+' gear ('+RAR[gr].n+' or better)',RAR[gr].cls||'rare']);
+  r.push([ICONS.egg(),'1','1 Pet Egg','pu']);
+  r.push([ic('hp'),String(p.hp),p.hp+' Health Potions','epic']);
+  r.push([ic('qi'),String(p.qi),p.qi+' Mana Potions','']);
+  r.push([ic('ck'),String(p.ck),p.ck+' Fried Chicken','epic']);
+  const xp=Math.round((d.sq?(d.last?.2:.05):.5)*100);r.push([QIC_STAR,xp+'%',xp+'% of the exp for your next level','leg']);
+  if(d.sq&&d.last)r.push([QIC_TITLE,'','chapter title: '+d.title,'pa']);else if(!d.sq)r.push([QIC_TITLE,'','title: '+d.title,'pa']);
+  if(!d.sq&&W[d.next])r.push([QIC_GATE,'','opens '+W[d.next].n,'pu']);
   return r}
+const qRewards=d=>qRewList(d).map(r=>r[2]); /* what handing in this quest pays, as short texts (keep equal to qCompleteStory / qComplete) */
+const qK=n=>n>=1e6?(n/1e6).toFixed(1).replace(/\.0$/,'')+'M':n>=1e4?(n/1e3).toFixed(n>=1e5?0:1).replace(/\.0$/,'')+'K':String(n); /* short count for the small boxes */
+const qEsc=t=>String(t).replace(/&/g,'&amp;').replace(/"/g,'&quot;').replace(/</g,'&lt;');
+function qRewHtml(d){ /* small bag-style boxes (class bslot): coloured box, icon, count bottom right; the title attribute is the hover text */
+  return '<span style="display:inline-flex;flex-wrap:wrap;gap:4px;align-items:center;vertical-align:middle">'+qRewList(d).map(r=>
+    '<span class="bslot '+r[3]+'" title="'+qEsc(r[2])+'" aria-label="'+qEsc(r[2])+'" role="img" style="display:inline-block;width:22px;height:22px;aspect-ratio:auto;border-radius:5px;cursor:help;vertical-align:middle">'
+    +r[0]+(r[1]?'<span class="q" style="font-size:8px;line-height:8px;font-weight:700;color:#fff;right:1px;bottom:0">'+qEsc(r[1])+'</span>':'')+'</span>').join('')+'</span>'}
 const qLogOpen={}; /* v5_414 which worlds / quests the player expanded in the quest log (kept while the log is re-drawn) */
 function qLogBody(d,k,cur,act){ /* the storyline and the conversations of one quest that the hero has already had */
   const box=document.createElement('div');box.style.cssText='margin:2px 0 8px 16px;padding:4px 10px;border-left:2px solid '+QCOL[k]+';font-size:12px;line-height:1.45;color:#d9d2bd';
   const add=h=>{const e=document.createElement('div');e.style.margin='0 0 6px';e.innerHTML=h;box.appendChild(e)};
   const head=t=>add('<small style="color:#8d9aa2;text-transform:uppercase;letter-spacing:.08em">'+t+'</small>');
   const talk=L=>L.forEach(l=>add('<b style="color:'+(l[0]==='Hero'?'#9fe8c8':'#e3b559')+';font-size:10.5px;letter-spacing:.04em">'+l[0].toUpperCase()+'</b><br>'+qFill(d,null,l[1])));
-  add('<small style="color:#8d9aa2;text-transform:uppercase;letter-spacing:.08em">Reward'+(k==='done'?' · received':'')+'</small><br><span style="color:#e3b559">'+qRewards(d).join(' · ')+'</span>');
+  add('<small style="color:#8d9aa2;text-transform:uppercase;letter-spacing:.08em">Reward'+(k==='done'?' · received':'')+'</small><br>'+qRewHtml(d));
   if(k!=='done'&&!cur){add('<i style="opacity:.7">Not started yet. The conversations appear here once you have had them.</i>');return box}
   head('Storyline');add('<i>'+qFill(d,null,d.intro)+'</i>');
   if(d.talk){head('Accepted');talk(d.talk)}
@@ -3642,7 +3662,7 @@ function qWorldList(body){
       const r=document.createElement('summary');r.style.cssText='cursor:pointer;list-style:none;display:flex;justify-content:space-between;gap:10px;padding:2px 0 2px 4px;color:'+QCOL[k]+';font-size:12.5px';
       const ar=document.createElement('span');ar.style.cssText='width:12px;flex:0 0 12px;opacity:.8';ar.textContent=qd.open?'▾':'▸';
       const tx=document.createElement('span');tx.style.flex='1 1 auto';
-      tx.innerHTML=(k==='done'?'✓ ':k==='on'?'▶ ':'🔒 ')+(d.sq?d.sq+'. ':'★ ')+d.name+'<br><small style="opacity:.8">'+qBrief(d)+'</small>';
+      tx.innerHTML=(k==='done'?'✓ ':k==='on'?'▶ ':'🔒 ')+(d.sq?d.sq+'. ':'★ ')+d.name+'<br><small style="opacity:.8">'+qBrief(d,k)+'</small>';
       const rt=document.createElement('span');rt.style.whiteSpace='nowrap';rt.textContent=k==='on'?(cur?'ongoing':'available'):lbl[k];
       r.append(ar,tx,rt);qd.appendChild(r);
       r.addEventListener('click',()=>{qLogOpen[key]=!qd.open;ar.textContent=qd.open?'▸':'▾'}); /* runs before the browser flips it */
@@ -3703,7 +3723,7 @@ function qRender(){
         if(nd.sq)para('<small style="color:#8d9aa2">'+SDEF[nd.w].chapter+' · quest '+nd.sq+' of '+nd.n+'</small>');
         if(nd.talk)talk(nd.talk,nd);else para(nd.sq?'<i>'+nd.intro+'</i>':qFill(nd,null,nd.intro));
         nd.steps.forEach(s=>para('• '+qSay(nd,s)));
-        para('<small style="color:#8d9aa2">Reward: '+qRewards(nd).join(' · ')+'</small>');
+        para('<small style="color:#8d9aa2">Reward: '+qRewHtml(nd)+'</small>');
         btn('Accept: '+nd.name,()=>{if(!qNear('ren'))return;if(qAny())return;qs().a={w:nd.w,sq:nd.sq||0,st:1,tk:0,fr:0,sg:0};say('Quest accepted: '+nd.name+'.','#e3b559',7000);save();qHud();qRender()},true)}
     }else if(dd&&qDone(dd.w)){
       para(k==='ren'?qFill(dd,null,dd.outro):'The seal is broken and the road is open. The forge is yours, hero.');
@@ -3716,7 +3736,7 @@ function qRender(){
     if(!d)para('No quest in this world. Finished: <b>'+Object.keys(qs().d).length+'/'+QLAST+'</b> seal quests.');
     else{
       para('<b>'+d.name+'</b> · '+W[d.w].n+(d.sq?' · '+SDEF[d.w].chapter+' ('+d.sq+'/'+d.n+')':(W[d.next]?' → '+W[d.next].n:'')));
-      if(!qDDone(d))para('<small style="color:#e3b559">Reward: '+qRewards(d).join(' · ')+'</small>');
+      if(!qDDone(d))para('<small style="color:#e3b559">Reward: '+qRewHtml(d)+'</small>');
       if(a)progress(d,a);
       else if(qDDone(d))para(d.sq?'Finished.':(W[d.next]?'Finished. The World Gate to <b>'+W[d.next].n+'</b> is open.':'Finished.'));
       else para(P.lvl>=d.minLv?'Speak to <b>'+d.giver+'</b> at the World Gate in the hub of '+W[d.w].n+'.':'Reach level '+d.minLv+', then speak to <b>'+d.giver+'</b> at the World Gate.');
@@ -3754,7 +3774,7 @@ function qCompleteStory(){ /* v5_392 a story quest is finished: coins, ore, the 
   if(d.item&&!q.si.includes(d.item))q.si.push(d.item);
   bagLog('Story item: '+d.item,'#9fe8c8');
   {const g=GEAR[Math.floor(rnd()*GEAR.length)];takeGear(rollGear(g,a.w,.9,Math.max(d.last?2:1,rollRarity())))} /* v5_410 every story quest also gives one piece of gear of its world (Rare or better, the last quest of a chapter Epic or better) and a Pet Egg, like the seal quests */
-  giveEgg(null);
+  giveEgg(null);qGivePots(d);
   ring(P.x,P.y,90,'#ffffff');spark(P.x,P.y,'#ffe9a8',26,200,.9,3,100);
   if(d.last){
     ring(P.x,P.y,120,'#e3b559');spark(P.x,P.y,'#ffffff',40,260,1,3.4,110);
@@ -3773,7 +3793,7 @@ function qComplete(){
   P.coins+=d.rCoins;P.ore+=d.rOre;lootIcon('c','&#9679;',d.rCoins,'#e3b559');lootIcon('o','&#9670;',d.rOre,'#7fe0ee');
   bagLog('+'+d.rCoins.toLocaleString()+' coins, +'+d.rOre+' darksteel ore (quest)','#e3b559');
   const g=GEAR[Math.floor(rnd()*GEAR.length)];takeGear(rollGear(g,a.w,.9,Math.max(1,rollRarity()))); /* one piece, Rare or better */
-  giveEgg(null);
+  giveEgg(null);qGivePots(d);
   ring(P.x,P.y,120,'#ffffff');ring(P.x,P.y,80,nx.acc);spark(P.x,P.y,'#ffffff',40,260,1,3.4,110);
   say(d.name+' is complete! '+nx.n+' is open. You earned the title '+d.title+'.','#e3b559',10000);
   gainExp(Math.round(expNext()*.5));
@@ -3856,7 +3876,7 @@ function SQ(w,chapter,title,list,npc){
   const q=list.map((r,j)=>{
     const last=j===list.length-1,b=W[w];
     return {w,sq:j+1,n:list.length,name:r[0],tag:r[0],smith:base.smith,next:w+1,title:last?title:'',item:r[3],last,fin:'Complete the quest',
-      minLv:Math.min(MAXLV,r[4]&&r[4].lv||b.lo),giver:(r[4]&&r[4].who)||base.giver,talk:r[4]&&r[4].talk,done:r[4]&&r[4].done,intro:r[1],outro:r[1],rCoins:qCoins(w,last?.4:.12),rOre:qOre(w,last?.5:.15),
+      minLv:Math.min(MAXLV,r[4]&&r[4].lv||b.lo),giver:(r[4]&&r[4].who)||base.giver,talk:r[4]&&r[4].talk,done:r[4]&&r[4].done,intro:r[1],outro:r[1],rCoins:qCoins(w,last?.4:.12)*10,rOre:qOre(w,last?.5:.15)*10,
       steps:[qStoryStep(w,j,r[2],r[1])]};
   });
   SDEF[w]={w,chapter,title,npc:base,q};
