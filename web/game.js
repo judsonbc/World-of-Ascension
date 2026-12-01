@@ -2427,6 +2427,12 @@ $('fightBack').addEventListener('change',e=>{P.fightBack=e.target.checked;save()
 $('joySmall').addEventListener('change',e=>{P.joySmall=e.target.checked;applyJoySize();save()}); /* v5_279 menu option: joystick 10% smaller */
 $('tapMove').addEventListener('change',e=>{P.tapMove=e.target.checked;if(!P.tapMove)P.mv=null;save()}); /* v5_134 phone: tapping the ground only walks when this is on */
 $('perfSel').value=PERF;
+{const c=$('fx3Chk'),urlOff=()=>/[?&]fx3=0\b/.test(location.search),off=(()=>{try{return urlOff()||localStorage.getItem('woa_fx3')==='0'}catch(e){return false}})();c.checked=!off; /* v5_419 in-game switch for web/fx3d.js: applies at once, no reload (same key as its console / ?fx3=0 switch) */
+  c.addEventListener('change',()=>{
+    try{localStorage.setItem('woa_fx3',c.checked?'1':'0')}catch(_){}
+    if(c.checked&&urlOff()){const u=new URL(location.href);u.searchParams.delete('fx3');say('Sky effects on \u2014 reloading\u2026','#e3b559');try{saveNow()}catch(_){}setTimeout(()=>location.replace(u.toString()),700);return} /* the page address itself says fx3=0: only a reload without it can turn the layer on */
+    if(c.checked){FXC.off=false;say('Sky, fog and glow effects on.','#9fe8c8',3000)}
+    else{FXC.off=true;try{window.FX3&&FX3.reset&&FX3.reset(FXC)}catch(e){console.warn('FX3 reset:',e)}say('Sky, fog and glow effects off.','#e3b559',3000)}})}
 $('perfSel').addEventListener('change',e=>{const v=e.target.value;try{localStorage.setItem('alperf',v)}catch(_){}say('Performance mode: '+v+' \u2014 reloading\u2026','#e3b559');try{saveNow()}catch(_){}setTimeout(()=>location.reload(),700)});
 /* ---------- GOLD: premium currency, kept ON THE SERVER (coupons.go) ----------
    The balance lives in the account on the server, never in the browser save, so it cannot be edited. You get gold by redeeming a coupon code
@@ -6896,6 +6902,9 @@ $('bMap').addEventListener('click',toggleMap);
 $('bBell').classList.add('on');
 $('bBell').addEventListener('click',()=>{const l=$('log');l.hidden=!l.hidden;$('bBell').classList.toggle('on',!l.hidden)});
 function syncMenuOpts(){$('autoPot').checked=!!P.autoPot;$('apHp').value=P.apHp||35;$('apHpV').textContent=(P.apHp||35)+'%';$('apQi').value=P.apQi||20;$('apQiV').textContent=(P.apQi||20)+'%';$('fightBack').checked=!!P.fightBack;$('tapMove').checked=P.tapMove!==false;$('joySmall').checked=!!P.joySmall;$('perfSel').value=PERF}
+/* v5_419 the menu's collapsible sections (Hotkeys, Display, Sounds, Auto-use): closed at first, the open / closed state is remembered */
+{let o={};try{o=JSON.parse(localStorage.getItem('woa_menu_open')||'{}')||{}}catch(e){}
+  document.querySelectorAll('#menu details.msec').forEach(d=>{d.open=!!o[d.dataset.k];d.addEventListener('toggle',()=>{o[d.dataset.k]=d.open?1:0;try{localStorage.setItem('woa_menu_open',JSON.stringify(o))}catch(e){}})})}
 $('bGear').addEventListener('click',()=>{const m=$('menu');m.hidden=!m.hidden;if(!m.hidden)syncMenuOpts()});
 $('bSaver').addEventListener('click',()=>{if(!started)return;$('menu').hidden=true;saverOn(true)});
 /* volume sliders (menu): music and sound effects are separate and remembered */
@@ -6969,9 +6978,24 @@ window.addEventListener('resize',fitHud);fitHud();
 (function(){
   const tr=$('tr'),t=$('bTrT');if(!tr||!t)return;
   const ap=c=>{tr.classList.toggle('col',c);t.firstChild.textContent=c?'\u2039':'\u203a';t.setAttribute('aria-expanded',c?'false':'true')};
-  let c=false;try{c=localStorage.getItem('al_trcol2')==='1'}catch(e){}
+  let c=false;try{c=localStorage.getItem('al_trcol3')==='1'}catch(e){}
   ap(c);
-  t.addEventListener('click',()=>{c=!c;try{localStorage.setItem('al_trcol2',c?'1':'0')}catch(e){}ap(c)});
+  t.addEventListener('click',()=>{c=!c;try{localStorage.setItem('al_trcol3',c?'1':'0')}catch(e){}ap(c)});
+})();
+
+/* v5_421 bottom row (phone landscape): the thin arrow between the social buttons and the potions hides / shows Friends, Chat, Quest, Online, Party, Peace (remembered).
+   A red dot on the arrow tells about unread chat / friend / party badges while the group is hidden. */
+(function(){
+  const bar=$('bbar'),t=$('bbT'),ls=$('ls');if(!bar||!t)return;
+  const ap=c=>{bar.classList.toggle('col',c);t.firstChild.textContent=c?'\u2039':'\u203a';t.setAttribute('aria-expanded',c?'false':'true')};
+  let c=false;try{c=localStorage.getItem('al_bbcol2')==='1'}catch(e){}
+  ap(c);
+  t.addEventListener('click',()=>{c=!c;try{localStorage.setItem('al_bbcol2',c?'1':'0')}catch(e){}ap(c)});
+  if(ls&&window.MutationObserver){
+    const dot=()=>{let on=false;ls.querySelectorAll('.bd').forEach(b=>{if(b.id!=='partyN'&&b.style.display!=='none'&&b.textContent.trim()!=='0'&&b.textContent.trim()!=='')on=true});t.classList.toggle('dot',on)};
+    new MutationObserver(dot).observe(ls,{subtree:true,childList:true,characterData:true,attributes:true,attributeFilter:['style']});
+    dot();
+  }
 })();
 /* ---------- multiplayer client ----------
    Server -> client: hello, on, world, s (snapshot), h (someone hit a monster), d (monster died), k (you get credit: XP and loot),

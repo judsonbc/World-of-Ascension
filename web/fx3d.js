@@ -337,5 +337,7 @@ function dispose(c){
     S.pg.dispose();S.mg.dispose();S.gt.dispose();S.bt.dispose();S.mt.dispose();S.bg.dispose()}catch(e){}
   S=false;
 }
-return {frame:frame,dispose:dispose};
+/* v5_419 live off / on from the in-game menu (no reload): reset() removes the layer, puts back the fog density and light colours that frame() tints, and lets frame() build it again next time (unless killed()) */
+function reset(c){dispose(c);try{const T3=c&&c.T3;if(T3){T3.sc.fog.density=.0007;T3.sun.color.set(0xffffff);T3.amb.color.set(0xffffff)}}catch(e){}S=null}
+return {frame:frame,dispose:dispose,reset:reset};
 })();
