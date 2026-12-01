@@ -3048,6 +3048,7 @@ function nestHatch(n){
     say('Hatched '+done+' eggs: '+parts.join(', ')+'.',sp.length?'#ffe14a':'#c4cdd2',8000);
     if(sp.length){pop(P.x,P.y-60,'\u2605 Special pet!','#ffe14a',18);spark(P.x,P.y-20,'#ffe14a',24,200,.8,3)}
   }
+  {const hs=keys.reduce((t,k)=>t+(petParse(k).s>0?got[k]:0),0),a=qAny(),st=a&&qStep(a);qCount('hatch',st&&st.sp?hs:done)} /* v5_412 the Pet Nest's own hatching now counts for 'hatch' quests (only the unused bag path did) */
   bagLog('Hatched '+done+' egg'+(done>1?'s':'')+(sp.length?' \u2014 special pet!':''),sp.length?'#ffe14a':'#c4cdd2');
   save();if(!$('bag').hidden)renderBag();
   nestBusy=true;nestRender();
@@ -3220,11 +3221,12 @@ Q(1,{tag:'Hollow Seal',name:'The Hollow Seal',giver:'Gatewarden Ren',smith:'Forg
 Q(2,{tag:'Warlord’s Tithe',name:'The Warlord’s Tithe',giver:'Marshal Kessa',smith:'Armorer Brann',title:'Tithebreaker',fin:'Claim the road',
  intro:'The warlords of this land keep the road to {next} shut and charge a tithe in blood. Break their hold and I will open it.',
  outro:'The tithe is paid in full and the warlords are broken. The road to {next} lies open.',
+ talk:[['Marshal Kessa','“The Gate Warden sent word that you were coming. The Gate of Destiny stands awake in the pass, but the warlords of this land keep the road to {next} shut and charge a tithe in blood from anyone who tries to use it.”'],['Hero','“What do they charge?”'],['Marshal Kessa','“Whatever they please: coin, a cart, a son for their warbands. No one has ever paid it twice and walked away.”'],['Hero','“Then I will not pay it. How do we break their hold?”'],['Marshal Kessa','“Not with one blow. We learn where their camps stand, we make a banner they must respect, we humble their captains, and then we take the Regent’s crown. We begin with the camps.”']],
  steps:[
-  {k:'scout',zones:[2,3,4],to:'ren',say:'Before we strike, I need eyes on the war camps. Scout {zones}, then report to me.'},
-  {k:'collect',mons:[6,7],n:24,p:.3,item:'Warband Banner',to:'hua',cost:qc(2,0,.5),make:'Truce Standard',verb:'Stitch',say:'Armorer Brann sews captured banners into a standard the warlords must respect. Tear <b>{n} {items}</b> from {mons} ({zones}).'},
-  {k:'frags',bosses:[0,1,2],need:2,noun:'trophies',items:['Rustfang’s Pelt','Vask’s Warhorn','Matriarch’s Hide'],to:'ren',say:'Three warlords hold the road. Humble any two of them: {bosses}.'},
-  {k:'boss',boss:3,item:'Regent’s Crown',to:'ren',say:'Only the Regent is left. Take his crown from <b>{boss}</b> on the far rim.'}]});
+  {k:'scout',zones:[2,3,4],to:'ren',done:[['Hero','“I have scouted the war camps on Warlord Road, in the Scarlet Marsh and across the Ironbone Fields.”'],['Marshal Kessa','“Three camps, three captains, and a Regent behind them all. Good. Armorer Brann can sew captured banners into a Truce Standard that the warlords must respect. Bring him the banners from the Rime Wraiths and Siege Golems that carry them.”']],say:'Before we strike, I need eyes on the war camps. Scout {zones}, then report to me.'},
+  {k:'collect',mons:[6,7],n:24,p:.3,item:'Warband Banner',to:'hua',cost:qc(2,0,.5),make:'Truce Standard',verb:'Stitch',done:[['Hero','“I have the Warband Banners.”'],['Armorer Brann','“Torn, bloodied, and sewn in three colours of thread. Give me a moment at the table... There. A Truce Standard. Any warlord who sees it must hear you out, or answer to every banner that has ever fallen. Carry it to the captains.”']],say:'Armorer Brann sews captured banners into a standard the warlords must respect. Tear <b>{n} {items}</b> from {mons} ({zones}).'},
+  {k:'frags',bosses:[0,1,2],need:2,noun:'trophies',items:['Rustfang’s Pelt','Vask’s Warhorn','Matriarch’s Hide'],to:'ren',done:[['Hero','“The warlords have bent the knee. I have their trophies.”'],['Marshal Kessa','“Their captains have bowed, and their warbands will not move without them. Only the Crimson Regent remains, on the far rim. He will not bow. Prepare yourself, and take a party if you can.”']],say:'Three warlords hold the road. Humble any two of them: {bosses}.'},
+  {k:'boss',boss:3,item:'Regent’s Crown',to:'ren',done:[['Hero','“The Crimson Regent has fallen. I have his crown.”'],['Marshal Kessa','“Then the tithe is paid in full, and not by us. The warlords are broken, and the road to {next} lies open. The Gate Warden is waiting for you at the pass.”'],['Gate Warden','“You entered this kingdom without a name, a title, or allies. You leave it knowing that strength is not measured only by what you can endure, but by what you choose to do for others.”'],['Hero','“I still do not know who I am. But I have learned that even a stranger can make a difference.”'],['Gate Warden','“Then step through. {next} awaits beyond the gate, and beyond it a kingdom at war.”']],say:'Only the Regent is left. Take his crown from <b>{boss}</b> on the far rim.'}]});
 Q(3,{tag:'The Falling Star',name:'The Falling Star',giver:'Astromancer Lyra',smith:'Starsmith Oren',title:'Starcatcher',fin:'Call down the star bridge',
  intro:'The sky above {next} is not safe to cross. A bridge of fallen starlight could carry you over, but it needs gathering.',
  outro:'The star bridge burns bright. {next} awaits beyond it.',
@@ -3363,7 +3365,7 @@ function qLoad(s){
   if(o&&typeof o==='object'){
     if(o.d&&typeof o.d==='object')for(const k in o.d){const w=k|0;if(QDEF[w]&&o.d[k])q.d[w]=1}
     if(o.s&&typeof o.s==='object')for(const k in o.s){const w=k|0;if(SDEF[w])q.s[w]=clamp(o.s[k]|0,0,SDEF[w].q.length)} /* v5_392 story quests finished per world */
-    if(Array.isArray(o.si))q.si=o.si.filter(x=>typeof x==='string').slice(0,200)
+    if(Array.isArray(o.si)){const kn=new Set();for(const w in SDEF)for(const d of SDEF[w].q)kn.add(d.item);q.si=o.si.filter(x=>typeof x==='string'&&kn.has(x)).slice(0,200)} /* v5_412 only items a story quest still gives */
     if(o.a&&typeof o.a==='object'){
       const w=o.a.w|0,sq=o.a.sq|0,d=sq?(SDEF[w]&&SDEF[w].q[sq-1]):QDEF[w];
       if(d&&!(sq?(q.s[w]|0)>=sq:q.d[w])&&(sq||qChainDoneIn(q,w))){
@@ -3485,7 +3487,7 @@ function qHud(){
     el.style.cssText='position:absolute;left:calc(10*var(--u));top:calc(118*var(--u));width:calc(214*var(--u));font:600 calc(10.5*var(--u)) var(--body,sans-serif);color:#e3b559;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;pointer-events:auto;cursor:pointer;text-shadow:0 1px 2px #000';
     el.addEventListener('click',()=>qOpenDlg(null));hud.appendChild(el)}
   const t=qObjective();el.hidden=!t;el.textContent=t?'◆ '+t:'';
-  let tg=$('qTag');const row=$('brow'),ti=qTitle();
+  let tg=$('qTag');const row=$('ttl'),ti=qTitle(); /* v5_415 the quest title chip joins the realm chip under the hero's name */
   if(ti&&row){if(!tg){tg=document.createElement('span');tg.id='qTag';tg.className='rt';tg.style.color='#e3b559';row.appendChild(tg)}tg.textContent=ti;tg.title='Finished '+qList(Object.keys(qs().d).map(k=>QDEF[k]&&QDEF[k].name).filter(Boolean))}
   else if(tg)tg.remove();
 }
@@ -3596,6 +3598,32 @@ function qBrief(d){
   }
   return 'Hand-in';
 }
+function qRewards(d){ /* v5_416 what handing in this quest pays, as short texts (keep equal to qCompleteStory / qComplete) */
+  const r=[d.rCoins.toLocaleString()+' coins',d.rOre+' darksteel ore'];
+  if(d.sq&&d.item)r.push('story item: '+d.item);
+  r.push('1 piece of World '+d.w+' gear ('+RAR[(d.sq&&d.last)?2:1].n+' or better)');
+  r.push('1 Pet Egg');
+  r.push(Math.round((d.sq?(d.last?.2:.05):.5)*100)+'% of the exp for your next level');
+  if(d.sq&&d.last)r.push('chapter title: '+d.title);else if(!d.sq)r.push('title: '+d.title);
+  if(!d.sq&&W[d.next])r.push('opens '+W[d.next].n);
+  return r}
+const qLogOpen={}; /* v5_414 which worlds / quests the player expanded in the quest log (kept while the log is re-drawn) */
+function qLogBody(d,k,cur,act){ /* the storyline and the conversations of one quest that the hero has already had */
+  const box=document.createElement('div');box.style.cssText='margin:2px 0 8px 16px;padding:4px 10px;border-left:2px solid '+QCOL[k]+';font-size:12px;line-height:1.45;color:#d9d2bd';
+  const add=h=>{const e=document.createElement('div');e.style.margin='0 0 6px';e.innerHTML=h;box.appendChild(e)};
+  const head=t=>add('<small style="color:#8d9aa2;text-transform:uppercase;letter-spacing:.08em">'+t+'</small>');
+  const talk=L=>L.forEach(l=>add('<b style="color:'+(l[0]==='Hero'?'#9fe8c8':'#e3b559')+';font-size:10.5px;letter-spacing:.04em">'+l[0].toUpperCase()+'</b><br>'+qFill(d,null,l[1])));
+  add('<small style="color:#8d9aa2;text-transform:uppercase;letter-spacing:.08em">Reward'+(k==='done'?' · received':'')+'</small><br><span style="color:#e3b559">'+qRewards(d).join(' · ')+'</span>');
+  if(k!=='done'&&!cur){add('<i style="opacity:.7">Not started yet. The conversations appear here once you have had them.</i>');return box}
+  head('Storyline');add('<i>'+qFill(d,null,d.intro)+'</i>');
+  if(d.talk){head('Accepted');talk(d.talk)}
+  const multi=d.steps.length>1,fin=k==='done',nS=fin?d.steps.length:Math.max(0,((act&&act.st)|0)-1);
+  if(multi)for(let i=0;i<nS;i++){const s=d.steps[i];if(s.done){head('Step '+(i+1)+' of '+d.steps.length+' finished');talk(s.done)}}
+  else if(fin){const L=d.done||d.steps[0].done;if(L){head('Finished');talk(L)}}
+  if(fin&&!d.sq&&!d.steps.some(s=>s.done))add('<i>'+qFill(d,null,d.outro)+'</i>'); /* seal quests that have no conversations yet (Worlds 3-15) */
+  if(!fin&&!d.talk&&!(multi&&nS))add('<i style="opacity:.7">No conversation yet: this quest is in progress.</i>');
+  return box}
+function qToggleLog(){if(!started)return;const u=qUi();if(!u.el.hidden&&u.npc===null){qClose();return}qOpenDlg(null)} /* the Quest button under Chat */
 function qWorldList(body){
   const lbl={done:'finished',on:'ongoing',lock:'locked'},act=qAny();
   const lg=document.createElement('div');lg.style.cssText='margin:10px 0 4px;font-size:12px;display:flex;gap:12px;flex-wrap:wrap';
@@ -3604,14 +3632,22 @@ function qWorldList(body){
     const list=[...(SDEF[w]?SDEF[w].q:[]),...(QDEF[w]?[QDEF[w]]:[])];if(!list.length)continue;
     const st=list.map(qStat),nd=st.filter(x=>x==='done').length,hasOn=st.includes('on'),col=nd===list.length?QCOL.done:hasOn?QCOL.on:QCOL.lock;
     const dt=document.createElement('details');dt.style.cssText='margin:3px 0;border:1px solid #2a3338;border-radius:6px;padding:3px 8px';
-    dt.open=w===curWorld||!!(act&&act.w===w);
+    dt.open=qLogOpen['w'+w]!==undefined?qLogOpen['w'+w]:(w===curWorld||!!(act&&act.w===w));
     const sm=document.createElement('summary');sm.style.cssText='cursor:pointer;font-weight:700;color:'+col;
     sm.textContent='World '+w+' · '+W[w].n+'  ('+nd+'/'+list.length+')'+(worldOpen(w)?'':'  🔒');dt.appendChild(sm);
-    list.forEach((d,i)=>{
-      const k=st[i],r=document.createElement('div');r.style.cssText='display:flex;justify-content:space-between;gap:10px;padding:2px 0 2px 10px;color:'+QCOL[k]+';font-size:12.5px';
-      const cur=act&&act.w===w&&(act.sq|0)===(d.sq|0);
-      r.innerHTML='<span>'+(k==='done'?'✓ ':k==='on'?'▶ ':'🔒 ')+(d.sq?d.sq+'. ':'★ ')+d.name+'<br><small style="opacity:.8">'+qBrief(d)+'</small></span><span style="white-space:nowrap">'+(k==='on'?(cur?'ongoing':'available'):lbl[k])+'</span>';
-      dt.appendChild(r)});
+    sm.addEventListener('click',()=>{qLogOpen['w'+w]=!dt.open});
+    list.forEach((d,i)=>{ /* v5_414 every quest can be expanded: storyline + the conversations you have already had (accept, finished steps, hand-in) */
+      const k=st[i],cur=act&&act.w===w&&(act.sq|0)===(d.sq|0),key='q'+w+'.'+(d.sq|0);
+      const qd=document.createElement('details');qd.style.cssText='margin:0';qd.open=!!qLogOpen[key];
+      const r=document.createElement('summary');r.style.cssText='cursor:pointer;list-style:none;display:flex;justify-content:space-between;gap:10px;padding:2px 0 2px 4px;color:'+QCOL[k]+';font-size:12.5px';
+      const ar=document.createElement('span');ar.style.cssText='width:12px;flex:0 0 12px;opacity:.8';ar.textContent=qd.open?'▾':'▸';
+      const tx=document.createElement('span');tx.style.flex='1 1 auto';
+      tx.innerHTML=(k==='done'?'✓ ':k==='on'?'▶ ':'🔒 ')+(d.sq?d.sq+'. ':'★ ')+d.name+'<br><small style="opacity:.8">'+qBrief(d)+'</small>';
+      const rt=document.createElement('span');rt.style.whiteSpace='nowrap';rt.textContent=k==='on'?(cur?'ongoing':'available'):lbl[k];
+      r.append(ar,tx,rt);qd.appendChild(r);
+      r.addEventListener('click',()=>{qLogOpen[key]=!qd.open;ar.textContent=qd.open?'▸':'▾'}); /* runs before the browser flips it */
+      qd.appendChild(qLogBody(d,k,cur,act));
+      dt.appendChild(qd)});
     body.appendChild(dt);
   }
 }
@@ -3667,7 +3703,7 @@ function qRender(){
         if(nd.sq)para('<small style="color:#8d9aa2">'+SDEF[nd.w].chapter+' · quest '+nd.sq+' of '+nd.n+'</small>');
         if(nd.talk)talk(nd.talk,nd);else para(nd.sq?'<i>'+nd.intro+'</i>':qFill(nd,null,nd.intro));
         nd.steps.forEach(s=>para('• '+qSay(nd,s)));
-        if(nd.sq)para('<small style="color:#8d9aa2">Reward: coins, darksteel ore and the story item <b>'+nd.item+'</b>'+(nd.last?' · chapter title <b>'+nd.title+'</b>':'')+'</small>');
+        para('<small style="color:#8d9aa2">Reward: '+qRewards(nd).join(' · ')+'</small>');
         btn('Accept: '+nd.name,()=>{if(!qNear('ren'))return;if(qAny())return;qs().a={w:nd.w,sq:nd.sq||0,st:1,tk:0,fr:0,sg:0};say('Quest accepted: '+nd.name+'.','#e3b559',7000);save();qHud();qRender()},true)}
     }else if(dd&&qDone(dd.w)){
       para(k==='ren'?qFill(dd,null,dd.outro):'The seal is broken and the road is open. The forge is yours, hero.');
@@ -3680,6 +3716,7 @@ function qRender(){
     if(!d)para('No quest in this world. Finished: <b>'+Object.keys(qs().d).length+'/'+QLAST+'</b> seal quests.');
     else{
       para('<b>'+d.name+'</b> · '+W[d.w].n+(d.sq?' · '+SDEF[d.w].chapter+' ('+d.sq+'/'+d.n+')':(W[d.next]?' → '+W[d.next].n:'')));
+      if(!qDDone(d))para('<small style="color:#e3b559">Reward: '+qRewards(d).join(' · ')+'</small>');
       if(a)progress(d,a);
       else if(qDDone(d))para(d.sq?'Finished.':(W[d.next]?'Finished. The World Gate to <b>'+W[d.next].n+'</b> is open.':'Finished.'));
       else para(P.lvl>=d.minLv?'Speak to <b>'+d.giver+'</b> at the World Gate in the hub of '+W[d.w].n+'.':'Reach level '+d.minLv+', then speak to <b>'+d.giver+'</b> at the World Gate.');
@@ -3716,6 +3753,8 @@ function qCompleteStory(){ /* v5_392 a story quest is finished: coins, ore, the 
   bagLog('+'+d.rCoins.toLocaleString()+' coins, +'+d.rOre+' darksteel ore (story quest)','#e3b559');
   if(d.item&&!q.si.includes(d.item))q.si.push(d.item);
   bagLog('Story item: '+d.item,'#9fe8c8');
+  {const g=GEAR[Math.floor(rnd()*GEAR.length)];takeGear(rollGear(g,a.w,.9,Math.max(d.last?2:1,rollRarity())))} /* v5_410 every story quest also gives one piece of gear of its world (Rare or better, the last quest of a chapter Epic or better) and a Pet Egg, like the seal quests */
+  giveEgg(null);
   ring(P.x,P.y,90,'#ffffff');spark(P.x,P.y,'#ffe9a8',26,200,.9,3,100);
   if(d.last){
     ring(P.x,P.y,120,'#e3b559');spark(P.x,P.y,'#ffffff',40,260,1,3.4,110);
@@ -3796,7 +3835,7 @@ function qStoryStep(w,j,sp,beat){
   const k=sp[0],M=(j*2)%9,mons=[M,(M+1)%9],Z=n=>Array.from({length:n},(_,t)=>(j*3+t)%9);
   let s;
   if(k==='scout')s={k:'scout',zones:Z(sp[1]),to:'ren'};
-  else if(k==='slay')s={k:'collect',mons,n:sp[1],to:'ren'};
+  else if(k==='slay')s={k:'collect',mons:sp[2]!==undefined?[sp[2],sp[3]]:mons,n:sp[1],to:'ren'}; /* v5_412 ['slay',n,monA,monB] names the two monsters */
   else if(k==='collect')s={k:'collect',mons,n:sp[1],p:.35,item:sp[2],to:'hua'};
   else if(k==='boss')s={k:'boss',boss:sp[1],item:sp[2],to:'ren'};
   else if(k==='frags')s={k:'frags',bosses:[0,1,2],need:3,noun:'trophies',items:sp[1],to:'ren'};
@@ -3847,10 +3886,31 @@ SQ(1,'Ch 1: The Gathering of Destinies','Thread-Bearer',[
  ['The Guardian of the Gate','The stone arch rises above the forest floor. Before it waits Bandit King Rho, his presence shaking the roots and stones. The golden thread runs from the arch to the hero’s hand.',['boss',1,'Gate Key-Stone'],'Gate of Destiny Token',{lv:25,who:'Gatewarden Ren',
   talk:[['Gatewarden Ren','“The time has come. Bandit King Rho stands between you and the Gate of Destiny. No ordinary creature guards this threshold.”'],['Hero','“I will face him. What must I bring back?”'],['Gatewarden Ren','“Defeat Bandit King Rho and take the Gate Key-Stone. Return to me and show it. Only then can the arch be woken.”']],
   done:[['Hero','“Bandit King Rho has fallen. I have returned with the Gate Key-Stone.”'],['Gatewarden Ren','“You have completed the trial of the outer ring. The arch is awake, but the Hollow Emperor’s seal still holds the Gate of Destiny.”'],['Hero','“What waits beyond it?”'],['Gatewarden Ren','“A new kingdom, unfamiliar roads, and the first trial of the next world. Break the seal, and your journey is only beginning. Come to me at level 30 and I will show you how.”']]}]]);
-SQ(2,'Ch 2: The First Trial','Nameless Wanderer',[
- ['The Broken Bridge','A storm-broken bridge traps a cart. Strength matters most when placed in service of another.',['slay',15],'Bridge Beam'],
- ['Warmth Against the Cold','He learns to endure hunger, cold and doubt. He keeps a stranger’s egg warm against his chest until it hatches.',['hatch',2],'Traveller’s Cloak Pin'],
- ['The Flame-Circle Stone','A stone in the mountain pass is marked with a flame inside a circle.',['scout',3],'Flame-Circle Rubbing']]);
+SQ(2,'Ch 2: The First Trial','Nameless Wanderer',[ /* v5_408 the five hub quests of Eternity's Embrace Chapter 2 (Lv 50 / 60 / 70 / 80 / 90); monsters are picked so every one is at least the quest's level (v5_401 rule) */
+ ['Arrival in the New Kingdom','The hero leaves the protected hub and follows the first road into the kingdom. The morning light stretches across the fields, while unfamiliar paths lead toward distant villages and the mountains beyond.',['hunt',0,50,30,'Road Waymark',.6],'Guide’s Road Token',{lv:50,who:'Kingdom Guide',
+  talk:[['Kingdom Guide','“You have come a long way, stranger. These roads lead into the Realm of Beginnings. Beyond the safety of this settlement, the kingdom is unfamiliar and not without danger.”'],['Hero','“I have no name to offer, and I know nothing of this place. Where should I begin?”'],['Kingdom Guide','“Begin by learning the land around you. The first roads will teach you what it means to travel here. The Rust Wolves have grown bold along the first road: drive them back and bring me the Road Waymarks they drag off. Return to me when you have completed your first assignment.”']],
+  done:[['Hero','“I have returned from the first road. The journey has given me a better sense of this kingdom.”'],['Kingdom Guide','“Every journey begins with a step into the unknown. You have begun to learn the roads, but the kingdom stretches much farther than this.”'],['Hero','“Then I will continue. I cannot discover my path by remaining here.”'],['Kingdom Guide','“Speak to the Road Scout when you are ready to travel farther. But the roads near the hub are not yet safe for a caravan, let alone a stranger. Marshal Kessa keeps the watch here, and she has errands that need a steady hand. Finish those first.”']]}],
+ ['The Carters’ Road','Beyond the first road, the carters of the hub will not leave their yards. The wolves and raiders the hero scattered have not gone far; they crowd the roadside, waiting for the next wagon. Somewhere beyond the old roads, a village is waiting for those wagons.',['slay',15,0,1],'Caravan Pass',{lv:52,
+  talk:[['Marshal Kessa','“So you are the stranger the Guide sent. I am Marshal Kessa; I keep the watch on this hub. You cleared the first road, and that is why I have a problem. The beasts you drove off have gathered along the wayside, and the carters will not leave their yards.”'],['Hero','“Why do the carters matter?”'],['Marshal Kessa','“Because the villages beyond the old roads live on what they carry: grain, timber, medicine. A village steward sends word every week asking for hands and beams, and nothing reaches him. Clear fifteen of the wolves and raiders from the wayside, and the first caravan rolls out at dawn.”'],['Hero','“I have no name and no allies, but I can do that.”'],['Marshal Kessa','“That is more than most who arrive here. Return to me when the road is quiet.”']],
+  done:[['Hero','“The wayside is clear. The carters can leave.”'],['Marshal Kessa','“Then the caravan rolls at dawn, and for the first time in a month that village will hear wheels. Take this pass; the carters will know it and know who earned it.”'],['Hero','“I hope the road holds.”'],['Marshal Kessa','“Roads do not hold by hope. They hold by people. Come back; there is another matter, and it is not about swords.”']]}],
+ ['Warmth Against the Cold','A traveller who turned back from the high road left something at the hub gate: an egg wrapped in his cloak. The nights are bitter in the shadow of the mountains, and the egg will not hatch without warmth. He learns to endure hunger, cold and doubt while he keeps it warm.',['hatch',2],'Traveller’s Cloak Pin',{lv:55,
+  talk:[['Marshal Kessa','“A carter found this at the hub gate at dawn: an egg wrapped in a traveller’s cloak, with a note. ‘The mountain took everything else. Keep this warm.’ The man who left it had been turned back from the high road, half frozen.”'],['Hero','“Why bring it to me?”'],['Marshal Kessa','“Because everyone else here has a post or a family to keep warm. You have neither, and the egg will not hatch by itself. Keep it close, open the Pet Nest (U) and hatch two. Hunger, cold and doubt will all try to talk you out of it. Come back when something has hatched.”']],
+  done:[['Hero','“Two eggs have hatched. They are warm and moving.”'],['Marshal Kessa','“Then you kept something alive through the cold. That man was right about the mountain: it takes everything from those who cannot keep a small flame going. Keep his cloak pin. When the Mountain Guide asks what endurance is, you will have an answer that did not come from a book.”'],['Hero','“It was only an egg.”'],['Marshal Kessa','“Most good things start that way.”']]}],
+ ['The Flame-Circle Stone','Between the villages and the mountains, old waystones line the road, each carved with a flame inside a circle. No one at the hub remembers who set them. The marshal keeps rubbings of the symbol in a chest, and no two agree.',['scout',3],'Flame-Circle Rubbing',{lv:58,
+  talk:[['Marshal Kessa','“Every carter who comes back from the old roads speaks of the same thing: stones beside the road, each marked with a flame inside a circle. I have rubbings from three of them, and no two agree. I do not trust rubbings.”'],['Hero','“Do the stones mean something?”'],['Marshal Kessa','“That is what I need you to learn. Scout three zones along the old roads, read the stones where they stand, and tell me which way they point.”']],
+  done:[['Hero','“I scouted the old roads. Every stone bore the same mark, a flame inside a circle, and all of them lean toward the mountains.”'],['Marshal Kessa','“Toward the pass. So the old tales were right, and something waits there. Take this rubbing and compare it to the stones as you travel. The Road Scout knows those paths better than I do. Speak to him at level 60; he will want to know what you saw.”']]}],
+ ['The Mountain Roads','The hero travels farther from the hub. The road narrows between rising slopes, and the quiet villages become scattered across the valleys. The mountains stand ahead, marking the distant edge of the kingdom.',['hunt',1,60,35,'Milestone Shard',.6],'Scout’s Brass Spyglass',{lv:60,who:'Road Scout',
+  talk:[['Road Scout','“The old roads grow rough as they climb toward the mountains. Travellers have difficulty crossing the valleys, and the paths are not as safe as they once were.”'],['Hero','“The mountains stand beyond the villages. Is there a way through them?”'],['Road Scout','“There are several paths, but each demands care. Crimson Raiders hold the lower mountain paths now. Cut them down and bring me the Milestone Shards they have torn from the roadside, so we can chart a safe way. Return when your assignment is complete. The pass beyond them will be important to your journey.”']],
+  done:[['Hero','“I have returned from the mountain roads.”'],['Road Scout','“Good. A traveller must learn when to press onward and when to move carefully. The road will test you more severely beyond the lower paths.”'],['Hero','“I saw villages along the way. Some of them appear to be in need of help.”'],['Road Scout','“Then speak with the Village Steward when you reach level 70. The people here know the value of a helping hand.”']]}],
+ ['The Village in Need','The hero reaches the village and finds the bridge damaged by a recent storm. A cart remains trapped on the broken stones. The villagers gather nearby, uncertain whether they can move it without causing further damage. The hero joins them, helping brace the beams and guide the cart toward solid ground. It is a small deed, but it teaches him that strength matters most when placed in service of another.',['hunt',3,70,40,'Salvaged Bridge Plank',.6],'Steward’s Thanks Token',{lv:70,who:'Village Steward',
+  talk:[['Village Steward','“A storm has damaged the bridge near our village. A cart has become trapped among the broken stones, and we do not have enough people to move it safely.”'],['Hero','“I may be a stranger, but I can help. Tell me what needs to be done.”'],['Village Steward','“Your willingness is welcome. The villagers are doing what they can, but the situation remains difficult. Blood Serpents have nested in the wreckage. Drive them off and bring me the Bridge Planks you can salvage; we will brace the cart with them. Complete the assignment and return to me.”']],
+  done:[['Hero','“The villagers have been helped, and the cart is no longer trapped. I have returned.”'],['Village Steward','“You came here as a stranger, yet you did not turn away when you saw our need. We will remember what you have done.”'],['Hero','“It was a small deed. I only did what I could.”'],['Village Steward','“Small deeds can carry great meaning. The road ahead will demand more of you. Speak with the Mountain Guide when you reach level 80.”']]}],
+ ['The Test of Endurance','The hero crosses rough valleys and climbs toward the higher mountain paths. The air grows colder, the road becomes more difficult, and every step demands effort. He makes mistakes, suffers injuries, and sometimes wonders whether the road has any purpose. Yet each morning he rises and continues.',['hunt',6,80,45,'Frozen Ration Tin',.55],'Mountain Guide’s Climbing Rope',{lv:80,who:'Mountain Guide',
+  talk:[['Mountain Guide','“The paths beyond the village are harsh. Hunger, cold, and uncertainty trouble those who attempt the higher roads. Many turn back before reaching the pass.”'],['Hero','“I have already faced difficult roads. I will endure what lies ahead.”'],['Mountain Guide','“Endurance is more than refusing to stop. You must learn from mistakes, recover from injury, and rise again when the road becomes difficult. The Rime Wraiths haunt the high valleys and hold the supplies of those who turned back. Defeat them and bring me the Frozen Ration Tins. Complete your assignment, then return.”']],
+  done:[['Hero','“The high road tested me, but I continued. I have returned.”'],['Mountain Guide','“You have learned that endurance is not the absence of hardship. It is the decision to continue while hardship remains.”'],['Hero','“There were moments when I questioned the road. But I could not allow uncertainty to decide for me.”'],['Mountain Guide','“Then you are ready to approach the mountain pass. The Gate Warden is waiting at the hub. Speak to her at level 90.”']]}],
+ ['The Gate of Destiny','The hero leaves the hub for the farthest mountain approach. The old stones rise from the pass, bearing the symbol of a flame enclosed by a circle. The air grows still as the Gate of Destiny waits before him. The road behind him has taught him to survive, to endure, and to use his strength in the service of others.',['hunt',7,90,50,'Gate-Stone Chip',.55],'Gate Warden’s Sigil',{lv:90,who:'Gate Warden',
+  talk:[['Gate Warden','“You have reached the mountain pass. Its stones bear an ancient symbol: a flame enclosed by a circle. This is no ordinary passage. It is a Gate of Destiny.”'],['Hero','“Does it lead beyond this kingdom?”'],['Gate Warden','“It leads to the next realm, but the threshold must be faced before it can open. The Siege Golems guard the pass. Break them and bring me the Gate-Stone Chips. Complete the final assignment and return to me. Then the gate may answer.”'],['Hero','“I have come this far. I will not turn away now.”']],
+  done:[['Hero','“I have returned from the mountain pass. The final assignment is complete.”'],['Gate Warden','“You have reached the end of the Realm of Beginnings. The Gate of Destiny has recognized the path you have travelled.”'],['Hero','“I still do not know my name. But I understand more than I did when I first entered this kingdom.”'],['Gate Warden','“Beyond this gate lies a kingdom at war. The next realm will test your courage in ways this one could not.”'],['Hero','“Then the gate is open?”'],['Gate Warden','“Not yet. The warlords of this land still keep the road shut and charge a tithe in blood. Speak to Marshal Kessa at the World Gate; she will show you how to break their hold.”']]}]]);
 SQ(3,'Ch 2: The Awakened Gate','Gate-Awakener',[
  ['Voices Beyond the Pass','Through the stone he hears the distant sound of war.',['scout',3],'War-Horn Echo'],
  ['A Line of Gold','A line of gold runs through the rock and the Gate of Destiny awakens. Break the rock and follow it.',['mine',10],'Gold Vein Shard'],
@@ -4045,6 +4105,7 @@ window.addEventListener('keydown',e=>{
 });
 window.addEventListener('keyup',e=>{keys[e.key.toLowerCase()]=false});
 $('bChat').addEventListener('click',toggleChat);
+$('bQuest').addEventListener('click',()=>qToggleLog()); /* v5_414 Quest button under Chat: opens / closes the quest log */
 window.addEventListener('blur',()=>{for(const k in keys)keys[k]=false});
 
 let cam={x:0,y:0};

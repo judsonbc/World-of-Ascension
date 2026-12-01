@@ -479,8 +479,11 @@ html.phone #finv button{min-height:36px;padding:6px 12px;font-size:13px}
 @keyframes fade{0%,80%{opacity:1}100%{opacity:0}}
 #sb{position:absolute;left:calc(8*var(--u));bottom:calc(5*var(--u));display:flex;gap:calc(14*var(--u));align-items:center;font:600 calc(13*var(--u)) var(--body);font-variant-numeric:tabular-nums}
 /* v5_313 the player's IGN sits right above the clock */
-#ign{position:absolute;left:calc(8*var(--u));bottom:calc(23*var(--u));max-width:calc(220*var(--u));overflow:hidden;text-overflow:ellipsis;white-space:nowrap;pointer-events:none;font:600 calc(13*var(--u)) var(--body);color:#e3b559}
+#ign{position:absolute;left:calc(8*var(--u));bottom:calc(44*var(--u));max-width:calc(220*var(--u));overflow:hidden;text-overflow:ellipsis;white-space:nowrap;pointer-events:none;font:600 calc(13*var(--u)) var(--body);color:#e3b559}
 #ign:empty{display:none}
+/* v5_415 titles (realm + quest title) sit under the hero's name, above the clock line */
+#ttl{position:absolute;left:calc(8*var(--u));bottom:calc(23*var(--u));display:flex;flex-wrap:nowrap;align-items:center;gap:calc(6*var(--u));max-width:calc(300*var(--u))}
+#ttl .rt{flex:none;pointer-events:auto;font:600 calc(10.5*var(--u)) var(--body);color:#bfeedd;background:rgba(0,0,0,.5);padding:calc(2*var(--u)) calc(7*var(--u));border-radius:calc(3*var(--u));border:calc(1*var(--u)) solid rgba(95,211,165,.35);white-space:nowrap}
 #sb .clk{color:#d8dde0}#sb .xpt{color:#4fe3e8}
 #sb .net{display:flex;align-items:center;gap:calc(5*var(--u));color:#b7e04a}
 #sb .net.mid{color:#ffd54a}#sb .net.bad{color:#ff6a5a}#sb .net.off{color:#8d9aa2}
@@ -555,7 +558,7 @@ html.phone .sk.big:last-child{right:calc(181*var(--u))}
 #hubArr[hidden]{display:none}
 #hubArr i{position:absolute;left:0;top:0;width:28px;height:28px;margin:-14px 0 0 -14px;display:block;font-style:normal;font-size:26px;line-height:28px;text-align:center;color:#7fe0c0;text-shadow:0 0 6px #000,0 0 10px rgba(127,224,192,.7)}
 #hubArr span{position:absolute;left:0;top:0;font:700 12px var(--body);letter-spacing:.06em;color:#c9f7e3;white-space:nowrap;text-shadow:0 0 3px #000,0 1px 3px #000,0 0 6px #000}
-#loot{position:absolute;left:calc(10*var(--u));bottom:calc(56*var(--u));display:flex;gap:calc(6*var(--u));flex-wrap:wrap;max-width:calc(300*var(--u));pointer-events:none}
+#loot{position:absolute;left:calc(10*var(--u));bottom:calc(68*var(--u));display:flex;gap:calc(6*var(--u));flex-wrap:wrap;max-width:calc(300*var(--u));pointer-events:none}
 .lc{display:flex;align-items:center;gap:6px;padding:2px 9px 2px 6px;border-radius:99px;background:rgba(10,14,18,.75);border:1.5px solid;font:700 max(12px,calc(12*var(--u))) var(--body);color:#fff;animation:lootIn .18s ease-out}
 .lc b{font-size:max(16px,calc(17*var(--u)));line-height:1}
 @keyframes lootIn{from{transform:translateY(8px);opacity:0}}
@@ -1107,7 +1110,7 @@ html.phone #nest .nesttabs .btn,html.phone #nest .nbtns .btn{font-size:12px;padd
       <div class="bar2" id="hp"><i></i><span></span></div>
       <div class="bar2" id="qi"><i></i><span></span></div>
       <div id="stats" class="tx"><span>ATK <b id="sAtk">0</b></span><span>DEF <b id="sDef">0</b></span><span>CRIT <b id="sCrit">15%</b></span></div>
-      <div id="brow"><span class="rt" id="realm">Mortal Body</span><div id="buffs"></div></div>
+      <div id="brow"><div id="buffs"></div></div>
     </div>
 
     <div id="statsWin" class="panel" hidden>
@@ -1155,6 +1158,7 @@ html.phone #nest .nesttabs .btn,html.phone #nest .nbtns .btn{font-size:12px;padd
       <button class="ic" id="bPty" type="button" title="Show / hide the party window"><span>&#9873;</span><span class="bd" id="ptyN" style="display:none">0</span><span class="lb">Party</span></button>
       <button class="ic" id="bFr" type="button" title="Friends: send and answer friend requests (or type /friend name)"><span>&#10084;</span><span class="bd" id="frN" style="display:none">0</span><span class="lb">Friends</span></button>
       <button class="ic" id="bChat" type="button" title="Chat (Enter)"><span>&#128172;</span><span class="bd" id="chN" style="display:none">0</span><span class="lb">Chat</span></button>
+      <button class="ic" id="bQuest" type="button" title="Quest log (J)"><span>&#128220;</span><span class="lb">Quest</span></button>
     </div>
     <div id="qb">
       <button class="ic" id="bPot" type="button" title="Health Potion (Q): heals 5% HP (5 s cooldown)"><span>&#9879;</span><span class="cnt" id="potN">0</span><span class="cd" id="potCd" hidden></span><span class="lb">HP</span></button>
@@ -1261,6 +1265,7 @@ html.phone #nest .nesttabs .btn,html.phone #nest .nbtns .btn{font-size:12px;padd
       <div id="cpPop" hidden></div>
     </div>
     <div id="ign" class="tx"></div>
+    <div id="ttl" class="tx"><span class="rt" id="realm">Mortal Body</span></div>
     <div id="sb" class="tx"><span class="clk" id="clk">00:00</span><span class="xpt" id="xpt">EXP 0%</span><span class="net off" id="net"><s><i style="height:calc(4*var(--u))"></i><i style="height:calc(7*var(--u))"></i><i style="height:calc(11*var(--u))"></i></s><span id="ping">offline</span></span></div>
 
     <!-- bottom-centre -->
