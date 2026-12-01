@@ -51,7 +51,7 @@ function SQ(w,chapter,title,list,npc){
   const q=list.map((r,j)=>{
     const last=j===list.length-1,b=W[w];
     return {w,sq:j+1,n:list.length,name:r[0],tag:r[0],smith:base.smith,next:w+1,title:last?title:'',item:r[3],last,fin:'Complete the quest',
-      minLv:Math.min(MAXLV,r[4]&&r[4].lv||b.lo),giver:(r[4]&&r[4].who)||base.giver,talk:r[4]&&r[4].talk,done:r[4]&&r[4].done,intro:r[1],outro:r[1],rCoins:qCoins(w,last?.4:.12),rOre:qOre(w,last?.5:.15),
+      minLv:Math.min(MAXLV,r[4]&&r[4].lv||b.lo),giver:(r[4]&&r[4].who)||base.giver,talk:r[4]&&r[4].talk,done:r[4]&&r[4].done,intro:r[1],outro:r[1],rCoins:qCoins(w,last?.4:.12)*10,rOre:qOre(w,last?.5:.15)*10,
       steps:[qStoryStep(w,j,r[2],r[1])]};
   });
   SDEF[w]={w,chapter,title,npc:base,q};
