@@ -66,11 +66,12 @@ Q(4,{tag:'Cooling the Throne',name:'The Cooling of the Throne',giver:'Cinderward
 Q(5,{tag:'Nine Heavens Trial',name:'The Trial of Nine Heavens',giver:'Keeper Yun',smith:'Celestial Artisan Mei',title:'Heaven’s Chosen',fin:'Pass the trial',
  intro:'To leave the Sanctum for {next} you must pass the Trial of Nine Heavens. Each heaven tests a different thing.',
  outro:'The nine heavens have judged you worthy. {next} opens its gates.',
+ talk:[['Keeper Yun','“The High Commander sent word ahead. The armies held, and the way to {next} is the only road left. But the Sanctum lets no one pass for free: nine heavens stand between you and the gate, and each one judges something different.”'],['Hero','“I held a line while others fell back. What more can the heavens ask of me?”'],['Keeper Yun','“Not what you did. What you are. Humility first, then strength, then endurance, and last the Eternal Emperor himself, who sits on the throne of the ninth heaven. Begin with the first.”']],
  steps:[
-  {k:'scout',zones:[1,3,5],to:'ren',say:'The first heaven is humility: walk {zones} and see how small you are.'},
-  {k:'frags',bosses:[0,1,2],noun:'sigils',items:['Cloudfang Pearl','Warden’s Lantern','Colossus Heart'],to:'hua',cost:qc(5,1,1),make:'Heaven Key',verb:'Forge',say:'The second heaven is strength. Win a sigil from each guardian ({bosses}) and Mei will forge them into a key.'},
-  {k:'collect',mons:[6,7],n:35,to:'ren',say:'The third heaven is endurance. Slay <b>{n}</b> of the {mons} ({zones}) without stopping to rest on your laurels.'},
-  {k:'boss',boss:3,item:'Eternal Seal',to:'ren',say:'The last heaven is the Emperor himself: <b>{boss}</b>. Bring me his seal.'}]});
+  {k:'scout',zones:[1,3,5],to:'ren',done:[['Hero','“I walked the Jade Terraces, the Gilded Lake and the Thunder Spire. From up there the armies looked like a handful of sparks.”'],['Keeper Yun','“That is the first heaven. Those who pass it stop thinking of themselves as the center of the war. The second asks for strength, and strength cannot be borrowed. Win a sigil from each of the three guardians, and Mei will forge them into a key.”']],say:'The first heaven is humility: walk {zones} and see how small you are.'},
+  {k:'frags',bosses:[0,1,2],noun:'sigils',items:['Cloudfang Pearl','Warden’s Lantern','Colossus Heart'],to:'hua',cost:qc(5,1,1),make:'Heaven Key',verb:'Forge',done:[['Hero','“The Cloudfang Pearl, the Warden’s Lantern and the Colossus Heart. All three guardians have fallen.”'],['Celestial Artisan Mei','“Heavy things, all of them. Give me a moment at the anvil... There. The Heaven Key. It will open the doors of the first eight heavens. The ninth opens only for one who has earned it. Keeper Yun will tell you what the third heaven asks.”']],say:'The second heaven is strength. Win a sigil from each guardian ({bosses}) and Mei will forge them into a key.'},
+  {k:'collect',mons:[6,7],n:35,to:'ren',done:[['Hero','“Thirty-five slain, and I did not stop to rest.”'],['Keeper Yun','“Endurance is the third heaven: to keep walking after the glory has faded. You have it. Lady Victory has been watching, so do not let her see you hesitate now. Only the last heaven remains, and its keeper does not bargain. The Eternal Emperor waits upon his throne. Bring a party, and bring me his seal.”']],say:'The third heaven is endurance. Slay <b>{n}</b> of the {mons} ({zones}) without stopping to rest on your laurels.'},
+  {k:'boss',boss:3,item:'Eternal Seal',to:'ren',done:[['Hero','“The Eternal Emperor has fallen. I have his seal.”'],['Keeper Yun','“Then the nine heavens have judged you, and found you worthy.”'],['Lady Victory','“I told you I would be watching, hero. Few have stood where you stand now. Remember that the line you held was never held by you alone.”'],['Keeper Yun','“The gate of the Sanctum is open, and {next} awaits you. Carry what this war has taught you: courage is not the absence of fear, and a line holds because people stand together.”'],['Hero','“I will carry it with me.”'],['Keeper Yun','“Then go, and go well.”']],say:'The last heaven is the Emperor himself: <b>{boss}</b>. Bring me his seal.'}]});
 Q(6,{tag:'The Drowned Tide',name:'The Drowned Tide',giver:'Harbormaster Coralie',smith:'Shellwright Tam',title:'Tidecaller',fin:'Turn the tide',
  intro:'The tide has swallowed the road to {next}. Turn it, and the harbor can sail again.',
  outro:'The tide turns and the road rises from the sea. {next} is open.',
@@ -178,7 +179,7 @@ const qMons=(d,s)=>s.mons.map(i=>W[d.w].m[i]),qZones=(d,s)=>(s.zones||s.mons).ma
 const qNm=(d,k)=>k==='ren'?d.giver:d.smith;
 function qStepDone(s,a){switch(s.k){case 'collect':case 'mine':case 'egg':case 'hatch':return a.tk>=s.n;case 'hunt':return a.tk>=s.n&&(a.tk2|0)>=s.m;case 'frags':case 'scout':return qBits(a.fr)>=qNeed(s);case 'boss':return !!a.sg;case 'pet':case 'forge':case 'gear':{if(a.dv)return true;const l=qLive(s);return l[0]>=l[1]}default:return true}}
 const qTitle=()=>{let t='';for(let w=1;w<=QLAST+1;w++){const d=QDEF[w],sd=SDEF[w];if(d&&qDone(w))t=d.title;else if(sd&&qChainDone(w))t=sd.title}return t}; /* v5_392 chapter titles count too */
-function qSave(){const q=qs();return {v:QV,w3:1,w4:1,d:q.d,a:q.a,t:q.t,s:q.s,si:q.si}}
+function qSave(){const q=qs();return {v:QV,w3:1,w4:1,w6s:1,d:q.d,a:q.a,t:q.t,s:q.s,si:q.si}}
 const qChainDoneIn=(q,w)=>!SDEF[w]||(q.s[w]|0)>=SDEF[w].q.length;
 function qLoad(s){
   const o=s&&s.q,q={d:{},a:null,t:0,s:{},si:[]};
@@ -191,6 +192,12 @@ function qLoad(s){
       if(o.s&&typeof o.s==='object'&&(o.s[4]|0)>0)o.s[4]=(o.s[4]|0)+1;
       if(o.a&&typeof o.a==='object'&&(o.a.w|0)===4&&(o.a.sq|0)>0){o.a.sq=(o.a.sq|0)+1;o.a.st=1;o.a.tk=0;o.a.tk2=0;o.a.fr=0;o.a.sg=0}
       if(Array.isArray(o.si)){const rn={'Burned Banner':'Broken Shackle','Shieldmate’s Token':'Neighbour’s Token'};o.si=o.si.map(x=>rn[x]||x)}
+    }
+    if(!o.w6s){ /* v5_437 Worlds 6-15 got four side quests, one in each gap between their five hub quests (order: hub 1, side 1, hub 2, side 2 ...): hub quest c is now story quest 2c-1, so an old count of c finished quests becomes 2c-1, and a quest in progress moves with its hub quest and restarts at its first task */
+      for(let w=6;w<=15;w++){
+        if(o.s&&typeof o.s==='object'&&(o.s[w]|0)>0)o.s[w]=2*(o.s[w]|0)-1;
+        if(o.a&&typeof o.a==='object'&&(o.a.w|0)===w&&(o.a.sq|0)>0){o.a.sq=2*(o.a.sq|0)-1;o.a.st=1;o.a.tk=0;o.a.tk2=0;o.a.fr=0;o.a.sg=0}
+      }
     }
     if(o.d&&typeof o.d==='object')for(const k in o.d){const w=k|0;if(QDEF[w]&&o.d[k])q.d[w]=1}
     if(o.s&&typeof o.s==='object')for(const k in o.s){const w=k|0;if(SDEF[w])q.s[w]=clamp(o.s[k]|0,0,SDEF[w].q.length)} /* v5_392 story quests finished per world */
@@ -455,8 +462,22 @@ const qK=n=>n>=1e6?(n/1e6).toFixed(1).replace(/\.0$/,'')+'M':n>=1e4?(n/1e3).toFi
 const qEsc=t=>String(t).replace(/&/g,'&amp;').replace(/"/g,'&quot;').replace(/</g,'&lt;');
 function qRewHtml(d){ /* small bag-style boxes (class bslot): coloured box, icon, count bottom right; the title attribute is the hover text */
   return '<span style="display:inline-flex;flex-wrap:wrap;gap:4px;align-items:center;vertical-align:middle">'+qRewList(d).map(r=>
-    '<span class="bslot '+r[3]+'" title="'+qEsc(r[2])+'" aria-label="'+qEsc(r[2])+'" role="img" style="display:inline-block;width:22px;height:22px;aspect-ratio:auto;border-radius:5px;cursor:help;vertical-align:middle">'
+    '<span class="bslot rwb '+r[3]+'" title="'+qEsc(r[2])+'" aria-label="'+qEsc(r[2])+'" role="img" style="display:inline-block;width:22px;height:22px;aspect-ratio:auto;border-radius:5px;cursor:help;vertical-align:middle">'
     +r[0]+(r[1]?'<span class="q" style="font-size:8px;line-height:8px;font-weight:700;color:#fff;right:1px;bottom:0">'+qEsc(r[1])+'</span>':'')+'</span>').join('')+'</span>'}
+/* v5_427 phone: tap a reward box (quest log, quest conversation) to read its name like the hover text on a PC; it fades after 2 s, a tap on another box moves it, a tap anywhere else closes it. A mouse keeps the normal hover title. */
+(function(){let el=null,tm=0,cur=null;
+  const off=()=>{clearTimeout(tm);if(el)el.classList.remove('on');cur=null};
+  document.addEventListener('pointerup',e=>{if(e.pointerType==='mouse')return;
+    const b=e.target.closest&&e.target.closest('.rwb');
+    if(!b){off();return}
+    e.stopPropagation();if(cur===b){off();return}
+    if(!el){el=document.createElement('div');el.id='rwtip';document.body.appendChild(el)}
+    cur=b;el.textContent=b.getAttribute('aria-label')||b.title||'';
+    const r=b.getBoundingClientRect();el.style.left='0px';el.style.top='0px';el.classList.add('on');
+    const w=el.offsetWidth,h=el.offsetHeight;
+    el.style.left=Math.max(4,Math.min(innerWidth-w-4,r.left+r.width/2-w/2))+'px';el.style.top=Math.max(4,r.top-h-6)+'px';
+    clearTimeout(tm);tm=setTimeout(off,2000)},true);
+})();
 const qLogOpen={}; /* v5_414 which worlds / quests the player expanded in the quest log (kept while the log is re-drawn) */
 function qLogBody(d,k,cur,act){ /* the storyline and the conversations of one quest that the hero has already had */
   const box=document.createElement('div');box.style.cssText='margin:2px 0 8px 16px;padding:4px 10px;border-left:2px solid '+QCOL[k]+';font-size:12px;line-height:1.45;color:#d9d2bd';

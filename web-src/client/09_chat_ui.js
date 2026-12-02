@@ -314,8 +314,27 @@ function togglePchat(){
   cpShow(u?'pm:'+u[0]:null,!PHONE);
 }
 /* ----- sending ----- */
+/* v5_429 sent-message history: Arrow Up recalls the last message sent (and the ones before it), Arrow Down walks forward again to what you were typing */
+const CPH={l:[],i:-1,draft:''};
+function cpHistAdd(t){if(CPH.l[CPH.l.length-1]!==t){CPH.l.push(t);if(CPH.l.length>50)CPH.l.shift()}CPH.i=-1;CPH.draft=''}
+function cpHistKey(e,inp){
+  if(e.key!=='ArrowUp'&&e.key!=='ArrowDown')return false;
+  if(e.shiftKey||e.ctrlKey||e.altKey||e.metaKey)return false;
+  if(e.key==='ArrowUp'){
+    if(!CPH.l.length)return false;
+    if(CPH.i<0){CPH.draft=inp.value;CPH.i=CPH.l.length-1}else if(CPH.i>0)CPH.i--;
+  }else{
+    if(CPH.i<0)return false;
+    if(CPH.i<CPH.l.length-1)CPH.i++;else CPH.i=-1;
+  }
+  e.preventDefault();
+  inp.value=CPH.i<0?CPH.draft:CPH.l[CPH.i];
+  const n=inp.value.length;try{inp.setSelectionRange(n,n)}catch(_){}
+  return true;
+}
 function cpSend(){
   const inp=$('cpIn');let t=inp.value.trim();if(!t||CP.cur==='sys')return;
+  cpHistAdd(t);
   const online=NET.on&&NET.joined,c=CP.cur,done=()=>{inp.value='';CP.stick=true;if(PHONE)inp.blur()};
   if(c==='party'&&t[0]!=='/'){
     if(!online||PARTY.m.length<2){say('You are not in a party.','#8d9aa2');return}
@@ -419,7 +438,7 @@ function cpJump(){
 }
 {
   const inp=$('cpIn');
-  inp.addEventListener('keydown',e=>{e.stopPropagation();if(e.key==='Enter'){e.preventDefault();cpSend()}else if(e.key==='Escape'){if(!$('cpPop').hidden)cpPopHide();else cpHide()}});
+  inp.addEventListener('keydown',e=>{e.stopPropagation();if(cpHistKey(e,inp))return;if(e.key==='Enter'){e.preventDefault();cpSend()}else if(e.key==='Escape'){if(!$('cpPop').hidden)cpPopHide();else cpHide()}});
   inp.addEventListener('keyup',e=>e.stopPropagation());
   $('cpSet').addEventListener('click',cpSettings);$('cpNew').addEventListener('click',cpNewChat);$('cpHelp').addEventListener('click',cpHelp);
   $('cpPin').addEventListener('click',cpShareLoc);$('cpDoor').addEventListener('click',cpJump);$('cpList').addEventListener('click',cpQuick);

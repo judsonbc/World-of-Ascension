@@ -1,3 +1,61 @@
+v5_437  WORLDS 6-15: FOUR SIDE QUESTS EACH (9 STORY QUESTS PER WORLD)
+  - Worlds 6-15 had 5 story quests, fewer than World 4 and World 5 (9 each). Each of them now has 9: one new side quest in each of the four gaps between the five hub quests, in the order hub 1, side 1, hub 2, side 2, hub 3, side 3, hub 4, side 4, hub 5. 40 new quests in all; every one has three tasks, an accept conversation and a hand-in conversation for each task, and its own story item.
+    A side quest is given by the NPC who gives the next hub quest, so every hub quest's closing line (\"Speak with ...\") still points to the right person, and the side quest ends by sending the hero back to that NPC. Levels: Worlds 6-11 at world start + 12 / 37 / 62 / 87 (e.g. World 6: 313 / 338 / 363 / 388), Worlds 12-15 at Lv 1000 (above the level cap, so every monster and boss counts). Monsters obey the v5_401 level rule.
+    6 Pilgrims' Footprints, Lanterns for the Still Water, The Egg in the Garden, The Last Bell of Dusk.  7 Offerings at the Roots, Oar and Plank, The Quiet Shade, Seeds That Outlast.  8 Banners in the Storm, The Freedom of Open Sky, Witness at the Eye, Calm Before Peace.  9 The Unburied, A Cairn for the Quiet, Lanterns in the Bone Orchard, The Gate Hinges.
+    10 The Light That Does Not Ask, Laurels for the Fallen, Chains in the Sand, A Border of Gold Thread.  11 Cracks in the Haven Glass, The Scholar's Missing Footnote, A Face Left Behind, The Frame Needs a Hand.  12 The Watch Fires of Hollowstar, Redrawing the Map, What the Penitent Kept, The Rim at Dusk.
+    13 Marginalia in Bone, Warm Stone for the Nests, A Song in the Scales, The Elder's Long Watch.  14 Loose Minutes, Pruning the Garden, The Echo's Rest, Winding Down.  15 Those Who Stayed, A Lock to Listen To, Pages Between Pages, The Pen's Last Ink.
+  - Saves: the hub quests moved (hub quest c is now story quest 2c-1), so an old save's finished-quest count c in Worlds 6-15 becomes 2c-1 and a quest in progress moves with its hub quest and restarts at its first task. A finished seal quest still marks the whole chain done. The save carries a w6s:1 flag so this runs once.
+    Files: web-src/client/03_quests_story.js, 03_quests.js; web/game.js rebuilt. Client only. Syntax and constants checked, every task / speaker / item / quest order validated with a script; NOT played in a browser.
+
+v5_436  WORLDS 10-15: THE FIVE HUB QUESTS OF CHAPTERS 10-15
+  - Worlds 10-15 now have five hub quests each, in the same layout as Worlds 6-9: an accept conversation and three tasks per quest, each task with its own hand-in conversation; the last task of quest 5 ends the chapter and points to the world's seal quest ({next}).
+    10 Eternity's Embrace (Lv 701 / 726 / 750 / 775 / 800): Beyond the Final Gate, The Meaning of Peace, The Honor of Endurance, Freedom Beyond Suffering, The Tapestry Complete (Peace Attendant x2, Victory Attendant, Freedom Attendant, Keeper of the Tapestry). The document leaves its tasks blank, so the tasks are new (slay / scout / collect / mine / boss / forge); the dialogue is the document's word for word, with short bridging lines between tasks.
+    11 The Hundred Faces (801-900), 12 The Hunger of Endings (1001-1100), 13 The Bones of the First Ending (1101-1200), 14 The Final Hour (1201-1300), 15 The Tale's Last Page (1301-1400): the supplied quest text is used as written (tasks, conversations, items). Worlds 12-15 are above the level cap of 1000, so every quest there opens at Lv 1000 and every monster and boss counts. World 15 has no seal quest: its quest 5 ends the game.
+    The old placeholder quests of Worlds 10-15 were replaced. The seal quests of Worlds 10-14 are unchanged. Saves: a finished-quest count is clamped to the new chain length, a quest in progress restarts at its first task, story items are matched by name.
+    Files: web-src/client/03_quests_story.js; web/game.js rebuilt. Client only. Syntax and constants checked, every task / speaker / item validated with a script; NOT played in a browser.
+
+v5_433  WORLD 9: THE FIVE HUB QUESTS OF CHAPTER 9 (THE FINAL EMBRACE)
+  - World 9 now has the five quests of Eternity's Embrace Chapter 9 (Lv 601 / 626 / 650 / 675 / 700): The Battlefield Beneath the Moon, Peace at the Threshold, The Offer of Rest, The Last Breath, The Final Gate (Peace Attendant x2, Death Attendant, Moonlit Witness, Gate Keeper). Same layout as Worlds 6-8: an accept conversation and three tasks per quest, each with its own hand-in conversation; the document's hand-in lines are on each quest's last task and the final hub dialogue ends quest 5.
+    The old placeholder quests of World 9 (Surrounded, The Darkness Breaks) were replaced. The seal quest, The Red Moon Rite, is unchanged. Monsters and bosses obey the v5_401 level rule.
+    Files: web-src/client/03_quests_story.js; web/game.js rebuilt. Client only. Syntax and constants checked; NOT played in a browser.
+
+v5_432  WORLD 8: THE FIVE HUB QUESTS OF CHAPTER 8 (THE LOVE THAT NEVER LEFT)
+  - World 8 now has the five quests of Eternity's Embrace Chapter 8 (Lv 501 / 526 / 550 / 575 / 600): The Sisters' Gathering, The Measure of Triumph, The Meaning of Freedom, The Love in Every Shadow, Peace Follows (Victory Envoy x2, Freedom Envoy, Dusk Witness, Peace Envoy). Same layout as Worlds 6 and 7: an accept conversation and three tasks per quest, each with its own hand-in conversation; the document's hand-in lines are on each quest's last task and the final hub dialogue ends quest 5.
+    The old placeholder quests of World 8 (A Gathering of Fear ... The Darkness Gathers) were replaced. The seal quest, The Eye of the Storm, is unchanged. Monsters and bosses obey the v5_401 level rule.
+    Files: web-src/client/03_quests_story.js; web/game.js rebuilt. Client only. Syntax and constants checked; NOT played in a browser.
+
+v5_431  WORLD 7: THE FIVE HUB QUESTS OF CHAPTER 7 (A PROMISE BEYOND SUFFERING)
+  - World 7 now has the five quests of Eternity's Embrace Chapter 7 (Lv 401 / 426 / 450 / 475 / 500): The Silent River, The Shadowed Gates, The Ferryman's Passage, A Promise of Rest, When the Time Comes (Gate Keeper x2, Ferryman, Shade Herald, Threshold Keeper). Same layout as World 6: an accept conversation and three tasks per quest, each with its own hand-in conversation; the document's hand-in lines are on each quest's last task and the final hub dialogue ends quest 5.
+    The old placeholder quests of World 7 (Liberation Is Not a Gift ... What They Build Beyond) were replaced. The seal quest, The Withering Gate, is unchanged. Monsters and bosses obey the v5_401 level rule.
+    Files: web-src/client/03_quests_story.js; web/game.js rebuilt. Client only. Syntax and constants checked; NOT played in a browser.
+
+v5_430  WORLD 6: THE FIVE HUB QUESTS OF CHAPTER 6 (THE ELUSIVE EMBRACE OF PEACE)
+  - World 6 now has the five quests of Eternity's Embrace Chapter 6 (Lv 301 / 326 / 350 / 375 / 400): A Quiet World, The Weight Carried Within, Across the Still Water, The Distance of Peace, The Voice Beyond the Shore (Pilgrim Guide, Lake Warden, Garden Listener, Twilight Watcher). Each has an accept conversation and three tasks, each task with its own hand-in conversation; the document's hand-in lines are on each quest's last task and the final hub dialogue ends quest 5.
+    The old placeholder quests of World 6 (Beautiful from Afar ... What They Build Beyond) were replaced. The seal quest, The Drowned Tide, is unchanged. Monsters obey the v5_401 level rule.
+    Files: web-src/client/03_quests_story.js; web/game.js rebuilt. Client only. Syntax and constants checked; NOT played in a browser.
+
+v5_429  CHAT: ARROW UP RECALLS SENT MESSAGES
+  - In the chat box, Arrow Up puts your last sent message back in the box, and pressing it again goes further back (up to the last 50). Arrow Down goes forward again and ends on whatever you were typing before.
+    Works for world chat, party chat, whispers and commands (/w, /r ...); the same message sent twice in a row is stored once. Files: web-src/client/09_chat_ui.js; web/game.js rebuilt. Client only. Syntax checked; NOT tried in a browser.
+
+v5_428  WORLD 5: QUESTS 2-5 NOW HAVE 3 TASKS, THE SEAL QUEST HAS DIALOGUE
+  - World 5 quests 2-5 (Hold or Retreat, Victory Watches, Break the Line, Among the Fallen) grew from 1 task to 3 tasks, each handed in with its own short conversation (their old hand-in conversation is now the last task's).
+    2: scout 3 outposts, 24 Fallback Stakes, slay 35 Cloud Wolves.  3: mine 20 ore, temper 1 piece to +3, wear 3 pieces (as before).  4: slay 40 Wardens / Boars, 20 Signal Flags, the lieutenant boss (as before).  5: slay 35 Karma Wraiths, 24 Grave-Cloth Strips, scout 2 fields (as before).
+    The last line of each quest's accept conversation was adjusted to mention the new first task. A quest of 3 tasks pays +60 % coins / ore (the v5_424 rule). Monsters obey the v5_401 level rule.
+  - The seal quest of World 5, The Trial of Nine Heavens (Keeper Yun), now has an accept conversation and a hand-in conversation for each of its 4 tasks (Keeper Yun, Celestial Artisan Mei, Lady Victory); the last one ends the chapter and opens the next world.
+    Files: web-src/client/03_quests_story.js, 03_quests.js; web/game.js rebuilt. Client only. Syntax and constants checked; NOT played in a browser.
+
+v5_427  REWARD BOXES: TAP LABEL IN THE QUEST LOG; LOOT CHIPS FADE FASTER (v5_426 label removed)
+  - The tap / hover label on the lower-left loot chips (v5_426) is removed again. The chips now fade out after about 2 s (1.5 s shown, 0.45 s fade) instead of 4 s. The HP / Qi potion chips keep the same flask pictures as the bag.
+  - On a phone, tapping a reward box in the quest log or a quest conversation shows its name above it (the same text a PC shows on hover, e.g. "40,000 coins", "5 Health Potions"). It fades after 2 s; tapping another box moves it, tapping anywhere else or the same box closes it.
+    A mouse keeps the normal hover title. Files: web-src/client/03_quests.js, 03_items_forge_bag.js, 02_combat.js, web/index.html; web/game.js rebuilt. Client only. Checked in headless Chrome at phone size; NOT tried on a real phone.
+
+v5_426  LOOT CHIPS: TAP / HOVER LABEL, SAME POTION PICTURES AS THE BAG
+  - The loot chips at the lower left (coins, ore, potions, gear, eggs, pets) now say what they are: on a PC hover shows a tooltip, on a phone a tap opens a small label above the chip (tap again to close; the chip stays about 4.5 s longer).
+    Potion chips give the potion's name and what it does, gear chips the item name.
+  - The HP and Qi potion chips use the same red and blue flasks as the bag (and the HUD buttons, v5_422); the Home Scroll chip uses the bag's scroll picture.
+    Files: web/index.html (.lc styles), web-src/client/03_items_forge_bag.js (lootIcon, addPot), 02_combat.js; web/game.js rebuilt. Client only. Checked in headless Chrome at phone size; NOT tried on a real phone.
+
 v5_425  WORLD 4: CHAPTER 4 HUB QUESTS (THE PRICE OF LIBERATION), SAME BUILD AS WORLD 3
   - World 4 (Ember Throne, Lv 151-200) now has 10 quests in strict order: 1 A Kingdom Without Choice (Lv 151, Courtyard Messenger), then the four older quests renamed and rewritten for liberation (2 A Stranger in the Valley,
     3 Hands Held in Secret, 4 Patience Before the Spark, 5 The Fields Beyond the Gates, all Lv 151), 6 Voices Behind Closed Doors (163, Resistance Organizer), 7 The Courage to Organize (176), 8 The Prison Tower (188, Warden's Contact),
@@ -2505,3 +2563,5 @@ v5_419: (client only) 1) the sky / fog / glow checkbox in the menu now applies a
 v5_420: the menu hides the Hotkeys section in phone mode (touch devices).
 v5_421: (client only) phone landscape bottom row now reads Friends, Chat, Quest, Online, Party, Peace | thin arrow | HP, Chicken, MP, Home (Mine / Hunt follow, as before). The thin arrow in the middle hides / shows the six social buttons (remembered; a red dot on it shows unread chat / friend / party badges while hidden). Files: web/index.html (#bbT + CSS), web-src/client/07_hud.js; web/game.js rebuilt. Layout checked in a headless browser with the HUD alone, NOT in the running game.
 v5_421b: (client only) phone landscape: the bottom row now ends right next to the Mine button (about 11u gap, like Mine-Hunt; the skill cluster is scaled 1.1 on phones, so Mine starts 511u from the right edge). Phone portrait: the left social column and the potion column use the same gap (14u) so their rows line up. web/index.html only.
+v5_427: (client only) World 5 story chain rewritten as Eternity's Embrace Chapter 5 "The Last Stand": new hub quests The Gathering of the Last Armies (Lv 201, Standard-Bearer), The Courage to Stand (226, Line Captain), Hold the Line (250, Line Captain), The Wounded and the Fallen (275, Field Healer), The Last Stand (300, High Commander), each with 3 tasks and the hub dialogue; the four older World 5 quests (Hold or Retreat, Victory Watches, Break the Line, Among the Fallen) sit between quest 1 and 2 under the Standard-Bearer. Chapter title: Last Defender. Monsters / bosses obey the v5_401 level rule (quest 5 uses no boss: the World 5 Emperor is Lv 298). web-src/client/03_quests_story.js; web/game.js rebuilt.
+v5_427b: World 5 quests 2-5 (Hold or Retreat ... Among the Fallen) now have hub dialogue and hand-in conversations that link quest 1 to The Courage to Stand.

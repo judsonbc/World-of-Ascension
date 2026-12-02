@@ -194,20 +194,23 @@ const POT_MAX=9999,POT_DROP=.1,potPrice=()=>Math.max(10,Math.round(P.lvl*4));
 const NPC={x:C-165,y:C-105}; /* behind the pagoda (hub is 1.5x) */
 /* loot feed: small icon chips above the joystick (same item within 4s stacks) */
 const lootChips=new Map();
-function lootIcon(key,icon,n,col){
+/* v5_427 chips fade out faster (about 2 s: 1.5 s shown, then a short fade) */
+function lootIcon(key,icon,n,col,tip,svg){ /* svg = a picture instead of the glyph (the HP / Qi potions use the same flasks as the bag) */
   const box=$('loot');if(!box)return;
   let c=lootChips.get(key);
-  if(c){c.n+=n;c.el.lastChild.textContent='+'+c.n.toLocaleString();clearTimeout(c.tm)}
+  const gone=c=>{c.el.remove();if(lootChips.get(key)===c)lootChips.delete(key)};
+  const arm=c=>{clearTimeout(c.tm);c.el.classList.remove('lo');c.tm=setTimeout(()=>{c.el.classList.add('lo');c.tm=setTimeout(()=>gone(c),450)},1550)};
+  if(c){c.n+=n;c.el.querySelector('.ln').textContent='+'+c.n.toLocaleString()}
   else{
     const el=document.createElement('div');el.className='lc';el.style.borderColor=col;
-    el.innerHTML='<b style="color:'+col+'">'+icon+'</b><span></span>';el.lastChild.textContent='+'+n.toLocaleString();
+    el.innerHTML=(svg?'<b class="li">'+svg+'</b>':'<b style="color:'+col+'">'+icon+'</b>')+'<span class="ln"></span>';el.querySelector('.ln').textContent='+'+n.toLocaleString();
     box.appendChild(el);c={el,n,tm:0};lootChips.set(key,c);
     while(box.children.length>6){const f=box.firstChild;for(const [k,v] of lootChips)if(v.el===f){lootChips.delete(k);clearTimeout(v.tm)}f.remove()}
   }
-  c.tm=setTimeout(()=>{c.el.remove();if(lootChips.get(key)===c)lootChips.delete(key)},4000);
+  arm(c);
 }
 function bagLog(t,c){P.recent.unshift({t,c});if(P.recent.length>20)P.recent.pop();saveSoon();if(!$('bag').hidden)renderBag()}
-function addPot(k,n){if(n<=0)return;lootIcon('p'+k,k==='tp'?'&#10162;':'&#9879;',n,POTS[k].c);P.pots[k]=Math.min(POT_MAX,P.pots[k]+n);pop(P.x-14,P.y-58,'+'+n+' '+POT_SH[k],POTS[k].c,12);bagLog('+'+n+' '+POTS[k].n+(n>1?'s':''),POTS[k].c)}
+function addPot(k,n){if(n<=0)return;lootIcon('p'+k,k==='tp'?'&#10162;':'&#9879;',n,POTS[k].c,'',ICONS[k]?ICONS[k]():'');P.pots[k]=Math.min(POT_MAX,P.pots[k]+n);pop(P.x-14,P.y-58,'+'+n+' '+POT_SH[k],POTS[k].c,12);bagLog('+'+n+' '+POTS[k].n+(n>1?'s':''),POTS[k].c)}
 /* ---------- dodge: quick dash with a brief invulnerable window, aimed by dragging the small pad ---------- */
 const DASH_DIST=210,DASH_T=.45,DASH_CD=5,DODGE_INV=.35; /* v5_304 DASH_T .34 -> .45 s (same distance) so the roll / dive animation has time; invulnerability stays .35 s */ /* v5_142 DASH_T .2 -> .34 s and the dash now eases out (fast launch, soft landing) with a ghost trail, so it no longer looks like a blink */ /* v5_78: DODGE_INV = invulnerability time, and for that time you cannot cast skills or basic attack */
 function doDodge(dx,dy){
