@@ -3235,22 +3235,24 @@ Q(2,{tag:'Warlord’s Tithe',name:'The Warlord’s Tithe',giver:'Marshal Kessa',
   {k:'collect',mons:[6,7],n:24,p:.3,item:'Warband Banner',to:'hua',cost:qc(2,0,.5),make:'Truce Standard',verb:'Stitch',done:[['Hero','“I have the Warband Banners.”'],['Armorer Brann','“Torn, bloodied, and sewn in three colours of thread. Give me a moment at the table... There. A Truce Standard. Any warlord who sees it must hear you out, or answer to every banner that has ever fallen. Carry it to the captains.”']],say:'Armorer Brann sews captured banners into a standard the warlords must respect. Tear <b>{n} {items}</b> from {mons} ({zones}).'},
   {k:'frags',bosses:[0,1,2],need:2,noun:'trophies',items:['Rustfang’s Pelt','Vask’s Warhorn','Matriarch’s Hide'],to:'ren',done:[['Hero','“The warlords have bent the knee. I have their trophies.”'],['Marshal Kessa','“Their captains have bowed, and their warbands will not move without them. Only the Crimson Regent remains, on the far rim. He will not bow. Prepare yourself, and take a party if you can.”']],say:'Three warlords hold the road. Humble any two of them: {bosses}.'},
   {k:'boss',boss:3,item:'Regent’s Crown',to:'ren',done:[['Hero','“The Crimson Regent has fallen. I have his crown.”'],['Marshal Kessa','“Then the tithe is paid in full, and not by us. The warlords are broken, and the road to {next} lies open. The Gate Warden is waiting for you at the pass.”'],['Gate Warden','“You entered this kingdom without a name, a title, or allies. You leave it knowing that strength is not measured only by what you can endure, but by what you choose to do for others.”'],['Hero','“I still do not know who I am. But I have learned that even a stranger can make a difference.”'],['Gate Warden','“Then step through. {next} awaits beyond the gate, and beyond it a kingdom at war.”']],say:'Only the Regent is left. Take his crown from <b>{boss}</b> on the far rim.'}]});
-Q(3,{tag:'The Falling Star',name:'The Falling Star',giver:'Astromancer Lyra',smith:'Starsmith Oren',title:'Starcatcher',fin:'Call down the star bridge',
- intro:'The sky above {next} is not safe to cross. A bridge of fallen starlight could carry you over, but it needs gathering.',
+Q(3,{tag:'The Falling Star',name:'The Falling Star',giver:'Astromancer Lyra',smith:'Starsmith Oren',title:'Starcatcher',fin:'Call down the star bridge',minLv:150,
+ intro:'The war has shattered the old sky-roads above the ruined fortress, and nothing can cross to {next} on them. A bridge of fallen starlight could carry you over, but it needs gathering.',
+ talk:[['Astromancer Lyra','“The Fortress Commander sent word before the line fell. You protected the survivors, and that is why I will help you: the war shattered every sky-road above this realm.”'],['Hero','“Then how do I reach the next world?”'],['Astromancer Lyra','“A bridge of fallen starlight can be called down, if it is gathered. Starsmith Oren will grind the shards into a compass; the guardians’ relics and the Empress’s diadem will anchor it.”']],
  outro:'The star bridge burns bright. {next} awaits beyond it.',
  steps:[
-  {k:'collect',mons:[6,7],n:30,p:.25,item:'Star Shard',to:'hua',cost:qc(3,1,0),make:'Star Compass',verb:'Forge',say:'Starsmith Oren can grind <b>{n} {items}</b> into a compass that finds the bridge. The shards fall from {mons} ({zones}).'},
+  {k:'collect',mons:[7,8],n:60,p:.25,item:'Star Shard',to:'hua',cost:qc(3,1,0),make:'Star Compass',verb:'Forge',say:'Starsmith Oren can grind <b>{n} {items}</b> into a compass that finds the bridge. The shards fall from {mons} ({zones}).'},
   {k:'scout',zones:[5,6,7],to:'ren',say:'Walk the compass across the sky-roads of {zones} and let it taste the starlight.'},
   {k:'frags',bosses:[0,1,2],noun:'relics',items:['Moonfang’s Tooth','Lotus Blade Shard','Cairn-Eater’s Core'],to:'ren',say:'The bridge needs three anchors, one from each guardian: {bosses}.'},
-  {k:'boss',boss:3,item:'Empress’s Diadem',to:'ren',say:'Last, the keystone: the diadem of <b>{boss}</b>.'}]});
-Q(4,{tag:'Cooling the Throne',name:'The Cooling of the Throne',giver:'Cinderwarden Vex',smith:'Slagwright Dovan',title:'Flamequencher',fin:'Quench the gate',
- intro:'The gate to {next} is molten shut. I can quench it, but the Throne demands payment first.',
+  {k:'boss',boss:3,item:'Empress’s Diadem',to:'ren',say:'Last, the keystone: the diadem of <b>{boss}</b>.',done:[['Hero','“The Empress’s diadem. The bridge has its keystone.”'],['Astromancer Lyra','“Then the starlight will hold. Walk across, and {next} will be waiting. Carry what the war taught you.”']]}]});
+Q(4,{tag:'Cooling the Throne',name:'The Cooling of the Throne',giver:'Cinderwarden Vex',smith:'Slagwright Dovan',title:'Flamequencher',fin:'Quench the gate',minLv:200,
+ intro:'The city’s gates are open and the people are in the streets, but the Ember Sovereign still keeps the road to {next} molten shut. I can quench it, but the Throne demands payment first.',
+ talk:[['Cinderwarden Vex','“The Valley Marshal says the city has opened its gates. Good. But the road beyond the city runs through the Throne, and the Ember Sovereign still keeps it molten.”'],['Hero','“Then the people are free, but the road is not.”'],['Cinderwarden Vex','“The Throne sells passage, not mercy. We pay its toll, cast a plug to cool the road, and take the Sovereign’s crown so no ruler sits there again.”']],
  outro:'The gate hisses and cools. {next} is open.',
  steps:[
   {k:'pay',to:'ren',cost:qc(4,0,1),make:'Ember Writ',btn:'Pay the Throne’s toll',say:'The Ember Throne sells passage, not mercy. Pay the toll at my table.'},
-  {k:'collect',mons:[6,7],n:28,p:.4,item:'Slag Core',to:'hua',say:'Dovan needs slag cores to cast a cooling plug: <b>{n} {items}</b> from {mons} ({zones}).'},
+  {k:'collect',mons:[7,8],n:56,p:.4,item:'Slag Core',to:'hua',say:'Dovan needs slag cores to cast a cooling plug: <b>{n} {items}</b> from {mons} ({zones}).'},
   {k:'boss',boss:1,item:'Orrin’s Anvil',to:'hua',say:'The plug will not set without the anvil of <b>{boss}</b>. Bring it to Dovan.'},
-  {k:'boss',boss:3,item:'Sovereign’s Crown',to:'ren',say:'Now cool the heart of it. Slay <b>{boss}</b> and bring the crown to me.'}]});
+  {k:'boss',boss:3,item:'Sovereign’s Crown',to:'ren',say:'Now cool the heart of it. Slay <b>{boss}</b> and bring the crown to me.',done:[['Hero','“The Sovereign’s crown. No ruler will sit on that throne again.”'],['Cinderwarden Vex','“Then the gate cools, and the road to {next} is open. The people will decide what to build in the valley behind you. Go, and carry what you have learned.”']]}]});
 Q(5,{tag:'Nine Heavens Trial',name:'The Trial of Nine Heavens',giver:'Keeper Yun',smith:'Celestial Artisan Mei',title:'Heaven’s Chosen',fin:'Pass the trial',
  intro:'To leave the Sanctum for {next} you must pass the Trial of Nine Heavens. Each heaven tests a different thing.',
  outro:'The nine heavens have judged you worthy. {next} opens its gates.',
@@ -3366,11 +3368,20 @@ const qMons=(d,s)=>s.mons.map(i=>W[d.w].m[i]),qZones=(d,s)=>(s.zones||s.mons).ma
 const qNm=(d,k)=>k==='ren'?d.giver:d.smith;
 function qStepDone(s,a){switch(s.k){case 'collect':case 'mine':case 'egg':case 'hatch':return a.tk>=s.n;case 'hunt':return a.tk>=s.n&&(a.tk2|0)>=s.m;case 'frags':case 'scout':return qBits(a.fr)>=qNeed(s);case 'boss':return !!a.sg;case 'pet':case 'forge':case 'gear':{if(a.dv)return true;const l=qLive(s);return l[0]>=l[1]}default:return true}}
 const qTitle=()=>{let t='';for(let w=1;w<=QLAST+1;w++){const d=QDEF[w],sd=SDEF[w];if(d&&qDone(w))t=d.title;else if(sd&&qChainDone(w))t=sd.title}return t}; /* v5_392 chapter titles count too */
-function qSave(){const q=qs();return {v:QV,d:q.d,a:q.a,t:q.t,s:q.s,si:q.si}}
+function qSave(){const q=qs();return {v:QV,w3:1,w4:1,d:q.d,a:q.a,t:q.t,s:q.s,si:q.si}}
 const qChainDoneIn=(q,w)=>!SDEF[w]||(q.s[w]|0)>=SDEF[w].q.length;
 function qLoad(s){
   const o=s&&s.q,q={d:{},a:null,t:0,s:{},si:[]};
   if(o&&typeof o==='object'){
+    if(!o.w3){ /* v5_424 World 3 got a new first quest (Arrival in the War-Torn Kingdom): an old save's story quests 1-3 are now 2-4, and a quest in progress moves with them */
+      if(o.s&&typeof o.s==='object'&&(o.s[3]|0)>0)o.s[3]=(o.s[3]|0)+1;
+      if(o.a&&typeof o.a==='object'&&(o.a.w|0)===3&&(o.a.sq|0)>0){o.a.sq=(o.a.sq|0)+1;o.a.st=1;o.a.tk=0;o.a.tk2=0;o.a.fr=0;o.a.sg=0}
+    }
+    if(!o.w4){ /* v5_425 World 4 got a new first quest too (A Kingdom Without Choice): the old story quests 1-4 are now 2-5, two of their story items were renamed */
+      if(o.s&&typeof o.s==='object'&&(o.s[4]|0)>0)o.s[4]=(o.s[4]|0)+1;
+      if(o.a&&typeof o.a==='object'&&(o.a.w|0)===4&&(o.a.sq|0)>0){o.a.sq=(o.a.sq|0)+1;o.a.st=1;o.a.tk=0;o.a.tk2=0;o.a.fr=0;o.a.sg=0}
+      if(Array.isArray(o.si)){const rn={'Burned Banner':'Broken Shackle','Shieldmate’s Token':'Neighbour’s Token'};o.si=o.si.map(x=>rn[x]||x)}
+    }
     if(o.d&&typeof o.d==='object')for(const k in o.d){const w=k|0;if(QDEF[w]&&o.d[k])q.d[w]=1}
     if(o.s&&typeof o.s==='object')for(const k in o.s){const w=k|0;if(SDEF[w])q.s[w]=clamp(o.s[k]|0,0,SDEF[w].q.length)} /* v5_392 story quests finished per world */
     if(Array.isArray(o.si)){const kn=new Set();for(const w in SDEF)for(const d of SDEF[w].q)kn.add(d.item);q.si=o.si.filter(x=>typeof x==='string'&&kn.has(x)).slice(0,200)} /* v5_412 only items a story quest still gives */
@@ -3524,6 +3535,8 @@ function qDraw2(ox,oy){ /* 2D view figures (same simple style as the Potion Merc
 /* ---- text helpers ---- */
 const qGearTxt=s=>RAR[s.r|0].n+(s.r?' or better':'')+(s.g>1?', grade '+TIER[s.g-1]+'+':'')+(s.lv?', forged +'+s.lv+'+':'')+' pieces';
 const qB=t=>'<b>'+t+'</b>';
+function qSpk(n){ /* v5_423 the speaker 'Hero' in quest dialogue is shown as the player's own name */
+  if(n!=='Hero')return n;const g=String(AUTH.ign||'').trim();return g?g.replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c])):n}
 function qFill(d,s,t){ /* {next} {mons} {zones} {bosses} {boss} {n} {items} {smith} {giver} in a line of dialog */
   const rep={next:qB(W[d.next]?W[d.next].n:''),smith:qB(d.smith),giver:qB(d.giver)};
   if(s){
@@ -3590,6 +3603,7 @@ function qStat(d){
 function qBrief(d,k){
   if(k==='lock')return 'Locked'; /* v5_417 the task of a locked quest is hidden in the quest log */
   if(!d.sq)return 'Seal quest · '+d.steps.length+' steps';
+  if(d.steps.length>1)return d.steps.length+' tasks';
   const s=d.steps[0];
   switch(s.k){
     case 'collect':return s.item?'Collect '+s.n+' '+qPlu(s.item):'Slay '+s.n;
@@ -3638,7 +3652,7 @@ function qLogBody(d,k,cur,act){ /* the storyline and the conversations of one qu
   const box=document.createElement('div');box.style.cssText='margin:2px 0 8px 16px;padding:4px 10px;border-left:2px solid '+QCOL[k]+';font-size:12px;line-height:1.45;color:#d9d2bd';
   const add=h=>{const e=document.createElement('div');e.style.margin='0 0 6px';e.innerHTML=h;box.appendChild(e)};
   const head=t=>add('<small style="color:#8d9aa2;text-transform:uppercase;letter-spacing:.08em">'+t+'</small>');
-  const talk=L=>L.forEach(l=>add('<b style="color:'+(l[0]==='Hero'?'#9fe8c8':'#e3b559')+';font-size:10.5px;letter-spacing:.04em">'+l[0].toUpperCase()+'</b><br>'+qFill(d,null,l[1])));
+  const talk=L=>L.forEach(l=>add('<b style="color:'+(l[0]==='Hero'?'#9fe8c8':'#e3b559')+';font-size:10.5px;letter-spacing:.04em">'+qSpk(l[0]).toUpperCase()+'</b><br>'+qFill(d,null,l[1])));
   add('<small style="color:#8d9aa2;text-transform:uppercase;letter-spacing:.08em">Reward'+(k==='done'?' · received':'')+'</small><br>'+qRewHtml(d));
   if(k!=='done'&&!cur){add('<i style="opacity:.7">Not started yet. The conversations appear here once you have had them.</i>');return box}
   head('Storyline');add('<i>'+qFill(d,null,d.intro)+'</i>');
@@ -3697,7 +3711,7 @@ function qRender(){
   const para=t=>{const e=document.createElement('p');e.style.margin='0 0 8px';e.innerHTML=t;body.appendChild(e)};
   const row=(t,ok,r)=>{const e=document.createElement('div');e.style.cssText='display:flex;justify-content:space-between;gap:10px;padding:2px 0;color:'+(ok?'#8ff0c4':'#e8e0ca');e.innerHTML='<span>'+(ok?'✓ ':'○ ')+t+'</span><span>'+(r||'')+'</span>';body.appendChild(e)};
   const btn=(label,fn,pri,dis)=>{const b=document.createElement('button');b.type='button';b.className='btn'+(pri?' pri':'');b.textContent=label;b.disabled=!!dis;b.addEventListener('click',fn);B.appendChild(b)};
-  const talk=(L,d)=>L.forEach(l=>para('<b style="color:'+(l[0]==='Hero'?'#9fe8c8':'#e3b559')+'">'+l[0].toUpperCase()+'</b><br>'+(d?qFill(d,null,l[1]):l[1]))); /* v5_398 multi-line dialogue: [[speaker, line], ...] */
+  const talk=(L,d)=>L.forEach(l=>para('<b style="color:'+(l[0]==='Hero'?'#9fe8c8':'#e3b559')+'">'+qSpk(l[0]).toUpperCase()+'</b><br>'+(d?qFill(d,null,l[1]):l[1]))); /* v5_398 multi-line dialogue: [[speaker, line], ...] */
   const progress=(d,a)=>{if(a)d.steps.forEach((s,i)=>qRows(d,s,a,i).forEach(r=>row(r[0],r[1],r[2])))};
   const dd=QDEF[curWorld],act=qAny(),home=act&&act.w===curWorld?act:null; /* the NPCs of this hub talk about this world's quest */
   if(k){
@@ -3857,14 +3871,14 @@ function qDefSay(s){
   }
   return '';
 }
-function qStoryStep(w,j,sp,beat){
+function qStoryStep(w,j,sp,beat,ex){ /* v5_424 ex = {pre: italic lead-in of the task, to: 'ren'|'hua', cost, make, verb, done: conversation after the step}; scout may name its zones, slay / collect their monsters, frags how many are needed */
   const k=sp[0],M=(j*2)%9,mons=[M,(M+1)%9],Z=n=>Array.from({length:n},(_,t)=>(j*3+t)%9);
   let s;
-  if(k==='scout')s={k:'scout',zones:Z(sp[1]),to:'ren'};
-  else if(k==='slay')s={k:'collect',mons:sp[2]!==undefined?[sp[2],sp[3]]:mons,n:sp[1],to:'ren'}; /* v5_412 ['slay',n,monA,monB] names the two monsters */
-  else if(k==='collect')s={k:'collect',mons,n:sp[1],p:.35,item:sp[2],to:'hua'};
+  if(k==='scout')s={k:'scout',zones:sp[2]||Z(sp[1]),to:'ren'};
+  else if(k==='slay')s={k:'collect',mons:sp[2]!==undefined?(sp[3]!==undefined?[sp[2],sp[3]]:[sp[2]]):mons,n:sp[1],to:'ren'}; /* v5_412 ['slay',n,monA,monB] names the two monsters */
+  else if(k==='collect')s={k:'collect',mons:sp[3]!==undefined?(sp[4]!==undefined?[sp[3],sp[4]]:[sp[3]]):mons,n:sp[1],p:.35,item:sp[2],to:'hua'};
   else if(k==='boss')s={k:'boss',boss:sp[1],item:sp[2],to:'ren'};
-  else if(k==='frags')s={k:'frags',bosses:[0,1,2],need:3,noun:'trophies',items:sp[1],to:'ren'};
+  else if(k==='frags')s={k:'frags',bosses:[0,1,2],need:sp[2]||3,noun:'trophies',items:sp[1],to:'ren'};
   else if(k==='hunt')s={k:'hunt',mons:[sp[1]],n:sp[2],m:sp[3],item:sp[4],p:sp[5]||.6,to:'ren'}; /* v5_398 ['hunt',monsterIndex,kills,drops,itemName,dropChance] */
   else if(k==='mine')s={k:'mine',n:sp[1],to:'hua'};
   else if(k==='egg')s={k:'egg',n:sp[1],to:'ren'};
@@ -3874,16 +3888,17 @@ function qStoryStep(w,j,sp,beat){
   else if(k==='gear')s={k:'gear',n:sp[1],r:sp[2]||0,g:sp[3]||0,lv:sp[4]||0,to:'hua'};
   else if(k==='pay'){const f=sp[1]||{};s={k:'pay',to:'ren',cost:{ore:f.o?qOre(w,f.o):0,coins:f.c?qCoins(w,f.c):0},btn:sp[2]}}
   else s={k:'pay',to:'ren',btn:sp[1]||'Continue'};
-  s.say='<i>'+beat+'</i> '+qDefSay(s);
+  ex=ex||{};if(ex.to)s.to=ex.to;if(ex.cost)s.cost=ex.cost;if(ex.make){s.make=ex.make;s.verb=ex.verb}if(ex.done)s.done=ex.done;
+  s.say='<i>'+(ex.pre||beat)+'</i> '+qDefSay(s);
   return s;
 }
 function SQ(w,chapter,title,list,npc){
   const base=QDEF[w]||npc||QEND;
   const q=list.map((r,j)=>{
-    const last=j===list.length-1,b=W[w];
+    const last=j===list.length-1,b=W[w],multi=Array.isArray(r[2][0]),mul=multi?1+.3*(r[2].length-1):1; /* v5_424 a quest of several tasks pays more */
     return {w,sq:j+1,n:list.length,name:r[0],tag:r[0],smith:base.smith,next:w+1,title:last?title:'',item:r[3],last,fin:'Complete the quest',
-      minLv:Math.min(MAXLV,r[4]&&r[4].lv||b.lo),giver:(r[4]&&r[4].who)||base.giver,talk:r[4]&&r[4].talk,done:r[4]&&r[4].done,intro:r[1],outro:r[1],rCoins:qCoins(w,last?.4:.12)*10,rOre:qOre(w,last?.5:.15)*10,
-      steps:[qStoryStep(w,j,r[2],r[1])]};
+      minLv:Math.min(MAXLV,r[4]&&r[4].lv||b.lo),giver:(r[4]&&r[4].who)||base.giver,talk:r[4]&&r[4].talk,done:r[4]&&r[4].done,intro:r[1],outro:r[1],rCoins:Math.round(qCoins(w,(last?.4:.12)*mul)*10),rOre:Math.round(qOre(w,(last?.5:.15)*mul)*10),
+      steps:multi?r[2].map((sp,i)=>qStoryStep(w,j,sp,r[1],r[4]&&r[4].sx&&r[4].sx[i])):[qStoryStep(w,j,r[2],r[1])]};
   });
   SDEF[w]={w,chapter,title,npc:base,q};
 }
@@ -3937,15 +3952,169 @@ SQ(2,'Ch 2: The First Trial','Nameless Wanderer',[ /* v5_408 the five hub quests
  ['The Gate of Destiny','The hero leaves the hub for the farthest mountain approach. The old stones rise from the pass, bearing the symbol of a flame enclosed by a circle. The air grows still as the Gate of Destiny waits before him. The road behind him has taught him to survive, to endure, and to use his strength in the service of others.',['hunt',7,90,50,'Gate-Stone Chip',.55],'Gate Warden’s Sigil',{lv:90,who:'Gate Warden',
   talk:[['Gate Warden','“You have reached the mountain pass. Its stones bear an ancient symbol: a flame enclosed by a circle. This is no ordinary passage. It is a Gate of Destiny.”'],['Hero','“Does it lead beyond this kingdom?”'],['Gate Warden','“It leads to the next realm, but the threshold must be faced before it can open. The Siege Golems guard the pass. Break them and bring me the Gate-Stone Chips. Complete the final assignment and return to me. Then the gate may answer.”'],['Hero','“I have come this far. I will not turn away now.”']],
   done:[['Hero','“I have returned from the mountain pass. The final assignment is complete.”'],['Gate Warden','“You have reached the end of the Realm of Beginnings. The Gate of Destiny has recognized the path you have travelled.”'],['Hero','“I still do not know my name. But I understand more than I did when I first entered this kingdom.”'],['Gate Warden','“Beyond this gate lies a kingdom at war. The next realm will test your courage in ways this one could not.”'],['Hero','“Then the gate is open?”'],['Gate Warden','“Not yet. The warlords of this land still keep the road shut and charge a tithe in blood. Speak to Marshal Kessa at the World Gate; she will show you how to break their hold.”']]}]]);
-SQ(3,'Ch 2: The Awakened Gate','Gate-Awakener',[
- ['Voices Beyond the Pass','Through the stone he hears the distant sound of war.',['scout',3],'War-Horn Echo'],
- ['A Line of Gold','A line of gold runs through the rock and the Gate of Destiny awakens. Break the rock and follow it.',['mine',10],'Gold Vein Shard'],
- ['The Gate’s Guardian','The gate asks whether he truly learned to serve.',['boss',0,'Guardian’s Mark'],'Guardian’s Seal']]);
-SQ(4,'Ch 3: The Crucible of Battle','Wall-Defender',[
- ['A Stranger at the Wall','He arrives as a stranger, but the suffering he sees makes that impossible.',['slay',25],'Burned Banner'],
- ['Standing Beside Others','He learns to trust that courage can be shared.',['slay',30],'Shieldmate’s Token'],
- ['Anger Makes a Poor Judge','Anger can make a sword quick but a judgment poor. Patience tempers steel: sharpen yours at the forge.',['forge',4],'Whetstone of Patience'],
- ['The Farms Beyond the Walls','He walks the fields the enemy burned beyond the walls.',['scout',3],'Ash Seed']]);
+SQ(3,'Ch 3: The Crucible of Battle','Defender of the Line',[ /* v5_424 World 3: the five hub quests of Eternity's Embrace Chapter 3 (Lv 101 / 113 / 126 / 138 / 150) with the three older quests of the world between the first and the second; every quest has several tasks (steps). Monsters are picked so every one is at least the quest's level (v5_401 rule): W3 Star Wolf 101-110, Night Assassin 110-115, Cairn Boar 115-120, Comet Serpent 120-124, Dream Wraith 124-129, Aurora Tiger 129-136, Glass Revenant 136-142, Cosmic Titan 142-149, Starborn Qilin 149-150 */
+ ['Arrival in the War-Torn Kingdom','The hero steps out of the Gate of Destiny, which Kessa’s broken tithe has left open, into the kingdom the Gate Warden promised: a land at war. Fields are trampled, towers broken and the rivers dark with ash. The Fortified Command Camp still stands at the edge of it, and its Forward Scout will not let a stranger walk its roads blind.',
+  [['scout',5],['slay',40,0],['collect',20,'Scorched Road Marker',0,1]],'Marchwarden’s Map',{lv:101,who:'Forward Scout',
+  talk:[['Forward Scout','“You have entered a land where every road carries the marks of battle. The settlement still stands, but its defenses are strained.”'],['Hero','“I came seeking a way forward. I cannot ignore the people suffering along this road.”'],['Forward Scout','“Begin by understanding the ground we must protect. Return when you have completed your assignment.”']],
+  sx:[{pre:'The roads outside the camp are scorched and unmarked. Learn the ground before the enemy does.',
+    done:[['Hero','“Five roads walked, and every one of them has been burned.”'],['Forward Scout','“Then you have seen what the march looks like. Now the wolves that follow the refugees: thin them, so the next column reaches our gates.”']]},
+   {pre:'Star Wolves are tracking the refugee columns along the burned roads.',
+    done:[['Hero','“The wolves are driven off the road.”'],['Forward Scout','“Good. The retreating columns left markers along the way so others could find the camp. The wolves tore most of them down; bring me what you can find.”']]},
+   {pre:'The retreating columns marked the road for those behind them. Recover the markers.',to:'ren',
+    done:[['Hero','“The outer march is mapped. I have seen how much this war has taken from the people.”'],['Forward Scout','“A soldier who understands what is at stake is worth more than one who seeks a fight. There is one more thing I cannot explain: war-horns sound from beyond the pass every night. Find out who blows them, and come back to me.”']]}]}],
+ ['Voices Beyond the Pass','Every night war-horns roll down from the pass, and every morning another column of refugees reaches the camp. The Forward Scout cannot say whose horns they are, so the hero goes to the pass and listens through the stone.',
+  [['scout',4,[1,2,3,4]],['hunt',1,100,60,'War-Horn Echoes',.6],['slay',40,2]],'War-Horn Echo',{lv:101,who:'Forward Scout',
+  talk:[['Forward Scout','“Every night the horns sound from beyond the pass, and every morning another column of refugees stands at our gates. I need to know who is blowing them, and why.”'],['Hero','“Then I will go and listen.”'],['Forward Scout','“Listen, and bring back what you hear. The pass has teeth of its own.”']],
+  sx:[{pre:'Climb toward the pass and listen for the horns.',
+    done:[['Hero','“The horns are real. They answer each other across the pass, from two armies.”'],['Forward Scout','“Two armies, and a pass between them. The Night Assassins who nest beside the horn-posts must be taking something from them. Hunt them and bring back the echoes.”']]},
+   {pre:'Night Assassins nest beside the horn-posts and carry the echoes away.',
+    done:[['Hero','“I have the War-Horn Echoes. Each one carries an order.”'],['Forward Scout','“Orders for a battle that has not been fought yet. Whoever holds the pass wins this war. Clear the boars that guard the road to it.”']]},
+   {pre:'Cairn Boars have taken over the road that climbs to the pass.',
+    done:[['Hero','“The road to the pass is open. Both armies are marching toward the same ground.”'],['Forward Scout','“Then the pass decides everything. The stone there is veined with gold, and our forges have no metal left. Take your pick to it.”']]}]}],
+ ['A Line of Gold','A line of gold runs through the rock of the pass, and the camp’s forges have nothing left to burn. Break the rock, follow the line, and the Gate of Destiny, which hums whenever the hero passes, begins to answer every strike.',
+  [['mine',25],['collect',30,'Gold Ore Chunk',2,3],['forge',3,1]],'Gold Vein Shard',{lv:101,who:'Forward Scout',
+  talk:[['Forward Scout','“Our smiths are melting door hinges for arrowheads. The stone in the pass is veined with gold-bearing iron. Break it, and the forges will burn again.”'],['Hero','“The gate hums whenever I pass it.”'],['Forward Scout','“Then it knows what is coming. Mine, and see if it answers.”']],
+  sx:[{pre:'Break the gold-veined rock of the pass.',
+    done:[['Hero','“Every strike on the vein made the gate hum.”'],['Starsmith Oren','“Raw, heavy, and still warm from the rock. I can smelt this, but the best of it sits in the lumps the boars and serpents have dug loose. Bring those.”']]},
+   {pre:'Boars and serpents have dug loose lumps of gold ore near the pass.',
+    done:[['Hero','“Here are the Gold Ore Chunks.”'],['Starsmith Oren','“Now this I can work. Show me what the gold does to your own gear: temper a piece to +3 and let me see the metal take it.”']]},
+   {pre:'Starsmith Oren wants to see the gold take a temper.',
+    done:[['Hero','“The temper held.”'],['Starsmith Oren','“Clean, even, no cracks. The forges burn again. Go to the Forward Scout: the gate you woke is asking for you.”']]}]}],
+ ['The Gate’s Guardian','The awakened gate asks every soldier who passes whether he fights for glory or for the people behind him. Its guardian waits at the approach to test the answer, and the hero must defeat it to be called a defender.',
+  [['slay',50,3],['frags',['Moonfang’s Fur','Lotus Blade Petal','Cairn-Eater’s Flint'],2],['boss',1,'Guardian’s Mark']],'Guardian’s Seal',{lv:101,who:'Forward Scout',
+  talk:[['Forward Scout','“The gate you woke has opened its eyes. It asks every soldier who passes: do you fight for glory, or for the people behind you? Its guardian tests the answer.”'],['Hero','“I came for the people.”'],['Forward Scout','“Then prove it at the gate. Clear the serpents that circle its approach first.”']],
+  sx:[{pre:'Comet Serpents circle the approach to the gate.',
+    done:[['Hero','“The approach is clear.”'],['Forward Scout','“The gate answers to the guardians that keep the passes around it. Take two of their trophies, and it will know your name.”']]},
+   {pre:'The gate recognises the trophies of its three guardians.',
+    done:[['Hero','“I have two trophies. The gate hums louder when I hold them.”'],['Forward Scout','“Then it is ready. Face the guardian itself.”']]},
+   {pre:'The guardian of the gate waits to ask its question.',
+    done:[['Hero','“The guardian is down. It asked nothing I could not answer.”'],['Forward Scout','“Then the gate has named you a defender, not a conqueror. The Line Captain is waiting for you at the settlement wall. The enemy tests it harder every night.”']]}]}],
+ ['The Settlement Under Threat','Beyond the gate the Command Camp’s own wall comes into view, and the enemy tests it every night. The farms outside it are already burning.',
+  [['slay',80,4,3],['collect',30,'Defender Tag',2,3,4],['boss',0,'Moonfang’s Command Horn']],'Settlement Banner',{lv:113,who:'Line Captain',
+  talk:[['Line Captain','“The enemy is testing our defenses. The next attack may reach the settlement.”'],['Hero','“I will stand with the defenders. Tell me where my strength will help most.”'],['Line Captain','“Hold the line with the others. Watch their movements, and do not mistake courage for fighting alone.”']],
+  sx:[{pre:'The attackers gather in the fields beyond the settlement wall.',
+    done:[['Hero','“Eighty fewer will reach our wall tonight.”'],['Line Captain','“Good. The raiders strip the tags from the fallen on our side. Bring them back, so the families know who is lost.”']]},
+   {pre:'Raiders strip the tags from fallen defenders. Bring them home.',to:'ren',
+    done:[['Hero','“Thirty tags. I did not want to count them.”'],['Line Captain','“Nobody does. Now the one who leads them: Moonfang itself. Take a party if you can.”']]},
+   {pre:'Moonfang leads the attacks on the settlement. Break its command.',
+    done:[['Hero','“The settlement still stands. I learned to move with the defenders instead of fighting apart from them.”'],['Line Captain','“Report to the Arms Captain. The next trial is not strength, but control.”']]}]}],
+ ['Discipline of the Sword','Courage is not enough on a battlefield where anger makes the sword quick and the judgment poor. The Arms Captain trains the hero to hold his ground, and to know when to retreat.',
+  [['hunt',5,120,70,'Whetstone Shard',.6],['forge',5,2],['slay',60,6]],'Arms Captain’s Whetstone',{lv:126,who:'Arms Captain',
+  talk:[['Arms Captain','“A quick blade is useless when its wielder cannot judge the moment. Anger makes men reckless; discipline keeps others alive.”'],['Hero','“I have felt anger on this battlefield. I will not let it decide for me.”'],['Arms Captain','“Prove you can hold your ground without being drawn into a needless fight.”']],
+  sx:[{pre:'Aurora Tigers charge at anything that moves. Hunt them without being pulled into the open.',to:'ren',
+    done:[['Hero','“I held the line against them, and let the strays go.”'],['Arms Captain','“Shards from beasts that fight on instinct. A blade must be better than instinct. Temper two pieces of your gear to +5; Starsmith Oren will judge the work.”']]},
+   {pre:'Starsmith Oren will judge whether your gear holds a temper.',
+    done:[['Hero','“Two pieces tempered, and neither cracked.”'],['Starsmith Oren','“Even and hard. You have patience, which is rarer than strength. Go back to the Arms Captain: he has one last test.”']]},
+   {pre:'Glass Revenants lure soldiers out of the ruined outworks. Do not follow them.',
+    done:[['Hero','“I learned that advancing is not always bravery, and retreating is not always defeat.”'],['Arms Captain','“Speak with the Supply Marshal. The wounded and defenders both depend on our choices.”']]}]}],
+ ['The Cost of Conflict','Beyond the battle line lie the field hospital and the devastated farms. The wounded need aid, and the families who lost their homes need more than a sword.',
+  [['collect',60,'Field Supplies',7,8],['scout',4,[5,6,7,8]],['pay',{c:.3},'Pay the field hospital’s fee'],['hunt',8,100,50,'Medical Chest',.55]],'Field Hospital Ledger',{lv:138,who:'Supply Marshal',
+  talk:[['Supply Marshal','“The battle line is only one part of this war. The wounded need aid, and the people beyond the walls have lost their homes.”'],['Hero','“A victory that leaves everyone suffering cannot be the whole answer.”'],['Supply Marshal','“Remember that. Complete the work beyond the line, and return with what the settlement needs.”']],
+  sx:[{pre:'Raiders loot every supply cart that leaves the camp. Win the supplies back.',to:'hua',cost:qc(3,.3,.2),make:'Supply Crates',verb:'Pack',
+    done:[['Hero','“Sixty Field Supplies, taken back from the raiders.”'],['Starsmith Oren','“Crated, stamped and ready. The field hospital cannot be reached by the road you took: scout the way to it and send word.”']]},
+   {pre:'The road to the field hospital passes through the devastated farms.',
+    done:[['Hero','“The ring is full of burned farms and families sleeping in ditches.”'],['Supply Marshal','“Then you know what the hospital needs. The medics buy their bandages on credit and pay at the gate, and I cannot fund them from the line’s coin. Pay the fee on my behalf.”']]},
+   {pre:'The field hospital’s fee keeps the medics working.',
+    done:[['Hero','“The medics have their fee. They asked nothing else of me.”'],['Supply Marshal','“Then the last matter: Starborn Qilins carry off the medical chests from the road. Win them back.”']]},
+   {pre:'Starborn Qilins carry the field hospital’s medical chests into the farthest ring.',
+    done:[['Hero','“I have seen the cost beyond the sword. The people will carry these losses long after the fighting stops.”'],['Supply Marshal','“The enemy’s line is weakening. The Fortress Commander is waiting.”']]}]}],
+ ['The Broken Battle Line','The enemy’s line breaks at last, but the survivors are caught between two armies, and the fortress above them is crumbling. The hero can chase glory or protect the people.',
+  [['slay',100,7,8],['hunt',8,60,30,'Fortress Banner',.6],['frags',['Moonfang’s Last Standard','Lotus Blade’s Oath','Cairn-Eater’s Seal'],2],['boss',2,'Fortress Keystone']],'Fortress Keystone',{lv:150,who:'Fortress Commander',
+  talk:[['Fortress Commander','“The line is breaking. If the survivors are caught between the armies, all we have defended will be lost.”'],['Hero','“Then we protect the survivors. I will not chase glory while people still need help.”'],['Fortress Commander','“That is the choice of a true defender. Complete the final assignment and return.”']],
+  sx:[{pre:'Cosmic Titans and Starborn Qilins pour through the breach. Hold the survivors’ road.',to:'ren',
+    done:[['Hero','“A hundred of them, and the road is still open.”'],['Fortress Commander','“Then the survivors can still reach us. The enemy’s banners are what rally them: tear them down.”']]},
+   {pre:'The enemy rallies around its fortress banners. Tear them down.',
+    done:[['Hero','“The banners are down, and the enemy is scattering.”'],['Fortress Commander','“Now their standards, held by the three guardians of the ring. Take two, and their line cannot re-form.”']]},
+   {pre:'The guardians of the ring keep the enemy’s standards.',
+    done:[['Hero','“Two standards taken. Only the fortress itself is left.”'],['Fortress Commander','“Cairn-Eater holds its keystone. Break it, and the survivors can pass.”']]},
+   {pre:'The ruined fortress’s keystone is held by Cairn-Eater. Break it.',
+    done:[['Hero','“The survivors are safe. The battle is over, but the sorrow remains.”'],['Fortress Commander','“You have learned what victory cannot erase. Beyond the ruined fortress the sky-roads lie shattered. Astromancer Lyra can call down a bridge of starlight to {next}.”'],['Fortress Commander','“You have completed the trials of this realm. The lessons of this world have become part of your journey.”'],['Hero','“I will carry what I have learned into the next world.”'],['Fortress Commander','“The passage now leads toward {next}. The next chapter of your journey awaits.”']]}]}]]);
+SQ(4,'Ch 4: The Price of Liberation','Voice of the Valley',[ /* v5_425 World 4: the five hub quests of Eternity's Embrace Chapter 4 (Lv 151 / 163 / 176 / 188 / 200) with the four older quests of the world (renamed and rewritten for liberation) between the first and the second; every quest has several tasks (steps). Monsters are picked so every one is at least the quest's level (v5_401 rule): W4 Ash Hound 151-160, Slag Brigand 160-165, Basalt Boar 165-170, Magma Serpent 170-174, Cinder Specter 174-179, Inferno Tiger 179-186, Obsidian Revenant 186-192, Forge Colossus 192-199, Phoenix Qilin 199-200 */
+ ['A Kingdom Without Choice','The star bridge sets the hero down in the hidden valley of the Ember Throne. The valleys are green and the cities beautiful, but the gates are watched, the laws allow no choice, and the rulers call their cage order. The Courtyard Messenger of the refuge asks him to listen before he acts.',
+  [['scout',5,[0,1,2,3,4]],['slay',50,0],['collect',25,'Prisoner’s Letter',0,1]],'Messenger’s Ledger',{lv:151,who:'Courtyard Messenger',
+  talk:[['Courtyard Messenger','“The valleys are green, but the city gates are watched. The rulers call their laws order. The people know what they have lost.”'],['Hero','“A beautiful land can still hold its people prisoner. I want to hear what they have endured.”'],['Courtyard Messenger','“Listen before you act. Learn the roads and return with what you discover.”']],
+  sx:[{pre:'The roads beneath the guarded city are watched at every bend. Learn them before anyone else does.',
+    done:[['Hero','“Five roads walked, and a watchtower at every crossing.”'],['Courtyard Messenger','“Then you have seen how the valley is kept. The hounds the guards loose on the roads hunt anyone who walks them after dark. Thin them, so the people can move.”']]},
+   {pre:'The guards loose Ash Hounds on the roads after dark.',
+    done:[['Hero','“The hounds are driven off the roads.”'],['Courtyard Messenger','“Good. The people write letters they dare not post, and the guards’ pack leaves them lying in the ditches. Bring back what you can find.”']]},
+   {pre:'The prisoners’ letters never reached their families. Recover them from the roads.',to:'ren',
+    done:[['Hero','“I have heard their stories. Many have forgotten what it means to choose their own lives.”'],['Courtyard Messenger','“Then you have heard the valley. Nobody has asked what the people want in so long that they have stopped asking each other. Go to the wall of the valley: someone there is waiting to see whether you are a friend.”']]}]}],
+ ['A Stranger in the Valley','The people of the valley do not trust strangers, and with good reason: the guards often send them. The hero must show whose side he is on before a single door opens to him.',
+  [['hunt',1,120,70,'Guard Badge',.6],['slay',50,2],['scout',4,[4,5,6,7]]],'Broken Shackle',{lv:151,who:'Courtyard Messenger',
+  talk:[['Courtyard Messenger','“They watch you, stranger. Every door in this valley has been opened by a guard who smiled, and a guard’s smile is a lie.”'],['Hero','“Then I will earn their trust. What do I do?”'],['Courtyard Messenger','“Show them the guards can be beaten. Start with the Slag Brigands who collect the guards’ tithes.”']],
+  sx:[{pre:'Slag Brigands collect the guards’ tithes in the valley roads. Take their badges.',
+    done:[['Hero','“Seventy Guard Badges. The brigands will not collect another tithe.”'],['Courtyard Messenger','“Word will spread. The boars the guards use to pull their prison carts are next, so the people can walk where they please.”']]},
+   {pre:'The guards’ prison carts are pulled by Basalt Boars.',
+    done:[['Hero','“The carts are standing still on the road.”'],['Courtyard Messenger','“The people are watching from their windows. Now walk the roads around the valley so they can see you do it freely.”']]},
+   {pre:'Walk the roads where the guards’ writ runs thinnest, so the people can see you do it freely.',
+    done:[['Hero','“They watched me from their windows. A few raised a hand.”'],['Courtyard Messenger','“A raised hand in this valley is a great deal. Someone will want to speak with you now. Come back, and I will tell you who.”']]}]}],
+ ['Hands Held in Secret','A raised hand is the first sign of trust. Across the valley neighbours begin to meet in cellars and shuttered kitchens, and the hero is asked to guard those meetings from the serpents the guards bring to find them.',
+  [['slay',60,3],['collect',35,'Whispered Pledge',2,3],['boss',0,'Hellhound Prime’s Collar']],'Neighbour’s Token',{lv:151,who:'Courtyard Messenger',
+  talk:[['Courtyard Messenger','“A few families will meet tonight in a cellar. They have not trusted a neighbour in years. The guards will send their serpents through the walls to find them.”'],['Hero','“Then I will keep the serpents away.”'],['Courtyard Messenger','“Keep them away, and keep quiet about where the cellar is.”']],
+  sx:[{pre:'The guards send Magma Serpents through the old drains to find the cellars.',
+    done:[['Hero','“The drains are clear. Nobody followed the families in.”'],['Courtyard Messenger','“They made a pledge tonight, in whispers. It has to be written down, or fear will take it back by morning. Gather the whispered pledges before the guards do.”']]},
+   {pre:'The families’ pledges were written on scraps and hidden in the fields. Gather them before the guards do.',to:'ren',
+    done:[['Hero','“Thirty-five pledges. Each one is signed by more than one name.”'],['Courtyard Messenger','“More than one name. That is how freedom begins. But the Hellhound that hunts the cellars at night will find them too. Break it.”']]},
+   {pre:'The guards’ master hound, Hellhound Prime, hunts the cellars at night.',
+    done:[['Hero','“The hound is down. The cellars are safe, for tonight.”'],['Courtyard Messenger','“For tonight is more than the valley has had in years. Patience matters now: a spark too early would burn every cellar in the valley.”']]}]}],
+ ['Patience Before the Spark','The people want to rise at once, and the hero must teach them to wait: a spark too early would burn every cellar in the valley. He hones his own patience first, at the forge and on the road.',
+  [['slay',70,0],['forge',5,2],['hunt',4,100,50,'Ember Shard',.55]],'Whetstone of Patience',{lv:151,who:'Courtyard Messenger',
+  talk:[['Courtyard Messenger','“The young ones want to storm the gates tonight. They would burn, and the guards would call it proof that the people need to be ruled.”'],['Hero','“Then I will show them what waiting looks like.”'],['Courtyard Messenger','“Show them with your own hands. Clear the hounds at the edge of the valley, and let them watch you do it without hurry.”']],
+  sx:[{pre:'The valley’s young hotheads are watching from the ridge. Let them see you work without hurry.',
+    done:[['Hero','“Seventy hounds, and not one of them chased in anger.”'],['Courtyard Messenger','“Good. Now the forge. Temper your own gear twice, so they can see that strength is built by waiting.”']]},
+   {pre:'The refuge forge will judge your patience in the metal.',
+    done:[['Hero','“Two pieces tempered, and neither cracked.”'],['Slagwright Dovan','“Even and hard. The metal does not rush, and neither should the valley. The Courtyard Messenger has one more thing for you.”']]},
+   {pre:'Cinder Specters haunt the old overlook where the hotheads gather. Hold your ground and take what they carry.',
+    done:[['Hero','“The specters are gone from the overlook. The hotheads are listening.”'],['Courtyard Messenger','“Then the spark will wait for the right wind. The fields beyond the gates must be seen before then; the people will eat from them once they are free.”']]}]}],
+ ['The Fields Beyond the Gates','Beyond the valley’s gates lie the fields the rulers keep for themselves. The people will need to eat from them once the gates open, so the hero walks them and plants the first seeds of what will come.',
+  [['scout',5,[1,3,4,5,6]],['mine',30],['collect',35,'Freedom Seed',3,4]],'Ash Seed',{lv:151,who:'Courtyard Messenger',
+  talk:[['Courtyard Messenger','“The rulers keep the best fields behind the gates, and the people go hungry beside them. When the gates open, someone has to know which fields are fit to plant.”'],['Hero','“Then I will walk them.”'],['Courtyard Messenger','“Walk them as someone who will return, and take nothing for yourself.”']],
+  sx:[{pre:'The best fields lie behind the guarded gates. Walk them and judge what the soil can bear.',
+    done:[['Hero','“The soil is rich, but burned in places. Slag has run into the old furrows.”'],['Courtyard Messenger','“Then someone must break the slag crust. Mine the veins that feed it, so the ground can drink again.”']]},
+   {pre:'Slag veins have crusted over the old furrows. Break them open.',to:'hua',
+    done:[['Hero','“Thirty veins broken. The ground is soft again.”'],['Slagwright Dovan','“Soft enough to plant. Seeds are what the valley lacks: the serpents and the specters nest in the old seed stores. Bring back what they hold.”']]},
+   {pre:'Serpents and specters nest in the old seed stores. Bring back what they guard.',
+    done:[['Hero','“Thirty-five Freedom Seeds, in a pouch the guards never found.”'],['Courtyard Messenger','“Then the valley has fields and seed. What it lacks is a voice. Go to the Resistance Organizer in the lower cellars. She has been collecting the stories of the people for years.”']]}]}],
+ ['Voices Behind Closed Doors','Some were imprisoned for speaking, others driven from their homes. Their stories are kept in whispers in secret courtyards and crowded cellars, and the hero is asked to carry them out of the dark.',
+  [['hunt',2,130,75,'Whispered Letter',.6],['scout',4,[2,4,5,6]],['slay',90,3,4]],'Organizer’s Whisper',{lv:163,who:'Resistance Organizer',
+  talk:[['Resistance Organizer','“Some were imprisoned for speaking. Others were driven from their homes. Their stories are kept in whispers.”'],['Hero','“They should not have to suffer in silence. I will carry their words carefully.”'],['Resistance Organizer','“Do not promise what you cannot guarantee. Help their voices reach those ready to stand together.”']],
+  sx:[{pre:'The prisoners’ letters are hidden in the courtyards below the guarded city. Gather them from the guards’ patrols.',
+    done:[['Hero','“The letters are safe. Every one of them has a name on it.”'],['Resistance Organizer','“Names are dangerous and necessary. Now walk the rings where the letters were written, so their stories are not only on paper.”']]},
+   {pre:'Walk the rings where the stories began, and listen as you go.',
+    done:[['Hero','“I heard them in every ring. They are afraid, and they are not alone.”'],['Resistance Organizer','“That is what we must tell them: not alone. The serpents and specters the guards set on the cellar doors must be cleared so they can say it.”']]},
+   {pre:'The guards set serpents and specters on the cellar doors. Clear them so the people can come and go.',
+    done:[['Hero','“Their stories have reached the refuge. I will not forget what I heard.”'],['Resistance Organizer','“Then you know why the people must protect one another. They can protect nothing alone. Speak with me again when you are ready.”']]}]}],
+ ['The Courage to Organize','Courage is difficult when every gathering risks punishment. The hero helps the people organize, protect one another and reclaim the courage that oppression tried to take from them.',
+  [['hunt',5,140,80,'Signal Lantern',.6],['collect',70,'Hidden Route Marker',6,7],['boss',1,'Orrin’s Warning Bell']],'Organizer’s Banner',{lv:176,who:'Resistance Organizer',
+  talk:[['Resistance Organizer','“Courage is difficult when every gathering risks punishment. The people must learn to protect one another.”'],['Hero','“I will help them stand together, but I will not choose their future for them.”'],['Resistance Organizer','“A movement built on the people’s choices must remain theirs. Complete the assignment and return.”']],
+  sx:[{pre:'The signal lanterns warn the people when a patrol is near. The tigers the guards keep carry them off.',
+    done:[['Hero','“Eighty lanterns, lit and ready.”'],['Resistance Organizer','“Eighty warnings for the whole valley. Now the routes between the cellars must be marked, so no one has to cross open ground alone.”']]},
+   {pre:'The hidden routes between the cellars need markers only the people can read. The revenants and colossi trample them.',to:'hua',
+    done:[['Hero','“Seventy markers. I did not put any on the road itself.”'],['Slagwright Dovan','“Good: only those who need them will see them. The Organizer has one last problem: a warning bell the guards ring when the people gather, and the one who keeps it.”']]},
+   {pre:'The Slagmaster rings the guards’ alarm bell whenever the people gather. Silence it.',
+    done:[['Hero','“They are beginning to trust one another again. Their strength is growing from within.”'],['Resistance Organizer','“The prison tower must be faced. The Warden’s Contact is waiting.”']]}]}],
+ ['The Prison Tower','The prison tower holds people who dared to speak. A careless assault could put every prisoner at greater risk, so the hero works with the Warden’s Contact to open the tower with care.',
+  [['slay',100,7],['frags',['Hound’s Chain Link','Orrin’s Cell Key','Behemoth’s Door Hinge'],2],['pay',{c:.4},'Pay the tower guards’ price'],['boss',2,'Tower Keyring']],'Prisoner’s Freedom Seal',{lv:188,who:'Warden’s Contact',
+  talk:[['Warden’s Contact','“The prison tower holds people who dared to speak. A careless assault could put every prisoner at greater risk.”'],['Hero','“Then I will act with care. Freedom cannot be won by forgetting those who may be harmed.”'],['Warden’s Contact','“Remember that responsibility. Complete the assignment, then return so we can prepare for the city’s gates.”']],
+  sx:[{pre:'Forge Colossi guard the roads to the prison tower. Clear them without rousing the tower.',to:'ren',
+    done:[['Hero','“The colossi are down. The tower guards heard nothing.”'],['Warden’s Contact','“Quietly done. The tower’s cells open to three keys, held by the three great beasts the guards use. Take two, and I can finish the third by hand.”']]},
+   {pre:'The tower’s cells open to the keys held by the guardians of the ring. Win any two.',
+    done:[['Hero','“Two keys. The third cell will have to be opened by hand.”'],['Warden’s Contact','“I will open it. The guards have a price to look the other way tonight, and I cannot pay it from the refuge’s purse. Pay it for me.”']]},
+   {pre:'A guard at the tower will look away for a price.',
+    done:[['Hero','“The guard has his price. He did not look at me once.”'],['Warden’s Contact','“Then the last lock. The keyring hangs on the Behemoth at the tower’s base. Take it, and do not let a single prisoner be hurt.”']]},
+   {pre:'The tower’s master keyring hangs on Basalt Behemoth at its foot. Take it without harming the prisoners.',
+    done:[['Hero','“The people in the tower have not been forgotten. I understand why liberation demands patience.”'],['Warden’s Contact','“The city is ready to face its final choice. Speak with the Valley Marshal.”']]}]}],
+ ['The Gates Must Open','The people are ready to step into the streets, and the guarded gates of the city are all that stand between them and the open fields. But freedom will ask them to decide what comes next, and the hero stands with them, not above them.',
+  [['slay',120,7,8],['hunt',8,70,35,'Gate Banner',.6],['frags',['Hound’s Last Chain','Orrin’s Last Bell','Behemoth’s Last Lock'],2],['boss',0,'Gate Lock-Chain']],'Valley Marshal’s Gate Key',{lv:200,who:'Valley Marshal',
+  talk:[['Valley Marshal','“The people are ready to step into the streets. But freedom will ask them to decide what comes next.”'],['Hero','“I can help open the gate. What they build beyond it must be their choice.”'],['Valley Marshal','“Stand with them, not above them. Complete the final assignment and return.”']],
+  sx:[{pre:'Forge Colossi and Phoenix Qilins guard the city’s outer walls. Break their line so the people can reach the gate.',to:'ren',
+    done:[['Hero','“A hundred and twenty down. The road to the gate is open.”'],['Valley Marshal','“Then the people can reach it. The gate’s banners are what the guards rally to. Tear them down.”']]},
+   {pre:'The guards rally to the city’s gate banners. Tear them down.',
+    done:[['Hero','“The banners are down. The guards have nothing left to rally to.”'],['Valley Marshal','“Now the last locks. The guardians hold what keeps the gate shut. Take any two, and the gate cannot hold.”']]},
+   {pre:'The guardians of the ring keep the last locks of the gate.',
+    done:[['Hero','“Two locks broken. Only the chain across the gate remains.”'],['Valley Marshal','“The Hellhound drags that chain through the streets at dawn. Break it, and the people may walk through.”']]},
+   {pre:'Hellhound Prime drags the gate’s last chain through the streets at dawn. Break it.',
+    done:[['Hero','“The gates are open. The people have stepped into the streets without permission.”'],['Valley Marshal','“You helped them reclaim the choice to shape their lives.”'],['Lady Freedom','“You have helped them open the gate. Now they must choose what to build beyond it.”'],['Valley Marshal','“You have completed the trials of this realm. The lessons of this world have become part of your journey.”'],['Hero','“I will carry what I have learned into the next world.”'],['Valley Marshal','“A road of light leads toward {next}, but the Throne’s fire still holds the last gate shut. Cinderwarden Vex knows how to quench it. The next chapter of your journey awaits.”']]}]}]]);
 SQ(5,'Ch 3: The Crucible of Battle (II)','Line-Breaker',[
  ['Hold or Retreat','He holds when fear says flee, and retreats when pride says fight.',['slay',35],'Strategist’s Map'],
  ['Victory Watches','Lady Victory admires his steady hand from above the smoke. A line-holder should look the part: arm yourself.',['gear',3,1,3],'Victory’s Quill Feather'],
