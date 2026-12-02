@@ -45,22 +45,24 @@ Q(2,{tag:'Warlord’s Tithe',name:'The Warlord’s Tithe',giver:'Marshal Kessa',
   {k:'collect',mons:[6,7],n:24,p:.3,item:'Warband Banner',to:'hua',cost:qc(2,0,.5),make:'Truce Standard',verb:'Stitch',done:[['Hero','“I have the Warband Banners.”'],['Armorer Brann','“Torn, bloodied, and sewn in three colours of thread. Give me a moment at the table... There. A Truce Standard. Any warlord who sees it must hear you out, or answer to every banner that has ever fallen. Carry it to the captains.”']],say:'Armorer Brann sews captured banners into a standard the warlords must respect. Tear <b>{n} {items}</b> from {mons} ({zones}).'},
   {k:'frags',bosses:[0,1,2],need:2,noun:'trophies',items:['Rustfang’s Pelt','Vask’s Warhorn','Matriarch’s Hide'],to:'ren',done:[['Hero','“The warlords have bent the knee. I have their trophies.”'],['Marshal Kessa','“Their captains have bowed, and their warbands will not move without them. Only the Crimson Regent remains, on the far rim. He will not bow. Prepare yourself, and take a party if you can.”']],say:'Three warlords hold the road. Humble any two of them: {bosses}.'},
   {k:'boss',boss:3,item:'Regent’s Crown',to:'ren',done:[['Hero','“The Crimson Regent has fallen. I have his crown.”'],['Marshal Kessa','“Then the tithe is paid in full, and not by us. The warlords are broken, and the road to {next} lies open. The Gate Warden is waiting for you at the pass.”'],['Gate Warden','“You entered this kingdom without a name, a title, or allies. You leave it knowing that strength is not measured only by what you can endure, but by what you choose to do for others.”'],['Hero','“I still do not know who I am. But I have learned that even a stranger can make a difference.”'],['Gate Warden','“Then step through. {next} awaits beyond the gate, and beyond it a kingdom at war.”']],say:'Only the Regent is left. Take his crown from <b>{boss}</b> on the far rim.'}]});
-Q(3,{tag:'The Falling Star',name:'The Falling Star',giver:'Astromancer Lyra',smith:'Starsmith Oren',title:'Starcatcher',fin:'Call down the star bridge',
- intro:'The sky above {next} is not safe to cross. A bridge of fallen starlight could carry you over, but it needs gathering.',
+Q(3,{tag:'The Falling Star',name:'The Falling Star',giver:'Astromancer Lyra',smith:'Starsmith Oren',title:'Starcatcher',fin:'Call down the star bridge',minLv:150,
+ intro:'The war has shattered the old sky-roads above the ruined fortress, and nothing can cross to {next} on them. A bridge of fallen starlight could carry you over, but it needs gathering.',
+ talk:[['Astromancer Lyra','“The Fortress Commander sent word before the line fell. You protected the survivors, and that is why I will help you: the war shattered every sky-road above this realm.”'],['Hero','“Then how do I reach the next world?”'],['Astromancer Lyra','“A bridge of fallen starlight can be called down, if it is gathered. Starsmith Oren will grind the shards into a compass; the guardians’ relics and the Empress’s diadem will anchor it.”']],
  outro:'The star bridge burns bright. {next} awaits beyond it.',
  steps:[
-  {k:'collect',mons:[6,7],n:30,p:.25,item:'Star Shard',to:'hua',cost:qc(3,1,0),make:'Star Compass',verb:'Forge',say:'Starsmith Oren can grind <b>{n} {items}</b> into a compass that finds the bridge. The shards fall from {mons} ({zones}).'},
+  {k:'collect',mons:[7,8],n:60,p:.25,item:'Star Shard',to:'hua',cost:qc(3,1,0),make:'Star Compass',verb:'Forge',say:'Starsmith Oren can grind <b>{n} {items}</b> into a compass that finds the bridge. The shards fall from {mons} ({zones}).'},
   {k:'scout',zones:[5,6,7],to:'ren',say:'Walk the compass across the sky-roads of {zones} and let it taste the starlight.'},
   {k:'frags',bosses:[0,1,2],noun:'relics',items:['Moonfang’s Tooth','Lotus Blade Shard','Cairn-Eater’s Core'],to:'ren',say:'The bridge needs three anchors, one from each guardian: {bosses}.'},
-  {k:'boss',boss:3,item:'Empress’s Diadem',to:'ren',say:'Last, the keystone: the diadem of <b>{boss}</b>.'}]});
-Q(4,{tag:'Cooling the Throne',name:'The Cooling of the Throne',giver:'Cinderwarden Vex',smith:'Slagwright Dovan',title:'Flamequencher',fin:'Quench the gate',
- intro:'The gate to {next} is molten shut. I can quench it, but the Throne demands payment first.',
+  {k:'boss',boss:3,item:'Empress’s Diadem',to:'ren',say:'Last, the keystone: the diadem of <b>{boss}</b>.',done:[['Hero','“The Empress’s diadem. The bridge has its keystone.”'],['Astromancer Lyra','“Then the starlight will hold. Walk across, and {next} will be waiting. Carry what the war taught you.”']]}]});
+Q(4,{tag:'Cooling the Throne',name:'The Cooling of the Throne',giver:'Cinderwarden Vex',smith:'Slagwright Dovan',title:'Flamequencher',fin:'Quench the gate',minLv:200,
+ intro:'The city’s gates are open and the people are in the streets, but the Ember Sovereign still keeps the road to {next} molten shut. I can quench it, but the Throne demands payment first.',
+ talk:[['Cinderwarden Vex','“The Valley Marshal says the city has opened its gates. Good. But the road beyond the city runs through the Throne, and the Ember Sovereign still keeps it molten.”'],['Hero','“Then the people are free, but the road is not.”'],['Cinderwarden Vex','“The Throne sells passage, not mercy. We pay its toll, cast a plug to cool the road, and take the Sovereign’s crown so no ruler sits there again.”']],
  outro:'The gate hisses and cools. {next} is open.',
  steps:[
   {k:'pay',to:'ren',cost:qc(4,0,1),make:'Ember Writ',btn:'Pay the Throne’s toll',say:'The Ember Throne sells passage, not mercy. Pay the toll at my table.'},
-  {k:'collect',mons:[6,7],n:28,p:.4,item:'Slag Core',to:'hua',say:'Dovan needs slag cores to cast a cooling plug: <b>{n} {items}</b> from {mons} ({zones}).'},
+  {k:'collect',mons:[7,8],n:56,p:.4,item:'Slag Core',to:'hua',say:'Dovan needs slag cores to cast a cooling plug: <b>{n} {items}</b> from {mons} ({zones}).'},
   {k:'boss',boss:1,item:'Orrin’s Anvil',to:'hua',say:'The plug will not set without the anvil of <b>{boss}</b>. Bring it to Dovan.'},
-  {k:'boss',boss:3,item:'Sovereign’s Crown',to:'ren',say:'Now cool the heart of it. Slay <b>{boss}</b> and bring the crown to me.'}]});
+  {k:'boss',boss:3,item:'Sovereign’s Crown',to:'ren',say:'Now cool the heart of it. Slay <b>{boss}</b> and bring the crown to me.',done:[['Hero','“The Sovereign’s crown. No ruler will sit on that throne again.”'],['Cinderwarden Vex','“Then the gate cools, and the road to {next} is open. The people will decide what to build in the valley behind you. Go, and carry what you have learned.”']]}]});
 Q(5,{tag:'Nine Heavens Trial',name:'The Trial of Nine Heavens',giver:'Keeper Yun',smith:'Celestial Artisan Mei',title:'Heaven’s Chosen',fin:'Pass the trial',
  intro:'To leave the Sanctum for {next} you must pass the Trial of Nine Heavens. Each heaven tests a different thing.',
  outro:'The nine heavens have judged you worthy. {next} opens its gates.',
@@ -176,11 +178,20 @@ const qMons=(d,s)=>s.mons.map(i=>W[d.w].m[i]),qZones=(d,s)=>(s.zones||s.mons).ma
 const qNm=(d,k)=>k==='ren'?d.giver:d.smith;
 function qStepDone(s,a){switch(s.k){case 'collect':case 'mine':case 'egg':case 'hatch':return a.tk>=s.n;case 'hunt':return a.tk>=s.n&&(a.tk2|0)>=s.m;case 'frags':case 'scout':return qBits(a.fr)>=qNeed(s);case 'boss':return !!a.sg;case 'pet':case 'forge':case 'gear':{if(a.dv)return true;const l=qLive(s);return l[0]>=l[1]}default:return true}}
 const qTitle=()=>{let t='';for(let w=1;w<=QLAST+1;w++){const d=QDEF[w],sd=SDEF[w];if(d&&qDone(w))t=d.title;else if(sd&&qChainDone(w))t=sd.title}return t}; /* v5_392 chapter titles count too */
-function qSave(){const q=qs();return {v:QV,d:q.d,a:q.a,t:q.t,s:q.s,si:q.si}}
+function qSave(){const q=qs();return {v:QV,w3:1,w4:1,d:q.d,a:q.a,t:q.t,s:q.s,si:q.si}}
 const qChainDoneIn=(q,w)=>!SDEF[w]||(q.s[w]|0)>=SDEF[w].q.length;
 function qLoad(s){
   const o=s&&s.q,q={d:{},a:null,t:0,s:{},si:[]};
   if(o&&typeof o==='object'){
+    if(!o.w3){ /* v5_424 World 3 got a new first quest (Arrival in the War-Torn Kingdom): an old save's story quests 1-3 are now 2-4, and a quest in progress moves with them */
+      if(o.s&&typeof o.s==='object'&&(o.s[3]|0)>0)o.s[3]=(o.s[3]|0)+1;
+      if(o.a&&typeof o.a==='object'&&(o.a.w|0)===3&&(o.a.sq|0)>0){o.a.sq=(o.a.sq|0)+1;o.a.st=1;o.a.tk=0;o.a.tk2=0;o.a.fr=0;o.a.sg=0}
+    }
+    if(!o.w4){ /* v5_425 World 4 got a new first quest too (A Kingdom Without Choice): the old story quests 1-4 are now 2-5, two of their story items were renamed */
+      if(o.s&&typeof o.s==='object'&&(o.s[4]|0)>0)o.s[4]=(o.s[4]|0)+1;
+      if(o.a&&typeof o.a==='object'&&(o.a.w|0)===4&&(o.a.sq|0)>0){o.a.sq=(o.a.sq|0)+1;o.a.st=1;o.a.tk=0;o.a.tk2=0;o.a.fr=0;o.a.sg=0}
+      if(Array.isArray(o.si)){const rn={'Burned Banner':'Broken Shackle','Shieldmate’s Token':'Neighbour’s Token'};o.si=o.si.map(x=>rn[x]||x)}
+    }
     if(o.d&&typeof o.d==='object')for(const k in o.d){const w=k|0;if(QDEF[w]&&o.d[k])q.d[w]=1}
     if(o.s&&typeof o.s==='object')for(const k in o.s){const w=k|0;if(SDEF[w])q.s[w]=clamp(o.s[k]|0,0,SDEF[w].q.length)} /* v5_392 story quests finished per world */
     if(Array.isArray(o.si)){const kn=new Set();for(const w in SDEF)for(const d of SDEF[w].q)kn.add(d.item);q.si=o.si.filter(x=>typeof x==='string'&&kn.has(x)).slice(0,200)} /* v5_412 only items a story quest still gives */
@@ -334,6 +345,8 @@ function qDraw2(ox,oy){ /* 2D view figures (same simple style as the Potion Merc
 /* ---- text helpers ---- */
 const qGearTxt=s=>RAR[s.r|0].n+(s.r?' or better':'')+(s.g>1?', grade '+TIER[s.g-1]+'+':'')+(s.lv?', forged +'+s.lv+'+':'')+' pieces';
 const qB=t=>'<b>'+t+'</b>';
+function qSpk(n){ /* v5_423 the speaker 'Hero' in quest dialogue is shown as the player's own name */
+  if(n!=='Hero')return n;const g=String(AUTH.ign||'').trim();return g?g.replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c])):n}
 function qFill(d,s,t){ /* {next} {mons} {zones} {bosses} {boss} {n} {items} {smith} {giver} in a line of dialog */
   const rep={next:qB(W[d.next]?W[d.next].n:''),smith:qB(d.smith),giver:qB(d.giver)};
   if(s){
@@ -400,6 +413,7 @@ function qStat(d){
 function qBrief(d,k){
   if(k==='lock')return 'Locked'; /* v5_417 the task of a locked quest is hidden in the quest log */
   if(!d.sq)return 'Seal quest · '+d.steps.length+' steps';
+  if(d.steps.length>1)return d.steps.length+' tasks';
   const s=d.steps[0];
   switch(s.k){
     case 'collect':return s.item?'Collect '+s.n+' '+qPlu(s.item):'Slay '+s.n;
@@ -448,7 +462,7 @@ function qLogBody(d,k,cur,act){ /* the storyline and the conversations of one qu
   const box=document.createElement('div');box.style.cssText='margin:2px 0 8px 16px;padding:4px 10px;border-left:2px solid '+QCOL[k]+';font-size:12px;line-height:1.45;color:#d9d2bd';
   const add=h=>{const e=document.createElement('div');e.style.margin='0 0 6px';e.innerHTML=h;box.appendChild(e)};
   const head=t=>add('<small style="color:#8d9aa2;text-transform:uppercase;letter-spacing:.08em">'+t+'</small>');
-  const talk=L=>L.forEach(l=>add('<b style="color:'+(l[0]==='Hero'?'#9fe8c8':'#e3b559')+';font-size:10.5px;letter-spacing:.04em">'+l[0].toUpperCase()+'</b><br>'+qFill(d,null,l[1])));
+  const talk=L=>L.forEach(l=>add('<b style="color:'+(l[0]==='Hero'?'#9fe8c8':'#e3b559')+';font-size:10.5px;letter-spacing:.04em">'+qSpk(l[0]).toUpperCase()+'</b><br>'+qFill(d,null,l[1])));
   add('<small style="color:#8d9aa2;text-transform:uppercase;letter-spacing:.08em">Reward'+(k==='done'?' · received':'')+'</small><br>'+qRewHtml(d));
   if(k!=='done'&&!cur){add('<i style="opacity:.7">Not started yet. The conversations appear here once you have had them.</i>');return box}
   head('Storyline');add('<i>'+qFill(d,null,d.intro)+'</i>');
@@ -507,7 +521,7 @@ function qRender(){
   const para=t=>{const e=document.createElement('p');e.style.margin='0 0 8px';e.innerHTML=t;body.appendChild(e)};
   const row=(t,ok,r)=>{const e=document.createElement('div');e.style.cssText='display:flex;justify-content:space-between;gap:10px;padding:2px 0;color:'+(ok?'#8ff0c4':'#e8e0ca');e.innerHTML='<span>'+(ok?'✓ ':'○ ')+t+'</span><span>'+(r||'')+'</span>';body.appendChild(e)};
   const btn=(label,fn,pri,dis)=>{const b=document.createElement('button');b.type='button';b.className='btn'+(pri?' pri':'');b.textContent=label;b.disabled=!!dis;b.addEventListener('click',fn);B.appendChild(b)};
-  const talk=(L,d)=>L.forEach(l=>para('<b style="color:'+(l[0]==='Hero'?'#9fe8c8':'#e3b559')+'">'+l[0].toUpperCase()+'</b><br>'+(d?qFill(d,null,l[1]):l[1]))); /* v5_398 multi-line dialogue: [[speaker, line], ...] */
+  const talk=(L,d)=>L.forEach(l=>para('<b style="color:'+(l[0]==='Hero'?'#9fe8c8':'#e3b559')+'">'+qSpk(l[0]).toUpperCase()+'</b><br>'+(d?qFill(d,null,l[1]):l[1]))); /* v5_398 multi-line dialogue: [[speaker, line], ...] */
   const progress=(d,a)=>{if(a)d.steps.forEach((s,i)=>qRows(d,s,a,i).forEach(r=>row(r[0],r[1],r[2])))};
   const dd=QDEF[curWorld],act=qAny(),home=act&&act.w===curWorld?act:null; /* the NPCs of this hub talk about this world's quest */
   if(k){

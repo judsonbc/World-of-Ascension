@@ -1,3 +1,28 @@
+v5_425  WORLD 4: CHAPTER 4 HUB QUESTS (THE PRICE OF LIBERATION), SAME BUILD AS WORLD 3
+  - World 4 (Ember Throne, Lv 151-200) now has 10 quests in strict order: 1 A Kingdom Without Choice (Lv 151, Courtyard Messenger), then the four older quests renamed and rewritten for liberation (2 A Stranger in the Valley,
+    3 Hands Held in Secret, 4 Patience Before the Spark, 5 The Fields Beyond the Gates, all Lv 151), 6 Voices Behind Closed Doors (163, Resistance Organizer), 7 The Courage to Organize (176), 8 The Prison Tower (188, Warden's Contact),
+    9 The Gates Must Open (200, Valley Marshal), 10 The Cooling of the Throne (the seal quest, now Lv 200, Cinderwarden Vex). The PDF dialogue (Eternity's Embrace Chapter 4) is used word for word for 1 and 6-9; its "Realm of Victory" is {next}.
+    The seal quest now starts after the city gates open (the Ember Sovereign still holds the road molten shut). Chapter title: Voice of the Valley (the seal title is still Flamequencher).
+  - Every quest has 3-4 tasks (36 in all for the story quests), about 1.3 times the size of World 3 (kills 50-140, drops 25-80, 30 ore veins, forge tasks, bosses). Slag cores in the seal quest 28 -> 56 (Forge Colossus / Phoenix Qilin).
+    Level rule as in World 3: every monster is at least the quest's level, except the Lv 200 quests (Phoenix Qilin 199-200 is the strongest). The world has only 4 bosses, so Hellhound Prime appears twice (quests 3 and 9).
+  - Saves: old story quests 1-4 of World 4 are now quests 2-5 (the new first quest counts as done); a quest in progress restarts at its first task; the story items Burned Banner and Shieldmate's Token are renamed Broken Shackle and Neighbour's Token. Saved as w4:1.
+    Files: web-src/client/03_quests.js, 03_quests_story.js; web/game.js rebuilt. Client only. All 10 quests played through with the test fill in a headless browser; NOT played by hand.
+
+v5_424  WORLD 3: CHAPTER 3 HUB QUESTS (THE CRUCIBLE OF BATTLE), MANY TASKS PER QUEST
+  - World 3 (Starfall Expanse) now has 9 quests in strict order: 1 Arrival in the War-Torn Kingdom (Lv 101, Forward Scout), 2 Voices Beyond the Pass, 3 A Line of Gold, 4 The Gate's Guardian (all Lv 101, Forward Scout),
+    5 The Settlement Under Threat (Lv 113, Line Captain), 6 Discipline of the Sword (126, Arms Captain), 7 The Cost of Conflict (138, Supply Marshal), 8 The Broken Battle Line (150, Fortress Commander),
+    9 The Falling Star (the seal quest, now Lv 150, Astromancer Lyra). The PDF dialogue (Eternity's Embrace Chapter 3) is used word for word for 1 and 5-8 (speaker Hero = the player's name); the three older quests and the seal quest
+    have a new storyline and conversations that join World 2's ending (the broken tithe, the Gate Warden's "kingdom at war") to the PDF quests and to the star bridge. "Realm of Freedom" in the PDF is {next} = Ember Throne.
+    Chapter title: Defender of the Line (the seal title is still Starcatcher).
+  - Every World 3 story quest has 3-4 tasks (steps), each handed in with its own short conversation; the quest log shows "N tasks". Harder than World 2 (kills 40-120, drops 30-70, 25 ore veins, two forge tasks, four boss fights).
+    A quest of several tasks pays more (+30 % per extra task). Level rule: every monster is at least the quest's level, except the Lv 150 quests (Starborn Qilin is 149-150, Cosmic Titan 142-149, nothing is above 150).
+  - Saves: a character that had finished (or was doing) the old World 3 story quests 1-3 now has them as quests 2-4 (the new first quest counts as done); a quest in progress restarts at its first task. Saved as w3:1.
+  - Code: qStoryStep / SQ in 03_quests_story.js now take a list of steps per quest (r[2] = [[spec],[spec]...], r[4].sx = per-step {pre,to,cost,make,done}); scout may name its zones, slay / collect their monsters, frags how many.
+    Files: web-src/client/03_quests.js, 03_quests_story.js; web/game.js rebuilt. Client only. Run in a headless browser (all 9 quests played through with the test fill, hand-ins and old-save migration); NOT played by hand.
+
+v5_423  QUEST DIALOGUE SHOWS THE PLAYER'S NAME
+  - In every quest conversation (accept, hand-in, quest log) the speaker label "Hero" is now the player's name (AUTH.ign); falls back to "Hero" if no name. Colour unchanged. Files: web-src/client/03_quests.js (qSpk); web/game.js rebuilt. Client only.
+
 v5_422  HP / QI POTION ICONS + BUTTON ROWS OPEN BY DEFAULT
   - The HP and MP buttons show the red Health Potion and blue Qi potion flasks (the same pictures as in the bag) instead of the plain flask symbol. Labels, counts and cooldowns are unchanged.
   - The top-right buttons and the phone bottom-row social buttons start open. The saved open / hidden keys were renamed (al_trcol3, al_bbcol2), so players who had hidden them see them open once;
