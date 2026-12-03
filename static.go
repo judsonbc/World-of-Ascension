@@ -12,6 +12,7 @@ import (
 	"sort"
 	"strconv"
 	"strings"
+	"time"
 )
 
 // Static file serving with caching (v5_57).
@@ -69,6 +70,8 @@ func newStaticHandler(sub fs.FS) http.Handler {
 			f.ctype = "text/html; charset=utf-8"
 		case ".json":
 			f.ctype = "application/json; charset=utf-8"
+		case ".mp4":
+			f.ctype = "video/mp4"
 		}
 		switch path.Ext(n) {
 		case ".html", ".js", ".json", ".css", ".svg", ".txt", ".vrm", ".glb":
@@ -106,6 +109,11 @@ func (h *staticHandler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	}
 	if inm := r.Header.Get("If-None-Match"); inm != "" && strings.Contains(inm, f.etag) {
 		w.WriteHeader(http.StatusNotModified)
+		return
+	}
+	if strings.HasPrefix(f.ctype, "video/") { // v5_438 welcome video: byte ranges so Safari / iOS can play it
+		hd.Set("Content-Type", f.ctype)
+		http.ServeContent(w, r, p, time.Time{}, bytes.NewReader(f.raw))
 		return
 	}
 	body := f.raw
