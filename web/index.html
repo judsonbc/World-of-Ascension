@@ -1,4 +1,61 @@
 <!doctype html><html><head><meta charset=utf8><meta name=viewport content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-status-bar-style" content="black-translucent"><meta name="apple-mobile-web-app-title" content="World of Ascension"><meta name="theme-color" content="#0d1114"><link rel="manifest" href="manifest.json"><style>html,body{touch-action:manipulation} /* v5_235 no double-tap zoom (iOS) */:root{color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}html{scroll-padding-top:env(safe-area-inset-top,0px)}body{margin:0;padding:0;font:14px -apple-system,BlinkMacSystemFont,sans-serif;background:#fff;color:#000}img{max-width:100%}[hidden]:not([hidden=until-found i]){display:none!important}#rwtip{position:fixed;z-index:99999;max-width:min(70vw,260px);padding:5px 10px;border-radius:8px;background:rgba(10,14,18,.94);border:1px solid #e3b559;color:#fff;font:600 12px var(--body);pointer-events:none;opacity:0;transition:opacity .35s}#rwtip.on{opacity:1}
+</style><link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@1,500&display=swap" rel="stylesheet"><style id="welcomeCss">
+#title{position:fixed;inset:0;z-index:100;display:block;overflow-y:auto;overflow-x:hidden;-webkit-overflow-scrolling:touch;padding:env(safe-area-inset-top,0px) 0 env(safe-area-inset-bottom,0px);color-scheme:dark;
+--gold2:#f6dc9a;--script:'Cormorant Garamond',Georgia,serif;background:radial-gradient(ellipse 80% 60% at 50% 0%,#1b2a52 0%,#0d1326 55%,#0a0d14 100%);color:var(--paper);font:400 16px/1.6 var(--body)}
+#title *{box-sizing:border-box}
+#title #wSky{position:fixed;inset:0;width:100%;height:100%;pointer-events:none;z-index:0}
+#title main{position:relative;z-index:1}
+#title .hero{display:flex;flex-direction:column;align-items:center;padding:clamp(18px,3.5vh,40px) 20px 40px;text-align:center}
+#title h1{margin:0;font:400 clamp(18px,2.6vw,28px)/1 var(--display);letter-spacing:.14em;color:var(--paper);text-shadow:0 2px 24px rgba(0,0,0,.7)}
+#title h1 b{display:block;font-weight:400;font-size:clamp(46px,8.5vw,92px);letter-spacing:.06em;line-height:1.05;background:linear-gradient(180deg,#fff3cf 0%,var(--gold) 55%,#a8742a 100%);-webkit-background-clip:text;background-clip:text;color:transparent;filter:drop-shadow(0 4px 30px rgba(227,181,89,.35))}
+#title .sub{margin:.1em 0 0;font:italic 500 clamp(20px,3vw,30px)/1.2 var(--script);color:var(--gold2)}
+#title .plate{position:relative;margin:clamp(14px,2.5vh,26px) 0 0;width:min(100%,calc(48vh*2.359));aspect-ratio:2944/1248;border-radius:16px;overflow:hidden;background:#000;border:1px solid rgba(227,181,89,.55);box-shadow:0 0 0 6px rgba(10,13,20,.8),0 0 0 7px rgba(227,181,89,.25),0 30px 90px rgba(0,0,0,.7),0 0 120px rgba(255,170,70,.18)}
+#title .plate video{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;display:block}
+#title .plate::after{content:"";position:absolute;inset:0;box-shadow:inset 0 -90px 90px -40px rgba(10,13,20,.85);pointer-events:none}
+#title .snd{position:absolute;left:12px;top:12px;z-index:3;margin:0;line-height:1.2;font:600 13px var(--body);color:var(--paper);background:rgba(10,13,20,.7);border:1px solid rgba(232,224,202,.4);border-radius:999px;padding:7px 16px;cursor:pointer}
+#title .snd:hover{border-color:var(--gold);color:var(--gold2)}
+#title :focus-visible{outline:3px solid #fff;outline-offset:3px}
+#title .gate{position:relative;z-index:2;width:min(560px,100%);margin-top:-46px;padding:22px 24px;border-radius:16px;text-align:left;background:rgba(10,13,20,.88);-webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px);border:1px solid rgba(227,181,89,.5);box-shadow:0 20px 60px rgba(0,0,0,.6),0 0 60px rgba(227,181,89,.12)}
+#title #authBox{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+#title #authBox>label,#title #authBox>#emailIn,#title #authBox>div,#title #authBox>a,#title #authBox>#authMsg{grid-column:1/-1}
+#title #resetBox{display:grid;gap:12px}
+#title #playBox,#title #whoBox{display:flex;flex-direction:column;gap:12px}
+#title #whoBox{flex-direction:row;justify-content:center;align-items:center;margin-bottom:14px}
+#title .gate label{text-transform:none;font:400 22px var(--display);letter-spacing:.06em;color:var(--gold2);text-align:center}
+#title .gate input{width:100%;padding:12px 14px;border-radius:10px;border:1px solid rgba(232,224,202,.3);background:rgba(5,8,16,.7);color:var(--paper);font:400 16px var(--body)}
+#title .gate input:focus{border-color:var(--gold);outline:none;box-shadow:0 0 0 3px rgba(227,181,89,.25)}
+#title .gate .acts{display:flex;gap:10px;flex-wrap:wrap}
+#title .btn{flex:1;min-height:46px;padding:10px 24px;border-radius:999px;font:400 17px var(--display);letter-spacing:.1em;color:var(--paper);background:rgba(10,13,20,.78);border:1px solid rgba(232,224,202,.4);cursor:pointer;transition:transform .2s,box-shadow .2s,border-color .2s}
+#title .btn:hover{border-color:var(--gold);color:var(--gold2)}
+#title .btn.pri{color:#2a1704;border-color:#fff0bf;background:linear-gradient(180deg,var(--gold2),var(--gold) 60%,#b9822f);box-shadow:0 8px 30px rgba(227,181,89,.4),inset 0 1px 0 #fff8}
+#title .btn.pri:hover{transform:translateY(-2px);color:#2a1704;box-shadow:0 12px 44px rgba(255,190,90,.6),inset 0 1px 0 #fff8}
+#title .btn:disabled{opacity:.6;cursor:default;transform:none}
+#title #bStart{min-height:54px;font-size:20px}
+#title #bLogout{flex:0 0 auto;min-height:0;padding:4px 14px;font:600 13px var(--body);letter-spacing:0}
+#title #bForgot{justify-self:center;font-size:13px;color:var(--mist);text-decoration:underline}
+#title #authMsg,#title #netStat,#title #ignMsg{text-align:center;font-size:14px;color:var(--mist);min-height:0}
+#title #authMsg:empty{display:none}
+#title .vow{max-width:30ch;margin:26px auto 0;font:italic 500 clamp(20px,3vw,26px)/1.35 var(--script);color:var(--mist);text-align:center}
+#title section{max-width:1040px;margin:0 auto;padding:64px 20px}
+#title h2{margin:0 0 8px;font:400 clamp(26px,4vw,38px)/1.15 var(--display);letter-spacing:.08em;color:var(--gold2);text-align:center}
+#title .lede{max-width:60ch;margin:0 auto 36px;text-align:center;color:var(--mist)}
+#title .paths{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:14px}
+#title .path{padding:22px 18px;border-top:2px solid var(--gold);background:linear-gradient(180deg,rgba(27,42,82,.55),rgba(10,13,20,.4))}
+#title .path:nth-child(2){border-color:#8aa2c8}#title .path:nth-child(3){border-color:var(--cinnabar)}#title .path:nth-child(4){border-color:#7fd0c4}#title .path:nth-child(5){border-color:#b8a2e8}
+#title .path h3{margin:0 0 6px;font:400 20px var(--display);letter-spacing:.06em;color:var(--paper)}
+#title .path p{margin:0;font-size:14px;color:var(--mist)}
+#title .world{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:36px;align-items:start}
+#title .world h3{margin:0 0 6px;font:400 22px var(--display);letter-spacing:.06em;color:var(--gold)}
+#title .world p{margin:0;color:var(--mist)}
+#title .keys{display:grid;grid-template-columns:auto 1fr;gap:8px 22px;max-width:680px;margin:0 auto;font-size:15px}
+#title .keys b{color:var(--gold2);font-weight:600}#title .keys span{color:var(--mist)}
+#title footer{padding:20px 20px 60px;text-align:center;color:var(--mist);font-size:14px}
+#title footer .btn{display:inline-block;flex:none;margin-top:16px}
+#title .in{animation:w_rise 1.6s cubic-bezier(.2,.7,.2,1) both}
+#title .plate.in{animation-delay:.3s}#title .gate.in{animation-delay:.8s}
+@keyframes w_rise{from{opacity:0;transform:translateY(18px);filter:brightness(.4)}to{opacity:1;transform:none;filter:none}}
+@media (prefers-reduced-motion:reduce){#title .in{animation:none}}
+@media (max-width:700px){#title .plate{aspect-ratio:1/1;width:100%}#title .plate video{object-position:40% center}#title #authBox{grid-template-columns:1fr}#title .gate{padding:18px 16px}}
 </style></head><body>
 <!-- LOADING SCREEN (v5_57): covers the page until all game files, fonts and the 3D engine are ready -->
 <style>#ldr{position:fixed;left:0;top:0;right:0;bottom:0;z-index:2147483000;background:#0d1114;color:#e8e0ca;display:flex;align-items:center;justify-content:center;font-family:'Marcellus SC',Georgia,serif;transition:opacity .3s}
@@ -693,12 +750,6 @@ html.phone #worlds .card p{font-size:12px;line-height:1.35}
 #forgeRes.bad b{color:#ff6a55}
 @keyframes frPop{from{transform:translateX(-50%) scale(.5);opacity:0}to{transform:translateX(-50%) scale(1);opacity:.88}}
 html.phone #forgeRes{padding:10px 24px}html.phone #forgeRes b{font-size:24px}html.phone #forgeRes small{font-size:12px}
-#title{background:radial-gradient(ellipse at 50% 30%,#1d2a2b,#0a0d10 70%)}
-#title h1{font-family:var(--display);font-weight:400;font-size:clamp(30px,7.5vw,54px);letter-spacing:.08em;margin:0;line-height:1}
-#title h1 em{font-style:normal;color:var(--cinnabar)}
-#title .tag{font:italic 16px var(--display);letter-spacing:.06em;color:var(--gold);margin:-6px 0 0}
-#title .keys{display:grid;grid-template-columns:auto 1fr;gap:4px 12px;font-size:13px;color:var(--mist)}
-#title .keys b{color:var(--paper)}
 @media (prefers-reduced-motion:reduce){#log div{animation-duration:.01s}}
 .card h3{margin:4px 0 0;font:600 11px var(--body);letter-spacing:.1em;text-transform:uppercase;color:var(--gold)}
 .ck{display:flex;gap:8px;align-items:center;font-size:12px;color:var(--mist)}
@@ -1521,55 +1572,115 @@ html.phone #nest .nesttabs .btn,html.phone #nest .nbtns .btn{font-size:12px;padd
 #avl .ls{margin-top:12px;font:13px -apple-system,BlinkMacSystemFont,sans-serif;color:#8d9aa2;min-height:18px}
 #avl button{margin:14px 6px 0;padding:8px 16px;border:1px solid rgba(232,224,202,.3);border-radius:8px;background:rgba(232,224,202,.08);color:#e8e0ca;font:13px -apple-system,BlinkMacSystemFont,sans-serif}</style>
 <div id="avl" hidden><div class="lb"><div class="lt">Loading avatars</div><div class="lr"><i id="avB"></i></div><div class="ls" id="avS">Starting...</div><div><button id="avR" style="display:none">Retry</button></div></div></div>
-  <div class="modal" id="title">
-    <div class="card panel" style="background:transparent;border:0;backdrop-filter:none;text-align:left;gap:16px;width:min(460px,100%)">
-      <h1>World of <em>Ascension</em></h1>
-      <p class="tag">Rise from mortal flesh to heavenly sovereign.</p>
-      <p>Every cultivator begins the same way: a mortal body, a worn blade and a gate that leads nowhere yet. Hunt the beasts beyond the hub, mine darksteel and temper your gear at the Lotus Forge, and learn a new skill every five levels as you break through realm after realm, from Mortal Body to Sovereign Tier 80 at level 1000.</p>
-      <p>Sixteen worlds wait behind the World Gate, each deadlier than the last. Bosses rise at random, so keep an eye on the minimap for red dots. Hunt alongside friends in shared worlds, or step into the Arena (World 0) where only the strongest survive. Loot is yours to keep, sell or equip, and the climb is yours alone to finish.</p>
-      <div class="keys">
-        <b>Move</b><span>WASD / arrows, or click and tap the ground</span>
-        <b>Attack</b><span>Click a monster, or F for the nearest</span>
-        <b>Jump</b><span>Space or the JUMP button above Dodge: hop over low rocks and blocks</span>
-        <b>Skills</b><span>1–6 cast · K skill book · new skill every 5 levels · drag slots 1-12 up = auto-cast on/off (slot 1 casts first; R and T never auto-cast)</span>
-        <b>Auto</b><span>Tap the AUTO button to hunt for you · E walks to ore and mines it</span>
-        <b>Forge</b><span>O in a hub</span>
-        <b>Wardrobe</b><span>C opens skins, hair, outfits, headwear and auras (saved) · V switches 3D / 2D</span>
-        <b>Worlds</b><span>G at the World Gate in a hub</span>
-        <b>Chat</b><span>Enter · talk to everyone online</span>
-      </div>
+  <div class="modal" id="title"><canvas id="wSky" aria-hidden="true"></canvas>
+<main>
+<header class="hero">
+  <h1 class="in">World of <b>Ascension</b></h1>
+  <p class="sub in">Eternity’s Embrace</p>
+  <div class="plate in"><video id="wVid" autoplay muted loop playsinline preload="auto" poster="welcome-poster.jpg" src="welcome.mp4" aria-label="A swordsman and a spirit-robed woman stand on a mountain ledge beside a campfire, facing a golden gate of light under a starry sky."></video><button class="snd" id="wSnd" type="button" aria-pressed="true">Sound on</button></div>
+  <div class="gate in">
       <div class="nmrow" id="authBox">
-        <label for="emailIn">Account &middot; register or log in</label>
+        <label for="emailIn">Log in or create an account</label>
         <input id="emailIn" type="email" maxlength="254" placeholder="Email" autocomplete="username" spellcheck="false">
-        <input id="passIn" type="password" maxlength="128" placeholder="Password (at least 8 characters)" autocomplete="current-password">
-        <input id="pass2In" type="password" maxlength="128" placeholder="Confirm password (needed to register)" autocomplete="new-password">
-        <div style="display:flex;gap:10px;flex-wrap:wrap">
+        <input id="passIn" type="password" maxlength="128" placeholder="Password (8+ characters)" autocomplete="current-password">
+        <input id="pass2In" type="password" maxlength="128" placeholder="Confirm (to register)" autocomplete="new-password">
+        <div class="acts">
           <button class="btn pri" id="bLogin" type="button">Log in</button>
           <button class="btn" id="bRegister" type="button">Register</button>
         </div>
-        <a href="#" id="bForgot" style="font-size:12px;color:var(--mist);text-decoration:underline;align-self:flex-start">Forgot password?</a>
+        <a href="#" id="bForgot">Forgot password?</a>
         <div id="resetBox" hidden>
           <input id="codeIn" type="text" inputmode="numeric" maxlength="6" placeholder="6-digit code from the email" autocomplete="one-time-code" spellcheck="false">
           <input id="newPassIn" type="password" maxlength="128" placeholder="New password (at least 8 characters)" autocomplete="new-password">
-          <div style="display:flex;gap:10px;flex-wrap:wrap">
+          <div class="acts">
             <button class="btn pri" id="bReset" type="button">Set new password</button>
             <button class="btn" id="bResend" type="button">Send code again</button>
           </div>
         </div>
         <div id="authMsg" role="status"></div>
       </div>
-      <div id="whoBox" hidden style="align-items:center;gap:10px;flex-wrap:wrap;font-size:13px;color:var(--mist)">
-        <span>Signed in as <b id="whoEmail" style="color:var(--paper)"></b></span>
-        <button class="btn" id="bLogout" type="button" style="padding:4px 10px;font-size:12px">Log out</button>
+      <div id="whoBox" hidden>
+        <span style="font-size:14px;color:var(--mist)">Signed in as <b id="whoEmail" style="color:var(--paper)"></b></span>
+        <button class="btn" id="bLogout" type="button">Log out</button>
       </div>
-      <div id="playBox" hidden style="flex-direction:column;gap:16px">
-        <div class="nmrow"><label for="nameIn">Your name</label><input id="nameIn" maxlength="16" placeholder="Choose your name" autocomplete="off" spellcheck="false"><div id="ignMsg" style="font-size:12px;min-height:15px;line-height:1.3"></div><div id="netStat">Connecting to server…</div></div>
-        <div style="display:flex;gap:10px;flex-wrap:wrap">
-          <button class="btn pri" id="bStart" type="button">Begin ascension</button>
-        </div>
+      <div id="playBox" hidden>
+        <div class="nmrow" style="display:flex;flex-direction:column;gap:8px"><label for="nameIn">Your name</label><input id="nameIn" maxlength="16" placeholder="Choose your name" autocomplete="off" spellcheck="false"><div id="ignMsg" style="min-height:15px;line-height:1.3"></div><div id="netStat">Connecting to server…</div></div>
+        <button class="btn pri" id="bStart" type="button">Begin Your Ascension</button>
       </div>
-    </div>
   </div>
+  <p class="vow in" style="animation-delay:1.2s">Every story begins with someone refusing to let the dark have the last word.</p>
+</header>
+<section>
+  <h2>Choose who you will become</h2>
+  <p class="lede">Five paths, each with its own weapon, rhythm and skill book. Every five levels you learn something new.</p>
+  <div class="paths">
+    <div class="path"><h3>Cultivator</h3><p>Balanced and patient. Master of qi, blade and breath.</p></div>
+    <div class="path"><h3>Iron Guardian</h3><p>Stands in front. Hits hard, takes harder.</p></div>
+    <div class="path"><h3>Night Blade</h3><p>Fast, close and quiet. Ends fights before they start.</p></div>
+    <div class="path"><h3>Spirit Summoner</h3><p>Calls spirits and pets to fight beside you.</p></div>
+    <div class="path"><h3>Storm Archer</h3><p>Keeps the distance and lets the sky answer.</p></div>
+  </div>
+</section>
+<section>
+  <h2>A long road, a gentle ending</h2>
+  <p class="lede">Sixteen worlds wait behind the World Gate, from the first hub to the tale’s last page.</p>
+  <div class="world">
+    <div><h3>Climb realm by realm</h3><p>Break through from Mortal Body to Sovereign Tier 80 at level 1000. Hunt beasts, mine darksteel and temper your gear at the Lotus Forge.</p></div>
+    <div><h3>Walk the story</h3><p>Nine quests in every chapter, with side quests, hand-ins and people worth listening to. Peace, freedom and love all have a price.</p></div>
+    <div><h3>Hunt together</h3><p>Join friends in shared worlds, watch the minimap for red boss dots, or enter the Arena (World 0) where only the strongest stay standing.</p></div>
+  </div>
+</section>
+<section>
+  <h2>Ready in a moment</h2>
+  <p class="lede">Everything you need to start walking. New heroes also get a guided tutorial in the game, and you can replay it any time from the Menu.</p>
+  <div class="keys">
+    <b>Move</b><span>WASD or the arrow keys, or click or tap the ground. On a phone, use the joystick.</span>
+    <b>Camera</b><span>Hold the right mouse button and drag to turn, and use the wheel to zoom. On a phone, drag with two fingers and pinch.</span>
+    <b>Attack</b><span>Click a monster, or press F for the nearest one.</span>
+    <b>Jump</b><span>Space, or the JUMP button above Dodge. Hop over low rocks and blocks.</span>
+    <b>Skills</b><span>Keys 1–6 cast, and K opens the skill book. You learn a new skill every five levels. Drag a slot up to switch auto-cast on or off.</span>
+    <b>Auto</b><span>Tap AUTO to hunt for you. E walks to ore and mines it.</span>
+    <b>Forge</b><span>Press O in a hub to temper your gear at the Lotus Forge.</span>
+    <b>Wardrobe</b><span>C opens skins, hair, outfits, headwear and auras. V switches between 3D and 2D.</span>
+    <b>Worlds</b><span>Press G at the World Gate in a hub.</span>
+    <b>Chat</b><span>Press Enter to talk to everyone online.</span>
+  </div>
+</section>
+</main>
+<footer style="position:relative;z-index:1">The fire is lit. The tapestry is waiting.<br><a class="btn pri" href="#" data-top>Back to the gate</a></footer>
+<script>
+(function(){
+var T=document.getElementById('title'),v=document.getElementById('wVid'),s=document.getElementById('wSnd'),c=document.getElementById('wSky'),x=c.getContext('2d');
+var rm=matchMedia('(prefers-reduced-motion:reduce)').matches,W,H,stars=[],em=[],raf=0,dpr=Math.min(devicePixelRatio||1,2);
+/* Sound: the trailer's audio is a separate gapless loop (end crossfaded into the start) played with Web Audio. It is ON by default; browsers only allow sound after the first click, tap or key press, so it starts at that moment. */
+var AC=window.AudioContext||window.webkitAudioContext,ctx=null,gain=null,buf=null,src=null,want=true,loading=false;
+function label(){s.textContent=want?'Sound on':'Sound off';s.setAttribute('aria-pressed',String(want))}
+function load(){if(loading||!AC)return;loading=true;try{ctx=new AC();gain=ctx.createGain();gain.connect(ctx.destination);
+fetch('welcome-loop.wav').then(function(r){return r.arrayBuffer()}).then(function(b){return new Promise(function(ok,no){ctx.decodeAudioData(b,ok,no)})}).then(function(b){buf=b;play()}).catch(function(){loading=false})}catch(e){loading=false}}
+function play(){if(!buf||!ctx||T.hidden||!want||document.hidden)return;if(!src){src=ctx.createBufferSource();src.buffer=buf;src.loop=true;src.connect(gain);src.start(0)}
+if(ctx.state==='suspended')ctx.resume().catch(function(){});gain.gain.setTargetAtTime(1,ctx.currentTime,.05)}
+function quiet(){if(!ctx)return;gain.gain.setTargetAtTime(0,ctx.currentTime,.05);setTimeout(function(){if((T.hidden||!want||document.hidden)&&ctx.state==='running')ctx.suspend().catch(function(){})},400)}
+function unlock(){if(!want||T.hidden)return;load();play()}
+['pointerdown','keydown','touchend'].forEach(function(ev){document.addEventListener(ev,unlock,true)});
+document.addEventListener('visibilitychange',function(){document.hidden?quiet():play()});
+s.onclick=function(){want=!want;label();if(want){load();play()}else quiet()};
+load();
+function mk(r){return{x:Math.random()*W,y:r?Math.random()*H:H+10,v:.25+Math.random()*.7,s:.6+Math.random()*1.8,d:Math.random()*6.28,a:.3+Math.random()*.6}}
+function size(){W=innerWidth;H=innerHeight;c.width=W*dpr;c.height=H*dpr;x.setTransform(dpr,0,0,dpr,0,0);stars=[];
+for(var i=0;i<Math.round(W*H/5500);i++)stars.push({x:Math.random()*W,y:Math.random()*H,r:Math.random()*1.2+.2,p:Math.random()*6.28});
+em=[];for(i=0;i<(rm?0:38);i++)em.push(mk(true))}
+function draw(t){x.clearRect(0,0,W,H);
+stars.forEach(function(q){x.globalAlpha=rm?.6:.35+.45*Math.sin(t/1400+q.p);x.fillStyle='#e8eeff';x.beginPath();x.arc(q.x,q.y,q.r,0,6.28);x.fill()});
+em.forEach(function(e,i){e.y-=e.v;e.x+=Math.sin(t/900+e.d)*.4;if(e.y<-10)em[i]=mk(false);x.globalAlpha=e.a*Math.min(1,e.y/(H*.4));x.fillStyle='#ffb25a';x.shadowColor='#ff8a2a';x.shadowBlur=8;x.beginPath();x.arc(e.x,e.y,e.s,0,6.28);x.fill();x.shadowBlur=0});x.globalAlpha=1}
+function loop(t){draw(t);raf=(!T.hidden&&!rm)?requestAnimationFrame(loop):0}
+function sync(){if(T.hidden){v.pause();quiet();return}play();if(!rm){v.play().catch(function(){});if(!raf)raf=requestAnimationFrame(loop)}else{v.pause();draw(0)}}
+size();addEventListener('resize',size);sync();
+new MutationObserver(sync).observe(T,{attributes:true,attributeFilter:['hidden']});
+T.addEventListener('click',function(e){var a=e.target.closest&&e.target.closest('[data-top]');if(!a)return;e.preventDefault();T.scrollTo({top:0,behavior:rm?'auto':'smooth'});
+var f=!document.getElementById('authBox').hidden?document.getElementById('emailIn'):document.getElementById('nameIn');try{f.focus({preventScroll:true})}catch(x){}});
+})();
+</script>
+</div>
 </div>
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js" onerror="var q=document.createElement('script');q.src='three.min.js';document.head.appendChild(q)"></script>

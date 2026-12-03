@@ -9700,8 +9700,8 @@ async function enterAccount(){
   }catch(e){}
   AUTH.ok=true;pmLoad();
   let has=false;try{has=!!localStorage.getItem(saveKey())}catch(e){}
-  if(has){load();$('bStart').textContent='Continue';if(!(got&&server)||newerLocal)save()}
-  else{$('bStart').textContent='Begin ascension'}
+  if(has){load();$('bStart').textContent='Continue Journey';if(!(got&&server)||newerLocal)save()}
+  else{$('bStart').textContent='Begin Your Ascension'}
   try{const me=await api('/api/me');AUTH.ign=me.ign||''}catch(e){AUTH.ign=''}
   walletLoad();
   await loadAvatars();
