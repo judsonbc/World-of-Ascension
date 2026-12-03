@@ -152,5 +152,11 @@ function attach(o){
   return true;
 }
 
-window.TREES3D={attach,recipes:RECIPES,off:OFF};
+/* v5_440 the start-up loading screen calls this: tree models + every tree texture are loaded now, so the first world shows its real trees at once. Never rejects. */
+function preload(){
+  if(OFF)return Promise.resolve(false);
+  return loadData().then(D=>Promise.all(Object.keys(D.man.tex).map(k=>texOf(D,k).catch(()=>null)))).then(()=>true).catch(()=>false);
+}
+
+window.TREES3D={attach,preload,recipes:RECIPES,off:OFF};
 })();

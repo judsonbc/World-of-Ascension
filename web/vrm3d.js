@@ -402,8 +402,8 @@ function load(key){
 }
 /* v5_309 preloadAll(onProgress): loads every avatar (all 5 classes, He + She) and resolves with the list of keys that failed ([] = all ready).
    Failed models are retried by calling it again. onProgress(done,total) is called after each model. With ?vrm=0 nothing is loaded. */
-function preloadAll(onProgress){
-  const keys=Object.keys(MODELS).filter(k=>!MODELS[k].npc),total=keys.length;let done=0;   /* v5_393 the NPC models are not part of the start-up load */
+function preloadAll(onProgress,withNpc){   /* v5_440 withNpc = the loading screen also fetches the hub NPC models */
+  const keys=Object.keys(MODELS).filter(k=>withNpc||!MODELS[k].npc),total=keys.length;let done=0;   /* v5_393 the NPC models are not part of the start-up load */
   if(off||!T){if(onProgress)onProgress(total,total);return Promise.resolve([])}
   return Promise.all(keys.map(k=>{
     if(ST[k]===3){ST[k]=0;delete PRM[k]}              /* retry a model that failed before */

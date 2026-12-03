@@ -57,61 +57,200 @@
 @media (prefers-reduced-motion:reduce){#title .in{animation:none}}
 @media (max-width:700px){#title .plate{aspect-ratio:1/1;width:100%}#title .plate video{object-position:40% center}#title #authBox{grid-template-columns:1fr}#title .gate{padding:18px 16px}}
 </style></head><body>
-<!-- LOADING SCREEN (v5_57): covers the page until all game files, fonts and the 3D engine are ready -->
+<!-- LOADING SCREEN (v5_57, rebuilt v5_440, v5_441): covers the page until EVERYTHING is ready: game files, fonts, the 3D engine, the welcome video + poster + music, the game sounds, all avatars (+ weapons, hub NPCs, animation pack), trees and skill effects. The percent counts up 1% at a time, with the live download speed. Files this browser already has are NOT downloaded again. -->
 <style>#ldr{position:fixed;left:0;top:0;right:0;bottom:0;z-index:2147483000;background:#0d1114;color:#e8e0ca;display:flex;align-items:center;justify-content:center;font-family:'Marcellus SC',Georgia,serif;transition:opacity .3s}
-#ldr .lb{width:min(78vw,340px);text-align:center}#ldr .lt{font-size:26px;letter-spacing:.06em;margin-bottom:22px;color:#e3b559}
-#ldr .lr{height:8px;border-radius:5px;background:rgba(232,224,202,.14);overflow:hidden}#ldr .lr i{display:block;height:100%;width:0;border-radius:5px;background:linear-gradient(90deg,#5fd3a5,#e3b559);transition:width .25s}
+#ldr .lb{width:min(78vw,340px);text-align:center}#ldr .lt{font-size:26px;letter-spacing:.06em;margin-bottom:14px;color:#e3b559}
+#ldr .lp{font-size:40px;line-height:1;margin-bottom:16px;color:#e8e0ca;font-variant-numeric:tabular-nums;letter-spacing:.04em}
+#ldr .lr{height:8px;border-radius:5px;background:rgba(232,224,202,.14);overflow:hidden}#ldr .lr i{display:block;height:100%;width:0;border-radius:5px;background:linear-gradient(90deg,#5fd3a5,#e3b559);transition:width .12s linear}
 #ldr .ls{margin-top:12px;font:13px -apple-system,BlinkMacSystemFont,sans-serif;color:#8d9aa2;min-height:18px}
+#ldr .ld{margin-top:6px;font:12px -apple-system,BlinkMacSystemFont,sans-serif;color:#5fd3a5;min-height:16px;font-variant-numeric:tabular-nums}
 #ldr button{margin:14px 6px 0;padding:8px 16px;border:1px solid rgba(232,224,202,.3);border-radius:8px;background:rgba(232,224,202,.08);color:#e8e0ca;font:13px -apple-system,BlinkMacSystemFont,sans-serif}</style>
-<div id="ldr"><div class="lb"><div class="lt">World of Ascension</div><div class="lr"><i id="ldB"></i></div><div class="ls" id="ldS">Starting...</div><div id="ldX" style="display:none"><button id="ldR">Retry</button></div></div></div>
+<div id="ldr"><div class="lb"><div class="lt">World of Ascension</div><div class="lp" id="ldP">0%</div><div class="lr"><i id="ldB"></i></div><div class="ls" id="ldS">Starting...</div><div class="ld" id="ldD"></div><div id="ldX" style="display:none"><button id="ldR">Retry</button></div></div></div>
 <script>
-/* Preloader: downloads/caches the game files (service worker keeps them on the device), waits for fonts and the 3D engine, then lifts the screen. */
+/* Preloader. Every piece of work is a TASK with a weight (about its share of the work) and a fraction done. The real progress is the weighted sum; the number on screen climbs toward it ONE PERCENT AT A TIME
+   (it never jumps), and the screen only lifts when it reads 100% and every task is finished.
+   NOT DOWNLOADING AGAIN (v5_441): the server puts a version for every heavy file (avatars, weapons, animations, tree data, textures, video, music) into ASSETS_RAW and lets the browser keep those files for 30 days.
+   This browser remembers the versions it already fetched (localStorage woa_assets); only files that are new or changed are fetched again (cache:'reload'). On a refresh nothing is downloaded: the screen only builds the avatars from the saved files. */
 (function(){
-  var bar=document.getElementById('ldB'),txt=document.getElementById('ldS'),box=document.getElementById('ldr'),x=document.getElementById('ldX'),pct=0,fin=false;
-  function set(p,t){if(fin)return;if(p>pct)pct=p;bar.style.width=pct+'%';if(t)txt.textContent=t}
-  function done(){if(fin)return;fin=true;bar.style.width='100%';box.style.opacity='0';setTimeout(function(){if(box.parentNode)box.parentNode.removeChild(box)},320)}
-  function trouble(m){txt.textContent=m;x.style.display='block'}
-  document.getElementById('ldR').onclick=function(){location.reload()};
+  var bar=document.getElementById('ldB'),pctEl=document.getElementById('ldP'),txt=document.getElementById('ldS'),spd=document.getElementById('ldD'),box=document.getElementById('ldr'),x=document.getElementById('ldX'),btn=document.getElementById('ldR');
+  var fin=false,shown=0,hold=false,slowOn=false,retry=null,lastMove=Date.now(),last='',lastSp=0,lastSpTxt='';
   var sw='serviceWorker' in navigator&&(location.protocol==='https:'||location.hostname==='localhost'||location.hostname==='127.0.0.1');
   if(sw)navigator.serviceWorker.register('sw.js').catch(function(){});
-  /* 1) game files (cache hit = instant; first visit downloads and the service worker stores them) */
-  var files=['models3d.js','pets3d.js','audio.js','tutorial.js','three-compat.js','fx3d.js','skillfx3d.js','manifest.json'],got=0;
-  set(4,'Downloading game files...');
-  files.forEach(function(f){fetch(f).then(function(r){return r.arrayBuffer()}).catch(function(){}).then(function(){got++;set(4+got/files.length*50,'Downloading game files... '+got+'/'+files.length)})});
+  var rm=window.matchMedia&&matchMedia('(prefers-reduced-motion:reduce)').matches;
+  btn.onclick=function(){if(retry){var f=retry;retry=null;hold=false;slowOn=false;x.style.display='none';f()}else location.reload()};
+
+  /* ---- which files are new / changed on this device ---- */
+  var ASSETS_RAW='__ASSETS__',ASSETS={},seen={},lsOK=true,stale={},staleList=[],p0;
+  try{ASSETS=JSON.parse(ASSETS_RAW)||{}}catch(e){ASSETS={}}
+  try{seen=JSON.parse(localStorage.getItem('woa_assets')||'{}')||{}}catch(e){seen={};try{localStorage.setItem('woa_t','1')}catch(e2){lsOK=false}}
+  if(lsOK)for(p0 in ASSETS){if(seen[p0]!==ASSETS[p0][0]){stale[p0]=1;if(!/\.(mp4|wav)$/.test(p0))staleList.push(p0)}}
+  function saveSeen(p){if(!lsOK||!ASSETS[p])return;seen[p]=ASSETS[p][0];try{localStorage.setItem('woa_assets',JSON.stringify(seen))}catch(e){}}
+  window.__fo=function(f){return {cache:stale['/'+f]?'reload':'default'}};   /* fetch options for a file: a changed one is fetched fresh, the others come from the saved copy */
+  window.__fdone=function(f){saveSeen('/'+f)};
+
+  /* ---- download counter (real network bytes) and speed ---- */
+  var allBytes=0,dlBytes=0,dlTotal=0,samples=[],t0=performance.now(),skip={};
+  function addB(n){allBytes+=n;samples.push([performance.now(),n])}
+  function speed(){var now=performance.now(),s=0,i;while(samples.length&&samples[0][0]<now-2000)samples.shift();for(i=0;i<samples.length;i++)s+=samples[i][1];return s/(Math.min(2000,now-t0)/1000)}
+  function fmt(b){return b>=1048576?(b/1048576).toFixed(b>=10485760?1:2)+' MB':b>=1024?Math.round(b/1024)+' KB':Math.round(b)+' B'}
+  try{new PerformanceObserver(function(l){l.getEntries().forEach(function(e){if(!skip[e.name]&&e.transferSize>1024)addB(e.transferSize)})}).observe({type:'resource',buffered:true})}catch(e){}   /* everything the browser fetches itself (sounds / textures / models ...); streamed downloads below are counted live */
+  function spText(){
+    if(!dlTotal&&allBytes<262144)return TK.download.done?'Using the files saved on this device: nothing to download':'';
+    return 'Download speed: '+fmt(speed())+'/s  \u00b7  '+(dlTotal?fmt(Math.min(dlBytes,dlTotal))+' / '+fmt(dlTotal):fmt(allBytes)+' downloaded');
+  }
+
+  /* ---- tasks ---- */
+  var TK={};
+  function task(id,w,label){TK[id]={w:w,f:0,label:label,done:false}}
+  task('download',30,'Downloading game assets...'); task('files',2,'Downloading game files...');   task('poster',1,'Loading the welcome page...');  task('video',6,'Loading the welcome video...');
+  task('music',3,'Loading the welcome music...'); task('engine',2,'Loading 3D engine...');          task('fonts',2,'Loading fonts...');
+  task('sounds',18,'Preparing sounds...');        task('avatars',25,'Loading avatars...');          task('trees',5,'Loading trees...');
+  task('fx',2,'Loading skill effects...');        task('finish',2,'Almost ready...');
+  function moved(){lastMove=Date.now();if(slowOn){slowOn=false;hold=false;x.style.display='none'}}
+  function prog(id,f){var t=TK[id];if(!t||t.done)return;f=Math.max(0,Math.min(.99,f));if(f>t.f){t.f=f;moved()}}
+  function ok(id){var t=TK[id];if(!t)return;t.done=true;t.f=1;moved()}
+  function allDone(){for(var k in TK)if(!TK[k].done)return false;return true}
+  function target(){var s=0,t=0,k;for(k in TK){s+=TK[k].w*TK[k].f;t+=TK[k].w}return allDone()?100:Math.min(99,Math.floor(s/t*100))}
+  function label(){var b=null,bw=-1,k,r;for(k in TK){if(TK[k].done)continue;r=TK[k].w*(1-TK[k].f);if(r>bw){bw=r;b=TK[k]}}return b?b.label:'Almost ready...'}
+  function trouble(m,fn){hold=true;txt.textContent=m;x.style.display='block';retry=fn||null}
+  function render(){
+    pctEl.textContent=shown+'%';bar.style.width=shown+'%';
+    if(!hold){var l=label();if(l!==last){last=l;txt.textContent=l}}
+    var n=Date.now();if(n-lastSp>250){lastSp=n;var s=spText();if(s!==lastSpTxt){lastSpTxt=s;spd.textContent=s}}
+  }
+  function lift(){
+    if(fin)return;fin=true;render();
+    var v=document.getElementById('wVid'),T=document.getElementById('title');
+    if(v&&!rm&&T&&!T.hidden){try{v.currentTime=0}catch(e){}var p=v.play();if(p&&p.catch)p.catch(function(){})}   /* the welcome video starts from its first frame when the screen lifts */
+    box.style.opacity='0';setTimeout(function(){if(box.parentNode)box.parentNode.removeChild(box)},320);
+  }
+  /* the counter: +1 per step, never more. A hidden tab (timers run once a second) jumps instead, so it is not stuck for minutes. */
+  (function tick(){
+    if(fin)return;
+    var tg=target();
+    if(shown<tg){shown=document.hidden?tg:shown+1;render()}else render();
+    if(shown>=100&&allDone()){lift();return}
+    var gap=tg-shown;
+    setTimeout(tick,gap>40?10:gap>15?18:gap>0?30:50);
+  })();
+  document.addEventListener('visibilitychange',function(){if(!document.hidden&&!fin)render()});
+  /* "taking longer" only when NOTHING has moved for a while (a slow connection that is still downloading is not a problem) */
+  (function slow(){setTimeout(function(){if(fin)return;if(!hold&&Date.now()-lastMove>20000){slowOn=true;trouble('Taking longer than usual...')}slow()},4000)})();
+
+  /* ---- helpers ---- */
   var wait=function(ms){return new Promise(function(r){setTimeout(r,ms)})};
-  var sndBusy=false;
-  var sndWait=function(){return new Promise(function(res){
-    var S=window.SND;if(!S||!S.progress){res();return}
-    var t0=Date.now();sndBusy=true;
-    var out=function(){sndBusy=false;res()};
-    (function k(){
-      var p=S.progress(),el=Date.now()-t0;
-      if(p.ready){set(92);out();return}
-      var f=p.total?p.done/p.total:0;
-      set(74+f*18,(p.cached?'Preparing sounds... ':'Preparing sounds (first start only)... ')+Math.min(99,Math.round(f*100))+'%');
-      if(el>90000){out();return}                               /* safety net: sounds that are still loading finish in the background */
-      setTimeout(k,120);
-    })();
-  })};
-  var until=function(fn,ms){return new Promise(function(res){var t0=Date.now();(function k(){if(fn())res(true);else if(Date.now()-t0>ms)res(false);else setTimeout(k,60)})()})};
+  var until=function(fn,ms){return new Promise(function(res){var t=Date.now();(function k(){if(fn())res(true);else if(Date.now()-t>ms)res(false);else setTimeout(k,60)})()})};
+  var keep=window.__woaKeep=[];   /* images the preloader made: kept so the browser does not drop them */
+  function absU(rel){return new URL(rel,location.href).href}
+  function drain(r,onb){   /* read a response to the end, counting the bytes as they arrive */
+    if(!r.ok)throw new Error('HTTP '+r.status);
+    if(!r.body||!r.body.getReader)return r.arrayBuffer().then(function(b){onb(b.byteLength)});
+    var rd=r.body.getReader();
+    return (function pump(){return rd.read().then(function(o){if(o.done)return;onb(o.value.length);return pump()})})();
+  }
+  function fetchBlob(rel,type,onp){
+    var fresh=!!stale['/'+rel],cnt=function(n){if(fresh)addB(n)};   /* only a file that is new / changed counts as downloaded; a saved copy is not network traffic */
+    skip[absU(rel)]=1;
+    return fetch(rel,window.__fo(rel)).then(function(r){
+      if(!r.ok)throw new Error('HTTP '+r.status);
+      var total=+r.headers.get('content-length')||0;
+      if(!r.body||!r.body.getReader||!total)return r.blob().then(function(b){onp(1);cnt(b.size);return new Blob([b],{type:type})});
+      var rd=r.body.getReader(),parts=[],got=0;
+      return (function pump(){return rd.read().then(function(o){
+        if(o.done)return new Blob(parts,{type:type});
+        parts.push(o.value);got+=o.value.length;cnt(o.value.length);onp(Math.min(1,got/total));return pump()})})();
+    });
+  }
+  var loadedRes,loadedP=new Promise(function(r){loadedRes=r});
+  var jobs=[];
+
+  /* 1) the files that are new / changed on this device: fetched fresh, 6 at a time, bytes and speed counted live. Everything else comes from the saved copy (no request). */
+  staleList.forEach(function(p){dlTotal+=ASSETS[p][1]|0;skip[absU(p.slice(1))]=1});
+  var refreshP=new Promise(function(res){
+    if(!staleList.length){ok('download');res();return}
+    var q=staleList.slice(),act=0,n=0;
+    function pump(){
+      while(act<6&&q.length){(function(p){
+        act++;
+        fetch(p.slice(1),{cache:'reload'}).then(function(r){return drain(r,function(b){dlBytes+=b;addB(b);prog('download',dlTotal?dlBytes/dlTotal:0)})}).then(function(){saveSeen(p)},function(){}).then(function(){
+          act--;n++;if(n>=staleList.length&&!q.length&&!act){ok('download');res()}else pump();
+        });
+      })(q.shift())}
+    }
+    pump();
+  });
+  /* 2) game scripts that are small and always re-checked */
+  (function(){
+    var files=['models3d.js','pets3d.js','audio.js','tutorial.js','three-compat.js','fx3d.js','skillfx3d.js','manifest.json'],got=0;
+    jobs.push(Promise.all(files.map(function(f){return fetch(f).then(function(r){return r.arrayBuffer()}).catch(function(){}).then(function(){got++;prog('files',got/files.length)})})).then(function(){ok('files')}));
+  })();
+  /* 3) welcome poster (after the refresh, so a changed poster is fetched only once) */
+  jobs.push(refreshP.then(function(){return new Promise(function(res){var im=new Image();keep.push(im);im.onload=im.onerror=function(){ok('poster');res()};im.src='welcome-poster.jpg'})}));
+  /* 4) welcome video: the WHOLE file is downloaded first (or taken from the saved copy) and played from memory (no buffering on the welcome page) */
+  jobs.push(Promise.all([fetchBlob('welcome.mp4','video/mp4',function(f){prog('video',f*.9)}).then(function(b){window.__fdone('welcome.mp4');return b},function(){return null}),loadedP]).then(function(r){
+    var b=r[0],v=document.getElementById('wVid');
+    if(!v){ok('video');return}
+    return new Promise(function(res){
+      var d=false,go=function(){if(!d){d=true;ok('video');res()}};
+      v.addEventListener('canplaythrough',go,{once:true});v.addEventListener('loadeddata',function(){setTimeout(go,400)},{once:true});v.addEventListener('error',go,{once:true});
+      setTimeout(go,8000);
+      v.preload='auto';v.src=b?URL.createObjectURL(b):'welcome.mp4';try{v.load()}catch(e){}
+      prog('video',.95);
+    });
+  }));
+  /* 5) welcome music: fetched + decoded by the welcome page's own script (window.__wAudioP) */
+  jobs.push(Promise.race([loadedP.then(function(){return window.__wAudioP}),wait(30000)]).then(function(){ok('music')},function(){ok('music')}));
+
+  /* 6) after the page's scripts (three.js, avatars, sounds ...) are in */
   window.addEventListener('load',function(){
-    set(58,'Loading 3D engine...');
-    until(function(){return typeof THREE!=='undefined'&&window.AL3D},15000).then(function(ok){
-      if(!ok){trouble('Could not load the 3D engine. Check your connection and retry.');return}
-      set(72,'Loading fonts...');
-      var ff=document.fonts&&document.fonts.load?Promise.all([document.fonts.load('16px "Marcellus SC"'),document.fonts.load('16px Figtree')]):Promise.resolve();
-      return Promise.race([ff.catch(function(){}),wait(4000)]).then(function(){
-        return sndWait(); /* v5_118: music and effects are prepared here (first start only; later starts load the saved copy) */
-      }).then(function(){
-        set(93,sw?'Saving to this device...':'Almost ready...');
+    loadedRes();
+    prog('engine',.5);
+    until(function(){return typeof THREE!=='undefined'&&window.AL3D},15000).then(function(up){
+      if(!up){trouble('Could not load the 3D engine. Check your connection and retry.');return}
+      ok('engine');
+      /* fonts: every weight the game uses */
+      var ff=document.fonts&&document.fonts.load?Promise.all([document.fonts.load('16px "Marcellus SC"'),document.fonts.load('16px Figtree'),document.fonts.load('600 16px Figtree'),document.fonts.load('700 16px Figtree')]):Promise.resolve();
+      jobs.push(Promise.race([ff.catch(function(){}),wait(4000)]).then(function(){ok('fonts')}));
+      /* the game sounds: music and effects are prepared here (first start only; later starts load the saved copy) */
+      jobs.push(new Promise(function(res){
+        var S=window.SND;if(!S||!S.progress){ok('sounds');res();return}
+        var t=Date.now();
+        (function k(){
+          var p=S.progress();
+          if(p.ready){ok('sounds');res();return}
+          var f=p.total?p.done/p.total:0;
+          prog('sounds',f);TK.sounds.label=(p.cached?'Preparing sounds... ':'Preparing sounds (first start only)... ')+Math.min(99,Math.round(f*100))+'%';
+          if(Date.now()-t>90000){ok('sounds');res();return}   /* safety net: sounds that are still loading finish in the background */
+          setTimeout(k,120);
+        })();
+      }));
+      /* the rest waits for the refresh above (they read the files from the browser's copy, which is up to date by then) */
+      jobs.push(refreshP.then(function(){return Promise.all([
+        /* all avatars: 5 classes x He/She, every outfit, weapons, the hub NPCs and the animation pack. A file that fails can be retried. */
+        new Promise(function(res){
+          if(!window.WOA_preloadAvatars){ok('avatars');res();return}
+          (function attempt(){
+            window.WOA_preloadAvatars(function(d,t){prog('avatars',d/t*.97);TK.avatars.label='Loading avatars... '+d+'/'+t}).then(function(fails){
+              if(!fails||!fails.length){ok('avatars');res();return}
+              trouble('Could not load '+fails.length+' avatar'+(fails.length===1?'':'s')+'. Check your connection and retry.',attempt);
+            });
+          })();
+        }),
+        /* trees (models + textures) */
+        Promise.race([window.TREES3D&&TREES3D.preload?TREES3D.preload():Promise.resolve(),wait(30000)]).catch(function(){}).then(function(){ok('trees')}),
+        /* skill effects (attack slashes) */
+        Promise.race([Promise.all(['sl_sword_slash','sl_sword_slash_3','sl_sword_slash_4','sl_claw_slash','sl_claw_slash_2','sl_claw_slash_3'].map(function(n){
+          return new Promise(function(r){var im=new Image();keep.push(im);im.onload=im.onerror=r;im.src='skillfx/'+n+'.png'});
+        }).concat([fetch('skillfx/data.json').then(function(r){return r.arrayBuffer()}).catch(function(){})])),wait(30000)]).then(function(){ok('fx')})
+      ])}));
+      /* everything is in: save to this device, let one frame draw, then the counter runs out to 100% and the screen lifts */
+      Promise.all(jobs).then(function(){
         return sw?Promise.race([navigator.serviceWorker.ready.catch(function(){}),wait(4000)]):0;
       }).then(function(){
-        set(96,'Almost ready...');
         return new Promise(function(r){requestAnimationFrame(function(){requestAnimationFrame(r)})});
-      }).then(done);
+      }).then(function(){ok('finish')});
     });
   });
-  (function slow(n){setTimeout(function(){if(fin)return;if(sndBusy&&n<4){slow(n+1);return}trouble('Taking longer than usual...')},25000)})(0);
 })();
 </script>
 <title>World of Ascension</title>
@@ -1565,19 +1704,12 @@ html.phone #nest .nesttabs .btn,html.phone #nest .nbtns .btn{font-size:12px;padd
 <div id="xfer" hidden><div class="xb"><div class="xg"><i></i><i></i><i></i><b></b></div><div class="xt" id="xfT">Entering...</div><div class="xs" id="xfS">Opening the World Gate...</div><div class="xr"><i></i></div></div></div>
 <style>#netWall{position:fixed;left:0;top:0;right:0;bottom:0;z-index:2147482000;display:flex;align-items:center;justify-content:center;background:rgba(6,8,11,.82);color:#e8e0ca;font-family:'Marcellus SC',Georgia,serif;opacity:0;transition:opacity .25s;pointer-events:none;text-align:center}#netWall[hidden]{display:none}#netWall.on{opacity:1;pointer-events:auto}#netWall .nb{width:min(80vw,340px)}#netWall .ng{width:54px;height:54px;margin:0 auto 18px;border-radius:50%;border:3px solid rgba(232,224,202,.18);border-top-color:#d9503f;animation:nwspin 1s linear infinite}#netWall .nt{font-size:22px;letter-spacing:.04em;margin-bottom:8px}#netWall .ns{font-family:Figtree,system-ui,sans-serif;font-size:14px;color:#a9b4bb;line-height:1.4}@keyframes nwspin{to{transform:rotate(360deg)}}</style>
 <div id="netWall" hidden><div class="nb"><div class="ng"></div><div class="nt" id="nwT">Reconnecting…</div><div class="ns" id="nwS"></div></div></div>
-<!-- v5_309 AVATAR LOADING (after login): all 10 avatars are downloaded before the title / game screen; no skip button -->
-<style>#avl{position:fixed;left:0;top:0;right:0;bottom:0;z-index:2147482000;background:#0d1114;color:#e8e0ca;display:flex;align-items:center;justify-content:center;font-family:'Marcellus SC',Georgia,serif}
-#avl[hidden]{display:none}#avl .lb{width:min(78vw,340px);text-align:center}#avl .lt{font-size:22px;letter-spacing:.06em;margin-bottom:22px;color:#e3b559}
-#avl .lr{height:8px;border-radius:5px;background:rgba(232,224,202,.14);overflow:hidden}#avl .lr i{display:block;height:100%;width:0;border-radius:5px;background:linear-gradient(90deg,#5fd3a5,#e3b559);transition:width .25s}
-#avl .ls{margin-top:12px;font:13px -apple-system,BlinkMacSystemFont,sans-serif;color:#8d9aa2;min-height:18px}
-#avl button{margin:14px 6px 0;padding:8px 16px;border:1px solid rgba(232,224,202,.3);border-radius:8px;background:rgba(232,224,202,.08);color:#e8e0ca;font:13px -apple-system,BlinkMacSystemFont,sans-serif}</style>
-<div id="avl" hidden><div class="lb"><div class="lt">Loading avatars</div><div class="lr"><i id="avB"></i></div><div class="ls" id="avS">Starting...</div><div><button id="avR" style="display:none">Retry</button></div></div></div>
   <div class="modal" id="title"><canvas id="wSky" aria-hidden="true"></canvas>
 <main>
 <header class="hero">
   <h1 class="in">World of <b>Ascension</b></h1>
   <p class="sub in">Eternity’s Embrace</p>
-  <div class="plate in"><video id="wVid" autoplay muted loop playsinline preload="auto" poster="welcome-poster.jpg" src="welcome.mp4" aria-label="A swordsman and a spirit-robed woman stand on a mountain ledge beside a campfire, facing a golden gate of light under a starry sky."></video><button class="snd" id="wSnd" type="button" aria-pressed="true">Sound on</button></div>
+  <div class="plate in"><video id="wVid" autoplay muted loop playsinline preload="none" poster="welcome-poster.jpg" aria-label="A swordsman and a spirit-robed woman stand on a mountain ledge beside a campfire, facing a golden gate of light under a starry sky."></video><button class="snd" id="wSnd" type="button" aria-pressed="true">Sound on</button></div>
   <div class="gate in">
       <div class="nmrow" id="authBox">
         <label for="emailIn">Log in or create an account</label>
@@ -1654,9 +1786,10 @@ var T=document.getElementById('title'),v=document.getElementById('wVid'),s=docum
 var rm=matchMedia('(prefers-reduced-motion:reduce)').matches,W,H,stars=[],em=[],raf=0,dpr=Math.min(devicePixelRatio||1,2);
 /* Sound: the trailer's audio is a separate gapless loop (end crossfaded into the start) played with Web Audio. It is ON by default; browsers only allow sound after the first click, tap or key press, so it starts at that moment. */
 var AC=window.AudioContext||window.webkitAudioContext,ctx=null,gain=null,buf=null,src=null,want=true,loading=false;
+var wRes;window.__wAudioP=new Promise(function(r){wRes=r});   /* v5_440 resolves when the music is fetched + decoded (or failed): the loading screen waits for it */
 function label(){s.textContent=want?'Sound on':'Sound off';s.setAttribute('aria-pressed',String(want))}
-function load(){if(loading||!AC)return;loading=true;try{ctx=new AC();gain=ctx.createGain();gain.connect(ctx.destination);
-fetch('welcome-loop.wav').then(function(r){return r.arrayBuffer()}).then(function(b){return new Promise(function(ok,no){ctx.decodeAudioData(b,ok,no)})}).then(function(b){buf=b;play()}).catch(function(){loading=false})}catch(e){loading=false}}
+function load(){if(!AC){wRes();return}if(loading)return;loading=true;try{ctx=new AC();gain=ctx.createGain();gain.connect(ctx.destination);
+fetch('welcome-loop.wav',window.__fo?window.__fo('welcome-loop.wav'):undefined).then(function(r){return r.arrayBuffer()}).then(function(b){return new Promise(function(ok,no){ctx.decodeAudioData(b,ok,no)})}).then(function(b){buf=b;if(window.__fdone)window.__fdone('welcome-loop.wav');wRes();play()}).catch(function(){loading=false;wRes()})}catch(e){loading=false;wRes()}}
 function play(){if(!buf||!ctx||T.hidden||!want||document.hidden)return;if(!src){src=ctx.createBufferSource();src.buffer=buf;src.loop=true;src.connect(gain);src.start(0)}
 if(ctx.state==='suspended')ctx.resume().catch(function(){});gain.gain.setTargetAtTime(1,ctx.currentTime,.05)}
 function quiet(){if(!ctx)return;gain.gain.setTargetAtTime(0,ctx.currentTime,.05);setTimeout(function(){if((T.hidden||!want||document.hidden)&&ctx.state==='running')ctx.suspend().catch(function(){})},400)}
