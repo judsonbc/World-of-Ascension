@@ -56,6 +56,32 @@ func newStaticHandler(sub fs.FS) http.Handler {
 		h.files["/"+n] = &staticFile{raw: b}
 	}
 	h.build = hex.EncodeToString(all.Sum(nil))[:12]
+	// v5_441 per-file versions of the heavy assets go into index.html (placeholder __ASSETS__ -> {"/file":["hash",bytes],...}).
+	// The loading screen compares them with what this browser already downloaded and fetches ONLY the files that changed.
+	if ix, ok := h.files["/index.html"]; ok {
+		var sb strings.Builder
+		sb.WriteString("{")
+		first := true
+		for _, n := range names {
+			f := h.files["/"+n]
+			if f == nil || !heavyExt(n) {
+				continue
+			}
+			s := sha256.Sum256(f.raw)
+			if !first {
+				sb.WriteString(",")
+			}
+			first = false
+			sb.WriteString(strconv.Quote("/" + n))
+			sb.WriteString(":[")
+			sb.WriteString(strconv.Quote(hex.EncodeToString(s[:6])))
+			sb.WriteString(",")
+			sb.WriteString(strconv.Itoa(len(f.raw)))
+			sb.WriteString("]")
+		}
+		sb.WriteString("}")
+		ix.raw = bytes.ReplaceAll(ix.raw, []byte("__ASSETS__"), []byte(sb.String()))
+	}
 	if sw, ok := h.files["/sw.js"]; ok {
 		sw.raw = bytes.ReplaceAll(sw.raw, []byte("__BUILD__"), []byte(h.build))
 	}
@@ -103,7 +129,11 @@ func (h *staticHandler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	}
 	hd := w.Header()
 	hd.Set("ETag", f.etag)
-	hd.Set("Cache-Control", "no-cache")
+	if heavyExt(p) {
+		hd.Set("Cache-Control", "public, max-age=2592000") // v5_441 models, sounds, video, textures: kept by the browser, no request at all on a refresh (index.html tells the loading screen which ones changed)
+	} else {
+		hd.Set("Cache-Control", "no-cache")
+	}
 	if p == "/sw.js" {
 		hd.Set("Service-Worker-Allowed", "/")
 	}
@@ -130,4 +160,14 @@ func (h *staticHandler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	if r.Method == http.MethodGet {
 		w.Write(body)
 	}
+}
+
+// heavyExt: the big binary assets (avatars, weapons, animations, tree data, video, music, textures). They are cached by the browser for 30 days;
+// a changed file is re-fetched by the loading screen with cache: 'reload' (see the version list in index.html).
+func heavyExt(n string) bool {
+	switch path.Ext(n) {
+	case ".vrm", ".glb", ".mp4", ".wav", ".bin", ".png", ".jpg":
+		return true
+	}
+	return false
 }
