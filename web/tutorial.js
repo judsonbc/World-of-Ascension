@@ -128,7 +128,7 @@ const N=STEPS.length;
 const css=document.createElement('style');
 css.textContent=`
 #tut{position:fixed;left:126px;bottom:calc(36px + env(safe-area-inset-bottom,0px));z-index:200;width:min(420px,calc(100vw - 620px));min-width:320px;box-sizing:border-box;
-  background:rgba(13,17,20,.92);border:1px solid rgba(227,181,89,.55);border-radius:12px;padding:10px 14px 12px;color:var(--paper,#e8e0ca);
+  background:rgba(13,17,20,.92);border:1px solid rgba(255,196,61,.55);border-radius:12px;padding:10px 14px 12px;color:var(--paper,#e8e0ca);
   font:13px/1.45 var(--body,system-ui,sans-serif);box-shadow:0 8px 30px rgba(0,0,0,.55);user-select:none;-webkit-user-select:none;max-height:70vh;overflow:auto;overscroll-behavior:contain}
 #tut[hidden]{display:none}
 @media (max-width:1000px){#tut{left:50%;transform:translateX(-50%);width:min(440px,92vw);min-width:0;bottom:calc(112px + env(safe-area-inset-bottom,0px))}}
@@ -141,7 +141,7 @@ html.phone #tut{left:auto;right:calc(8px + env(safe-area-inset-right,0px));trans
   font-size:11.5px;line-height:1.35;padding:5px 10px 7px}
  html.phone #tut h3{font-size:14px;margin-bottom:2px}html.phone #tut .tbar{margin:4px 0 5px}html.phone #tut .tk{margin-top:5px}
  html.phone #tut .tr{margin-top:6px}html.phone #tut .tnext{padding:4px 12px}html.phone #tut .tend{font-size:11px}}
-#tut .tt{cursor:grab;touch-action:none;display:flex;align-items:center;justify-content:space-between;gap:8px;font:600 11px var(--body,sans-serif);letter-spacing:.08em;text-transform:uppercase;color:var(--gold,#e3b559)}
+#tut .tt{cursor:grab;touch-action:none;display:flex;align-items:center;justify-content:space-between;gap:8px;font:600 11px var(--body,sans-serif);letter-spacing:.08em;text-transform:uppercase;color:var(--gold,#ffc43d)}
 #tut .tmin{width:26px;height:22px;border:1px solid rgba(232,224,202,.25);background:transparent;border-radius:6px;line-height:1;padding:0;font-size:15px}
 #tut .tbar{height:3px;background:rgba(255,255,255,.12);border-radius:2px;margin:6px 0 8px;overflow:hidden}
 #tut .tbar i{display:block;height:100%;width:0;background:linear-gradient(90deg,#c9962f,#f0d27a);transition:width .35s}
@@ -150,19 +150,19 @@ html.phone #tut h3{font-size:16px}
 #tut .tb{color:#d6d0bc}
 #tut .tb b{color:#fff}
 #tut kbd{display:inline-block;min-width:16px;padding:0 5px;margin:0 1px;border:1px solid rgba(232,224,202,.4);border-bottom-width:2px;border-radius:5px;background:rgba(255,255,255,.08);font:600 11px/17px var(--body,sans-serif);text-align:center;color:#fff}
-#tut .tk{margin-top:8px;font-weight:600;color:var(--gold,#e3b559)}
-#tut .tk.ok{color:var(--jade,#5fd3a5)}
+#tut .tk{margin-top:8px;font-weight:600;color:var(--gold,#ffc43d)}
+#tut .tk.ok{color:var(--jade,#34e6a4)}
 #tut .th{margin-top:5px;font-style:italic;color:#f0c98a;min-height:0}
 #tut .tr{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-top:10px}
 #tut button{font:inherit;color:inherit;cursor:pointer;touch-action:manipulation}
-#tut .tnext{padding:6px 16px;border-radius:8px;border:1px solid var(--gold,#e3b559);background:rgba(227,181,89,.16);font-weight:700}
-#tut .tnext.go{background:var(--jade,#5fd3a5);border-color:var(--jade,#5fd3a5);color:#07140e}
+#tut .tnext{padding:6px 16px;border-radius:8px;border:1px solid var(--gold,#ffc43d);background:rgba(255,196,61,.16);font-weight:700}
+#tut .tnext.go{background:var(--jade,#34e6a4);border-color:var(--jade,#34e6a4);color:#07140e}
 #tut .tnext.alt{border-color:rgba(232,224,202,.3);background:transparent;font-weight:600}
 #tut .tend{padding:4px 6px;border:0;background:transparent;color:var(--mist,#8d9aa2);text-decoration:underline;font-size:12px}
 #tut.min .tbar,#tut.min h3,#tut.min .tb,#tut.min .tk,#tut.min .th,#tut.min .tr{display:none}
-.tutRing{position:fixed;z-index:49;pointer-events:none;border:2px solid var(--gold,#e3b559);border-radius:10px;box-shadow:0 0 12px rgba(227,181,89,.8);animation:tutPulse 1.3s ease-in-out infinite}
+.tutRing{position:fixed;z-index:49;pointer-events:none;border:2px solid var(--gold,#ffc43d);border-radius:10px;box-shadow:0 0 12px rgba(255,196,61,.8);animation:tutPulse 1.3s ease-in-out infinite}
 .tutRing[hidden]{display:none}
-@keyframes tutPulse{0%,100%{box-shadow:0 0 0 0 rgba(227,181,89,.75),0 0 10px rgba(227,181,89,.6)}50%{box-shadow:0 0 0 9px rgba(227,181,89,0),0 0 16px rgba(227,181,89,.9)}}
+@keyframes tutPulse{0%,100%{box-shadow:0 0 0 0 rgba(255,196,61,.75),0 0 10px rgba(255,196,61,.6)}50%{box-shadow:0 0 0 9px rgba(255,196,61,0),0 0 16px rgba(255,196,61,.9)}}
 @media (prefers-reduced-motion:reduce){.tutRing{animation:none}}
 `;
 document.head.appendChild(css);
@@ -247,7 +247,7 @@ function next(){
 }
 function finish(completed){
   clearTimeout(advT);active=false;mode='idle';card.hidden=true;hideRings();markDone();
-  sysSay(completed?'Tutorial complete. Replay it any time from Menu > How to play.':'Tutorial closed. You can replay it any time from Menu > How to play.',completed?'#5fd3a5':'#8d9aa2');
+  sysSay(completed?'Tutorial complete. Replay it any time from Menu > How to play.':'Tutorial closed. You can replay it any time from Menu > How to play.',completed?'#34e6a4':'#8d9aa2');
 }
 el.next.addEventListener('click',next);
 el.end.addEventListener('click',()=>{if(mode==='intro'){markDone();mode='idle';card.hidden=true;sysSay('No problem. You can open the tutorial any time from Menu > How to play.')}else finish(false)});

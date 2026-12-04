@@ -12,7 +12,7 @@ const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
 
 /* ------------------------------------------------------------------ player skins */
 const SKINS=[
- {n:'Wanderer',      skin:'#f0d2b4',hair:'#1b1d22',robe:'#d8d2bf',trim:'#e3b559',sash:'#a8483c',boot:'#1d2830'},
+ {n:'Wanderer',      skin:'#f0d2b4',hair:'#1b1d22',robe:'#d8d2bf',trim:'#ffc43d',sash:'#a8483c',boot:'#1d2830'},
  {n:'Jade Disciple', skin:'#e8c39e',hair:'#2a1f1a',robe:'#2f8f72',trim:'#d9f0b0',sash:'#1c4a3c',boot:'#14231d'},
  {n:'Crimson Sect',  skin:'#c98f66',hair:'#3a1210',robe:'#a8362a',trim:'#ffd27a',sash:'#2b1210',boot:'#1a0e0c'},
  {n:'Moonlit Sage',  skin:'#f6e3d0',hair:'#e8ecf2',robe:'#3b4a8a',trim:'#bcd0ff',sash:'#1b2145',boot:'#10142a'},
@@ -57,7 +57,7 @@ const OUTFITS=['Classic Robe','Battle Plate','Hooded Robe','Shoulder Mantle','Wi
 const HEADS=['None','Circlet','Bamboo Hat','Crown','Horns','Fox Ears','Bunny Ears','Scholar Cap','Lotus Crown','Shadow Mask','Warlord Helm','Antlers','Lotus Pin','Spirit Gem'];
 const AURAS=['Jade Ring','Ember Flame','Frost Shards','Thunder Sparks','Blossom Petals','Shadow Wisps','Golden Motes','Starlight'];
 const AURA_CFG=[
- {ring:'#5fd3a5'},
+ {ring:'#34e6a4'},
  {ring:'#ff7a2a',col:'#ff8a3a',g:'sph',sc:[3.2,5.5,3.2],rise:1,sp:1.1},
  {ring:'#8fe6ff',col:'#bff2ff',g:'oct',sc:[3,7,3],rise:0,sp:.9},
  {ring:'#ffe45a',col:'#fff08a',g:'cone4',sc:[2,10,2],rise:0,sp:2.2},
@@ -277,7 +277,7 @@ function makePlayer(skinIdx){
   /* status effects */
   R.shield=A(root,'sphH',shieldMat(),[0,26,0],[50,56,50]);R.shield.renderOrder=3;R.shield.visible=false;R.shA=0;
   R.shSp=G(root,[0,26,0]);R.shSp.visible=false;R.shSpM=[];{const sm=new T.MeshBasicMaterial(addMat({color:SHIELD_HI,opacity:.9}));for(let i=0;i<6;i++)R.shSpM.push(A(R.shSp,'oct',sm,[0,0,0],[2,3,2]))}   /* v5_387 sparkles around the bubble */
-  R.aura=A(root,'fplane',softMat('aura','#5fd3a5',.4),[0,1.2,0],[60,1,60]);R.aura.renderOrder=1;R.aura.visible=false;   /* v5_378 no level ring on the ground */ /* level ring: soft fade on both the inner and outer edge */
+  R.aura=A(root,'fplane',softMat('aura','#34e6a4',.4),[0,1.2,0],[60,1,60]);R.aura.renderOrder=1;R.aura.visible=false;   /* v5_378 no level ring on the ground */ /* level ring: soft fade on both the inner and outer edge */
   R.shadow=A(root,'disc',new T.MeshBasicMaterial({color:0x000000,transparent:true,opacity:.32,depthWrite:false,polygonOffset:true,polygonOffsetFactor:-4,polygonOffsetUnits:-4}),[0,.5,0],[30,1,30]);R.shadow.visible=false;   /* v5_378 no shadow disc under the feet */
 
   /* NIGHT BLADE shadow wisps, STORM ARCHER crackling sparks, SPIRIT SUMMONER spirit wolf (shown by setSkin for that class only) */
@@ -507,7 +507,7 @@ const QILIN=g=>c=>quad(g,c,{tex:'scale',bw:.9,bh:.9,bl:1.8,legH:.95,hw:.6,hh:.6,
 
 function bandit(g,c){
   const cloth=lam(c,{map:tex('cloth')}),dk=lam(tn(c,.5),{map:tex('cloth')}),skin=lam('#d9b08c'),leather=lam('#4a3626',{map:tex('wood')}),
-        steel=lam('#c9d0d6',{emissive:'#20262c'}),eye=bas('#ff3b2f'),mask=lam('#2a2a30'),band=lam('#a8362a'),gold=lam('#e3b559',{emissive:'#3a2a08'});
+        steel=lam('#c9d0d6',{emissive:'#20262c'}),eye=bas('#ff3b2f'),mask=lam('#2a2a30'),band=lam('#a8362a'),gold=lam('#ffc43d',{emissive:'#3a2a08'});
   const body=G(g);
   const legs=[-1,1].map(sx=>{const L=G(g,[sx*.25,1.0,0]);A(L,'cyl',dk,[0,-.45,0],[.3,.9,.3]);A(L,'box',leather,[0,-.95,.08],[.34,.2,.55]);return L});
   A(body,'box',cloth,[0,1.45,0],[.95,.95,.55]);A(body,'box',leather,[0,1.05,0],[.99,.16,.58]);A(body,'box',gold,[0,1.05,.3],[.18,.14,.05]);
@@ -613,7 +613,7 @@ function colossus(g,c){
 
 /* extra pomp for bosses */
 function bossDeco(g,c,h){
-  const gold=bas('#e3b559'),aura=bas(c,addMat({opacity:.4}));
+  const gold=bas('#ffc43d'),aura=bas(c,addMat({opacity:.4}));
   const crown=G(g,[0,h+.4,0]);A(crown,'tor',gold,[0,0,0],1.15,[PI/2,0,0]);
   for(let i=0;i<6;i++){const a=i*PI/3;A(crown,'cone',gold,[Math.cos(a)*.57,.18,Math.sin(a)*.57],[.13,.45,.13])}
   const r1=A(g,'aura',aura,[0,.08,0],2.6),r2=A(g,'ring',aura,[0,.08,0],3.4);
@@ -1151,7 +1151,7 @@ function buildHub(acc,TOWN){
   const g=new T.Group(),up=[];
   const L=(c,o)=>new T.MeshLambertMaterial(Object.assign({color:c},o||{}));
   const stone=L('#9a9886',{map:tex('rock')}),stone2=L('#6f6d62',{map:tex('rock')}),red=L('#8a3a30',{map:tex('wood')}),wood=L('#4a3a2e',{map:tex('wood')}),
-        roof=L('#2c3b42',{map:tex('rock')}),gold=L('#e3b559',{emissive:'#4a3408'}),iron=L('#3a3f45'),
+        roof=L('#2c3b42',{map:tex('rock')}),gold=L('#ffc43d',{emissive:'#4a3408'}),iron=L('#3a3f45'),
         win=new T.MeshBasicMaterial({color:'#ffd98a'}),fire=new T.MeshBasicMaterial({color:'#ff8a2a'}),lamp=new T.MeshBasicMaterial({color:acc});
   const bx=(m,x,y,z,sx,sy,sz)=>A(g,'box',m,[x,y+sy/2,z],[sx,sy,sz]);
   const rf=(m,x,y,z,side,h)=>A(g,'cone4',m,[x,y+h/2,z],[side*1.414,h,side*1.414],[0,PI/4,0]);
