@@ -15,12 +15,11 @@ function gainExp(n){
     P.exp-=expNext();
     const before=realmIdx();P.lvl++;
     P.hp=maxHp();P.qi=maxQi();
-    gained++;ring(P.x,P.y,90,'#e3b559');ring(P.x,P.y,150,'#fff3c4','whirl');ring(P.x,P.y,210,'#ffd98a');beams.push({x:P.x,y:P.y,t:0,max:1.1});beams.push({x:P.x,y:P.y,t:0,max:1.6});spark(P.x,P.y,'#ffd98a',60,260,1.1,3,120);spark(P.x,P.y,'#ffffff',24,140,.8,2.4,160);
-    pop(P.x,P.y-40,'LEVEL '+P.lvl,'#e3b559',18);
-    say('You reached level '+P.lvl+'.','#e3b559');SFX('levelup');fxs({k:'ri',x:P.x,y:P.y,r:90,c:'#e3b559',s:1});
+    gained++;ring(P.x,P.y,90,'#ffc43d');ring(P.x,P.y,150,'#fff3c4','whirl');ring(P.x,P.y,210,'#ffd98a');beams.push({x:P.x,y:P.y,t:0,max:1.1});beams.push({x:P.x,y:P.y,t:0,max:1.6});spark(P.x,P.y,'#ffd98a',60,260,1.1,3,120);spark(P.x,P.y,'#ffffff',24,140,.8,2.4,160);
+    pop(P.x,P.y-40,'LEVEL '+P.lvl,'#ffc43d',18);
+    say('You reached level '+P.lvl+'.','#ffc43d');SFX('levelup');fxs({k:'ri',x:P.x,y:P.y,r:90,c:'#ffc43d',s:1});
     if(P.lvl%5===0){unlock(P.lvl/5);for(const ck of CLK)if(ck&&ck[P.lvl/5]!==undefined)unlockId(ck[P.lvl/5]);for(const sk of SIGK)if(sk[P.lvl]!==undefined){unlockId(sk[P.lvl]);pop(P.x,P.y-70,'SIGNATURE SKILL','#ffe27a',16)}}
-    for(const id of MELEE)if(P.lvl>1&&SKILLS[id].lv===P.lvl)unlockId(id);
-    if(realmIdx()>before){bt=realmName(realmIdx());say('Breakthrough! You enter the '+realmName(realmIdx())+' realm.','#5fd3a5')}
+    if(realmIdx()>before){bt=realmName(realmIdx());say('Breakthrough! You enter the '+realmName(realmIdx())+' realm.','#34e6a4')}
     save();
   }
   if(gained)lvBanner(P.lvl,gained,bt);
@@ -61,7 +60,7 @@ function killMonster(m,noReward){
   spark(m.x,m.y,m.col,m.boss?40:18,220,.7,3.2);if(m.boss)shake=1;
   if(P.target===m)P.target=null;
   if(P.sel===m)P.sel=null;
-  if(m.boss)say(m.name+' has fallen.','#e3b559');
+  if(m.boss)say(m.name+' has fallen.','#ffc43d');
   if(!noReward)rewardKill(m);
 }
 /* experience and loot are personal: everyone who damaged the monster gets their own */
@@ -71,7 +70,7 @@ function rewardKill(m,noLoot){
   if(noLoot){say(m.name+' fell to another fighter\u2019s last hit. Its loot goes to them.','#8d9aa2');return}  /* boss loot: last hit only */
   /* every drop goes straight into the bag */
   const coin=Math.round((2+m.lvl*2)*(m.boss?15:1)*(.7+rnd()*.6));
-  P.coins+=coin;lootIcon('c','&#9679;',coin,'#e3b559');pop(P.x,P.y-30,'+'+coin,'#e3b559',12);bagLog('+'+coin.toLocaleString()+' coins','#e3b559');
+  P.coins+=coin;lootIcon('c','&#9679;',coin,'#ffc43d');pop(P.x,P.y-30,'+'+coin,'#ffc43d',12);bagLog('+'+coin.toLocaleString()+' coins','#ffc43d');
   if(m.boss||rnd()<.12){const o=m.boss?4+Math.floor(m.lvl/100):1;P.ore+=o;lootIcon('o','&#9670;',o,'#7fe0ee');pop(P.x+14,P.y-44,'+'+o+' ore','#7fe0ee',12);bagLog('+'+o+' darksteel ore','#7fe0ee')}
   addPot('hp',m.boss?3+Math.floor(rnd()*4):(rnd()<POT_DROP?1:0));
   addPot('qi',m.boss?3+Math.floor(rnd()*4):(rnd()<POT_DROP?1:0));
@@ -347,7 +346,7 @@ function useSkill(i,auto,res){ /* res (v5_349) = the second half of a telegraphe
     fxs({k:'ri',x:P.x,y:P.y,r,c:s.col,q:'whirl',s:1})}
   else if(t==='bulwark'||t==='ironskin'){
     if(t==='bulwark'){P.sh=Math.round(maxHp()*(.2+tr*.03));P.shT=10;P.dr=Math.max(P.drT>0?P.dr:0,.2);P.drT=Math.max(P.drT,6)}
-    else{P.dr=.35+Math.min(.25,tr*.02);P.drT=10;const h=healS(Math.round(maxHp()*.1));P.hp=Math.min(maxHp(),P.hp+h);pop(P.x,P.y-30,'+'+h,'#5fd3a5',15)}
+    else{P.dr=.35+Math.min(.25,tr*.02);P.drT=10;const h=healS(Math.round(maxHp()*.1));P.hp=Math.min(maxHp(),P.hp+h);pop(P.x,P.y-30,'+'+h,'#34e6a4',15)}
     ring(P.x,P.y,80,s.col);spark(P.x,P.y,s.col,24,120,.8,3);pop(P.x,P.y-44,t==='bulwark'?'BULWARK':'IRON SKIN','#ffd27a',14);fxs({k:'ri',x:P.x,y:P.y,r:80,c:s.col})}
   else if(t==='shockwave'){
     const L=420,cx=Math.cos(a),cy=Math.sin(a),inLine=q=>{const dx=q.x-P.x,dy=q.y-P.y,u=dx*cx+dy*cy,v=Math.abs(-dx*cy+dy*cx);return u>-q.r&&u<L+q.r&&v<70+q.r};
@@ -394,7 +393,7 @@ function useSkill(i,auto,res){ /* res (v5_349) = the second half of a telegraphe
     const tot=aoeHit(P.x,P.y,r,s.m);
     if(t==='wail')delayed.push({t:.35,f:()=>{if(P.dead>0)return;aoeHit(P.x,P.y,r,s.m);ring(P.x,P.y,r*1.1,s.col,'whirl');shake=Math.max(shake,.4)}});
     if(t==='soulburst')P.qi=Math.min(maxQi(),P.qi+maxQi()*.08);
-    if(t==='harvest'&&tot){const h=healS(Math.round(Math.min(maxHp()*.25,tot*.35)));P.hp=Math.min(maxHp(),P.hp+h);pop(P.x,P.y-30,'+'+h,'#5fd3a5',15)}
+    if(t==='harvest'&&tot){const h=healS(Math.round(Math.min(maxHp()*.25,tot*.35)));P.hp=Math.min(maxHp(),P.hp+h);pop(P.x,P.y-30,'+'+h,'#34e6a4',15)}
     ring(P.x,P.y,r,s.col,'whirl');spark(P.x,P.y,s.col,28,r*1.8,.5,2.8);shake=Math.max(shake,.35);fxs({k:'ri',x:P.x,y:P.y,r,c:s.col,q:'whirl',s:1})}
   else if(t==='chains'){
     const L=[];for(const m of mons)if(!m.dead&&!m.pend){const d=dist(m.x,m.y,P.x,P.y);if(d<400)L.push([d,m])}
@@ -404,7 +403,7 @@ function useSkill(i,auto,res){ /* res (v5_349) = the second half of a telegraphe
     fxs({k:'ch',p:pts,c:s.col})}
   else if(t==='soulheal'){
     const h=healS(Math.round(maxHp()*(.25+tr*.02)));P.hp=Math.min(maxHp(),P.hp+h);P.qi=Math.min(maxQi(),P.qi+maxQi()*.1);partyShare('heal',h/maxHp()*.5);
-    ring(P.x,P.y,70,s.col);spark(P.x,P.y,s.col,18,90,1,3,60);pop(P.x,P.y-30,'+'+h,'#5fd3a5',15);fxs({k:'ri',x:P.x,y:P.y,r:70,c:s.col})}
+    ring(P.x,P.y,70,s.col);spark(P.x,P.y,s.col,18,90,1,3,60);pop(P.x,P.y-30,'+'+h,'#34e6a4',15);fxs({k:'ri',x:P.x,y:P.y,r:70,c:s.col})}
   else if(t==='spiritbomb'){
     const n=tg0||nearest(520),x=n?n.x:P.x+Math.cos(P.face)*240,y=n?n.y:P.y+Math.sin(P.face)*240,r=160+tr*12;
     if(n)P.face=Math.atan2(n.y-P.y,n.x-P.x);
@@ -439,7 +438,7 @@ function useSkill(i,auto,res){ /* res (v5_349) = the second half of a telegraphe
     ring(P.x,P.y,r,s.col,tr<0?'whirl':0);spark(P.x,P.y,s.col,26,260,.5,2.6);shake=Math.max(shake,.35);fxs({k:'ri',x:P.x,y:P.y,r,c:s.col,q:tr<0?'whirl':'',s:1});
     for(const m of mons){if(m.dead||dist(m.x,m.y,P.x,P.y)>r+m.r)continue;tot+=sd(m,s.m)}
     for(const q of foes()){if(dist(q.x,q.y,P.x,P.y)>r+q.r)continue;tot+=sdp(q,s.m)}
-    if(t==='drain'&&tot){const h=healS(Math.round(Math.min(maxHp()*.25,tot*.35)));P.hp=Math.min(maxHp(),P.hp+h);pop(P.x,P.y-30,'+'+h,'#5fd3a5',15)}
+    if(t==='drain'&&tot){const h=healS(Math.round(Math.min(maxHp()*.25,tot*.35)));P.hp=Math.min(maxHp(),P.hp+h);pop(P.x,P.y-30,'+'+h,'#34e6a4',15)}
   }else if(t==='meteor'){
     const n=tg0||nearest(450),x=n?n.x:P.x+Math.cos(P.face)*220,y=n?n.y:P.y+Math.sin(P.face)*220,r=110+tr*10;
     ring(x,y,r,s.col);ring(x,y,r*.6,s.col);fxs({k:'mt',x:Math.round(x),y:Math.round(y),r,c:s.col});
@@ -460,7 +459,7 @@ function useSkill(i,auto,res){ /* res (v5_349) = the second half of a telegraphe
     const h=healS(Math.round(maxHp()*(t==='heal'?s.m:.25+tr*.025)));
     P.hp=Math.min(maxHp(),P.hp+h);partyShare('heal',h/maxHp()*.5);
     if(t==='mend'){P.sh=Math.round(maxHp()*(.1+tr*.03));P.shT=8;P.qi=Math.min(maxQi(),P.qi+maxQi()*.1)}
-    ring(P.x,P.y,70,'#5fd3a5');fxs({k:'ri',x:P.x,y:P.y,r:70,c:'#5fd3a5'});pop(P.x,P.y-30,'+'+h,'#5fd3a5',15);spark(P.x,P.y,'#f4b3c8',14,70,1,3,60);spark(P.x,P.y,'#8ff0c4',10,60,1,2.4,50);
+    ring(P.x,P.y,70,'#34e6a4');fxs({k:'ri',x:P.x,y:P.y,r:70,c:'#34e6a4'});pop(P.x,P.y-30,'+'+h,'#34e6a4',15);spark(P.x,P.y,'#f4b3c8',14,70,1,3,60);spark(P.x,P.y,'#8ff0c4',10,60,1,2.4,50);
   }
   if(_tl){teleClearOwn();for(const q of _tl)if(tele.length<12)tele.push(Object.assign({col:s.col,t:0,max:SKILL_GCD,own:1},q))} /* v5_345 flash the area for the whole lock */
   {const RS=res?SKILL_GCD-SKILL_WIND:SKILL_GCD;for(let q=_fx0;q<fx.length;q++)if(fx[q].max<RS)fx[q].max=RS} /* v5_344 2D rings of this skill play over the whole lock */
@@ -485,7 +484,7 @@ const sigFixed=(q,d,crit)=>q.isPl?hitPeer(q,Math.round(d),crit):hitMonster(q,Mat
 const sigFx=(x,y,r,col,whirl)=>{ring(x,y,r,col,whirl?'whirl':0);fxs({k:'ri',x:Math.round(x),y:Math.round(y),r:Math.min(400,Math.round(r)),c:col,q:whirl?'whirl':'',s:1})};
 const sigLine=(x1,y1,x2,y2,col,n)=>{for(let j=0;j<=(n||10);j++)spark(x1+(x2-x1)*j/(n||10),y1+(y2-y1)*j/(n||10),col,1,50,.4,2.6)};
 const sigInLine=(q,sx,sy,an,L,W)=>{const cx=Math.cos(an),cy=Math.sin(an),dx=q.x-sx,dy=q.y-sy,u=dx*cx+dy*cy,v=Math.abs(-dx*cy+dy*cx);return u>-q.r&&u<L+q.r&&v<W+q.r};
-const sigHealSelf=(f,col)=>{const h=healS(Math.round(maxHp()*f));if(h>0){P.hp=Math.min(maxHp(),P.hp+h);pop(P.x,P.y-30,'+'+h,col||'#5fd3a5',14)}return h};
+const sigHealSelf=(f,col)=>{const h=healS(Math.round(maxHp()*f));if(h>0){P.hp=Math.min(maxHp(),P.hp+h);pop(P.x,P.y-30,'+'+h,col||'#34e6a4',14)}return h};
 const sigBuff=(bf,T)=>{P.bf=Math.max(P.bfT>0?P.bf:0,bf);P.bfT=Math.max(P.bfT,T)};
 const sigDR=(dr,T)=>{P.dr=Math.max(P.drT>0?P.dr:0,dr);P.drT=Math.max(P.drT,T)};
 const sigShield=(f,T)=>{P.sh=Math.max(P.sh,Math.round(maxHp()*f));P.shT=Math.max(P.shT||0,T)};
@@ -641,13 +640,6 @@ function giveSig(){for(const lv of SIG_LV){const id=SIGK[P.cls][lv];if(id===unde
 function unlock(k){unlockId(2+k)}
 function unlockId(id){const s=SKILLS[id];if(!s||(s.c||0)!==P.cls)return;const e=s.sig?EQ.findIndex((v,j)=>isSigSlot(j)&&v<0):EQ.indexOf(-1);if(e>=0){EQ[e]=id;buildBar()}
   say('New skill: '+s.n+(e>=0?' (slot '+SLOTKEYS[e].toUpperCase()+')':s.sig?'. Unique skills go in R or T: press K to equip':'. Press K to equip')+'.',s.col)}
-/* older saves have no melee skills equipped: put the best available one of each melee type into EMPTY slots (nothing is replaced), once */
-function giveMelee(){
-  for(const ty of ['strike','cleave','leap','flurry']){
-    let b=-1;for(const id of MELEE)if(SKILLS[id].t===ty&&P.lvl>=SKILLS[id].lv)b=id;
-    if(b<0||EQ.includes(b))continue;const e=EQ.indexOf(-1);if(e<0)break;EQ[e]=b;AUTOSK[e]=true;
-  }
-}
 /* best layout for class c: pass 1 = the best unlocked skill of each type (CLS_ORDER), pass 2 = the 2nd best of each type, pass 3 = the 3rd ... until all NSLOT slots are full
    (or the class has no more unlocked skills). Higher ids of a type are always the stronger / later ones. */
 function arrangeFor(c){
@@ -768,9 +760,9 @@ function hurtPlayer(dmg,byPlayer,atkLv,mon,pvpCrit){
   pop(P.x,P.y-24,'-'+dmg+(tCrit?'!':''),tCrit?'#ffb02e':'#ff7a6a',tCrit?17:14);
   if(P.hp<=0){
     sigReset();P.hp=0;P.dead=2.5;P.target=null;P.mv=null;P.task=null;P.tp=0;stopMine();
-    if(byPlayer&&auto){auto=false;$('bAuto').classList.remove('on');say('Auto-hunt turned off: you were defeated by a player.','#d9503f')}
+    if(byPlayer&&auto){auto=false;$('bAuto').classList.remove('on');say('Auto-hunt turned off: you were defeated by a player.','#ff4b38')}
     const lost=curWorld===ARENA?0:Math.floor(P.coins*.1);P.coins-=lost;
-    say('You fell. '+(lost?lost+' coins were lost. ':'')+'Returning to the Sanctum…','#d9503f');
+    say('You fell. '+(lost?lost+' coins were lost. ':'')+'Returning to the Sanctum…','#ff4b38');
   }
 }
 

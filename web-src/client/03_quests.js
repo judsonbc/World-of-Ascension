@@ -238,18 +238,18 @@ function qKill(m){
       if(rnd()>=(s.p||1))return;
       a.tk++;qGot('+1 '+s.item+' ('+a.tk+'/'+s.n+')');
     }else{a.tk++;pop(P.x,P.y-46,a.tk+'/'+s.n,'#9fe8c8',12)}
-    if(a.tk>=s.n)say((s.item?'That is enough '+qPlu(s.item)+'. ':'That is enough. ')+'Report to '+qNm(d,s.to)+' in the hub of '+W[d.w].n+'.','#e3b559',7000);
+    if(a.tk>=s.n)say((s.item?'That is enough '+qPlu(s.item)+'. ':'That is enough. ')+'Report to '+qNm(d,s.to)+' in the hub of '+W[d.w].n+'.','#ffc43d',7000);
   }else if(s.k==='hunt'&&!m.boss&&qMons(d,s).includes(m.name)&&(a.tk<s.n||(a.tk2|0)<s.m)){ /* v5_398 kill n AND collect m drops: kills count up to n, the item drops (chance p) until m are in hand */
     if(a.tk<s.n){a.tk++;pop(P.x,P.y-46,a.tk+'/'+s.n,'#9fe8c8',12)}
     if((a.tk2|0)<s.m&&rnd()<(s.p||.6)){a.tk2=(a.tk2|0)+1;qGot('+1 '+s.item+' ('+a.tk2+'/'+s.m+')')}
-    if(qStepDone(s,a))say('That is enough. Report to '+qNm(d,s.to)+' in the hub of '+W[d.w].n+'.','#e3b559',7000);
+    if(qStepDone(s,a))say('That is enough. Report to '+qNm(d,s.to)+' in the hub of '+W[d.w].n+'.','#ffc43d',7000);
   }else if(s.k==='frags'&&m.boss){
     const i=qBosses(d,s).indexOf(m.name);
     if(i<0||(a.fr&(1<<i)))return;
     a.fr|=1<<i;qGot('+ '+s.items[i]+' ('+qBits(a.fr)+'/'+qNeed(s)+' '+(s.noun||'trophies')+')');
-    if(qBits(a.fr)>=qNeed(s))say('You have enough '+(s.noun||'trophies')+'! Take them to '+qNm(d,s.to)+'.','#e3b559',7000);
+    if(qBits(a.fr)>=qNeed(s))say('You have enough '+(s.noun||'trophies')+'! Take them to '+qNm(d,s.to)+'.','#ffc43d',7000);
   }else if(s.k==='boss'&&m.boss&&!a.sg&&m.name===W[d.w].b[s.boss][0]){
-    a.sg=1;qGot('+ '+s.item);say(m.name+' has fallen. Take the '+s.item+' to '+qNm(d,s.to)+'.','#e3b559',8000);
+    a.sg=1;qGot('+ '+s.item);say(m.name+' has fallen. Take the '+s.item+' to '+qNm(d,s.to)+'.','#ffc43d',8000);
   }else return;
   saveSoon();qHud();if(QUI&&!QUI.el.hidden)qRender();
 }
@@ -267,7 +267,7 @@ function qCount(kind,n){
   const d=qDef(a),s=qStep(a);if(!s||s.k!==kind||a.tk>=s.n||!(n>0))return;
   a.tk=Math.min(s.n,a.tk+n);
   qGot(({mine:'Ore veins mined',egg:'Pet Eggs caught',hatch:'Eggs hatched'})[kind]+' '+a.tk+'/'+s.n);
-  if(a.tk>=s.n)say('That is enough. Report to '+qNm(d,s.to)+' in the hub of '+W[d.w].n+'.','#e3b559',7000);
+  if(a.tk>=s.n)say('That is enough. Report to '+qNm(d,s.to)+' in the hub of '+W[d.w].n+'.','#ffc43d',7000);
   saveSoon();qHud();if(QUI&&!QUI.el.hidden)qRender();
 }
 /* scouting: a step of kind 'scout' ticks when you stand in one of its zones */
@@ -279,7 +279,7 @@ function qTick(dt){
   if(QSTATE[s.k]){ /* v5_394 live kinds: refresh the tracker / marks / open log when what you own or wear changes */
     const l=qLive(s),sig=a.w+'/'+a.st+'/'+l[0]+'/'+(a.dv?1:0);
     if(sig!==qSig){const was=qSig!==''&&qSig.startsWith(a.w+'/'+a.st+'/');qSig=sig;
-      if(qStepDone(s,a)&&was)say('Task complete. Report to '+qNm(d,s.to)+' in the hub of '+W[d.w].n+'.','#e3b559',7000);
+      if(qStepDone(s,a)&&was)say('Task complete. Report to '+qNm(d,s.to)+' in the hub of '+W[d.w].n+'.','#ffc43d',7000);
       qHud();if(QUI&&!QUI.el.hidden)qRender()}
     return;
   }
@@ -287,7 +287,7 @@ function qTick(dt){
   const zi=zoneIdxAt(P.x,P.y),i=s.zones.indexOf(zi);
   if(i<0||(a.fr&(1<<i)))return;
   a.fr|=1<<i;qGot('Scouted '+W[d.w].z[zi]+' ('+qBits(a.fr)+'/'+qNeed(s)+')');
-  if(qBits(a.fr)>=qNeed(s))say('Scouting done. Report to '+qNm(d,s.to)+'.','#e3b559',7000);
+  if(qBits(a.fr)>=qNeed(s))say('Scouting done. Report to '+qNm(d,s.to)+'.','#ffc43d',7000);
   saveSoon();qHud();if(QUI&&!QUI.el.hidden)qRender();
 }
 /* ---- short objective line (tracker) and NPC marks ---- */
@@ -320,11 +320,11 @@ function qHud(){
   const hud=$('hud');if(!hud)return;
   let el=$('qTrack');
   if(!el){el=document.createElement('div');el.id='qTrack';el.className='tx';el.title='Quest log (J)';
-    el.style.cssText='position:absolute;left:calc(10*var(--u));top:calc(118*var(--u));width:calc(214*var(--u));font:600 calc(10.5*var(--u)) var(--body,sans-serif);color:#e3b559;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;pointer-events:auto;cursor:pointer;text-shadow:0 1px 2px #000';
+    el.style.cssText='position:absolute;left:calc(10*var(--u));top:calc(118*var(--u));width:calc(214*var(--u));font:600 calc(10.5*var(--u)) var(--body,sans-serif);color:#ffc43d;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;pointer-events:auto;cursor:pointer;text-shadow:0 1px 2px #000';
     el.addEventListener('click',()=>qOpenDlg(null));hud.appendChild(el)}
   const t=qObjective();el.hidden=!t;el.textContent=t?'◆ '+t:'';
   let tg=$('qTag');const row=$('ttl'),ti=qTitle(); /* v5_415 the quest title chip joins the realm chip under the hero's name */
-  if(ti&&row){if(!tg){tg=document.createElement('span');tg.id='qTag';tg.className='rt';tg.style.color='#e3b559';row.appendChild(tg)}tg.textContent=ti;tg.title='Finished '+qList(Object.keys(qs().d).map(k=>QDEF[k]&&QDEF[k].name).filter(Boolean))}
+  if(ti&&row){if(!tg){tg=document.createElement('span');tg.id='qTag';tg.className='rt';tg.style.color='#ffc43d';row.appendChild(tg)}tg.textContent=ti;tg.title='Finished '+qList(Object.keys(qs().d).map(k=>QDEF[k]&&QDEF[k].name).filter(Boolean))}
   else if(tg)tg.remove();
 }
 /* ---- NPCs in the hub: click / tap ---- */
@@ -334,7 +334,7 @@ function qLabels3(){ /* 3D overlay: names + marks (called from the 3D frame afte
   if(!inTown())return;
   for(const n of QNPC){
     const s=proj3(n.x,n.y,62);if(!s)continue;
-    ctx.fillStyle='#000';ctx.fillText(n.n,s.x+1,s.y+1);ctx.fillStyle='#e3b559';ctx.fillText(n.n,s.x,s.y);
+    ctx.fillStyle='#000';ctx.fillText(n.n,s.x+1,s.y+1);ctx.fillStyle='#ffc43d';ctx.fillText(n.n,s.x,s.y);
     const mk=qMark(n);if(mk){ctx.font='700 20px Figtree,system-ui,sans-serif';ctx.fillStyle='#000';ctx.fillText(mk,s.x+1,s.y-13);ctx.fillStyle='#ffd23a';ctx.fillText(mk,s.x,s.y-14);ctx.font='600 11px Figtree,system-ui,sans-serif'}
   }
 }
@@ -344,7 +344,7 @@ function qDraw2(ox,oy){ /* 2D view figures (same simple style as the Potion Merc
     ctx.fillStyle=ren?'#2f6b57':'#6a4a3a';ctx.fillRect(nx-6,ny-20,12,22);circle(nx,ny-26,7,'#e9c9a4');
     ctx.fillStyle=ren?'#d9b24a':'#3a3a3e';ctx.beginPath();ctx.moveTo(nx-10,ny-30);ctx.lineTo(nx,ny-44);ctx.lineTo(nx+10,ny-30);ctx.fill();
     if(ren){ctx.fillStyle='#6b4a2e';ctx.fillRect(nx+11,ny-40,2,44)}else{ctx.fillStyle='#6b4a2e';ctx.fillRect(nx-13,ny-8,2,18);ctx.fillStyle='#8a8f94';ctx.fillRect(nx-17,ny-12,10,6)}
-    ctx.textAlign='center';ctx.fillStyle='#e3b559';ctx.fillText(n.n,nx,ny+22);
+    ctx.textAlign='center';ctx.fillStyle='#ffc43d';ctx.fillText(n.n,nx,ny+22);
     const mk=qMark(n);if(mk){ctx.font='700 20px Figtree,system-ui,sans-serif';ctx.fillStyle='#ffd23a';ctx.fillText(mk,nx,ny-50);ctx.font='600 11px Figtree,system-ui,sans-serif'}
     ctx.fillStyle='#e8e0ca';
   }
@@ -410,7 +410,7 @@ function qRows(d,s,a,i){
   return out;
 }
 /* ---- v5_395 quest list per world (quest log, J): green = finished, gold = ongoing (or the next one you can take), grey = locked ---- */
-const QCOL={done:'#8ff0c4',on:'#e3b559',lock:'#6f7a80'};
+const QCOL={done:'#8ff0c4',on:'#ffc43d',lock:'#6f7a80'};
 function qStat(d){
   if(qDDone(d))return 'done';
   const a=qAny();if(a&&a.w===d.w&&(a.sq|0)===(d.sq|0))return 'on';
@@ -442,7 +442,7 @@ function qBrief(d,k){
 const qSvgIc=(inner)=>'<svg viewBox="0 0 64 64">'+inner+'</svg>';
 const QIC_STAR=qSvgIc('<polygon points="32,5 40,24 60,25 44,38 49,58 32,47 15,58 20,38 4,25 24,24" fill="#f6d27a" stroke="#7a5a10" stroke-width="2.5"/>'); /* exp */
 const QIC_SCROLL=qSvgIc('<rect x="14" y="8" width="36" height="48" rx="4" fill="#f1e4c3" stroke="#8a5a2b" stroke-width="2"/><path d="M22 20h20M22 29h20M22 38h14" stroke="#8a5a2b" stroke-width="3" stroke-linecap="round"/>'); /* story item */
-const QIC_TITLE=qSvgIc('<path d="M20 6h24v22c0 8-6 13-12 15-6-2-12-7-12-15z" fill="#e3b559" stroke="#7a5a10" stroke-width="2.5"/><path d="M32 12l3.5 7 7.5 1-5.5 5 1.5 7.5-7-4-7 4 1.5-7.5-5.5-5 7.5-1z" fill="#fff6d6"/><rect x="26" y="46" width="12" height="6" fill="#b3302c"/><rect x="20" y="52" width="24" height="6" rx="2" fill="#8a5a2b"/>'); /* title */
+const QIC_TITLE=qSvgIc('<path d="M20 6h24v22c0 8-6 13-12 15-6-2-12-7-12-15z" fill="#ffc43d" stroke="#7a5a10" stroke-width="2.5"/><path d="M32 12l3.5 7 7.5 1-5.5 5 1.5 7.5-7-4-7 4 1.5-7.5-5.5-5 7.5-1z" fill="#fff6d6"/><rect x="26" y="46" width="12" height="6" fill="#b3302c"/><rect x="20" y="52" width="24" height="6" rx="2" fill="#8a5a2b"/>'); /* title */
 const QIC_GATE=qSvgIc('<path d="M10 58V26a22 22 0 0 1 44 0v32z" fill="#4a3a6a" stroke="#d2b4ff" stroke-width="3"/><path d="M20 58V28a12 12 0 0 1 24 0v30z" fill="#9a7be0" fill-opacity=".8"/><circle cx="32" cy="38" r="4" fill="#fff6d6"/>'); /* opens a world */
 function qRewList(d){ /* [icon svg, count text, hover text, box class (same colours as the bag slots)] */
   const p=qRewPots(d),gr=(d.sq&&d.last)?2:1,ic=k=>ICONS[k]();
@@ -483,7 +483,7 @@ function qLogBody(d,k,cur,act){ /* the storyline and the conversations of one qu
   const box=document.createElement('div');box.style.cssText='margin:2px 0 8px 16px;padding:4px 10px;border-left:2px solid '+QCOL[k]+';font-size:12px;line-height:1.45;color:#d9d2bd';
   const add=h=>{const e=document.createElement('div');e.style.margin='0 0 6px';e.innerHTML=h;box.appendChild(e)};
   const head=t=>add('<small style="color:#8d9aa2;text-transform:uppercase;letter-spacing:.08em">'+t+'</small>');
-  const talk=L=>L.forEach(l=>add('<b style="color:'+(l[0]==='Hero'?'#9fe8c8':'#e3b559')+';font-size:10.5px;letter-spacing:.04em">'+qSpk(l[0]).toUpperCase()+'</b><br>'+qFill(d,null,l[1])));
+  const talk=L=>L.forEach(l=>add('<b style="color:'+(l[0]==='Hero'?'#9fe8c8':'#ffc43d')+';font-size:10.5px;letter-spacing:.04em">'+qSpk(l[0]).toUpperCase()+'</b><br>'+qFill(d,null,l[1])));
   add('<small style="color:#8d9aa2;text-transform:uppercase;letter-spacing:.08em">Reward'+(k==='done'?' · received':'')+'</small><br>'+qRewHtml(d));
   if(k!=='done'&&!cur){add('<i style="opacity:.7">Not started yet. The conversations appear here once you have had them.</i>');return box}
   head('Storyline');add('<i>'+qFill(d,null,d.intro)+'</i>');
@@ -542,11 +542,11 @@ function qRender(){
   const para=t=>{const e=document.createElement('p');e.style.margin='0 0 8px';e.innerHTML=t;body.appendChild(e)};
   const row=(t,ok,r)=>{const e=document.createElement('div');e.style.cssText='display:flex;justify-content:space-between;gap:10px;padding:2px 0;color:'+(ok?'#8ff0c4':'#e8e0ca');e.innerHTML='<span>'+(ok?'✓ ':'○ ')+t+'</span><span>'+(r||'')+'</span>';body.appendChild(e)};
   const btn=(label,fn,pri,dis)=>{const b=document.createElement('button');b.type='button';b.className='btn'+(pri?' pri':'');b.textContent=label;b.disabled=!!dis;b.addEventListener('click',fn);B.appendChild(b)};
-  const talk=(L,d)=>L.forEach(l=>para('<b style="color:'+(l[0]==='Hero'?'#9fe8c8':'#e3b559')+'">'+qSpk(l[0]).toUpperCase()+'</b><br>'+(d?qFill(d,null,l[1]):l[1]))); /* v5_398 multi-line dialogue: [[speaker, line], ...] */
+  const talk=(L,d)=>L.forEach(l=>para('<b style="color:'+(l[0]==='Hero'?'#9fe8c8':'#ffc43d')+'">'+qSpk(l[0]).toUpperCase()+'</b><br>'+(d?qFill(d,null,l[1]):l[1]))); /* v5_398 multi-line dialogue: [[speaker, line], ...] */
   const progress=(d,a)=>{if(a)d.steps.forEach((s,i)=>qRows(d,s,a,i).forEach(r=>row(r[0],r[1],r[2])))};
   const dd=QDEF[curWorld],act=qAny(),home=act&&act.w===curWorld?act:null; /* the NPCs of this hub talk about this world's quest */
   if(k){
-    const g=qBase(curWorld),cd0=home?qDef(home):(!act?qNextDef(curWorld):null),who=k==='ren'?((cd0&&cd0.w===curWorld&&cd0.giver)||g.giver):g.smith,sd=SDEF[curWorld],nd=qNextDef(curWorld); /* v5_398 a story quest can name its own NPC (Forest Scout, Gate Warden ...): the Ren spot wears that name */u.title.textContent=who;u.title.style.color='#e3b559';
+    const g=qBase(curWorld),cd0=home?qDef(home):(!act?qNextDef(curWorld):null),who=k==='ren'?((cd0&&cd0.w===curWorld&&cd0.giver)||g.giver):g.smith,sd=SDEF[curWorld],nd=qNextDef(curWorld); /* v5_398 a story quest can name its own NPC (Forest Scout, Gate Warden ...): the Ren spot wears that name */u.title.textContent=who;u.title.style.color='#ffc43d';
     if(!dd&&!sd){ /* a world without a quest of its own (Arena) */
       para(k==='ren'?'There is no seal beyond this world. The gate has nothing more to ask of you, hero.':'The forge is quiet. The last seal is behind you.');
     }else if(home){
@@ -575,19 +575,19 @@ function qRender(){
         if(nd.talk)talk(nd.talk,nd);else para(nd.sq?'<i>'+nd.intro+'</i>':qFill(nd,null,nd.intro));
         nd.steps.forEach(s=>para('• '+qSay(nd,s)));
         para('<small style="color:#8d9aa2">Reward: '+qRewHtml(nd)+'</small>');
-        btn('Accept: '+nd.name,()=>{if(!qNear('ren'))return;if(qAny())return;qs().a={w:nd.w,sq:nd.sq||0,st:1,tk:0,fr:0,sg:0};say('Quest accepted: '+nd.name+'.','#e3b559',7000);save();qHud();qRender()},true)}
+        btn('Accept: '+nd.name,()=>{if(!qNear('ren'))return;if(qAny())return;qs().a={w:nd.w,sq:nd.sq||0,st:1,tk:0,fr:0,sg:0};say('Quest accepted: '+nd.name+'.','#ffc43d',7000);save();qHud();qRender()},true)}
     }else if(dd&&qDone(dd.w)){
       para(k==='ren'?qFill(dd,null,dd.outro):'The seal is broken and the road is open. The forge is yours, hero.');
     }else{ /* the story chain of a world with no seal quest is finished */
       para(k==='ren'?'The tapestry is complete, hero. Your thread will shine a little brighter than the rest.':'The forge is quiet. Your story is woven into eternity.');
     }
   }else{ /* quest log */
-    u.title.textContent='Quest log';u.title.style.color='#e3b559';
+    u.title.textContent='Quest log';u.title.style.color='#ffc43d';
     const d=qCur(),a=qAny();
     if(!d)para('No quest in this world. Finished: <b>'+Object.keys(qs().d).length+'/'+QLAST+'</b> seal quests.');
     else{
       para('<b>'+d.name+'</b> · '+W[d.w].n+(d.sq?' · '+SDEF[d.w].chapter+' ('+d.sq+'/'+d.n+')':(W[d.next]?' → '+W[d.next].n:'')));
-      if(!qDDone(d))para('<small style="color:#e3b559">Reward: '+qRewHtml(d)+'</small>');
+      if(!qDDone(d))para('<small style="color:#ffc43d">Reward: '+qRewHtml(d)+'</small>');
       if(a)progress(d,a);
       else if(qDDone(d))para(d.sq?'Finished.':(W[d.next]?'Finished. The World Gate to <b>'+W[d.next].n+'</b> is open.':'Finished.'));
       else para(P.lvl>=d.minLv?'Speak to <b>'+d.giver+'</b> at the World Gate in the hub of '+W[d.w].n+'.':'Reach level '+d.minLv+', then speak to <b>'+d.giver+'</b> at the World Gate.');
@@ -609,27 +609,27 @@ function qHandIn(){
     if(P.ore<(c.ore||0)||P.coins<(c.coins||0))return;
     P.ore-=c.ore||0;P.coins-=c.coins||0;
     ring(P.x,P.y,110,'#ffb04a');spark(P.x,P.y,'#ffb04a',30,220,.8,3,100);
-    bagLog((s.make?'Made the '+s.make:'Paid')+' ('+(c.ore?'−'+c.ore+' ore':'')+(c.ore&&c.coins?', ':'')+(c.coins?'−'+c.coins.toLocaleString()+' coins':'')+')','#e3b559');
+    bagLog((s.make?'Made the '+s.make:'Paid')+' ('+(c.ore?'−'+c.ore+' ore':'')+(c.ore&&c.coins?', ':'')+(c.coins?'−'+c.coins.toLocaleString()+' coins':'')+')','#ffc43d');
     refreshCurrencyUi();
   }
   if(a.st>=d.steps.length){qComplete();return}
   a.st++;a.tk=0;a.tk2=0;a.fr=0;a.sg=0;a.dv=0;
-  const ns=qStep(a);say('Next: '+qSay(d,ns).replace(/<[^>]+>/g,''),'#e3b559',9000);
+  const ns=qStep(a);say('Next: '+qSay(d,ns).replace(/<[^>]+>/g,''),'#ffc43d',9000);
   save();qHud();qRender();
 }
 function qCompleteStory(){ /* v5_392 a story quest is finished: coins, ore, the story item; the last one of a chapter also gives the chapter title */
   const q=qs(),a=q.a,d=qDef(a),sd=SDEF[a.w];
   q.s[a.w]=Math.max(qSN(a.w),a.sq);q.a=null;q.t=1;
-  P.coins+=d.rCoins;P.ore+=d.rOre;lootIcon('c','&#9679;',d.rCoins,'#e3b559');lootIcon('o','&#9670;',d.rOre,'#7fe0ee');
-  bagLog('+'+d.rCoins.toLocaleString()+' coins, +'+d.rOre+' darksteel ore (story quest)','#e3b559');
+  P.coins+=d.rCoins;P.ore+=d.rOre;lootIcon('c','&#9679;',d.rCoins,'#ffc43d');lootIcon('o','&#9670;',d.rOre,'#7fe0ee');
+  bagLog('+'+d.rCoins.toLocaleString()+' coins, +'+d.rOre+' darksteel ore (story quest)','#ffc43d');
   if(d.item&&!q.si.includes(d.item))q.si.push(d.item);
   bagLog('Story item: '+d.item,'#9fe8c8');
   {const g=GEAR[Math.floor(rnd()*GEAR.length)];takeGear(rollGear(g,a.w,.9,Math.max(d.last?2:1,rollRarity())))} /* v5_410 every story quest also gives one piece of gear of its world (Rare or better, the last quest of a chapter Epic or better) and a Pet Egg, like the seal quests */
   giveEgg(null);qGivePots(d);
   ring(P.x,P.y,90,'#ffffff');spark(P.x,P.y,'#ffe9a8',26,200,.9,3,100);
   if(d.last){
-    ring(P.x,P.y,120,'#e3b559');spark(P.x,P.y,'#ffffff',40,260,1,3.4,110);
-    say(sd.chapter+' is finished. You earned the title '+sd.title+(QDEF[d.w]?'. Speak to '+d.giver+' about the seal.':'. Your story is complete.'),'#e3b559',10000);
+    ring(P.x,P.y,120,'#ffc43d');spark(P.x,P.y,'#ffffff',40,260,1,3.4,110);
+    say(sd.chapter+' is finished. You earned the title '+sd.title+(QDEF[d.w]?'. Speak to '+d.giver+' about the seal.':'. Your story is complete.'),'#ffc43d',10000);
     gainExp(Math.round(expNext()*.2));
   }else{
     say(d.name+' is complete. Story item: '+d.item+'.','#9fe8c8',7000);
@@ -641,12 +641,12 @@ function qComplete(){
   if(qs().a&&qs().a.sq){qCompleteStory();return}
   const q=qs(),a=q.a,d=qDef(a),nx=W[d.next];
   q.d[a.w]=1;q.a=null;q.t=1;
-  P.coins+=d.rCoins;P.ore+=d.rOre;lootIcon('c','&#9679;',d.rCoins,'#e3b559');lootIcon('o','&#9670;',d.rOre,'#7fe0ee');
-  bagLog('+'+d.rCoins.toLocaleString()+' coins, +'+d.rOre+' darksteel ore (quest)','#e3b559');
+  P.coins+=d.rCoins;P.ore+=d.rOre;lootIcon('c','&#9679;',d.rCoins,'#ffc43d');lootIcon('o','&#9670;',d.rOre,'#7fe0ee');
+  bagLog('+'+d.rCoins.toLocaleString()+' coins, +'+d.rOre+' darksteel ore (quest)','#ffc43d');
   const g=GEAR[Math.floor(rnd()*GEAR.length)];takeGear(rollGear(g,a.w,.9,Math.max(1,rollRarity()))); /* one piece, Rare or better */
   giveEgg(null);qGivePots(d);
   ring(P.x,P.y,120,'#ffffff');ring(P.x,P.y,80,nx.acc);spark(P.x,P.y,'#ffffff',40,260,1,3.4,110);
-  say(d.name+' is complete! '+nx.n+' is open. You earned the title '+d.title+'.','#e3b559',10000);
+  say(d.name+' is complete! '+nx.n+' is open. You earned the title '+d.title+'.','#ffc43d',10000);
   gainExp(Math.round(expNext()*.5));
   save();qHud();qRender();
 }
@@ -655,14 +655,14 @@ function qDevFill(a){const s=qStep(a);if(s.k==='hunt'){a.tk=s.n;a.tk2=s.m}else i
 function qDevSkip(fillOnly){
   let a=qAny();
   if(!a){ /* no quest in progress: start this world's quest (no level check) */
-    const d=qNextDef(curWorld);if(!d){say('No quest left in this world.','#d9503f');return}
-    a=qs().a={w:d.w,sq:d.sq||0,st:1,tk:0,fr:0,sg:0};say('[test] Started '+d.name+'.','#e3b559');
+    const d=qNextDef(curWorld);if(!d){say('No quest left in this world.','#ff4b38');return}
+    a=qs().a={w:d.w,sq:d.sq||0,st:1,tk:0,fr:0,sg:0};say('[test] Started '+d.name+'.','#ffc43d');
   }
   const d=qDef(a),s=qStep(a);
   qDevFill(a);
-  if(fillOnly){say('[test] Step '+a.st+'/'+d.steps.length+' filled: hand it in to '+qNm(d,s.to)+'.','#e3b559')}
-  else if(a.st>=d.steps.length){say('[test] Finishing '+d.name+'.','#e3b559');qComplete();return}
-  else{a.st++;a.tk=0;a.tk2=0;a.fr=0;a.sg=0;a.dv=0;say('[test] Step skipped. Now: '+qSay(d,qStep(a)).replace(/<[^>]+>/g,''),'#e3b559',8000)}
+  if(fillOnly){say('[test] Step '+a.st+'/'+d.steps.length+' filled: hand it in to '+qNm(d,s.to)+'.','#ffc43d')}
+  else if(a.st>=d.steps.length){say('[test] Finishing '+d.name+'.','#ffc43d');qComplete();return}
+  else{a.st++;a.tk=0;a.tk2=0;a.fr=0;a.sg=0;a.dv=0;say('[test] Step skipped. Now: '+qSay(d,qStep(a)).replace(/<[^>]+>/g,''),'#ffc43d',8000)}
   save();qHud();if(QUI&&!QUI.el.hidden)qRender();
 }
 function qDevDone(arg){ /* /questdone [n|all]: quests 1..n finished without rewards (n = this world by default), so worlds up to n+1 open */
@@ -672,5 +672,5 @@ function qDevDone(arg){ /* /questdone [n|all]: quests 1..n finished without rewa
   if(q.a&&(q.a.sq?qSN(q.a.w)>=q.a.sq:q.d[q.a.w]))q.a=null;
   if(n>0)q.t=1;
   save();qHud();if(QUI&&!QUI.el.hidden)qRender();
-  say('[test] Quests 1-'+n+' marked finished'+(n<QLAST?' (World '+(n+1)+' is open)':' (every world is open)')+'.','#e3b559');
+  say('[test] Quests 1-'+n+' marked finished'+(n<QLAST?' (World '+(n+1)+' is open)':' (every world is open)')+'.','#ffc43d');
 }

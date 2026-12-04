@@ -2,6 +2,27 @@
 document.addEventListener('contextmenu',e=>e.preventDefault(),true);
 const $=id=>document.getElementById(id);
 const LK=window.T3_LIGHT_K||1; /* v5_173 light-intensity factor: 1 on Three r128 (default), PI on r155+ (set by three-compat.js) so a newer Three.js looks the same */
+/* v5_446 VIBRANCE: ONE knob for how vivid the game looks. 0 = the old look, 1 = vibrant (default), 2 = very vivid.
+   To try a value without rebuilding, open the browser console and run  localStorage.setItem('woa_vib','0.5')  then reload ('0' = off, remove the key = default).
+   It does three things: the world / ground palettes get more saturated (vibWalk, below and in 06_render3d), the 3D view gets a light saturation + contrast lift
+   (a CSS filter on the 3D canvas, see init3; skipped on low-end devices), and the sun / sky are a little warmer and bluer (init3). The menu colours are set in index.html. */
+const VIB=(()=>{try{const v=parseFloat(localStorage.getItem('woa_vib'));return isFinite(v)?Math.max(0,Math.min(2,v)):1}catch(e){return 1}})();
+function vibHex(h,k){   /* more saturation for '#rrggbb' and 'hsl(h,s%,l%)' colours; anything else comes back unchanged */
+  if(typeof h!=='string'||!(k>1))return h;
+  let m=/^hsl\(\s*([\d.]+)\s*,\s*([\d.]+)%\s*,\s*([\d.]+)%\s*\)$/.exec(h);
+  if(m)return 'hsl('+m[1]+','+Math.min(100,+m[2]*k).toFixed(1)+'%,'+m[3]+'%)';
+  m=/^#([0-9a-f]{2})([0-9a-f]{2})([0-9a-f]{2})$/i.exec(h);if(!m)return h;
+  const r=parseInt(m[1],16)/255,g=parseInt(m[2],16)/255,b=parseInt(m[3],16)/255,mx=Math.max(r,g,b),mn=Math.min(r,g,b),l=(mx+mn)/2,d=mx-mn;
+  if(d<1e-6)return h;   /* greys, black and white stay as they are */
+  let s=l>.5?d/(2-mx-mn):d/(mx+mn),hu=mx===r?((g-b)/d+(g<b?6:0)):mx===g?(b-r)/d+2:(r-g)/d+4;hu/=6;s=Math.min(1,s*k);
+  const q=l<.5?l*(1+s):l+s-l*s,pp=2*l-q,f=t=>{t=(t+1)%1;return t<1/6?pp+(q-pp)*6*t:t<.5?q:t<2/3?pp+(q-pp)*(2/3-t)*6:pp},x=v=>('0'+Math.round(Math.max(0,Math.min(1,v))*255).toString(16)).slice(-2);
+  return '#'+x(f(hu+1/3))+x(f(hu))+x(f(hu-1/3));
+}
+function vibWalk(o,k){   /* boosts every colour string inside an array / object (a palette) in place */
+  if(!o||typeof o!=='object')return o;
+  for(const key in o){const v=o[key];if(typeof v==='string')o[key]=vibHex(v,k);else if(v&&typeof v==='object')vibWalk(v,k)}
+  return o;
+}
 const stage=$('stage'),cv=$('game'),mm=$('mm'),mctx=mm.getContext('2d');let ctx=cv.getContext('2d');
 let VW=800,VH=600;
 /* PHONE PERFORMANCE MODE: auto-on for touch devices. Override: open the page with ?hq=1 (full quality) or ?lq=1 (force low). */
@@ -36,9 +57,11 @@ const SCENERY_N=1950*5; /* scatter props per world (1500*MAP_K before v5_257); M
 const RING_MONS=[300,400,500,600,700,800,900,1000,300]; /* monsters per ring 1-9; must equal ringMons in game.go */
 const MAP_K=5,WORLD=6400*MAP_K,C=WORLD/2,TOWN=400,MAXLV=1000,FORGE_MAX=100;
 let RIM=3080*MAP_K; /* current map radius: the Colosseum swaps in ARENA_R */
-const NW=16,ARENA=0,ARENA_R=2250,ARENA_PROPS=600; /* World 0 (Arena) is the PvP arena, worlds 1-15 are the hunting worlds; keep equal to arenaWi / arenaR in game.go */
+const GAME_VERSION='__VERSION__'; /* v5_444 filled in by tools/build_client.js from the file VERSION (the same number as in the zip name) */
+(function(){try{const mk=()=>{const e=document.createElement('div');e.id='verTag';e.textContent=GAME_VERSION;e.style.cssText='position:fixed;right:8px;bottom:3px;z-index:101;font:600 10px/1 Figtree,Arial,sans-serif;letter-spacing:.04em;color:#ffc43d;opacity:.55;pointer-events:none;text-shadow:0 1px 2px #000;user-select:none';document.body.appendChild(e)};if(document.body)mk();else document.addEventListener('DOMContentLoaded',mk)}catch(e){}})();
+const NW=16,ARENA=0,ARENA_R=2250; /* World 0 (Arena) is the PvP arena, worlds 1-15 are the hunting worlds; keep equal to arenaWi / arenaR in game.go */
 const WORLDS=[
- {n:'Ashen Reach',hub:'Lotus Sanctum',lo:1,hi:50,acc:'#e3b559',blurb:'Mist, bandits and the first rim.',
+ {n:'Ashen Reach',hub:'Lotus Sanctum',lo:1,hi:50,acc:'#ffc43d',blurb:'Mist, bandits and the first rim.',
   z:['Mistfall Meadow','Hollow Pass','Stoneback Ridge','Jadewater Marsh','The Ashen Rim','Cinderfall Dunes','Frostveil Peaks','Obsidian Abyss','Celestial Ruin'],
   f:['#2f3d2e','#35382a','#3a3629','#233a35','#2a2638','#4a2c22','#2a3d4d','#1d1b25','#3a2f4a'],
   m:['Mist Wolf','Hill Bandit','Stone Boar','Jade Serpent','Ashen Wraith','Flame Tiger','Frost Revenant','Abyss Titan','Void Qilin'],
@@ -87,6 +110,7 @@ const W=WORLDS;let curWorld=1;
  b:sp(b).map((nm,k)=>[nm,hs(h+[0,20,-15,10][k],65,[72,66,64,84][k])]),bt:[0,1,7,8],dp:[hs(h,30,13),hs(h,30,18),hs(h,10,30),hs(h,10,38)]})})}
 Object.assign(WORLDS[11],{arena:true,blurb:'THE PvP ARENA: players only, no monsters. Your PvP mode decides who you can attack (open the PvP panel: Lawful, Hostile or Carnal). Death costs nothing.'});
 WORLDS.unshift(WORLDS.splice(11,1)[0]); /* the Arena is World 0, the hunting worlds are Worlds 1-15 */
+vibWalk(WORLDS,1+.22*VIB); /* v5_446 vibrant world palettes: zone fills, monster colours, boss colours, accents (names are not colours and stay) */
 const REALMS=['Mortal Body','Qi Gathering','Foundation','Golden Core','Nascent Soul','Soul Severing','Void Walker','Dao Seeker','Immortal Ascendant','Celestial Sovereign','Heavenly Monarch','Primordial Lord','Eon Walker','Chaos Sage','Karma Emperor','Samsara Breaker','Origin Seeker','Dao Paragon','Genesis Ascendant','Eternal Emperor'];
 const ZD=[600,900,1200,1450,1800,2200,2600,3000,9999].map(d=>d<9999?d*MAP_K:d);
 let ZONES=[];
@@ -121,7 +145,7 @@ const skHpCost=s=>Math.max(1,Math.round(maxHp()*skHpPct(s)));
 const skCanPay=s=>skHp(s)?P.hp>=skHpCost(s)*QI_REGEN_SAFE:P.qi>=skCost(s);
 const skPay=(s,hpc)=>{if(skHp(s))P.hp=Math.max(1,P.hp-(hpc==null?skHpCost(s):hpc));else P.qi-=skCost(s)};
 const skCostLbl=s=>skHp(s)?(Math.round(skHpPct(s)*1000)/10)+'% of max HP (needs HP \u2265 2x cost)':skCost(s)+' Qi';
-const SKILLS=[{n:'Sword Wave',t:'pierce',m:2.2,cost:10,cd:1.2,lv:1,col:'#cfe8ff',tier:0},{n:'Whirling Blade',t:'nova',m:2.6,cost:22,cd:4,lv:1,col:'#ff8c6e',tier:-1},{n:'Lotus Mend',t:'heal',m:.35,cost:30,cd:10,lv:1,col:'#5fd3a5',tier:0}];
+const SKILLS=[{n:'Sword Wave',t:'pierce',m:2.2,cost:10,cd:1.2,lv:1,col:'#cfe8ff',tier:0},{n:'Whirling Blade',t:'nova',m:2.6,cost:22,cd:4,lv:1,col:'#ff8c6e',tier:-1},{n:'Lotus Mend',t:'heal',m:.35,cost:30,cd:10,lv:1,col:'#34e6a4',tier:0}];
 /* a new skill every 5 levels (k = 1..200 -> level k*5). kk keeps each skill as strong as the old every-10-levels skill of the same level */
 for(let k=1;k<=200;k++){const y=STY[(k-1)%8],tr=Math.floor((k-1)/8),kk=k/2;SKILLS.push({n:TIER[tr]+' '+y[1],t:y[0],m:y[2]*(1+kk*.06),cost:Math.round(y[3]*(1+kk*.05))+Math.round(k*5*QI_LV_ADD),cd:y[4],lv:k*5,col:TCOL[tr],tier:tr>>1,k:kk})}
 /* MELEE skills (strike / cleave / leap / flurry): appended after the ranged ones so saved skill ids stay valid. A starter at level 1, then one every 10 levels
@@ -129,6 +153,7 @@ for(let k=1;k<=200;k++){const y=STY[(k-1)%8],tr=Math.floor((k-1)/8),kk=k/2;SKILL
 const MST=[['strike','Heavy Strike',4.4,16,2.5],['cleave','Crescent Cleave',3.4,24,4],['leap','Leaping Slash',5.2,30,6],['flurry','Hundred Cuts',4.0,26,4]],MELEE=[SKILLS.length];
 SKILLS.push({n:'Heavy Strike',t:'strike',m:3.4,cost:14,cd:2.5,lv:1,col:'#ffb37a',tier:0});
 for(let k=1;k<=100;k++){const y=MST[(k-1)%4],tr=Math.floor((k-1)/4);MELEE.push(SKILLS.length);SKILLS.push({n:TIER[tr]+' '+y[1],t:y[0],m:y[2]*(1+k*.06),cost:Math.round(y[3]*(1+k*.05))+Math.round(k*10*QI_LV_ADD),cd:y[4],lv:k*10,col:TCOL[tr],tier:tr>>1,k:k})}
+for(const id of MELEE)SKILLS[id].c=-1; /* v5_444 the Cultivator no longer has the melee set (Heavy Strike + 100 leveled melee skills): c = -1 belongs to no class, so they are not in the Skill Book, never unlock and are dropped from saves. The ids stay so that every later skill keeps its saved id. */
 /* ---------- CLASSES ----------
    Class 0 = Cultivator (every skill above; they have no .c field). Class 1 = Night Blade: its own skills, marked c:1, appended here so old
    saved skill ids stay valid. Night Blade: +10% crit chance, -10% max HP. A new Night Blade skill every 5 levels (200), cycling the 8 types
@@ -162,7 +187,7 @@ function petPct(k){
   }
   return _pcV[k]||0;
 }
-const CLS_ORDER=[[['pierce'],['nova'],['mend','heal'],['meteor'],['chain'],['might'],['drain'],['fan'],['strike'],['cleave'],['leap'],['flurry']],
+const CLS_ORDER=[[['pierce'],['nova'],['mend','heal'],['meteor'],['chain'],['might'],['drain'],['fan']],
  [['kunai'],['shadowstep'],['venom'],['bladestorm'],['smoke'],['execute'],['siphon'],['rush']],
  [['bash'],['bulwark'],['quake'],['charge'],['roar'],['counter'],['hammer'],['ironskin'],['shockwave']],
  [['arrow'],['volley'],['eagle'],['rain'],['blast'],['stormarrow'],['trap'],['gale']],
@@ -180,7 +205,7 @@ const IG_DMG_MUL=1.6;
 const IG_GUARD=.35,IG_GUARD_R=300;
 const CLS_GEN=[
  {c:2,hue:28,t:[['bash','Shield Bash',3.2,14,2.5],['quake','Earthquake',2.4,26,5],['bulwark','Bulwark',0,28,12],['roar','War Cry',1.6,30,10],['counter','Retaliation',2.2,24,6],['hammer','Hammer Smash',4.4,26,5],['ironskin','Iron Skin',0,26,16],['shockwave','Seismic Wave',2.6,28,5]],
-  st:[['bash','Shield Bash',3.0,12,2.5,'#ffcf8a'],['bulwark','Bulwark',0,26,12,'#e3b559'],['quake','Earthquake',2.2,24,5,'#d9a066'],['charge','Iron Charge',1.6,18,7,'#ffb36b']]},
+  st:[['bash','Shield Bash',3.0,12,2.5,'#ffcf8a'],['bulwark','Bulwark',0,26,12,'#ffc43d'],['quake','Earthquake',2.2,24,5,'#d9a066'],['charge','Iron Charge',1.6,18,7,'#ffb36b']]},
  {c:3,hue:135,t:[['arrow','Piercing Arrow',3.0,14,1.8],['volley','Arrow Volley',1.4,24,4],['rain','Arrow Rain',1.4,32,8],['blast','Explosive Arrow',3.4,24,4],['eagle','Eagle Eye',0,26,16],['gale','Gale Step',1.2,22,8],['trap','Thunder Trap',1.3,28,10],['stormarrow','Storm Arrow',2.4,28,5]],
   st:[['arrow','Piercing Arrow',2.6,12,1.8,'#9fe8c8'],['volley','Arrow Volley',1.2,22,4,'#7fe0b0'],['eagle','Eagle Eye',0,24,16,'#ffe27a']]},
  {c:4,hue:190,t:[['wolves','Spirit Wolves',1.6,30,12],['soulburst','Soul Burst',2.6,24,4],['wail','Wraith Wail',2.0,32,7],['chains','Ghost Chains',2.0,26,5],['soulheal','Soul Mend',.25,28,10],['harvest','Soul Harvest',2.4,30,6],['guardian','Phantom Guardian',.8,28,14],['spiritbomb','Spirit Bomb',5.0,36,8]],
@@ -253,7 +278,7 @@ for(const q of SKILLS)q.cd+=SKILL_CD_ADD;
 const SUMMONER_CD_MUL=.5;
 for(const q of SKILLS)if(q.c===4)q.cd=Math.round(q.cd*SUMMONER_CD_MUL*10)/10;
 const NSLOT=14,AUTO_SLOTS=12, /* slots 1-12 can auto-cast; R and T (13, 14) never do */
-  SCD=new Array(SKILLS.length).fill(0),EQ=[0,1,2,MELEE[0],-1,-1,-1,-1,-1,-1,-1,-1,-1,-1];
+  SCD=new Array(SKILLS.length).fill(0),EQ=[0,1,2,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1];
 /* per-slot auto-cast switch (used while auto-hunting). Drag a skill slot upward to flip it. */
 const AUTOSK=new Array(NSLOT).fill(true);
 /* slot hotkeys: 12 round slots, then the two large ones */
@@ -452,7 +477,7 @@ let MP=false; /* true while the shared server world is loaded; false = classic s
    It is saved with the character (browser + account) and in its own backup key, so it survives logout, and it is
    re-applied to the 3D model every frame if the model ever disagrees (the model is built before you log in). */
 let SKIN=0;const LOOKS=[0,0,0,0,0]; /* one wardrobe look per class (LOOKS[P.cls] is kept in SKIN while that class is active) */
-const DEFSKIN={n:'Wanderer',skin:'#e9c9a4',hair:'#14181c',robe:'#2f4a5a',trim:'#e3b559',sash:'#e3b559',boot:'#1d2830',hs:0,ot:0,hw:0,au:0,pi:0,ge:0};
+const DEFSKIN={n:'Wanderer',skin:'#e9c9a4',hair:'#14181c',robe:'#2f4a5a',trim:'#ffc43d',sash:'#ffc43d',boot:'#1d2830',hs:0,ot:0,hw:0,au:0,pi:0,ge:0};
 const _skc=new Map();
 function skinOf(i){
   i=i|0;if(!window.AL3D)return DEFSKIN;
@@ -535,7 +560,7 @@ function genVillages(i,R2){
   const arena=i===ARENA,cu=CUL[arena?0:Math.min(i,15)],P9=cu.pal,rr=(a,b)=>a+R2()*(b-a),pick=l=>{let t=0;for(const e of l)t+=e[1];let r=R2()*t;for(const e of l){r-=e[1];if(r<=0)return e[0]}return l[0][0]};
   const H=(h,sa,l)=>'hsl('+(((Math.round(h)%360)+360)%360)+','+Math.round(Math.max(0,Math.min(100,sa)))+'%,'+Math.round(Math.max(4,Math.min(96,l)))+'%)'; /* whole numbers only: three.js r128 cannot parse decimals in hsl() */
   const hm=()=>{let k=pick(cu.home);if(k===14&&R2()<.8)k=pick(cu.home.filter(e=>e[0]!==14));return k}; /* wells are rare */
-  const sites=[],lo=arena?Math.round(RIM*.6):TOWN+700,hi=arena?RIM-200:RIM-380; /* arena: landmarks only in the outer ring (60%-RIM-200 of the radius), the middle stays open */
+  const sites=[],lo=TOWN+700,hi=RIM-380; /* arena: landmarks only in the outer ring (60%-RIM-200 of the radius), the middle stays open */
   /* v5_184 FLAT GROUND ONLY: a building site must be on gentle, even ground. relief = highest minus lowest terrain height over the site (centre + 2 rings of 8 points); sites on mountain flanks are rejected, so nothing hangs on a slope or sits on a peak */
   let hf=null;try{hf=mkH(i)}catch(e){} /* WMAP does not exist yet while World 1 is built at start-up: that world is plain low hills, no check */
   const relief=(x,y,r)=>{if(!hf)return 0;let lo2=1e9,hi2=-1e9;const s=(dx,dy)=>{const h=hf(x-C+dx,y-C+dy);if(h<lo2)lo2=h;if(h>hi2)hi2=h};s(0,0);for(let q=0;q<8;q++){const a=q*.7854;for(const f of[.5,1])s(Math.cos(a)*r*f,Math.sin(a)*r*f)}return hi2-lo2};
@@ -593,7 +618,7 @@ function genVillages(i,R2){
     keepList.push({x,y,hw:Math.max(hw,k===9?hw:0),hh:Math.max(hh,k===9?hh:0)});
     if(site)site.r=Math.max(site.r,Math.hypot(x-site.x,y-site.y)+m);
     return b};
-  const nSet=arena?0:8*MAP_K,nHam=arena?0:10*MAP_K,nLand=arena?6:14*MAP_K; /* v5_175 the PvP arena keeps a few lone landmarks near the rim: open ground to fight and run. v5_177: 3 -> 6, spaced evenly around the ring */
+  const nSet=arena?0:8*MAP_K,nHam=arena?0:10*MAP_K,nLand=arena?0:14*MAP_K; /* v5_175 the PvP arena keeps a few lone landmarks near the rim: open ground to fight and run. v5_177: 3 -> 6, spaced evenly around the ring */
   /* ---- villages: ring, street, grid, scatter; with a landmark or a well in the middle ---- */
   for(let n=0;n<nSet;n++){
     const lay=Math.floor(R2()*4),cnt=lay===3?5+Math.floor(R2()*5):4+Math.floor(R2()*6),site=findSite(150+cnt*34);if(!site)continue;
@@ -623,15 +648,25 @@ function genVillages(i,R2){
   }
   /* ---- lone landmarks: tall and grand buildings scattered over the whole map, some as twins, some as a 'downtown' ---- */
   for(let n=0;n<nLand;n++){
-    const k=pick(cu.land),dt=!arena&&(k===4||k===11||k===3)&&R2()<.45,site=arena?findSite(140,n/nLand*Math.PI*2+Math.PI/6,n%2?lo+(hi-lo)*.8:lo+(hi-lo)*.25):findSite(dt?480:140);if(!site)continue; /* arena: 6 landmarks 60 degrees apart, alternating inner and outer ring */const kl=[];site.r=60;
+    const k=pick(cu.land),dt=(k===4||k===11||k===3)&&R2()<.45,site=findSite(dt?480:140);if(!site)continue;const kl=[];site.r=60;
     if(dt){ /* downtown: a cluster of tall towers of one kind with different heights */
       const m=4+Math.floor(R2()*4);
       for(let q=0;q<m;q++){for(let t=0;t<10;t++){const a=R2()*Math.PI*2,r=q?rr(110,300):0;put(R2()<.8?k:pick(cu.land.filter(e=>e[0]!==9)),site.x+Math.cos(a)*r,site.y+Math.sin(a)*r,site.x,site.y,site,kl)&&(t=99)}}
     }else{
       put(k,site.x,site.y,site.x+rr(-1,1),site.y+(R2()<.5?1:-1)*rr(.3,1),site,kl);
-      if(!arena&&R2()<.3&&k!==9)put(k,site.x+(R2()<.5?-1:1)*rr(190,260),site.y+rr(-60,60),site.x,site.y,site,kl); /* twin */
-      if(!arena&&R2()<.35)for(let q=0;q<2;q++)for(let t=0;t<8;t++){const a=R2()*Math.PI*2,r=rr(170,260);put(hm(),site.x+Math.cos(a)*r,site.y+Math.sin(a)*r,site.x,site.y,site,kl)&&(t=99)} /* a few homes around it */
+      if(R2()<.3&&k!==9)put(k,site.x+(R2()<.5?-1:1)*rr(190,260),site.y+rr(-60,60),site.x,site.y,site,kl); /* twin */
+      if(R2()<.35)for(let q=0;q<2;q++)for(let t=0;t<8;t++){const a=R2()*Math.PI*2,r=rr(170,260);put(hm(),site.x+Math.cos(a)*r,site.y+Math.sin(a)*r,site.x,site.y,site,kl)&&(t=99)} /* a few homes around it */
     }
+  }
+  /* v5_444 THE NEW ARENA: a fixed layout, the same on every client (no random site search). Doors face the centre. Kinds: 9 ziggurat (3 standable tiers = high ground),
+     2 watchtower (flat top you can jump onto), 15 henge, 8 obelisk (narrow cover), 22 ruins (low walls). Rings are measured from the middle of the map. */
+  if(arena){
+    const kl=[],ring=(k,n,d,a0)=>{for(let q=0;q<n;q++){const a=a0+q/n*Math.PI*2;put(k,C+Math.cos(a)*d,C+Math.sin(a)*d,C,C,null,kl)}};
+    ring(22,6,820,.3);            /* inner ring: 6 ruins */
+    ring(9,4,1150,Math.PI/4);     /* 4 ziggurats on the diagonals */
+    ring(8,8,1400,Math.PI/8);     /* 8 obelisks between them */
+    ring(2,4,1700,0);             /* 4 watchtowers on the compass points */
+    ring(15,4,1700,Math.PI/4);    /* 4 henges on the diagonals, behind the ziggurats */
   }
   /* clear scenery under the buildings */
   const keep=deco.filter(d=>{for(const b of bld){const m=Math.max(b.hw,b.hh)+55;if(Math.abs(d.x-b.x)<m&&Math.abs(d.y-b.y)<m)return false}return true});
@@ -683,7 +718,7 @@ let bossWaveT=0;
 function announceBosses(list){
   if(!list.length)return;
   say((list.length>1?list.length+' bosses have':'A boss has')+' appeared in '+W[curWorld].n+'! Watch the minimap (red dots).','#ff9a6a',9000);
-  for(const m of list)say('  '+m.name+' \u00b7 Lv '+m.lvl,'#e3b559',9000);
+  for(const m of list)say('  '+m.name+' \u00b7 Lv '+m.lvl,'#ffc43d',9000);
 }
 function spawnBossWave(){
   const alive=mons.filter(m=>m.boss&&!m.dead).length,n=Math.min(1+Math.floor(rnd()*BOSS_MAX),BOSS_MAX-alive),w=W[curWorld],out=[];
@@ -739,11 +774,9 @@ function buildWorld(i,spawn){
     const a=R2()*Math.PI*2,d=400+R2()*(RIM-500);
     if(i!==ARENA)ores.push({x:C+Math.cos(a)*d,y:C+Math.sin(a)*d,cd:0});
   }
-  let arenaKept=0; /* v5_260 the Arena is capped at ARENA_PROPS scatter props */
-  for(let n=0;n<SCENERY_N;n++){ /* v5_257 scenery density +30%: 1500 -> 1950 per map-k. Nothing else draws from R2() after this loop, so every old prop keeps its place and the extra 30% are appended */
+  for(let n=0;n<(i===ARENA?0:SCENERY_N);n++){ /* v5_444 the new Arena has no scatter props at all */ /* v5_257 scenery density +30%: 1500 -> 1950 per map-k. Nothing else draws from R2() after this loop, so every old prop keeps its place and the extra 30% are appended */
     const a=R2()*Math.PI*2,d=Math.sqrt(R2())*RIM;
-    if(d<TOWN+40||(i===ARENA&&(n%12||arenaKept>=ARENA_PROPS)))continue; /* v5_260 the Arena keeps exactly ARENA_PROPS (600) props: every 12th candidate until the cap (v5_259 kept 1 in 8, about 1,200) */
-    if(i===ARENA)arenaKept++;
+    if(d<TOWN+40)continue; /* v5_260 the Arena keeps exactly ARENA_PROPS (600) props: every 12th candidate until the cap (v5_259 kept 1 in 8, about 1,200) */
     const k=Math.floor(R2()*54),x=C+Math.cos(a)*d,y=C+Math.sin(a)*d,r=R2(); /* same 4 draws as before */
     const big=(Math.imul(n,2654435761)>>>0)%100<SCENERY_BIG;
     if(big&&d<TOWN+360)continue; /* v5_407 no BIG props (trees, boulders ...) within 360 of the hub's edge: a giant tree could stand right between the start camera and the hub. The 4 draws above are already made, so every other prop keeps its place. */
@@ -878,7 +911,6 @@ function load(){
     if(Array.isArray(s.cs))for(let c=0;c<CLASSES.length;c++){const o=s.cs[c];if(o&&Array.isArray(o.e)&&c!==P.cls)CLS_STORE[c]={e:o.e.slice(0,NSLOT).map(v=>v|0),a:o.e.slice(0,NSLOT).map((_,i)=>!Array.isArray(o.a)||o.a[i]!==0)}}
     if(s.v===2&&Array.isArray(s.eq)&&s.eq.length<=NSLOT){for(let i=0;i<NSLOT;i++){const q=SKILLS[s.eq[i]];EQ[i]=q&&P.lvl>=q.lv&&(q.c||0)===P.cls?s.eq[i]:-1}}else autoArrange();
     for(let i=0;i<NSLOT;i++)AUTOSK[i]=!Array.isArray(s.as)||s.as[i]!==0;
-    if(s.mk!==1&&P.cls===0)giveMelee();
     fixSig();if(s.sg!==1)giveSig();
     buildBar();
     P.hp=maxHp();P.qi=maxQi();return true;

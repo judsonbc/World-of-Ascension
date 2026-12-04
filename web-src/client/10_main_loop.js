@@ -42,7 +42,7 @@ function frame(now){
 /* ---------- start ---------- */
 /* ----- permanent in-game name (IGN): checked for availability, then claimed once; the server refuses any later change ----- */
 let ignT=0,ignSeq=0,ignBusy=false;
-function ignMsg(t,good){const m=$('ignMsg');m.textContent=t||'';m.style.color=good?'#5fd3a5':'#d9503f'}
+function ignMsg(t,good){const m=$('ignMsg');m.textContent=t||'';m.style.color=good?'#34e6a4':'#ff4b38'}
 function applyIgnUI(){
   const i=$('nameIn'),l=document.querySelector('label[for=nameIn]');
   if(AUTH.ign){i.value=AUTH.ign;i.readOnly=true;i.title='Your in-game name is permanent.';if(l)l.textContent='Your name (permanent)';ignMsg('')}
@@ -107,7 +107,7 @@ function api(path,body){
     return j;
   }));
 }
-function authMsg(msg,good){const m=$('authMsg');m.textContent=msg||'';m.style.color=good?'#5fd3a5':'#d9503f'}
+function authMsg(msg,good){const m=$('authMsg');m.textContent=msg||'';m.style.color=good?'#34e6a4':'#ff4b38'}
 function setAuthUI(){
   $('authBox').hidden=AUTH.ok;$('whoBox').hidden=!AUTH.ok;$('playBox').hidden=!AUTH.ok;
   $('whoEmail').textContent=AUTH.email;

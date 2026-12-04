@@ -30,7 +30,7 @@ function trMine(){ /* the offer as it would be sent now; null when the character
   for(const k in m.pt){const n=m.pt[k]|0;if(n<=0)continue;if(n>(petsObj()[k]||0))return null;out.pt[k]=n}
   return out}
 function trSend(m,tr){netSend(tr===undefined?{t:'trade',m:m}:{t:'trade',m:m,tr:tr})}
-function trSendOffer(){const o=trMine();if(!o){say('Something in your offer is no longer yours. Offer cleared.','#d9503f');TRS.a=trNew();TRS.ra=false;trSend('off',{o:{}});return}trSend('off',{o:o})}
+function trSendOffer(){const o=trMine();if(!o){say('Something in your offer is no longer yours. Offer cleared.','#ff4b38');TRS.a=trNew();TRS.ra=false;trSend('off',{o:{}});return}trSend('off',{o:o})}
 function trTakeOut(o){ /* the offer leaves the character (it is now held by the server) */
   const A=bagArr();
   for(const u of TRS.a.u){const i=A.findIndex(x=>x.u===u);if(i>=0)A.splice(i,1)}
@@ -46,7 +46,7 @@ function tradeRequest(name){
   netSend({t:'trade',m:'req',name:name})}
 /* ---------------- stand still while trading (v5_368) ---------------- */
 function trLockStart(){TRR.x0=P.x;TRR.y0=P.y;TRR.sk0=P.skTi|0;TRR.abort=false;P.mv=null;P.task=null;P.target=null} /* you stop; no auto attack or auto skill while the window is open */
-function trAbort(why){if(!TRS.a||TRR.abort)return;TRR.abort=true;say('Trade cancelled: '+why+'.','#e3b559',5000);trSend('can')}
+function trAbort(why){if(!TRS.a||TRR.abort)return;TRR.abort=true;say('Trade cancelled: '+why+'.','#ffc43d',5000);trSend('can')}
 function trWatch(){ /* every frame: moving, casting a skill or dying ends the trade */
   if(!TRS.a)return;
   if(P.dead>0){trAbort('you were defeated');return}
@@ -56,9 +56,9 @@ function trHit(){if(TRS.a)trAbort('you were attacked')}
 /* ---------------- messages from the server ---------------- */
 function tradeNet(m){
   switch(m.m){
-    case 'sent':say('Trade request sent to '+m.n+'.','#e3b559');break;
+    case 'sent':say('Trade request sent to '+m.n+'.','#ffc43d');break;
     case 'declined':say(m.n+' declined the trade.','#8d9aa2');break;
-    case 'err':say(String(m.x||'Trade error'),'#d9503f',6000);break;
+    case 'err':say(String(m.x||'Trade error'),'#ff4b38',6000);break;
     case 'inv':trInvShow(String(m.n));break;
     case 'st':{
       TRS.peer=String(m.n);TRS.ra=!!m.ra;TRS.rb=!!m.rb;TRS.ph=m.ph|0;
@@ -68,15 +68,15 @@ function tradeNet(m){
       trInvHide();if($('trade').hidden){TRS.stage=0;TRS.pick=false}trOpenUi();break}
     case 'go':{
       const o=trMine();
-      if(!o){say('Your offer changed, so the trade was cancelled.','#d9503f');trSend('can');return}
+      if(!o){say('Your offer changed, so the trade was cancelled.','#ff4b38');trSend('can');return}
       trTakeOut(o);TRS.stage=1;save();trSend('put',{o:o});trRender();break}
     case 'done':say('Trade complete. Collecting your items...','#8ff0b0',6000);trFinish();break;
-    case 'end':say('Trade ended: '+String(m.x||''),'#e3b559',6000);trFinish();break;
+    case 'end':say('Trade ended: '+String(m.x||''),'#ffc43d',6000);trFinish();break;
   }}
 function trFinish(){TRR.abort=false;TRS.a=null;TRS.b=null;TRS.stage=0;TRS.ph=0;TRS.ra=TRS.rb=false;trCloseUi();setTimeout(mktBoxPoll,250);setTimeout(mktBoxPoll,2500)}
 function trInvShow(n){
   trInvHide();TRS.inv=n;const t=$('trInvT');t.innerHTML='<b></b> wants to trade with you.';t.firstChild.textContent=n;
-  $('trInv').hidden=false;TRS.invTimer=setTimeout(trInvHide,30000);say(n+' wants to trade. Accept or decline at the top of the screen.','#e3b559',8000)}
+  $('trInv').hidden=false;TRS.invTimer=setTimeout(trInvHide,30000);say(n+' wants to trade. Accept or decline at the top of the screen.','#ffc43d',8000)}
 function trInvHide(){clearTimeout(TRS.invTimer);TRS.inv='';const e=$('trInv');if(e)e.hidden=true}
 /* ---------------- the trade window ---------------- */
 function trAddPet(k,n){const have=petsObj()[k]||0,cur=TRS.a.pt[k]||0;n=Math.max(0,Math.min(n|0,have-cur));if(n<=0)return;TRS.a.pt[k]=cur+n;trSendOffer()}
@@ -123,7 +123,7 @@ function trRender(){
   st.textContent=TRS.stage>0?'Handing over... please wait.':TRS.ra&&TRS.rb?'Both ready':TRS.ra?'You are ready. Waiting for '+TRS.peer+'...':TRS.rb?TRS.peer+' is ready. Check their offer, then press Ready.':'Stay still: moving, using a skill or being attacked cancels the trade. Build your offer, check theirs, then press Ready.';
   body.appendChild(st);
   const bt=document.createElement('div');bt.className='bagbtns';
-  if(TRS.stage===0){bt.appendChild(trBtn(TRS.ra?'Not ready':'Ready',()=>{if(!TRS.ra&&!trMine()){say('Something in your offer is no longer yours.','#d9503f');return}trSend('rdy',{r:TRS.ra?0:1})},'pri'));bt.appendChild(trBtn('Cancel trade',()=>trSend('can')))}
+  if(TRS.stage===0){bt.appendChild(trBtn(TRS.ra?'Not ready':'Ready',()=>{if(!TRS.ra&&!trMine()){say('Something in your offer is no longer yours.','#ff4b38');return}trSend('rdy',{r:TRS.ra?0:1})},'pri'));bt.appendChild(trBtn('Cancel trade',()=>trSend('can')))}
   body.appendChild(bt)}
 /* ---------------- delivery box ---------------- */
 function mktBoxPoll(){if(trOnline()&&started)netSend({t:'mkt',m:'box'})}
@@ -154,13 +154,13 @@ function boxApply(b){
       const n=Math.max(0,Math.min(b.pt[k]|0,99999));if(n<=0)continue;
       if(!petKeyClean(k)){ack.pt[k]=n;continue} /* not a pet this game knows: clear it from the box */
       const p=petParse(k);if(p.s<0||p.s>=PET_SP.length){ack.pt[k]=n;continue}petAdd(p.s,p.c,n);ack.pt[k]=n}
-    if(!ids.length&&!c&&!o&&!e&&!Object.keys(ack.pt).length){if(full&&Date.now()-MK.warned>60000){MK.warned=Date.now();say('Your delivery box has items waiting, but your bag is full.','#e3b559',7000)}return}
+    if(!ids.length&&!c&&!o&&!e&&!Object.keys(ack.pt).length){if(full&&Date.now()-MK.warned>60000){MK.warned=Date.now();say('Your delivery box has items waiting, but your bag is full.','#ffc43d',7000)}return}
     try{save()}catch(x){console.error(x)}
     MK.ackWait=true;MK.ackT=Date.now();MK.lastAck=ack;MK.ackN=0; /* v5_365 box replies that were already on their way are ignored until the server answers this ack */
     netSend({t:'mkt',m:'ack',tr:ack});
     const tc=c+gc,to=o+go,te=e+ge,bits=[];if(nItems)bits.push(nItems+' item'+(nItems>1?'s':''));if(tc)bits.push(trFmt(tc)+' coins');if(to)bits.push(trFmt(to)+' ore');if(te)bits.push(te+' pet egg'+(te>1?'s':''));if(Object.keys(ack.pt).length||gp)bits.push('pets');
     if(bits.length)say('Delivery box: received '+bits.join(', ')+'.','#8ff0b0',7000);
-    if(full&&Date.now()-MK.warned>60000){MK.warned=Date.now();say('Some items stay in your delivery box until you free bag space.','#e3b559',7000)}
+    if(full&&Date.now()-MK.warned>60000){MK.warned=Date.now();say('Some items stay in your delivery box until you free bag space.','#ffc43d',7000)}
     if(typeof nestRender==='function')try{nestRender()}catch(x){}
     if(!$('bag').hidden)try{renderBag()}catch(x){}
   }finally{MK.claiming=false}}
@@ -173,9 +173,9 @@ function mktNet(m){
       if(MK.ackWait&&!m.ak&&Date.now()-MK.ackT>5000&&MK.lastAck){ /* v5_366 no answer yet: say it again (the server clamps to what is there) instead of collecting the same box a second time */
         if(MK.ackN<4){MK.ackN++;MK.ackT=Date.now();netSend({t:'mkt',m:'ack',tr:MK.lastAck})}else MK.ackWait=false}
       if(!MK.ackWait)boxApply(MK.box);mkRender();break}
-    case 'ok':if(m.k==='sell'){say('Item listed on the market.','#8ff0b0');MK.pend=null;MK.sellU=null;MK.tab='m'}else if(m.k==='buy'){say('Purchased! The item is on its way to your bag.','#8ff0b0');MK.pend=null}else if(m.k==='cancel')say('Listing cancelled. The item is in your delivery box.','#e3b559');mkRender();break;
+    case 'ok':if(m.k==='sell'){say('Item listed on the market.','#8ff0b0');MK.pend=null;MK.sellU=null;MK.tab='m'}else if(m.k==='buy'){say('Purchased! The item is on its way to your bag.','#8ff0b0');MK.pend=null}else if(m.k==='cancel')say('Listing cancelled. The item is in your delivery box.','#ffc43d');mkRender();break;
     case 'err':{
-      say(String(m.x||'Market error'),'#d9503f',6000);
+      say(String(m.x||'Market error'),'#ff4b38',6000);
       if(MK.pend&&MK.pend.k==='buy'&&m.k==='buy'){P.coins=Math.min(2000000000,P.coins+MK.pend.price);save()} /* the purchase did not happen: the coins come back */
       if(m.k==='sell'||m.k==='buy')MK.pend=null;mkRender();break}
     case 'sale':say(String(m.n)+' bought your item for '+trFmt(m.p)+' coins. The coins are in your delivery box.','#ffd27a',8000);mktBoxPoll();break;
@@ -184,11 +184,11 @@ function mkLeft(l){const s=Math.max(0,(l.e||0)-(MK.now||0)-Math.floor((Date.now(
 function mkOpen(tab){if(!trOnline()){say('The market needs the multiplayer server.','#8d9aa2');return}if(tab)MK.tab=tab;$('mkt').hidden=false;netSend({t:'mkt',m:'list'});mkRender()}
 function mkClose(){$('mkt').hidden=true}
 function mkBuy(l){
-  if(MK.pend)return;if(P.coins<l.p){say('Not enough coins.','#d9503f');return}
+  if(MK.pend)return;if(P.coins<l.p){say('Not enough coins.','#ff4b38');return}
   P.coins-=l.p;MK.pend={k:'buy',price:l.p};save();netSend({t:'mkt',m:'buy',tr:{id:l.id,p:l.p}});mkRender()}
 function mkSell(){
   const it=trQ(MK.sellU);if(!it||MK.pend)return;const p=Math.floor(+MK.price||0);
-  if(p<1||p>1000000000){say('Enter a price from 1 to 1,000,000,000 coins.','#d9503f');return}
+  if(p<1||p>1000000000){say('Enter a price from 1 to 1,000,000,000 coins.','#ff4b38');return}
   const A=bagArr(),i=A.indexOf(it);A.splice(i,1);MK.pend={k:'sell'};save();
   netSend({t:'mkt',m:'sell',tr:{it:trOut(it),p:p,h:MK.hrs}});if(!$('bag').hidden)try{renderBag()}catch(e){}mkRender()}
 function mkRender(){
@@ -245,6 +245,6 @@ $('mkt').addEventListener('click',e=>{if(e.target===$('mkt'))mkClose()});
 $('bMkt').addEventListener('click',()=>{if(started){$('menu').hidden=true;$('mkt').hidden?mkOpen():mkClose()}});
 $('bTrade').addEventListener('click',()=>{if(!started)return;$('menu').hidden=true;
   if(TRS.a){trOpenUi();return}
-  say('To trade: tap a player standing next to you and choose Trade (or type /trade name).','#e3b559',6000)}); /* v5_370 no name prompt any more */
+  say('To trade: tap a player standing next to you and choose Trade (or type /trade name).','#ffc43d',6000)}); /* v5_370 no name prompt any more */
 setInterval(()=>{if(started&&trOnline())mktBoxPoll()},45000);
 setTimeout(()=>{if(started&&trOnline())mktBoxPoll()},4000);

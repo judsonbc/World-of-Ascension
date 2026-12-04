@@ -258,12 +258,12 @@ function buildBar(){
 function toggleAutoSkill(i){
   if(i>=AUTO_SLOTS){say('Slots R and T have no auto-cast.','#8d9aa2');return}
   const id=EQ[i];if(id<0||!SKILLS[id])return;
-  AUTOSK[i]=!AUTOSK[i];say(SKILLS[id].n+': auto-cast '+(AUTOSK[i]?'ON':'OFF'),AUTOSK[i]?'#5fd3a5':'#8d9aa2');save();
+  AUTOSK[i]=!AUTOSK[i];say(SKILLS[id].n+': auto-cast '+(AUTOSK[i]?'ON':'OFF'),AUTOSK[i]?'#34e6a4':'#8d9aa2');save();
 }
 buildBar();
 function equip(id){if((SKILLS[id].c||0)!==P.cls)return;
   /* v5_277 unique skills only fit R / T: if a round slot is selected, use the first free (else the first) of R / T */
-  let a=armed;if(SKILLS[id].sig&&!isSigSlot(a)){const free=EQ.findIndex((v,j)=>isSigSlot(j)&&v<0);a=free>=0?free:AUTO_SLOTS;armed=a;say('Unique skills can only be used in the R and T slots.','#e3b559')}
+  let a=armed;if(SKILLS[id].sig&&!isSigSlot(a)){const free=EQ.findIndex((v,j)=>isSigSlot(j)&&v<0);a=free>=0?free:AUTO_SLOTS;armed=a;say('Unique skills can only be used in the R and T slots.','#ffc43d')}
   const j=EQ.indexOf(id);let o=EQ[a];if(j>=0){if(o>=0&&SKILLS[o].sig&&!isSigSlot(j))o=-1;EQ[j]=o}EQ[a]=id;buildBar();renderBook();save()}
 function renderBook(){
   const cb=$('bookCls');cb.innerHTML='';
@@ -377,7 +377,7 @@ function wdPreview(){
 function paintClassAvatar(cv,cl){
   const c=cv.getContext('2d'),S0=skinOf(SKIN),S=clsPal(S0,cl),t=performance.now()/1000,k=cv.width/220,keep=ctx,keepCS=CS;
   c.setTransform(1,0,0,1,0,0);c.clearRect(0,0,cv.width,cv.height);
-  const AC=(AL3D.AURA_CFG[S.au])||{ring:'#5fd3a5'};
+  const AC=(AL3D.AURA_CFG[S.au])||{ring:'#34e6a4'};
   ctx=c;CS=S;
   try{
     c.save();c.scale(k,k);c.translate(110,172);c.scale(4.1,4.1);
@@ -409,7 +409,7 @@ function paintAvatar(cv){
   const c=cv.getContext('2d'),S=clsPal(skinOf(SKIN),0),t=performance.now()/1000;
   c.setTransform(1,0,0,1,0,0);c.clearRect(0,0,cv.width,cv.height);
   const k=cv.width/220;
-  const AC=(AL3D.AURA_CFG[S.au])||{ring:'#5fd3a5'};
+  const AC=(AL3D.AURA_CFG[S.au])||{ring:'#34e6a4'};
   c.save();c.scale(k,k);c.translate(110,172);c.scale(4.1,4.1);
   const g=c.createRadialGradient(0,0,4,0,0,34);g.addColorStop(0,hexA(AC.ring,0));g.addColorStop(.4,hexA(AC.ring,0));g.addColorStop(.72,hexA(AC.ring,.34));g.addColorStop(1,hexA(AC.ring,0));c.fillStyle=g;c.beginPath();c.arc(0,0,34,0,6.2832);c.fill();
   c.fillStyle='rgba(0,0,0,.32)';c.beginPath();c.ellipse(0,13,15,5,0,0,6.2832);c.fill();

@@ -38,7 +38,7 @@ const FG_L=['wpn','wpn2','glove','brace','ring','belt'],FG_R=['ear','neck','robe
 function fgTarget(k){ /* what the forge levels for this slot, or null when the slot is empty */
   const q=GEAR.find(z=>z.k===k),o=P.gear[k];if(!q)return null;
   if(o.g>0)return {k,q,o,nm:gearName(q,o),obj:o,key:'lv',armor:k!=='wpn',r:RAR[o.r].cls||'rare',ic:ICONS[k](RAR[o.r].c),gear:1};
-  if(k==='wpn')return {k,q,o,nm:'Blade',title:'Primary Weapon (Blade)',obj:P,key:'wlv',armor:false,r:'epic',ic:ICONS.blade('#e3b559')};
+  if(k==='wpn')return {k,q,o,nm:'Blade',title:'Primary Weapon (Blade)',obj:P,key:'wlv',armor:false,r:'epic',ic:ICONS.blade('#ffc43d')};
   if(k==='robe')return {k,q,o,nm:'Robe',title:'Robe',obj:P,key:'alv',armor:true,r:'epic',ic:ICONS.robe(skinOf(SKIN).robe)};
   return null;
 }
@@ -55,8 +55,8 @@ function fgDo(t){
     const lv2=t2.obj[t2.key];if(lv2>=FORGE_MAX){renderForge();return}
     const c2=forgeCost(lv2,t2.armor);if(P.ore<c2.ore||P.coins<c2.coins){renderForge();return}
     P.ore-=c2.ore;P.coins-=c2.coins;
-    if(rnd()*100<c2.chance){t2.obj[t2.key]++;say(t2.nm+' tempered to +'+t2.obj[t2.key]+'.','#e3b559');forgePop(true,t2.nm,t2.obj[t2.key])}
-    else{say('The strike failed. Materials lost.','#d9503f');forgePop(false,t2.nm,t2.obj[t2.key])}
+    if(rnd()*100<c2.chance){t2.obj[t2.key]++;say(t2.nm+' tempered to +'+t2.obj[t2.key]+'.','#ffc43d');forgePop(true,t2.nm,t2.obj[t2.key])}
+    else{say('The strike failed. Materials lost.','#ff4b38');forgePop(false,t2.nm,t2.obj[t2.key])}
     P.hp=Math.min(P.hp,maxHp());save();renderForge();
   },FG_TIME);
 }
@@ -123,12 +123,12 @@ function renderForge(){
 const XFER_MIN=.7,XFER_MAX=15;let xferT0=0,xferTm=0,xferFin=0;
 function xferShow(i){
   const w=W[i],el=$('xfer');if(!el)return;
-  el.style.setProperty('--xc',w.acc||'#5fd3a5');
+  el.style.setProperty('--xc',w.acc||'#34e6a4');
   $('xfT').textContent='Entering '+w.n;$('xfS').textContent=MP?'Connecting to the shared world...':'Building the world...';
   el.hidden=false;void el.offsetWidth;el.classList.add('on');
   P.xfer=true;P.mv=null;P.target=null;P.task=null;P.mine=0;stopMine();
   xferT0=performance.now();clearTimeout(xferTm);clearTimeout(xferFin);
-  xferTm=setTimeout(()=>{if(!P.xfer)return;NET.pendingEnter=-1;xferHide(true);say('The world did not answer in time. Stay here and try the World Gate again.','#d9503f')},XFER_MAX*1000);
+  xferTm=setTimeout(()=>{if(!P.xfer)return;NET.pendingEnter=-1;xferHide(true);say('The world did not answer in time. Stay here and try the World Gate again.','#ff4b38')},XFER_MAX*1000);
 }
 function xferHide(now){
   const el=$('xfer');if(!el)return;
@@ -139,7 +139,7 @@ function xferHide(now){
 }
 function enterWorld(i){
   if(P.xfer)return;
-  if(!worldOpen(i)){say(worldLockMsg(i),'#e3b559',7000);return} /* v5_384 */
+  if(!worldOpen(i)){say(worldLockMsg(i),'#ffc43d',7000);return} /* v5_384 */
   xferShow(i);
   if(MP){NET.pendingEnter=i;netSend({t:'world',w:i});$('worlds').hidden=true;return} /* the server answers with the shared world */
   $('worlds').hidden=true;
@@ -149,7 +149,7 @@ function arriveWorld(i,spawn){
   buildWorld(i,spawn);
   P.x=C;P.y=C+110;P.hp=maxHp();P.qi=maxQi();P.target=null;P.mv=null;P.task=null;P.mine=0;P.pvpT=0;stopMine();
   $('worlds').hidden=true;
-  xferHide();ring(P.x,P.y,110,'#ffffff');ring(P.x,P.y,70,W[i].acc||'#5fd3a5');spark(P.x,P.y,'#ffffff',26,240,.8,3.2,100); /* v5_341 arrival flash */
+  xferHide();ring(P.x,P.y,110,'#ffffff');ring(P.x,P.y,70,W[i].acc||'#34e6a4');spark(P.x,P.y,'#ffffff',26,240,.8,3.2,100); /* v5_341 arrival flash */
   say(i===ARENA?'You enter the Arena. Pick a PvP mode (PvP button) to fight \u2014 Peaceful players cannot attack.':'Entered '+W[i].n+' (monsters Lv '+W[i].lo+'-'+W[i].hi+').',W[i].acc);save();
 }
 function renderWorlds(){
@@ -259,7 +259,7 @@ function dgEnd(e){
 }
 dodgeEl.addEventListener('pointerup',dgEnd);dodgeEl.addEventListener('pointercancel',dgEnd);
 addEventListener('keydown',e=>{if(e.key==='Shift'&&!e.repeat&&started&&!/INPUT|TEXTAREA/.test((document.activeElement||{}).tagName||'')){const [mx,my]=moveDir();doDodge(mx,my)}});
-function cancelTp(why){if(P.tp>0){P.tp=0;if(why)say(why,'#d9503f')}}
+function cancelTp(why){if(P.tp>0){P.tp=0;if(why)say(why,'#ff4b38')}}
 function useTp(){
   if(!started||P.dead>0)return;
   if(P.tp>0)return;
@@ -321,27 +321,27 @@ const ICONS={
   hp:()=>flaskSvg('#ff5a5a','#7a0b12'),qi:()=>flaskSvg('#4aa0ff','#12348a'),
   tp:()=>svgW('<rect x="14" y="8" width="36" height="48" rx="4" fill="#f1e4c3" stroke="#8a5a2b" stroke-width="2"/><rect x="10" y="5" width="44" height="7" rx="3" fill="#b3302c"/><rect x="10" y="52" width="44" height="7" rx="3" fill="#b3302c"/><path d="M32 20l10 8h-4v12H26V28h-4z" fill="#7a4fd0"/><circle cx="32" cy="46" r="3" fill="#7a4fd0"/>'),
   ck:()=>svgW('<ellipse cx="26" cy="34" rx="20" ry="17" transform="rotate(-35 26 34)" fill="#c9772b" stroke="#6b3410" stroke-width="2"/><ellipse cx="22" cy="28" rx="9" ry="5" transform="rotate(-35 22 28)" fill="#f0b25a" fill-opacity=".7"/><path d="M38 40 L50 52" stroke="#f1e4c3" stroke-width="6" stroke-linecap="round"/><circle cx="48" cy="50" r="5" fill="#f1e4c3" stroke="#8a8a7a" stroke-width="1.5"/><circle cx="53" cy="55" r="5" fill="#f1e4c3" stroke="#8a8a7a" stroke-width="1.5"/>'),
-  coin:()=>svgW('<g fill="#e3b559" stroke="#7a5a10" stroke-width="2"><ellipse cx="32" cy="46" rx="20" ry="8"/><rect x="12" y="38" width="40" height="8" stroke="none"/><ellipse cx="32" cy="38" rx="20" ry="8"/><rect x="12" y="30" width="40" height="8" stroke="none"/><ellipse cx="32" cy="30" rx="20" ry="8" fill="#f6d27a"/></g>'),
+  coin:()=>svgW('<g fill="#ffc43d" stroke="#7a5a10" stroke-width="2"><ellipse cx="32" cy="46" rx="20" ry="8"/><rect x="12" y="38" width="40" height="8" stroke="none"/><ellipse cx="32" cy="38" rx="20" ry="8"/><rect x="12" y="30" width="40" height="8" stroke="none"/><ellipse cx="32" cy="30" rx="20" ry="8" fill="#f6d27a"/></g>'),
   ore:()=>svgW('<polygon points="32,6 44,26 38,56 24,56 18,26" fill="#4fc3d9"/><polygon points="32,6 44,26 32,30" fill="#a8f0ff"/><polygon points="32,30 44,26 38,56" fill="#2a8aa0"/><polygon points="12,34 20,30 24,56 8,56" fill="#3aa8bf"/><polygon points="52,38 58,56 42,56" fill="#2a8aa0"/>'),
   ear:c=>svgW('<circle cx="32" cy="16" r="7" fill="none" stroke="{c}" stroke-width="4"/><path d="M32 26 L41 44 L32 58 L23 44Z" fill="{c}" stroke="#fff" stroke-width="1.5"/>',c),
   ring:c=>svgW('<ellipse cx="32" cy="42" rx="18" ry="15" fill="none" stroke="{c}" stroke-width="6"/><polygon points="32,6 43,17 32,28 21,17" fill="#ff6a6a" stroke="#fff" stroke-width="1.5"/>',c),
   neck:c=>svgW('<path d="M10 8 Q32 58 54 8" fill="none" stroke="{c}" stroke-width="4"/><circle cx="32" cy="46" r="9" fill="{c}" stroke="#fff" stroke-width="1.5"/>',c),
   glove:c=>svgW('<path d="M18 58V34l-6-10 5-3 6 8V10h5v22V8h5v24V12h5v22V18h5v24l-5 16z" fill="{c}" stroke="#222" stroke-width="1.5"/>',c),
-  legs:c=>svgW('<path d="M16 6h32l4 24-8 28H34l-2-26-2 26H20l-8-28z" fill="{c}" stroke="#222" stroke-width="2"/><rect x="16" y="6" width="32" height="7" fill="#e3b559" stroke="#222" stroke-width="1.5"/><circle cx="23" cy="34" r="4" fill="#fff" opacity=".55"/><circle cx="41" cy="34" r="4" fill="#fff" opacity=".55"/>',c),
+  legs:c=>svgW('<path d="M16 6h32l4 24-8 28H34l-2-26-2 26H20l-8-28z" fill="{c}" stroke="#222" stroke-width="2"/><rect x="16" y="6" width="32" height="7" fill="#ffc43d" stroke="#222" stroke-width="1.5"/><circle cx="23" cy="34" r="4" fill="#fff" opacity=".55"/><circle cx="41" cy="34" r="4" fill="#fff" opacity=".55"/>',c),
   brace:c=>svgW('<ellipse cx="32" cy="34" rx="22" ry="18" fill="none" stroke="{c}" stroke-width="8"/><ellipse cx="32" cy="34" rx="22" ry="18" fill="none" stroke="#222" stroke-width="1.5"/><polygon points="32,6 41,15 32,24 23,15" fill="#7fe8ff" stroke="#fff" stroke-width="1.5"/>',c),
-  belt:c=>svgW('<rect x="4" y="22" width="56" height="18" rx="3" fill="{c}" stroke="#222" stroke-width="2"/><rect x="24" y="18" width="16" height="26" rx="3" fill="#e3b559" stroke="#222" stroke-width="2"/><rect x="29" y="25" width="6" height="12" fill="#222"/><path d="M40 40l6 18h-8z" fill="{c}" stroke="#222" stroke-width="1.5"/>',c),
+  belt:c=>svgW('<rect x="4" y="22" width="56" height="18" rx="3" fill="{c}" stroke="#222" stroke-width="2"/><rect x="24" y="18" width="16" height="26" rx="3" fill="#ffc43d" stroke="#222" stroke-width="2"/><rect x="29" y="25" width="6" height="12" fill="#222"/><path d="M40 40l6 18h-8z" fill="{c}" stroke="#222" stroke-width="1.5"/>',c),
   boot:c=>svgW('<path d="M22 6h18v26l16 9v17H12V40l10-4z" fill="{c}" stroke="#222" stroke-width="2"/>',c),
   wpn:c=>ICONS.blade(c),
   wpn2:c=>svgW('<path d="M32 4l5 6-3 26H30L27 10z" fill="#dfe8f0" stroke="#6b7a88" stroke-width="1.5"/><path d="M20 38h24l-3 6H23z" fill="{c}" stroke="#222" stroke-width="1.5"/><rect x="29" y="44" width="6" height="14" fill="#6b4a2a"/><circle cx="32" cy="60" r="3" fill="{c}"/>',c),
   blade:c=>svgW('<path d="M32 3l6 7v31H26V10z" fill="#dfe8f0" stroke="#6b7a88" stroke-width="1.5"/><rect x="19" y="41" width="26" height="6" rx="2" fill="{c}"/><rect x="29" y="47" width="6" height="13" fill="#6b4a2a"/>',c),
-  robe:c=>svgW('<path d="M22 6h20l11 14-9 6v32H20V26l-9-6z" fill="{c}" stroke="#e3b559" stroke-width="2"/>',c)
+  robe:c=>svgW('<path d="M22 6h20l11 14-9 6v32H20V26l-9-6z" fill="{c}" stroke="#ffc43d" stroke-width="2"/>',c)
 };
 function bagItems(){
   const a=[];
   if(P.coins>0)a.push({id:'coins',n:'Coins',v:P.coins,t:fmtQ(P.coins),r:'leg',ic:ICONS.coin(),d:'Spend them at the Potion Merchant.'});
   if(P.ore>0)a.push({id:'ore',n:'Darksteel Ore',v:P.ore,t:fmtQ(P.ore),r:'leg',ic:ICONS.ore(),d:'Temper your gear at the Lotus Forge (O in a hub).'});
   for(const k of ['hp','ck','qi','tp'])if(P.pots[k]>0)a.push({id:k,n:POTS[k].n,v:P.pots[k],t:fmtQ(P.pots[k]),r:k==='hp'||k==='ck'?'epic':(k==='tp'?'leg':''),ic:ICONS[k](),d:POTS[k].d+'.',pot:k});
-  if(P.wlv>0&&P.gear.wpn.g===0)a.push({id:'blade',n:'Primary Weapon (Blade)',v:P.wlv,t:'+'+P.wlv,r:'epic',eq:1,ic:ICONS.blade('#e3b559'),d:'Your starting Blade, forge level +'+P.wlv+'. A boss-dropped Primary Weapon can replace it. Temper it at the Lotus Forge.'});
+  if(P.wlv>0&&P.gear.wpn.g===0)a.push({id:'blade',n:'Primary Weapon (Blade)',v:P.wlv,t:'+'+P.wlv,r:'epic',eq:1,ic:ICONS.blade('#ffc43d'),d:'Your starting Blade, forge level +'+P.wlv+'. A boss-dropped Primary Weapon can replace it. Temper it at the Lotus Forge.'});
   if(P.alv>0&&P.gear.robe.g===0)a.push({id:'robe',n:'Robe',v:P.alv,t:'+'+P.alv,r:'epic',eq:1,ic:ICONS.robe(skinOf(SKIN).robe),d:'Your starting Robe, forge level +'+P.alv+'. A boss-dropped Robe can replace it. Temper it at the Lotus Forge.'});
   for(const q of GEAR){const o=P.gear[q.k];if(o.g>0)a.push({id:'g_'+q.k,n:gearName(q,o),v:o.r*1e6+Math.round(gearScore(o)*100)+o.lv,t:'+'+o.lv,r:RAR[o.r].cls||'rare',eq:1,ic:ICONS[q.k](RAR[o.r].c),d:gearDesc(q,o)})}
   for(const it of bagArr()){const q=GEAR.find(z=>z.k===it.slot);a.push({id:'s_'+it.u,n:gearName(q,it),v:1,t:'G'+it.g,r:RAR[it.r].cls||'rare',ic:ICONS[q.k](RAR[it.r].c),d:statTxt(it.st,0,null)+'. Sells for '+oreOf(it)+' ore.',stored:it})}
@@ -383,7 +383,7 @@ function autoEquipBest(){
     o.g=it.g;o.r=it.r;o.st=it.st;done.push(gearName(q,it));
   }
   bagSel=null;bagConfirm=null;
-  if(done.length){say('Auto-equipped: '+done.join(', ')+'.','#e3b559',7000);bagLog('Auto-equipped '+done.length+' piece'+(done.length>1?'s':''),'#e3b559');save()}
+  if(done.length){say('Auto-equipped: '+done.join(', ')+'.','#ffc43d',7000);bagLog('Auto-equipped '+done.length+' piece'+(done.length>1?'s':''),'#ffc43d');save()}
   else say('You are already wearing your best gear.','#8d9aa2',4000);
   renderBag();if(!$('forge').hidden)renderForge();
 }
@@ -489,7 +489,7 @@ function whMove(u,toWh){
 function whStoreAll(){
   const A=bagArr(),W=whArr();let n=0;
   while(A.length&&W.length<WH_CAP){W.push(A.shift());n++}
-  if(n)say('Stored '+n+' piece'+(n>1?'s':'')+' in the Warehouse.','#e3b559',4000);
+  if(n)say('Stored '+n+' piece'+(n>1?'s':'')+' in the Warehouse.','#ffc43d',4000);
   else say(A.length?'The Warehouse is full.':'No spare gear in your bag.','#8d9aa2',3000);
   whSel=null;save();renderWh();if(!$('bag').hidden)renderBag();
 }
@@ -533,10 +533,10 @@ $('perfSel').value=PERF;
 {const c=$('fx3Chk'),urlOff=()=>/[?&]fx3=0\b/.test(location.search),off=(()=>{try{return urlOff()||localStorage.getItem('woa_fx3')==='0'}catch(e){return false}})();c.checked=!off; /* v5_419 in-game switch for web/fx3d.js: applies at once, no reload (same key as its console / ?fx3=0 switch) */
   c.addEventListener('change',()=>{
     try{localStorage.setItem('woa_fx3',c.checked?'1':'0')}catch(_){}
-    if(c.checked&&urlOff()){const u=new URL(location.href);u.searchParams.delete('fx3');say('Sky effects on \u2014 reloading\u2026','#e3b559');try{saveNow()}catch(_){}setTimeout(()=>location.replace(u.toString()),700);return} /* the page address itself says fx3=0: only a reload without it can turn the layer on */
+    if(c.checked&&urlOff()){const u=new URL(location.href);u.searchParams.delete('fx3');say('Sky effects on \u2014 reloading\u2026','#ffc43d');try{saveNow()}catch(_){}setTimeout(()=>location.replace(u.toString()),700);return} /* the page address itself says fx3=0: only a reload without it can turn the layer on */
     if(c.checked){FXC.off=false;say('Sky, fog and glow effects on.','#9fe8c8',3000)}
-    else{FXC.off=true;try{window.FX3&&FX3.reset&&FX3.reset(FXC)}catch(e){console.warn('FX3 reset:',e)}say('Sky, fog and glow effects off.','#e3b559',3000)}})}
-$('perfSel').addEventListener('change',e=>{const v=e.target.value;try{localStorage.setItem('alperf',v)}catch(_){}say('Performance mode: '+v+' \u2014 reloading\u2026','#e3b559');try{saveNow()}catch(_){}setTimeout(()=>location.reload(),700)});
+    else{FXC.off=true;try{window.FX3&&FX3.reset&&FX3.reset(FXC)}catch(e){console.warn('FX3 reset:',e)}say('Sky, fog and glow effects off.','#ffc43d',3000)}})}
+$('perfSel').addEventListener('change',e=>{const v=e.target.value;try{localStorage.setItem('alperf',v)}catch(_){}say('Performance mode: '+v+' \u2014 reloading\u2026','#ffc43d');try{saveNow()}catch(_){}setTimeout(()=>location.reload(),700)});
 /* ---------- GOLD: premium currency, kept ON THE SERVER (coupons.go) ----------
    The balance lives in the account on the server, never in the browser save, so it cannot be edited. You get gold by redeeming a coupon code
    (codes are generated by the server owner, see README); here it is exchanged for coins or ore. P.gold is only a display copy of the server balance. */
@@ -546,10 +546,10 @@ function buyWithGold(kind,n){
   n=Math.min(n,P.gold);if(n<=0){say('Not enough gold.','#8d9aa2');return}
   api('/api/exchange',{kind,n}).then(r=>{
     P.gold=Math.max(0,+r.gold||0);
-    if(r.kind==='coins'){P.coins=Math.min(2e9,P.coins+r.grant);bagLog('Exchanged '+r.n+' gold for '+r.grant.toLocaleString()+' coins','#e3b559')}
+    if(r.kind==='coins'){P.coins=Math.min(2e9,P.coins+r.grant);bagLog('Exchanged '+r.n+' gold for '+r.grant.toLocaleString()+' coins','#ffc43d')}
     else{P.ore=Math.min(2e9,P.ore+r.grant);bagLog('Exchanged '+r.n+' gold for '+r.grant.toLocaleString()+' darksteel ore','#7fe0ee')}
     save();renderShop();
-  }).catch(e=>{say(e.message||'Exchange failed.','#d9503f');walletLoad()});
+  }).catch(e=>{say(e.message||'Exchange failed.','#ff4b38');walletLoad()});
 }
 /* confirmation before spending gold on coins or ore */
 let xcPend=null;
@@ -570,7 +570,7 @@ function redeemCoupon(code){
     P.gold=Math.max(0,+r.balance||0);
     say('Coupon accepted: +'+(r.gold|0).toLocaleString()+' gold.','#ffc94d',7000);bagLog('+'+(r.gold|0).toLocaleString()+' gold (coupon)','#ffc94d');
     const i=$('cpnIn');if(i)i.value='';renderShop();
-  }).catch(e=>say(e.message||'Could not redeem the coupon.','#d9503f'));
+  }).catch(e=>say(e.message||'Could not redeem the coupon.','#ff4b38'));
 }
 function renderGoldBox(){
   const bx=$('goldBox');bx.innerHTML='';
@@ -581,7 +581,7 @@ function renderGoldBox(){
   inp.addEventListener('keydown',e=>{e.stopPropagation();if(e.key==='Enter')redeemCoupon(inp.value)});inp.addEventListener('keyup',e=>e.stopPropagation());
   const rb=document.createElement('button');rb.type='button';rb.className='btn pri';rb.textContent='Redeem';rb.addEventListener('click',()=>redeemCoupon(inp.value));
   cr.appendChild(inp);cr.appendChild(rb);bx.appendChild(cr);
-  for(const [kind,lb,per,col] of [['coins','Coins',WALLET.coin,'#e3b559'],['ore','Darksteel Ore',WALLET.ore,'#7fe0ee']]){
+  for(const [kind,lb,per,col] of [['coins','Coins',WALLET.coin,'#ffc43d'],['ore','Darksteel Ore',WALLET.ore,'#7fe0ee']]){
     const row=document.createElement('div');row.style.cssText='display:flex;gap:6px;align-items:center;justify-content:space-between;margin:3px 0;flex-wrap:wrap';
     const t=document.createElement('span');t.style.cssText='font-size:12px;color:'+col;t.textContent='1 gold = '+per.toLocaleString()+' '+lb.toLowerCase();row.appendChild(t);
     const w=document.createElement('span');w.className='bagact';

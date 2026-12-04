@@ -25,6 +25,8 @@ type staticFile struct {
 	raw, gz []byte
 	etag    string
 	ctype   string
+	sum     string // v5_445 content hash (12 hex chars) of the file; empty for index.html / sw.js / files.json, which carry or list the hashes
+	immut   bool   // v5_445 true when a request with ?v=<sum> may be cached for a year (the URL changes whenever the content does)
 }
 
 type staticHandler struct {
@@ -56,35 +58,33 @@ func newStaticHandler(sub fs.FS) http.Handler {
 		h.files["/"+n] = &staticFile{raw: b}
 	}
 	h.build = hex.EncodeToString(all.Sum(nil))[:12]
-	// v5_441 per-file versions of the heavy assets go into index.html (placeholder __ASSETS__ -> {"/file":["hash",bytes],...}).
-	// The loading screen compares them with what this browser already downloaded and fetches ONLY the files that changed.
-	if ix, ok := h.files["/index.html"]; ok {
-		var sb strings.Builder
-		sb.WriteString("{")
-		first := true
-		for _, n := range names {
-			f := h.files["/"+n]
-			if f == nil || !heavyExt(n) {
-				continue
-			}
-			s := sha256.Sum256(f.raw)
-			if !first {
-				sb.WriteString(",")
-			}
-			first = false
-			sb.WriteString(strconv.Quote("/" + n))
-			sb.WriteString(":[")
-			sb.WriteString(strconv.Quote(hex.EncodeToString(s[:6])))
-			sb.WriteString(",")
-			sb.WriteString(strconv.Itoa(len(f.raw)))
-			sb.WriteString("]")
+	// v5_445 ONE list of every game file: path -> [content hash, bytes]. The hash comes from the file itself, so a file that did not change keeps the
+	// same hash from release to release and a player only ever needs the files whose hash is new. index.html and sw.js are left out of the list they carry.
+	for _, n := range names {
+		f := h.files["/"+n]
+		if f == nil || n == "index.html" || n == "sw.js" {
+			continue
 		}
-		sb.WriteString("}")
-		ix.raw = bytes.ReplaceAll(ix.raw, []byte("__ASSETS__"), []byte(sb.String()))
+		s := sha256.Sum256(f.raw)
+		f.sum = hex.EncodeToString(s[:6])
+		f.immut = true
 	}
+	// index.html: its script tags get ?v=<hash> (a changed script is a new URL, an unchanged one stays in the browser for good), and the list goes in
+	// (placeholder __ASSETS__). The loading screen uses it to fetch only what is new or changed on browsers without a service worker.
+	if ix, ok := h.files["/index.html"]; ok {
+		ix.raw = hashScripts(ix.raw, h.files)
+		ix.raw = bytes.ReplaceAll(ix.raw, []byte("__ASSETS__"), []byte(fileList(names, h.files)))
+		s := sha256.Sum256(ix.raw)
+		ix.sum = hex.EncodeToString(s[:6])
+	}
+	// sw.js is generated: __MANIFEST__ becomes the same list plus index.html, so the service worker (and everything it saved) only changes when a file did
+	manifest := fileList(names, h.files)
 	if sw, ok := h.files["/sw.js"]; ok {
+		sw.raw = bytes.ReplaceAll(sw.raw, []byte("__MANIFEST__"), []byte(manifest))
 		sw.raw = bytes.ReplaceAll(sw.raw, []byte("__BUILD__"), []byte(h.build))
 	}
+	// /files.json: the same list for anything that wants to compare versions (tools, other clients)
+	h.files["/files.json"] = &staticFile{raw: []byte("{\"build\":" + strconv.Quote(h.build) + ",\"files\":" + manifest + "}")}
 	for n, f := range h.files {
 		sum := sha256.Sum256(f.raw)
 		f.etag = `"` + hex.EncodeToString(sum[:8]) + `"`
@@ -129,9 +129,12 @@ func (h *staticHandler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	}
 	hd := w.Header()
 	hd.Set("ETag", f.etag)
-	if heavyExt(p) {
+	switch {
+	case f.immut && r.URL.Query().Get("v") == f.sum:
+		hd.Set("Cache-Control", "public, max-age=31536000, immutable") // v5_445 requested by its hash (?v=): the URL changes with the content, so it never needs a re-check
+	case heavyExt(p):
 		hd.Set("Cache-Control", "public, max-age=2592000") // v5_441 models, sounds, video, textures: kept by the browser, no request at all on a refresh (index.html tells the loading screen which ones changed)
-	} else {
+	default:
 		hd.Set("Cache-Control", "no-cache")
 	}
 	if p == "/sw.js" {
@@ -170,4 +173,56 @@ func heavyExt(n string) bool {
 		return true
 	}
 	return false
+}
+
+// fileList returns {"/path":["hash",bytes],...} for every file that has a hash (v5_445). The order is the sorted file order, so the same files always give the same text.
+func fileList(names []string, files map[string]*staticFile) string {
+	var sb strings.Builder
+	sb.WriteString("{")
+	first := true
+	for _, n := range names {
+		f := files["/"+n]
+		if f == nil || f.sum == "" {
+			continue
+		}
+		if !first {
+			sb.WriteString(",")
+		}
+		first = false
+		sb.WriteString(strconv.Quote("/" + n))
+		sb.WriteString(":[")
+		sb.WriteString(strconv.Quote(f.sum))
+		sb.WriteString(",")
+		sb.WriteString(strconv.Itoa(len(f.raw)))
+		sb.WriteString("]")
+	}
+	sb.WriteString("}")
+	return sb.String()
+}
+
+// hashScripts adds ?v=<hash> to every local <script src="..."> of the page (v5_445). Scripts on other sites are left alone.
+func hashScripts(page []byte, files map[string]*staticFile) []byte {
+	const tag = `<script src="`
+	s := string(page)
+	var out strings.Builder
+	for {
+		i := strings.Index(s, tag)
+		if i < 0 {
+			break
+		}
+		j := i + len(tag)
+		k := strings.Index(s[j:], `"`)
+		if k < 0 {
+			break
+		}
+		u := s[j : j+k]
+		out.WriteString(s[:j])
+		out.WriteString(u)
+		if f := files["/"+u]; f != nil && f.sum != "" && strings.HasSuffix(u, ".js") {
+			out.WriteString("?v=" + f.sum)
+		}
+		s = s[j+k:]
+	}
+	out.WriteString(s)
+	return []byte(out.String())
 }

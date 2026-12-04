@@ -7,7 +7,8 @@
 const fs = require('fs'), path = require('path');
 const dir = path.join(__dirname, '..', 'web-src', 'client'), out = path.join(__dirname, '..', 'web', 'game.js');
 const parts = fs.readdirSync(dir).filter(f => /^\d+_.*\.js$/.test(f)).sort();
-const text = fs.readFileSync(path.join(dir, '_head.txt'), 'utf8') + parts.map(f => fs.readFileSync(path.join(dir, f), 'utf8')).join('') + fs.readFileSync(path.join(dir, '_tail.txt'), 'utf8');
+const version = fs.readFileSync(path.join(__dirname, '..', 'VERSION'), 'utf8').trim(); // v5_444: the one place the version lives (file VERSION); written into web/game.js as GAME_VERSION
+const text = (fs.readFileSync(path.join(dir, '_head.txt'), 'utf8') + parts.map(f => fs.readFileSync(path.join(dir, f), 'utf8')).join('') + fs.readFileSync(path.join(dir, '_tail.txt'), 'utf8')).split('__VERSION__').join(version);
 if (process.argv.includes('--check')) {
   const cur = fs.existsSync(out) ? fs.readFileSync(out, 'utf8') : '';
   if (cur !== text) { console.error('web/game.js is out of date with web-src/client/. Run: node tools/build_client.js'); process.exit(1); }

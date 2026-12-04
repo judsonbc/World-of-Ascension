@@ -28,3 +28,9 @@ First time after this update (moving from the old layout)
 Safety
   A users.json that exists but cannot be read is never replaced by an empty one: the server tries users.json.bak, and if that fails it refuses to start instead of wiping accounts.
   Back up the data folder now and then (copy it).
+
+What players download after an update (v5_445)
+  Only the files that are new or changed. The server hashes every file in web/ when it starts; scripts are requested as game.js?v=<hash>, and the service worker (https / localhost) saves every file by its hash and downloads only the missing ones in the background.
+  /files.json on your server shows the current list (path, hash, size): compare two releases to see exactly what players will download.
+  You do not have to do anything special: change files, bump VERSION, run build.bat, restart the server with the same -data folder.
+  Plain http LAN addresses have no service worker: there the heavy files (models, sounds, textures, video) are still fetched only when new or changed, and scripts by their hash.
