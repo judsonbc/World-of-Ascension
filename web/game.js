@@ -59,7 +59,7 @@ const SCENERY_N=1950*5; /* scatter props per world (1500*MAP_K before v5_257); M
 const RING_MONS=[300,400,500,600,700,800,900,1000,300]; /* monsters per ring 1-9; must equal ringMons in game.go */
 const MAP_K=5,WORLD=6400*MAP_K,C=WORLD/2,TOWN=400,MAXLV=1000,FORGE_MAX=100;
 let RIM=3080*MAP_K; /* current map radius: the Colosseum swaps in ARENA_R */
-const GAME_VERSION='v5_446'; /* v5_444 filled in by tools/build_client.js from the file VERSION (the same number as in the zip name) */
+const GAME_VERSION='v5_452'; /* v5_444 filled in by tools/build_client.js from the file VERSION (the same number as in the zip name) */
 (function(){try{const mk=()=>{const e=document.createElement('div');e.id='verTag';e.textContent=GAME_VERSION;e.style.cssText='position:fixed;right:8px;bottom:3px;z-index:101;font:600 10px/1 Figtree,Arial,sans-serif;letter-spacing:.04em;color:#ffc43d;opacity:.55;pointer-events:none;text-shadow:0 1px 2px #000;user-select:none';document.body.appendChild(e)};if(document.body)mk();else document.addEventListener('DOMContentLoaded',mk)}catch(e){}})();
 const NW=16,ARENA=0,ARENA_R=2250; /* World 0 (Arena) is the PvP arena, worlds 1-15 are the hunting worlds; keep equal to arenaWi / arenaR in game.go */
 const WORLDS=[
@@ -1397,7 +1397,7 @@ function useSkill(i,auto,res){ /* res (v5_349) = the second half of a telegraphe
   /* ===== SPIRIT SUMMONER ===== */
   else if(t==='wolves'||t==='guardian'){
     if(t==='guardian'){P.sh=Math.round(maxHp()*(.15+tr*.03));P.shT=10}
-    const sk=t==='wolves'?1:2;P.spirits.push({k:sk,t:t==='wolves'?7+tr*.5:10,iv:t==='wolves'?.7:1,cd:0,dmg:s.m,col:s.col,r:t==='wolves'?320:260});
+    const sk=t==='wolves'?1:2;P.spirits.push({k:sk,v:t==='wolves'?0:1,t:t==='wolves'?7+tr*.5:10,iv:t==='wolves'?.7:1,cd:0,dmg:s.m,col:s.col,r:t==='wolves'?320:260});
     {const same=P.spirits.filter(q=>q.k===sk);if(same.length>(sk===1?3:1))P.spirits.splice(P.spirits.indexOf(same[0]),1)}
     ring(P.x,P.y,70,s.col,'whirl');spark(P.x,P.y,s.col,24,140,.8,3);pop(P.x,P.y-40,t==='wolves'?'SPIRIT WOLF':'GUARDIAN','#9fe0ff',14);fxs({k:'ri',x:P.x,y:P.y,r:70,c:s.col,q:'whirl',s:1})}
   else if(t==='soulburst'||t==='wail'||t==='harvest'){
@@ -1626,7 +1626,7 @@ sg_a1000:({s,A})=>{const T=12;sigBuff(.35,T);P.ceT=Math.max(P.ceT,T);P.gsT=Math.
 /* ===== SPIRIT SUMMONER ===== */
 sg_s25:({s})=>{sigFx(P.x,P.y,80,s.col,1);spark(P.x,P.y,s.col,24,100,1,3,60);pop(P.x,P.y-46,'SOUL LANTERN',s.col,13);
   for(let j=0;j<6;j++)sigLater(2*j,()=>{const h=sigHealSelf(.08);partyShare('heal',h/maxHp()*.5);P.qi=Math.min(maxQi(),P.qi+maxQi()*.04);sigFx(P.x,P.y,60,s.col);spark(P.x,P.y,s.col,12,70,.9,2.8,50)})},
-sg_s50:({s})=>{let w=P.spirits.filter(q=>q.k===1).length;while(w<3){P.spirits.push({k:1,t:9,iv:.7,cd:0,dmg:s.m,col:s.col,r:320});w++}
+sg_s50:({s})=>{let w=P.spirits.filter(q=>q.k===1).length;while(w<3){P.spirits.push({k:1,v:2,t:9,iv:.7,cd:0,dmg:s.m,col:s.col,r:320});w++}
   for(const sp of P.spirits)if(!sp.fz){sp.fz=1;sp.iv=Math.max(.25,sp.iv*.5);sp.dmg*=1.5;sp.t+=3}else sp.t=Math.max(sp.t,6);
   sigFx(P.x,P.y,100,s.col,1);spark(P.x,P.y,s.col,34,200,.9,3);pop(P.x,P.y-46,'PACK FRENZY',s.col,14)},
 sg_s100:({s,A})=>{for(let w=0;w<2;w++)sigLater(.5*w,()=>{const an=[];for(let j=0;j<12;j++){const g=j/12*6.283+w*.26;an.push(+g.toFixed(2));projs.push({x:P.x,y:P.y,vx:Math.cos(g)*440,vy:Math.sin(g)*440,life:1,l0:1,dmg:A*s.m,hit:new Set(),ang:g,col:s.col})}fxs({k:'pr',x:Math.round(P.x),y:Math.round(P.y),a:an.slice(0,9),c:s.col});sigFx(P.x,P.y,70,s.col,1)})},
@@ -1637,8 +1637,8 @@ sg_s300:({s})=>{sigBuff(.25,10);partyShare('atk',.125);const h=sigHealSelf(.3);p
 sg_s500:({s,tg0,a})=>{const n=tg0&&!tg0.dead?tg0:null,an=n?Math.atan2(n.y-P.y,n.x-P.x):a,L=760,W=130,sx=P.x,sy=P.y,ex=sx+Math.cos(an)*L,ey=sy+Math.sin(an)*L;P.face=an;
   const pass=(fx,fy,tx,ty)=>{for(const q of sigFoes((sx+ex)/2,(sy+ey)/2,L*.6))if(sigInLine(q,sx,sy,an,L,W))hitAny(q,s.m);sigLine(fx,fy,tx,ty,s.col,30);for(let j=0;j<=8;j++){const px=fx+(tx-fx)*j/8,py=fy+(ty-fy)*j/8;ring(px,py,W*.6,s.col,'whirl');spark(px,py,s.col,8,160,.5,3)}shake=Math.max(shake,.5);fxs({k:'ch',p:[Math.round(fx),Math.round(fy),Math.round(tx),Math.round(ty)],c:s.col})};
   sigLater(.3,()=>pass(sx,sy,ex,ey));sigLater(1,()=>pass(ex,ey,P.x,P.y));pop(P.x,P.y-46,'DRAGON',s.col,14)},
-sg_s750:({s})=>{for(let j=0;j<3;j++)P.spirits.push({k:1,t:12,iv:.7,cd:j*.15,dmg:s.m,col:s.col,r:320});const w=P.spirits.filter(q=>q.k===1);while(w.length>6)P.spirits.splice(P.spirits.indexOf(w.shift()),1);
-  P.spirits.push({k:2,t:12,iv:1,cd:0,dmg:s.m,col:s.col,r:260});const g=P.spirits.filter(q=>q.k===2);while(g.length>1)P.spirits.splice(P.spirits.indexOf(g.shift()),1);
+sg_s750:({s})=>{for(let j=0;j<3;j++)P.spirits.push({k:1,v:3,t:12,iv:.7,cd:j*.15,dmg:s.m,col:s.col,r:320});const w=P.spirits.filter(q=>q.k===1);while(w.length>6)P.spirits.splice(P.spirits.indexOf(w.shift()),1);
+  P.spirits.push({k:2,v:3,t:12,iv:1,cd:0,dmg:s.m,col:s.col,r:260});const g=P.spirits.filter(q=>q.k===2);while(g.length>1)P.spirits.splice(P.spirits.indexOf(g.shift()),1);
   sigShield(.2,12);sigFx(P.x,P.y,110,s.col,1);spark(P.x,P.y,s.col,40,200,.9,3);pop(P.x,P.y-46,'LEGION',s.col,15)},
 sg_s1000:({s,tg0})=>{const c=sigTarget(tg0,520),x=c?c.x:P.x+Math.cos(P.face)*260,y=c?c.y:P.y+Math.sin(P.face)*260,R=340;if(c)P.face=Math.atan2(c.y-P.y,c.x-P.x);ring(x,y,R,s.col);ring(x,y,R*.5,s.col);fxs({k:'mt',x:Math.round(x),y:Math.round(y),r:R,c:s.col});pop(x,y-50,'NETHERWORLD GATE',s.col,15);
   for(let j=1;j<=12;j++)sigLater(.5*j,()=>{const t=aoeHit(x,y,R,s.m);if(t>0)sigHealSelf(.01);ring(x,y,R*(.5+.04*j),s.col,'whirl');spark(x,y,s.col,14,R*1.2,.6,2.8)});
@@ -6202,8 +6202,63 @@ function updateMonsters(dt){
    sentinel = a glowing pillar) with a ground ring that pulses beneath it, and it marks its target SPIRIT_WU seconds before it strikes (line + red ring on the target).
    Other players see them too: the owner sends ONE small 'sp' effect message when the set of spirits changes (kinds, counts, seconds left); the receivers draw them locally. Purely visual. */
 const SPIRIT_WU=.35,SPV={1:{r:84,w:1.1},2:{r:104,w:.5},3:{r:66,w:0},4:{r:92,w:.4}}; /* v5_183 orbit speeds roughly halved (were 2.4 / 1.1 / 0 / .9 rad/s) */
+/* ---------- v5_447 FIRE ORBS ----------
+   Spirit Wolves, Phantom Guardian, Pack Frenzy and Phantom Legion no longer draw a cluster of small sparks per spirit: every spirit is now ONE big glowing fire orb (like fire_guardian_spirit_sample.html).
+   It orbits you with a pulsing core and a rising ember trail, and when it strikes it dashes to its target (the 0.35 s strike warning), bursts, and flies back to its orbit slot.
+   ORBS is refilled every frame by spiritViz; drawOrbs2D (2D) and the T3.orbs sprites (3D) draw it. Damage, cooldown and range are untouched. */
+const ORBS=[],TRAIL=[];
+/* v5_449 one fire colour per skill: 0 Spirit Wolves = orange fire, 1 Phantom Guardian = azure, 2 Pack Frenzy (every spirit while the frenzy lasts) = crimson, 3 Phantom Legion = violet.
+   g1/g2/g3 = outer glow / mid glow / core (2D and the 3D sprite texture), tr = the four colours of a tail puff over its life */
+const ORB_PAL=[
+ {g1:[255,120,25],g2:[255,185,60],g3:[255,245,205],tr:[[255,238,170],[255,170,50],[235,70,22],[110,18,10]]},
+ {g1:[40,110,255],g2:[90,190,255],g3:[225,247,255],tr:[[215,240,255],[90,185,255],[40,90,235],[12,25,110]]},
+ {g1:[200,20,30],g2:[255,80,60],g3:[255,225,205],tr:[[255,215,190],[255,90,60],[210,25,35],[90,5,12]]},
+ {g1:[120,45,225],g2:[190,115,255],g3:[248,228,255],tr:[[240,215,255],[190,110,255],[120,45,220],[45,12,100]]}];
+const orbHex=v=>'#'+ORB_PAL[v].g2.map(x=>x.toString(16).padStart(2,'0')).join('');
+const orbVar=q=>q.rv!==undefined?q.rv:q.fz?2:Math.max(0,Math.min(3,q.v|0));
+function fireOrb(q,bx,by,dt,emit,k){
+  if(q.ox===undefined){q.ox=bx;q.oy=by;q.lx=bx;q.ly=by;q.sd=rnd()*6.2832}
+  const tg=q.tg;
+  if(q.wu>0&&tg&&!tg.dead&&!tg.pend){ /* strike warning running: dash to the target (ease-in, like the sample) */
+    if(!q.dsh){q.dsh=1;q.dfx=q.ox;q.dfy=q.oy}
+    const kk=clamp(1-q.wu/(q.wu0||SPIRIT_WU),0,1),e=kk*kk*kk;
+    q.ox=q.dfx+(tg.x-q.dfx)*e;q.oy=q.dfy+(tg.y-q.dfy)*e;q.bk=0;
+  }else if(q.dsh){ /* the hit just landed (or the target vanished): burst, then fly back */
+    q.dsh=0;q.dfx=q.ox;q.dfy=q.oy;q.bk=0;
+    ring(q.ox,q.oy,24,orbHex(orbVar(q)));
+  }
+  if(!q.dsh){
+    if(q.bk===undefined||q.bk>=1){q.ox=bx;q.oy=by}
+    else{q.bk=Math.min(1,q.bk+dt/.7);const e=1-Math.pow(1-q.bk,3);q.ox=q.dfx+(bx-q.dfx)*e;q.oy=q.dfy+(by-q.dfy)*e}
+  }
+  if(emit){ /* v5_448 fire tail: soft glowing puffs left along the path (no small sprites) */
+    const edt=Math.max(.016,time-(q.lt||time-.033)),mx=q.ox-q.lx,my=q.oy-q.ly,n=Math.min(3,1+Math.round(Math.hypot(mx,my)/8)),sc=(k===2?7.5:5.5)/17,pv=orbVar(q),hh=46+Math.sin(time*2.5+q.sd)*4;
+    for(let i=0;i<n;i++){const f=(i+rnd())/n;if(TRAIL.length>=(LOW?50:120))TRAIL.shift();
+      TRAIL.push({x:q.lx+mx*f,y:q.ly+my*f,h:hh,vx:-mx/edt*.22+(rnd()-.5)*26*sc,vy:-my/edt*.22+(rnd()-.5)*26*sc,vh:(30+rnd()*40)*sc,age:0,life:.45+rnd()*.4,r:(9+rnd()*9)*sc,v:pv})}
+    q.lx=q.ox;q.ly=q.oy;q.lt=time;
+  }
+  q.px=q.ox;q.py=q.oy;
+  ORBS.push({x:q.ox,y:q.oy,h:46+Math.sin(time*2.5+q.sd)*4,r:k===2?7.5:5.5,v:orbVar(q),sd:q.sd});
+}
+function fireRgb(t,v){const T=ORB_PAL[v|0].tr;let i=t<.25?0:t<.65?1:2,t0=i===0?0:i===1?.25:.65,t1=i===0?.25:i===1?.65:1,u=(t-t0)/(t1-t0),a=T[i],b=T[i+1];return[a[0]+(b[0]-a[0])*u,a[1]+(b[1]-a[1])*u,a[2]+(b[2]-a[2])*u]} /* tail colour over its life, per palette */
+function updTrail(dt){for(let i=TRAIL.length-1;i>=0;i--){const p=TRAIL[i];p.age+=dt;if(p.age>=p.life){TRAIL.splice(i,1);continue}p.x+=p.vx*dt;p.y+=p.vy*dt;p.h+=p.vh*dt;p.vh+=24*dt}}
+function orbGlow(x,y,r,c,a){const g=ctx.createRadialGradient(x,y,0,x,y,r);g.addColorStop(0,'rgba('+c+','+a+')');g.addColorStop(1,'rgba('+c+',0)');ctx.fillStyle=g;ctx.beginPath();ctx.arc(x,y,r,0,6.2832);ctx.fill()}
+function drawOrbs2D(ox,oy){
+  if(!ORBS.length&&!TRAIL.length)return;
+  const ga=ctx.globalAlpha,gc=ctx.globalCompositeOperation;ctx.globalAlpha=1;
+  ctx.globalCompositeOperation='lighter';
+  for(const p of TRAIL){const t=p.age/p.life,c=fireRgb(t,p.v);orbGlow(p.x+ox,p.y+oy-p.h*.55,p.r*(1-.7*t),Math.round(c[0])+','+Math.round(c[1])+','+Math.round(c[2]),Math.pow(1-t,1.2)*.8)}
+  for(const b of ORBS){
+    const x=b.x+ox,y=b.y+oy-b.h*.55,R=b.r*(1+.06*Math.sin(time*31+b.sd)+.04*Math.sin(time*17+b.sd));
+    ctx.globalCompositeOperation='source-over';ctx.fillStyle='rgba(0,0,0,.2)';ctx.beginPath();ctx.ellipse(b.x+ox,b.y+oy,R*.9,R*.35,0,0,6.2832);ctx.fill(); /* ground shadow */
+    ctx.globalCompositeOperation='lighter';
+    const pl=ORB_PAL[b.v];orbGlow(x,y,R*2.8,pl.g1.join(','),.5);orbGlow(x,y,R*1.5,pl.g2.join(','),.95);orbGlow(x,y,R*.8,pl.g3.join(','),1);
+  }
+  ctx.globalAlpha=ga;ctx.globalCompositeOperation=gc;
+}
 function spiritViz(o,list,dt){
-  o.spvT=(o.spvT||0)-dt;if(o.spvT>0||!list.length)return;o.spvT=LOW?.05:.033;
+  if(!list.length)return;
+  const emit=((o.spvT=(o.spvT||0)-dt)<=0);if(emit)o.spvT=LOW?.05:.033;
   const cnt={},idx={};for(const q of list)cnt[q.k]=(cnt[q.k]||0)+1;
   for(const q of list){
     const k=q.k,n=cnt[k],i=idx[k]=(idx[k]||0)+1,j=i-1,v=SPV[k]||SPV[1],col=q.col||'#9fe0ff',hot=q.fz?'#ff9a7a':col;
@@ -6211,23 +6266,31 @@ function spiritViz(o,list,dt){
     if(k===3){const f=(o.face||0)+1.5708;x=o.x+Math.cos(f)*v.r;y=o.y+Math.sin(f)*v.r}
     else{const rr=v.r+Math.sin(time*2.5+j*1.7)*7;x=o.x+Math.cos(an)*rr;y=o.y+Math.sin(an)*rr}
     q.px=x;q.py=y;
-    if(k===1){const d=an+1.5708,cx=Math.cos(d),cy=Math.sin(d);
-      spark(x+cx*12,y+cy*12,hot,1,6,.32,7.5);spark(x,y,hot,1,6,.34,9);spark(x-cx*14,y-cy*14,hot,1,6,.3,6.5);spark(x-cx*27,y-cy*27,hot,1,8,.28,4.5);
-      spark(x+cx*15,y+cy*15,'#ffffff',1,3,.26,3.2); /* eyes / bright core */
-      spark(x-cx*40,y-cy*40,hot,1,10,.4,3);}
-    else if(k===2){spark(x,y,hot,1,6,.34,13);spark(x,y,'#ffffff',1,3,.28,5);for(let m=0;m<4;m++){const g=time*1.6+m*1.5708;spark(x+Math.cos(g)*20,y+Math.sin(g)*20,hot,1,4,.3,4.5)}}
-    else if(k===3){for(let m=0;m<4;m++)spark(x,y-m*9,m?col:'#ffffff',1,5,.3,m?8:6);spark(x,y,'#ffffff',1,4,.3,5)}
+    if(k===1||k===2){ /* wolves + guardian: one big fire orb each */
+      fireOrb(q,x,y,dt,emit,k);
+      if(emit&&(!q.rt||time>q.rt)){q.rt=time+.5+j*.07;ring(q.ox,q.oy,k===2?11:8,orbHex(orbVar(q)))} /* ground ring pulsing under every orb */
+      continue}
+    if(!emit)continue; /* Dao Clone / Stone Sentinels (other classes) keep their spark look */
+    if(k===3){for(let m=0;m<4;m++)spark(x,y-m*9,m?col:'#ffffff',1,5,.3,m?8:6);spark(x,y,'#ffffff',1,4,.3,5)}
     else{spark(x,y,hot,1,5,.34,10);for(let m=0;m<4;m++){const g=m*1.5708+.785;spark(x+Math.cos(g)*11,y+Math.sin(g)*11,col,1,3,.3,5)}spark(x,y,'#ffffff',1,3,.28,3.5)}
-    if(!q.rt||time>q.rt){q.rt=time+.5+j*.07;ring(x,y,k===2?36:26,hot)} /* ground ring pulsing under every spirit */
+    if(!q.rt||time>q.rt){q.rt=time+.5+j*.07;ring(x,y,26,hot)}
   }
 }
 /* tell the other players about my spirits (only when they change) */
 function spiritSync(){
   if(!MP)return;
-  const sig=P.spirits.map(q=>q.k+(q.fz?'f':'')).sort().join(),now=performance.now()/1000;let mx=0;for(const q of P.spirits)mx=Math.max(mx,q.t);
-  if(sig===P.spSig&&!(mx>0&&now+mx>(P.spExp||0)+1.5))return;
-  P.spSig=sig;P.spExp=now+mx;const a=[0,0,0,0];let c='',f=0;for(const q of P.spirits){a[q.k-1]++;if(!c)c=q.col;if(q.fz)f=1}
-  fxs({k:'sp',a,t:Math.ceil(mx),c:c||'#9fe0ff',f})
+  const sig=P.spirits.map(q=>q.k+(q.fz?'f':'')+orbVar(q)).sort().join(),now=performance.now()/1000;let mx=0;for(const q of P.spirits)mx=Math.max(mx,q.t);
+  const stale=P.spirits.length>0&&now>(P.spAt||0)+2.5; /* v5_450 re-announce every 2.5 s while spirits are out, so players who walk into range or join later see them too */
+  if(sig===P.spSig&&!stale&&!(mx>0&&now+mx>(P.spExp||0)+1.5))return;
+  P.spSig=sig;P.spAt=now;P.spExp=now+mx;const a=[0,0,0,0];let c='',f=0;for(const q of P.spirits){a[q.k-1]++;if(!c)c=q.col;if(q.fz)f=1}
+  fxs({k:'sp',a,d:Math.ceil(mx),c:c||'#9fe0ff',f,v:P.spirits.slice().sort((x,y)=>x.k-y.k).map(orbVar).join('')}) /* v5_449 colour of every spirit, in kind order. v5_450: the seconds left are sent as d (fxs() overwrites any field named t with 'fx', so receivers always read 0 s and dropped the orbs at once) */
+}
+/* v5_451 tell the other players when one of my orbs starts a strike (kind, slot among that kind, target monster id, warning seconds): their copy of the orb dashes to the same monster, bursts and flies back */
+function spiritStrikeSend(sp,b){
+  if(!MP||sp.k>2)return;
+  const j=P.spirits.filter(q=>q.k===sp.k).indexOf(sp);if(j<0)return;
+  /* v5_452 field names matter: the server decodes every message into inMsg (game.go) and DROPS it on a type clash (m is a string there, w an int, d / x / y / f floats). So: s, j, u, z are not in inMsg; x / y are floats there. */
+  fxs({k:'ss',s:sp.k,j,u:b.id,x:Math.round(b.x),y:Math.round(b.y),z:Math.round(sp.wu*1000)})
 }
 function updateMisc(dt){
   for(let i=delayed.length-1;i>=0;i--){const q=delayed[i];q.t-=dt;if(q.t<=0){delayed.splice(i,1);q.f()}}
@@ -6239,15 +6302,20 @@ function updateMisc(dt){
       if(sp.wu>0){ /* v5_165 strike warning: the spirit marks its target SPIRIT_WU seconds before the hit lands */
         sp.wu-=dt;const b=sp.tg;
         if(!b||b.dead||b.pend){sp.wu=0;sp.tg=null}
-        else{if(!sp.wr||sp.wr<=0){sp.wr=.12;ring(b.x,b.y,b.r+26,'#ff5a4a');if(sp.px!==undefined)sigLine(sp.px,sp.py,b.x,b.y,sp.col,8)}sp.wr-=dt;
+        else{if(!sp.wr||sp.wr<=0){sp.wr=.12;ring(b.x,b.y,b.r+26,'#ff5a4a');if(sp.px!==undefined&&sp.k>2)sigLine(sp.px,sp.py,b.x,b.y,sp.col,8)}sp.wr-=dt;
           if(sp.wu<=0){sp.tg=null;sd(b,sp.dmg);spark(b.x,b.y,sp.col,14,200,.4,3.4);ring(b.x,b.y,44,sp.col);spark(sp.px||P.x,sp.py||P.y,'#ffffff',8,120,.3,4)}}
         continue}
       if(sp.cd<=0&&!pvpOnly()&&!inTown()){let b=(P.target&&!P.target.isPl&&!P.target.dead&&!P.target.pend&&dist(P.target.x,P.target.y,P.x,P.y)<sp.r)?P.target:null,bd=sp.r;if(!b)for(const m of mons){if(m.dead||m.pend)continue;const d=dist(m.x,m.y,P.x,P.y);if(d<bd){bd=d;b=m}}
-        if(b){sp.cd=sp.iv;sp.tg=b;sp.wu=Math.min(SPIRIT_WU,sp.iv*.6);sp.wr=0}}}
+        if(b){sp.cd=sp.iv;sp.tg=b;sp.wu=Math.min(SPIRIT_WU,sp.iv*.6);sp.wu0=sp.wu;sp.wr=0;spiritStrikeSend(sp,b)}}}
   }
   petFight(dt);
-  spiritViz(P,P.spirits,dt);spiritSync();
-  if(MP)for(const q of NET.peers.values())if(q.spx){if(performance.now()/1000>q.spx.e){q.spx=null;continue}if(Math.hypot(q.x-P.x,q.y-P.y)<1100)spiritViz(q,q.spx.list,dt)}
+  ORBS.length=0;updTrail(dt);spiritViz(P,P.spirits,dt);spiritSync();
+  if(MP)for(const q of NET.peers.values())if(q.spx){if(performance.now()/1000>q.spx.e){q.spx=null;continue}if(Math.hypot(q.x-P.x,q.y-P.y)<1100){
+      for(const e of q.spx.list)if(e.wu>0){ /* v5_451 their orb is striking: count the warning down, burst on the target when it ends (visual only, no damage here) */
+        e.wu-=dt;const tg=e.tg;
+        if(!tg||tg.dead||tg.pend){e.wu=0;e.tg=null}
+        else if(e.wu<=0){e.tg=null;spark(tg.x,tg.y,e.col,14,200,.4,3.4);ring(tg.x,tg.y,44,e.col)}}
+      spiritViz(q,q.spx.list,dt)}}
   for(let i=projs.length-1;i>=0;i--){
     const p=projs[i];p.x+=p.vx*dt;p.y+=p.vy*dt;p.life-=dt;
     spark(p.x,p.y,'#cfe8ff',1,30,.3,2.2);
@@ -6811,6 +6879,7 @@ function drawFx(){
     const k=q.life/q.max;ctx.globalAlpha=Math.min(1,k*1.2);ctx.fillStyle=q.col;
     ctx.beginPath();ctx.arc(q.x+ox,q.y+oy,q.size*(.4+k*.8),0,6.2832);ctx.fill();
   }
+  drawOrbs2D(ox,oy); /* v5_447 */
   ctx.restore();
   ctx.textAlign='center';
   for(const t of texts){
@@ -7137,6 +7206,12 @@ function init3(){
   T3.sel=new THREE.Mesh(G3.ring,bm());T3.sel.material.color.set('#ffc43d');T3.sc.add(T3.sel);
   const geo=new THREE.BufferGeometry();geo.setAttribute('position',new THREE.BufferAttribute(new Float32Array(3600),3));geo.setAttribute('color',new THREE.BufferAttribute(new Float32Array(3600),3));
   T3.pp=new THREE.Points(geo,new THREE.PointsMaterial({size:13,vertexColors:true,transparent:true,depthWrite:false,blending:THREE.AdditiveBlending,map:T3.dotTex=(()=>{const c=document.createElement('canvas');c.width=c.height=64;const g=c.getContext('2d'),r=g.createRadialGradient(24,24,2,32,32,31);r.addColorStop(0,'rgba(255,255,255,1)');r.addColorStop(.55,'rgba(255,255,255,.95)');r.addColorStop(.85,'rgba(255,255,255,.55)');r.addColorStop(1,'rgba(255,255,255,0)');g.fillStyle=r;g.fillRect(0,0,64,64);const t=new THREE.CanvasTexture(c);return t})()}) /* v5_183 round, softly shaded sprite instead of the default square point */);T3.pp.frustumCulled=false;T3.sc.add(T3.pp);
+  /* v5_447 fire orbs of the Spirit Summoner: one additive glow sprite per orb (ORBS is filled by spiritViz, drawn in render3D) */
+  T3.orbTex=ORB_PAL.map(pl=>{const c=document.createElement('canvas');c.width=c.height=128;const g=c.getContext('2d'),r=g.createRadialGradient(64,64,0,64,64,64),mx=(x,y)=>[(x[0]+y[0])/2,(x[1]+y[1])/2,(x[2]+y[2])/2].map(Math.round).join(',');
+    r.addColorStop(0,'rgba('+pl.g3.join(',')+',1)');r.addColorStop(.14,'rgba('+mx(pl.g3,pl.g2)+',1)');r.addColorStop(.32,'rgba('+pl.g2.join(',')+',.9)');r.addColorStop(.6,'rgba('+pl.g1.join(',')+',.45)');r.addColorStop(1,'rgba('+pl.g1.join(',')+',0)');g.fillStyle=r;g.fillRect(0,0,128,128);return new THREE.CanvasTexture(c)}); /* v5_449 one glow texture per skill colour */
+  T3.puffTex=(()=>{const c=document.createElement('canvas');c.width=c.height=64;const g=c.getContext('2d'),r=g.createRadialGradient(32,32,0,32,32,32);r.addColorStop(0,'rgba(255,255,255,1)');r.addColorStop(.4,'rgba(255,255,255,.55)');r.addColorStop(1,'rgba(255,255,255,0)');g.fillStyle=r;g.fillRect(0,0,64,64);return new THREE.CanvasTexture(c)})();
+  T3.trl=[];for(let i=0;i<120;i++){const m=new THREE.Sprite(new THREE.SpriteMaterial({map:T3.puffTex,transparent:true,blending:THREE.AdditiveBlending,depthWrite:false,fog:false}));m.visible=false;m.renderOrder=59;T3.sc.add(m);T3.trl.push(m)}
+  T3.orbs=[];for(let i=0;i<24;i++){const m=new THREE.Sprite(new THREE.SpriteMaterial({map:T3.orbTex[0],transparent:true,blending:THREE.AdditiveBlending,depthWrite:false,fog:false}));m.visible=false;m.renderOrder=60;T3.sc.add(m);T3.orbs.push(m)}
 }
 /* v5_253 ground palette per world: [steep rock, soil patches, dry patches, winding trail band, high ground] */
 const GSK=[['#a89b84','#8a5a3a','#d9c08a','#6a3a30','#c8b89a'],['#6e6c70','#4a4648','#a8a4a0','#2a2626','#d8d6d6'],['#6a3a30','#8a3a2a','#a85a3a','#3a1a16','#b87a62'],['#7d86a8','#5a62a0','#aab4e0','#8aa0ff','#e0e8ff'],
@@ -7541,6 +7616,8 @@ function render3D(){
     }
     if(P.mv&&P.dead<=0){const d=T3.dest,k=(time*1.6)%1;d.visible=true;d.position.set(P.mv.x-C,gh3(P.mv.x,P.mv.y)+5,P.mv.y-C);d.scale.setScalar(16+k*22);d.material.opacity=.95-k*.7} else T3.dest.visible=false; /* v5_110 where you are walking to */
     const tg=P.target||P.sel;T3.sel.visible=!!(tg&&!tg.dead);if(T3.sel.visible){T3.sel.position.set(tg.x-C,gh3(tg.x,tg.y)+5,tg.y-C);T3.sel.scale.setScalar(tg.r+12);T3.sel.material.opacity=.8;const atk=!!(P.target&&!P.target.dead);if(T3.selAtk!==atk){T3.selAtk=atk;T3.sel.material.color.set(atk?'#ff3a2a':'#ffc43d')}} /* v5_112 red ring while attacking, gold while only selected */
+    {let n=0;for(const p of TRAIL){if(n>=T3.trl.length)break;const m=T3.trl[n++],u=p.age/p.life,c=fireRgb(u,p.v);m.visible=true;m.position.set(p.x-C,gh3(p.x,p.y)+p.h,p.y-C);m.scale.setScalar(p.r*(1-.7*u)*2.6);m.material.color.setRGB(c[0]/255,c[1]/255,c[2]/255);m.material.opacity=Math.pow(1-u,1.2)*.8}for(;n<T3.trl.length;n++)T3.trl[n].visible=false} /* v5_448 fire tail */
+    {let n=0;for(const b of ORBS){if(n>=T3.orbs.length)break;const m=T3.orbs[n++],R=b.r*(1+.06*Math.sin(time*31+b.sd)+.04*Math.sin(time*17+b.sd));m.visible=true;m.position.set(b.x-C,gh3(b.x,b.y)+b.h,b.y-C);m.scale.setScalar(R*5.6);m.material.map=T3.orbTex[b.v]}for(;n<T3.orbs.length;n++)T3.orbs[n].visible=false} /* v5_447 fire orbs */
     const pa=T3.pp.geometry.attributes,np=Math.min(parts.length,LOW?(PQ.lock?PQ.parts:350):1200);
     for(let i=0;i<np;i++){const q=parts[i],k=1-q.life/q.max;pa.position.setXYZ(i,q.x-C,gh3(q.x,q.y)+14+k*26,q.y-C);let c=T3.cc[q.col];if(!c)c=T3.cc[q.col]=new THREE.Color(q.col);pa.color.setXYZ(i,c.r,c.g,c.b)}
     pa.position.needsUpdate=pa.color.needsUpdate=true;T3.pp.geometry.setDrawRange(0,np);
@@ -8802,10 +8879,18 @@ function playFx(m){
     case 'ac':if(q){q.act={n:String(m.e||'').slice(0,12),id:(q.act?q.act.id:0)+1}}break;   /* v5_322 another player's one-shot move (drinking ...) */
     case 'dg':if(q){q.dg=clamp(m.d|0,1,3);q.dgS=performance.now()/1000;q.dgU=0;q.face=+m.f||0}break; /* v5_304 dodge: 1 forward roll, 2 side roll, 3 back dive */
     case 'jz':if(q){q.jzT=clamp(+m.z||0,0,400);q.jzAt=performance.now()/1000}break; /* v5_170 another player's height above the ground (jumping / standing on a structure) */
+    case 'ss':{ /* v5_451 another player's orb starts a strike: dash to that monster (visual only; the owner's client reports the damage). v5_452: fields s j u z x y (see spiritStrikeSend) */
+      if(!q||!q.spx)break;const e=q.spx.list.filter(x=>x.k===(m.s|0))[m.j|0];if(!e)break;
+      let tg=m.u===undefined?null:monAt(m.u|0);
+      if(!tg||tg.dead){const tx=+m.x,ty=+m.y;if(!isFinite(tx)||!isFinite(ty))break;tg={x:tx,y:ty,r:20,dead:false}} /* monster not known here (or already dead): strike its spot */
+      e.tg=tg;e.wu=e.wu0=clamp((+m.z||300)/1000,.05,.6);ring(tg.x,tg.y,(tg.r||20)+26,'#ff5a4a');break}
     case 'sp':{ /* v5_165 another player's spirits (visual only) */
       if(!q)break;const a=Array.isArray(m.a)?m.a:[],list=[];
-      for(let kd=1;kd<=4;kd++){const n=clamp(a[kd-1]|0,0,6);for(let j=0;j<n;j++)list.push({k:kd,col,fz:m.f?1:0})}
-      q.spx=list.length?{e:performance.now()/1000+clamp(+m.t||0,0,20),list}:null;break}
+      const vs=typeof m.v==='string'?m.v:'',ol=q.spx?q.spx.list:[],oc={};let vi=0;
+      for(let kd=1;kd<=4;kd++){const n=clamp(a[kd-1]|0,0,6);for(let j=0;j<n;j++){const e={k:kd,col,fz:m.f?1:0,rv:clamp(+vs[vi++]||0,0,3)},o=ol.filter(x=>x.k===kd)[j];
+        if(o){e.ox=o.ox;e.oy=o.oy;e.lx=o.lx;e.ly=o.ly;e.sd=o.sd;e.lt=o.lt;e.rt=o.rt;e.tg=o.tg;e.wu=o.wu;e.wu0=o.wu0;e.dsh=o.dsh;e.dfx=o.dfx;e.dfy=o.dfy;e.bk=o.bk} /* keep each orb where it is when the set changes */
+        list.push(e)}}
+      q.spx=list.length?{e:performance.now()/1000+clamp(+m.d||0,0,20)+.5,list}:null;break}
   }
 }
 /* v5_248 the Here / Online window can be dragged by its title bar (position remembered) and collapsed to just the title bar */
