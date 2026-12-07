@@ -967,10 +967,8 @@ function clsBack(cl,dir,mv){const d=dir||1,w=Math.sin(time*9),fl=-d*(8+mv*9);ctx
     for(let i=-1;i<=1;i++){ctx.beginPath();ctx.moveTo(i*1.8,-7);ctx.lineTo(i*1.8-.5,-12);ctx.stroke()}ctx.restore()}
   else if(cl===4){const ga=ctx.globalAlpha;ctx.globalAlpha=ga*.6;ctx.strokeStyle=CS.trim;ctx.lineWidth=2.4;
     for(let i=0;i<2;i++){ctx.beginPath();ctx.moveTo(-d*3,-2+i*3);ctx.quadraticCurveTo(fl*.6,2+w*2+i*3,fl*1.4,6+Math.sin(time*7+i)*3);ctx.stroke()}
-    const wx=-d*21,wy=6+Math.sin(time*3)*1.5;ctx.globalAlpha=ga*.5;ctx.fillStyle='#9fe0ff';ctx.beginPath();ctx.ellipse(wx,wy,8,4.5,0,0,6.2832);ctx.fill();
-    circle(wx+d*8,wy-3,3.6,'#9fe0ff');ctx.beginPath();ctx.moveTo(wx+d*6.5,wy-6);ctx.lineTo(wx+d*8,wy-10.5);ctx.lineTo(wx+d*10,wy-6);ctx.fill();
-    ctx.strokeStyle='#9fe0ff';ctx.lineWidth=2;ctx.beginPath();ctx.moveTo(wx-d*8,wy-1);ctx.quadraticCurveTo(wx-d*13,wy-3,wx-d*14,wy-7+w);ctx.stroke();
-    circle(wx+d*9,wy-3.6,1,'#1a1c34');ctx.globalAlpha=ga}}
+    /* v5_453 the ghost wolf beside the Spirit Summoner was removed */
+    ctx.globalAlpha=ga}}
 /* over the head and chest */
 function clsFront(cl,dir){const d=dir||1;ctx.lineCap='round';
   if(cl===1){circle(0,-20,8.3,'#1a1824');ctx.fillStyle='#1a1824';ctx.beginPath();ctx.moveTo(-d*3,-26);ctx.lineTo(-d*12,-33);ctx.lineTo(-d*7,-20);ctx.closePath();ctx.fill();

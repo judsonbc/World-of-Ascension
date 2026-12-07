@@ -1,3 +1,7 @@
+v5_453  GHOST WOLF BESIDE THE SPIRIT SUMMONER REMOVED (client only: web/models3d.js, web-src/client/05_render2d.js)
+  - Every Spirit Summoner had a small translucent cyan wolf floating at its side all the time (3D: R.suWolf in models3d.js, 2D: the wolf drawn behind the body in 05_render2d.js). Both are gone. The Summoner's fire orbs (Spirit Wolves, Phantom Guardian, ...) are unchanged.
+  - 3D: R.suWolf is kept as a hidden object (never shown) so the code that animates it does not need to change. 2D: only the wolf was removed, the Summoner's scarf lines stay.
+
 v5_452  ORB STRIKES OF OTHER PLAYERS: THE SERVER WAS DROPPING THE MESSAGE (client only: web-src/client/05_render2d.js, 08_network_social.js)
   - Cause: the server decodes EVERY client message into the typed struct inMsg (game.go) before it looks at the type, and drops the whole message when one field has the wrong type. The v5_451 'ss' strike message sent m (the monster id, a NUMBER) and w (seconds, a FLOAT), but inMsg has m as a string and w as an int, so Go refused to decode it and no other player ever received a strike.
   - Fix: the strike message now uses fields the server does not type: s (spirit kind), j (slot), u (target monster id), z (warning in ms), plus x / y (target position, floats in inMsg, so fine). If the monster is not known on the other side (or already dead) the orb strikes the sent x / y instead of the strike being skipped.
