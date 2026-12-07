@@ -8,6 +8,8 @@ RUN / BUILD
   node tools/check_constants.js   run BEFORE every build: the constants shared by server and client must agree
   node tools/class_sim.js [level] class comparison from the real skill tables
 
+SERVER LIST: directory.go lists this server in woa-server-list and answers GET /api/status (live players, version). Off unless -dir-token is given. Read SERVER_LIST.txt
+
 PLAYER DATA / UPDATING: all accounts, levels and gear are in a separate data folder (-data), not in the game files. Read UPDATING.txt before updating a live server.
 
 FILES
