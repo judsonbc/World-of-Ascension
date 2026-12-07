@@ -323,7 +323,7 @@ function setSkin(R,sk){
   if(l.a>0){R.orbM.color.set(ac.col);R.orbM.opacity=ac.op||.85;R.orbG=ac;
     R.orbP.forEach(q=>{q.geometry=geo(ac.g);q.scale.set(ac.sc[0],ac.sc[1],ac.sc[2])})}
   R.cls=cls;R.gear='';
-  R.nbWispG.visible=cls===1;R.saSpk.visible=cls===3;R.suWolf.visible=cls===4;
+  R.nbWispG.visible=cls===1;R.saSpk.visible=cls===3;R.suWolf.visible=false; /* v5_453 the ghost wolf beside the Spirit Summoner is gone (the mesh stays built so its animation code keeps working, it is just never shown) */
   R.lk=l;R.skin=sk;
   /* v5_286 / v5_287 the Cultivator is a VRM avatar (web/vrm3d.js): He -> Cultivator_He.vrm, She -> Cultivator_She.vrm; v5_291 the Night Blade too: NightBlade_He.vrm / NightBlade_She.vrm; v5_292 the Iron Guardian: IronGuardian_He.vrm / IronGuardian_She.vrm; v5_293 the Storm Archer: StormArcher_He.vrm / StormArcher_She.vrm; v5_294 the Spirit Summoner: SpiritSummoner_He.vrm / SpiritSummoner_She.vrm;  */
   if(window.VRM3D)VRM3D.sync(R,cls===0?(l.o===7?(fem?'sheR':'heR'):(fem?'she':'he')):cls===1?(l.o===7?(fem?'nbsheN':'nbheN'):(fem?'nbshe':'nbhe')):cls===2?(l.o===7?(fem?'igsheG':'igheG'):(fem?'igshe':'ighe')):cls===3?(l.o===7?(fem?'sasheR':'saheR'):(fem?'sashe':'sahe')):cls===4?(l.o===7?(fem?'susheM':'suheM'):(fem?'sushe':'suhe')):null);

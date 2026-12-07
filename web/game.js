@@ -59,7 +59,7 @@ const SCENERY_N=1950*5; /* scatter props per world (1500*MAP_K before v5_257); M
 const RING_MONS=[300,400,500,600,700,800,900,1000,300]; /* monsters per ring 1-9; must equal ringMons in game.go */
 const MAP_K=5,WORLD=6400*MAP_K,C=WORLD/2,TOWN=400,MAXLV=1000,FORGE_MAX=100;
 let RIM=3080*MAP_K; /* current map radius: the Colosseum swaps in ARENA_R */
-const GAME_VERSION='v5_452'; /* v5_444 filled in by tools/build_client.js from the file VERSION (the same number as in the zip name) */
+const GAME_VERSION='v5_453'; /* v5_444 filled in by tools/build_client.js from the file VERSION (the same number as in the zip name) */
 (function(){try{const mk=()=>{const e=document.createElement('div');e.id='verTag';e.textContent=GAME_VERSION;e.style.cssText='position:fixed;right:8px;bottom:3px;z-index:101;font:600 10px/1 Figtree,Arial,sans-serif;letter-spacing:.04em;color:#ffc43d;opacity:.55;pointer-events:none;text-shadow:0 1px 2px #000;user-select:none';document.body.appendChild(e)};if(document.body)mk();else document.addEventListener('DOMContentLoaded',mk)}catch(e){}})();
 const NW=16,ARENA=0,ARENA_R=2250; /* World 0 (Arena) is the PvP arena, worlds 1-15 are the hunting worlds; keep equal to arenaWi / arenaR in game.go */
 const WORLDS=[
@@ -6680,10 +6680,8 @@ function clsBack(cl,dir,mv){const d=dir||1,w=Math.sin(time*9),fl=-d*(8+mv*9);ctx
     for(let i=-1;i<=1;i++){ctx.beginPath();ctx.moveTo(i*1.8,-7);ctx.lineTo(i*1.8-.5,-12);ctx.stroke()}ctx.restore()}
   else if(cl===4){const ga=ctx.globalAlpha;ctx.globalAlpha=ga*.6;ctx.strokeStyle=CS.trim;ctx.lineWidth=2.4;
     for(let i=0;i<2;i++){ctx.beginPath();ctx.moveTo(-d*3,-2+i*3);ctx.quadraticCurveTo(fl*.6,2+w*2+i*3,fl*1.4,6+Math.sin(time*7+i)*3);ctx.stroke()}
-    const wx=-d*21,wy=6+Math.sin(time*3)*1.5;ctx.globalAlpha=ga*.5;ctx.fillStyle='#9fe0ff';ctx.beginPath();ctx.ellipse(wx,wy,8,4.5,0,0,6.2832);ctx.fill();
-    circle(wx+d*8,wy-3,3.6,'#9fe0ff');ctx.beginPath();ctx.moveTo(wx+d*6.5,wy-6);ctx.lineTo(wx+d*8,wy-10.5);ctx.lineTo(wx+d*10,wy-6);ctx.fill();
-    ctx.strokeStyle='#9fe0ff';ctx.lineWidth=2;ctx.beginPath();ctx.moveTo(wx-d*8,wy-1);ctx.quadraticCurveTo(wx-d*13,wy-3,wx-d*14,wy-7+w);ctx.stroke();
-    circle(wx+d*9,wy-3.6,1,'#1a1c34');ctx.globalAlpha=ga}}
+    /* v5_453 the ghost wolf beside the Spirit Summoner was removed */
+    ctx.globalAlpha=ga}}
 /* over the head and chest */
 function clsFront(cl,dir){const d=dir||1;ctx.lineCap='round';
   if(cl===1){circle(0,-20,8.3,'#1a1824');ctx.fillStyle='#1a1824';ctx.beginPath();ctx.moveTo(-d*3,-26);ctx.lineTo(-d*12,-33);ctx.lineTo(-d*7,-20);ctx.closePath();ctx.fill();
