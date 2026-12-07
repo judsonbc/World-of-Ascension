@@ -489,8 +489,63 @@ function updateMonsters(dt){
    sentinel = a glowing pillar) with a ground ring that pulses beneath it, and it marks its target SPIRIT_WU seconds before it strikes (line + red ring on the target).
    Other players see them too: the owner sends ONE small 'sp' effect message when the set of spirits changes (kinds, counts, seconds left); the receivers draw them locally. Purely visual. */
 const SPIRIT_WU=.35,SPV={1:{r:84,w:1.1},2:{r:104,w:.5},3:{r:66,w:0},4:{r:92,w:.4}}; /* v5_183 orbit speeds roughly halved (were 2.4 / 1.1 / 0 / .9 rad/s) */
+/* ---------- v5_447 FIRE ORBS ----------
+   Spirit Wolves, Phantom Guardian, Pack Frenzy and Phantom Legion no longer draw a cluster of small sparks per spirit: every spirit is now ONE big glowing fire orb (like fire_guardian_spirit_sample.html).
+   It orbits you with a pulsing core and a rising ember trail, and when it strikes it dashes to its target (the 0.35 s strike warning), bursts, and flies back to its orbit slot.
+   ORBS is refilled every frame by spiritViz; drawOrbs2D (2D) and the T3.orbs sprites (3D) draw it. Damage, cooldown and range are untouched. */
+const ORBS=[],TRAIL=[];
+/* v5_449 one fire colour per skill: 0 Spirit Wolves = orange fire, 1 Phantom Guardian = azure, 2 Pack Frenzy (every spirit while the frenzy lasts) = crimson, 3 Phantom Legion = violet.
+   g1/g2/g3 = outer glow / mid glow / core (2D and the 3D sprite texture), tr = the four colours of a tail puff over its life */
+const ORB_PAL=[
+ {g1:[255,120,25],g2:[255,185,60],g3:[255,245,205],tr:[[255,238,170],[255,170,50],[235,70,22],[110,18,10]]},
+ {g1:[40,110,255],g2:[90,190,255],g3:[225,247,255],tr:[[215,240,255],[90,185,255],[40,90,235],[12,25,110]]},
+ {g1:[200,20,30],g2:[255,80,60],g3:[255,225,205],tr:[[255,215,190],[255,90,60],[210,25,35],[90,5,12]]},
+ {g1:[120,45,225],g2:[190,115,255],g3:[248,228,255],tr:[[240,215,255],[190,110,255],[120,45,220],[45,12,100]]}];
+const orbHex=v=>'#'+ORB_PAL[v].g2.map(x=>x.toString(16).padStart(2,'0')).join('');
+const orbVar=q=>q.rv!==undefined?q.rv:q.fz?2:Math.max(0,Math.min(3,q.v|0));
+function fireOrb(q,bx,by,dt,emit,k){
+  if(q.ox===undefined){q.ox=bx;q.oy=by;q.lx=bx;q.ly=by;q.sd=rnd()*6.2832}
+  const tg=q.tg;
+  if(q.wu>0&&tg&&!tg.dead&&!tg.pend){ /* strike warning running: dash to the target (ease-in, like the sample) */
+    if(!q.dsh){q.dsh=1;q.dfx=q.ox;q.dfy=q.oy}
+    const kk=clamp(1-q.wu/(q.wu0||SPIRIT_WU),0,1),e=kk*kk*kk;
+    q.ox=q.dfx+(tg.x-q.dfx)*e;q.oy=q.dfy+(tg.y-q.dfy)*e;q.bk=0;
+  }else if(q.dsh){ /* the hit just landed (or the target vanished): burst, then fly back */
+    q.dsh=0;q.dfx=q.ox;q.dfy=q.oy;q.bk=0;
+    ring(q.ox,q.oy,24,orbHex(orbVar(q)));
+  }
+  if(!q.dsh){
+    if(q.bk===undefined||q.bk>=1){q.ox=bx;q.oy=by}
+    else{q.bk=Math.min(1,q.bk+dt/.7);const e=1-Math.pow(1-q.bk,3);q.ox=q.dfx+(bx-q.dfx)*e;q.oy=q.dfy+(by-q.dfy)*e}
+  }
+  if(emit){ /* v5_448 fire tail: soft glowing puffs left along the path (no small sprites) */
+    const edt=Math.max(.016,time-(q.lt||time-.033)),mx=q.ox-q.lx,my=q.oy-q.ly,n=Math.min(3,1+Math.round(Math.hypot(mx,my)/8)),sc=(k===2?7.5:5.5)/17,pv=orbVar(q),hh=46+Math.sin(time*2.5+q.sd)*4;
+    for(let i=0;i<n;i++){const f=(i+rnd())/n;if(TRAIL.length>=(LOW?50:120))TRAIL.shift();
+      TRAIL.push({x:q.lx+mx*f,y:q.ly+my*f,h:hh,vx:-mx/edt*.22+(rnd()-.5)*26*sc,vy:-my/edt*.22+(rnd()-.5)*26*sc,vh:(30+rnd()*40)*sc,age:0,life:.45+rnd()*.4,r:(9+rnd()*9)*sc,v:pv})}
+    q.lx=q.ox;q.ly=q.oy;q.lt=time;
+  }
+  q.px=q.ox;q.py=q.oy;
+  ORBS.push({x:q.ox,y:q.oy,h:46+Math.sin(time*2.5+q.sd)*4,r:k===2?7.5:5.5,v:orbVar(q),sd:q.sd});
+}
+function fireRgb(t,v){const T=ORB_PAL[v|0].tr;let i=t<.25?0:t<.65?1:2,t0=i===0?0:i===1?.25:.65,t1=i===0?.25:i===1?.65:1,u=(t-t0)/(t1-t0),a=T[i],b=T[i+1];return[a[0]+(b[0]-a[0])*u,a[1]+(b[1]-a[1])*u,a[2]+(b[2]-a[2])*u]} /* tail colour over its life, per palette */
+function updTrail(dt){for(let i=TRAIL.length-1;i>=0;i--){const p=TRAIL[i];p.age+=dt;if(p.age>=p.life){TRAIL.splice(i,1);continue}p.x+=p.vx*dt;p.y+=p.vy*dt;p.h+=p.vh*dt;p.vh+=24*dt}}
+function orbGlow(x,y,r,c,a){const g=ctx.createRadialGradient(x,y,0,x,y,r);g.addColorStop(0,'rgba('+c+','+a+')');g.addColorStop(1,'rgba('+c+',0)');ctx.fillStyle=g;ctx.beginPath();ctx.arc(x,y,r,0,6.2832);ctx.fill()}
+function drawOrbs2D(ox,oy){
+  if(!ORBS.length&&!TRAIL.length)return;
+  const ga=ctx.globalAlpha,gc=ctx.globalCompositeOperation;ctx.globalAlpha=1;
+  ctx.globalCompositeOperation='lighter';
+  for(const p of TRAIL){const t=p.age/p.life,c=fireRgb(t,p.v);orbGlow(p.x+ox,p.y+oy-p.h*.55,p.r*(1-.7*t),Math.round(c[0])+','+Math.round(c[1])+','+Math.round(c[2]),Math.pow(1-t,1.2)*.8)}
+  for(const b of ORBS){
+    const x=b.x+ox,y=b.y+oy-b.h*.55,R=b.r*(1+.06*Math.sin(time*31+b.sd)+.04*Math.sin(time*17+b.sd));
+    ctx.globalCompositeOperation='source-over';ctx.fillStyle='rgba(0,0,0,.2)';ctx.beginPath();ctx.ellipse(b.x+ox,b.y+oy,R*.9,R*.35,0,0,6.2832);ctx.fill(); /* ground shadow */
+    ctx.globalCompositeOperation='lighter';
+    const pl=ORB_PAL[b.v];orbGlow(x,y,R*2.8,pl.g1.join(','),.5);orbGlow(x,y,R*1.5,pl.g2.join(','),.95);orbGlow(x,y,R*.8,pl.g3.join(','),1);
+  }
+  ctx.globalAlpha=ga;ctx.globalCompositeOperation=gc;
+}
 function spiritViz(o,list,dt){
-  o.spvT=(o.spvT||0)-dt;if(o.spvT>0||!list.length)return;o.spvT=LOW?.05:.033;
+  if(!list.length)return;
+  const emit=((o.spvT=(o.spvT||0)-dt)<=0);if(emit)o.spvT=LOW?.05:.033;
   const cnt={},idx={};for(const q of list)cnt[q.k]=(cnt[q.k]||0)+1;
   for(const q of list){
     const k=q.k,n=cnt[k],i=idx[k]=(idx[k]||0)+1,j=i-1,v=SPV[k]||SPV[1],col=q.col||'#9fe0ff',hot=q.fz?'#ff9a7a':col;
@@ -498,23 +553,31 @@ function spiritViz(o,list,dt){
     if(k===3){const f=(o.face||0)+1.5708;x=o.x+Math.cos(f)*v.r;y=o.y+Math.sin(f)*v.r}
     else{const rr=v.r+Math.sin(time*2.5+j*1.7)*7;x=o.x+Math.cos(an)*rr;y=o.y+Math.sin(an)*rr}
     q.px=x;q.py=y;
-    if(k===1){const d=an+1.5708,cx=Math.cos(d),cy=Math.sin(d);
-      spark(x+cx*12,y+cy*12,hot,1,6,.32,7.5);spark(x,y,hot,1,6,.34,9);spark(x-cx*14,y-cy*14,hot,1,6,.3,6.5);spark(x-cx*27,y-cy*27,hot,1,8,.28,4.5);
-      spark(x+cx*15,y+cy*15,'#ffffff',1,3,.26,3.2); /* eyes / bright core */
-      spark(x-cx*40,y-cy*40,hot,1,10,.4,3);}
-    else if(k===2){spark(x,y,hot,1,6,.34,13);spark(x,y,'#ffffff',1,3,.28,5);for(let m=0;m<4;m++){const g=time*1.6+m*1.5708;spark(x+Math.cos(g)*20,y+Math.sin(g)*20,hot,1,4,.3,4.5)}}
-    else if(k===3){for(let m=0;m<4;m++)spark(x,y-m*9,m?col:'#ffffff',1,5,.3,m?8:6);spark(x,y,'#ffffff',1,4,.3,5)}
+    if(k===1||k===2){ /* wolves + guardian: one big fire orb each */
+      fireOrb(q,x,y,dt,emit,k);
+      if(emit&&(!q.rt||time>q.rt)){q.rt=time+.5+j*.07;ring(q.ox,q.oy,k===2?11:8,orbHex(orbVar(q)))} /* ground ring pulsing under every orb */
+      continue}
+    if(!emit)continue; /* Dao Clone / Stone Sentinels (other classes) keep their spark look */
+    if(k===3){for(let m=0;m<4;m++)spark(x,y-m*9,m?col:'#ffffff',1,5,.3,m?8:6);spark(x,y,'#ffffff',1,4,.3,5)}
     else{spark(x,y,hot,1,5,.34,10);for(let m=0;m<4;m++){const g=m*1.5708+.785;spark(x+Math.cos(g)*11,y+Math.sin(g)*11,col,1,3,.3,5)}spark(x,y,'#ffffff',1,3,.28,3.5)}
-    if(!q.rt||time>q.rt){q.rt=time+.5+j*.07;ring(x,y,k===2?36:26,hot)} /* ground ring pulsing under every spirit */
+    if(!q.rt||time>q.rt){q.rt=time+.5+j*.07;ring(x,y,26,hot)}
   }
 }
 /* tell the other players about my spirits (only when they change) */
 function spiritSync(){
   if(!MP)return;
-  const sig=P.spirits.map(q=>q.k+(q.fz?'f':'')).sort().join(),now=performance.now()/1000;let mx=0;for(const q of P.spirits)mx=Math.max(mx,q.t);
-  if(sig===P.spSig&&!(mx>0&&now+mx>(P.spExp||0)+1.5))return;
-  P.spSig=sig;P.spExp=now+mx;const a=[0,0,0,0];let c='',f=0;for(const q of P.spirits){a[q.k-1]++;if(!c)c=q.col;if(q.fz)f=1}
-  fxs({k:'sp',a,t:Math.ceil(mx),c:c||'#9fe0ff',f})
+  const sig=P.spirits.map(q=>q.k+(q.fz?'f':'')+orbVar(q)).sort().join(),now=performance.now()/1000;let mx=0;for(const q of P.spirits)mx=Math.max(mx,q.t);
+  const stale=P.spirits.length>0&&now>(P.spAt||0)+2.5; /* v5_450 re-announce every 2.5 s while spirits are out, so players who walk into range or join later see them too */
+  if(sig===P.spSig&&!stale&&!(mx>0&&now+mx>(P.spExp||0)+1.5))return;
+  P.spSig=sig;P.spAt=now;P.spExp=now+mx;const a=[0,0,0,0];let c='',f=0;for(const q of P.spirits){a[q.k-1]++;if(!c)c=q.col;if(q.fz)f=1}
+  fxs({k:'sp',a,d:Math.ceil(mx),c:c||'#9fe0ff',f,v:P.spirits.slice().sort((x,y)=>x.k-y.k).map(orbVar).join('')}) /* v5_449 colour of every spirit, in kind order. v5_450: the seconds left are sent as d (fxs() overwrites any field named t with 'fx', so receivers always read 0 s and dropped the orbs at once) */
+}
+/* v5_451 tell the other players when one of my orbs starts a strike (kind, slot among that kind, target monster id, warning seconds): their copy of the orb dashes to the same monster, bursts and flies back */
+function spiritStrikeSend(sp,b){
+  if(!MP||sp.k>2)return;
+  const j=P.spirits.filter(q=>q.k===sp.k).indexOf(sp);if(j<0)return;
+  /* v5_452 field names matter: the server decodes every message into inMsg (game.go) and DROPS it on a type clash (m is a string there, w an int, d / x / y / f floats). So: s, j, u, z are not in inMsg; x / y are floats there. */
+  fxs({k:'ss',s:sp.k,j,u:b.id,x:Math.round(b.x),y:Math.round(b.y),z:Math.round(sp.wu*1000)})
 }
 function updateMisc(dt){
   for(let i=delayed.length-1;i>=0;i--){const q=delayed[i];q.t-=dt;if(q.t<=0){delayed.splice(i,1);q.f()}}
@@ -526,15 +589,20 @@ function updateMisc(dt){
       if(sp.wu>0){ /* v5_165 strike warning: the spirit marks its target SPIRIT_WU seconds before the hit lands */
         sp.wu-=dt;const b=sp.tg;
         if(!b||b.dead||b.pend){sp.wu=0;sp.tg=null}
-        else{if(!sp.wr||sp.wr<=0){sp.wr=.12;ring(b.x,b.y,b.r+26,'#ff5a4a');if(sp.px!==undefined)sigLine(sp.px,sp.py,b.x,b.y,sp.col,8)}sp.wr-=dt;
+        else{if(!sp.wr||sp.wr<=0){sp.wr=.12;ring(b.x,b.y,b.r+26,'#ff5a4a');if(sp.px!==undefined&&sp.k>2)sigLine(sp.px,sp.py,b.x,b.y,sp.col,8)}sp.wr-=dt;
           if(sp.wu<=0){sp.tg=null;sd(b,sp.dmg);spark(b.x,b.y,sp.col,14,200,.4,3.4);ring(b.x,b.y,44,sp.col);spark(sp.px||P.x,sp.py||P.y,'#ffffff',8,120,.3,4)}}
         continue}
       if(sp.cd<=0&&!pvpOnly()&&!inTown()){let b=(P.target&&!P.target.isPl&&!P.target.dead&&!P.target.pend&&dist(P.target.x,P.target.y,P.x,P.y)<sp.r)?P.target:null,bd=sp.r;if(!b)for(const m of mons){if(m.dead||m.pend)continue;const d=dist(m.x,m.y,P.x,P.y);if(d<bd){bd=d;b=m}}
-        if(b){sp.cd=sp.iv;sp.tg=b;sp.wu=Math.min(SPIRIT_WU,sp.iv*.6);sp.wr=0}}}
+        if(b){sp.cd=sp.iv;sp.tg=b;sp.wu=Math.min(SPIRIT_WU,sp.iv*.6);sp.wu0=sp.wu;sp.wr=0;spiritStrikeSend(sp,b)}}}
   }
   petFight(dt);
-  spiritViz(P,P.spirits,dt);spiritSync();
-  if(MP)for(const q of NET.peers.values())if(q.spx){if(performance.now()/1000>q.spx.e){q.spx=null;continue}if(Math.hypot(q.x-P.x,q.y-P.y)<1100)spiritViz(q,q.spx.list,dt)}
+  ORBS.length=0;updTrail(dt);spiritViz(P,P.spirits,dt);spiritSync();
+  if(MP)for(const q of NET.peers.values())if(q.spx){if(performance.now()/1000>q.spx.e){q.spx=null;continue}if(Math.hypot(q.x-P.x,q.y-P.y)<1100){
+      for(const e of q.spx.list)if(e.wu>0){ /* v5_451 their orb is striking: count the warning down, burst on the target when it ends (visual only, no damage here) */
+        e.wu-=dt;const tg=e.tg;
+        if(!tg||tg.dead||tg.pend){e.wu=0;e.tg=null}
+        else if(e.wu<=0){e.tg=null;spark(tg.x,tg.y,e.col,14,200,.4,3.4);ring(tg.x,tg.y,44,e.col)}}
+      spiritViz(q,q.spx.list,dt)}}
   for(let i=projs.length-1;i>=0;i--){
     const p=projs[i];p.x+=p.vx*dt;p.y+=p.vy*dt;p.life-=dt;
     spark(p.x,p.y,'#cfe8ff',1,30,.3,2.2);
@@ -1098,6 +1166,7 @@ function drawFx(){
     const k=q.life/q.max;ctx.globalAlpha=Math.min(1,k*1.2);ctx.fillStyle=q.col;
     ctx.beginPath();ctx.arc(q.x+ox,q.y+oy,q.size*(.4+k*.8),0,6.2832);ctx.fill();
   }
+  drawOrbs2D(ox,oy); /* v5_447 */
   ctx.restore();
   ctx.textAlign='center';
   for(const t of texts){

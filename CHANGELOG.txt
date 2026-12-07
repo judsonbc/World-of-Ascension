@@ -1,3 +1,38 @@
+v5_452  ORB STRIKES OF OTHER PLAYERS: THE SERVER WAS DROPPING THE MESSAGE (client only: web-src/client/05_render2d.js, 08_network_social.js)
+  - Cause: the server decodes EVERY client message into the typed struct inMsg (game.go) before it looks at the type, and drops the whole message when one field has the wrong type. The v5_451 'ss' strike message sent m (the monster id, a NUMBER) and w (seconds, a FLOAT), but inMsg has m as a string and w as an int, so Go refused to decode it and no other player ever received a strike.
+  - Fix: the strike message now uses fields the server does not type: s (spirit kind), j (slot), u (target monster id), z (warning in ms), plus x / y (target position, floats in inMsg, so fine). If the monster is not known on the other side (or already dead) the orb strikes the sent x / y instead of the strike being skipped.
+  - RULE for every new 'fx' message: its field names must not clash with inMsg in game.go. Safe: names that are not in inMsg (k a c v s j u z ...) and the right type for x y f d i hp fl cr on (numbers). NEVER send m, w, name, pt, tx, token, sid as other types. (The v5_450 'sp' message was fine: d and f are floats in inMsg.)
+  - Server unchanged: no Go rebuild.
+
+v5_451  OTHER PLAYERS SEE THE ORB STRIKES (client only: web-src/client/05_render2d.js, 08_network_social.js)
+  - Before, another player's orbs only orbited; the dash to the monster, the burst and the fly-back were drawn for your own orbs only, because the strike was never sent.
+  - Now, when a Spirit Wolves / Phantom Guardian / Pack Frenzy / Phantom Legion orb starts a strike, its owner sends one small 'ss' effect message (spirit kind, slot among that kind, target monster id, warning seconds). Everyone near sees that orb dash to the same monster during the strike warning, burst there (hit sparks + ring in the orb's colour, red ring on the monster when it starts) and fly back to its orbit slot.
+  - Purely visual: damage is still dealt and reported by the owner's own client. The message is about 50 bytes, sent only when an orb strikes (about 4-10 per second at most, well inside the fx rate limit), and ignored if the monster is not known or already dead.
+  - The 2.5 s 'sp' refresh (v5_450) keeps an orb that is mid-dash where it is instead of snapping it back to the orbit.
+  - Server unchanged (it relays 'fx'); no Go rebuild.
+
+v5_450  FIRE ORBS NOW VISIBLE TO OTHER PLAYERS (client only: web-src/client/05_render2d.js, 08_network_social.js, 06_render3d.js)
+  - Cause: the 'sp' effect message carried the seconds left in a field called t, but fxs() (08_network_social.js) sets t='fx' on every effect message to mark its type, which overwrote it. Receivers read 0 seconds, so another player's orbs were created and thrown away on the very next frame: other players saw nothing. (Your own orbs were never affected.)
+  - Fix: the seconds left are now sent as d and read as d (+0.5 s grace).
+  - A summoner now re-announces the spirits every 2.5 s while any are out (a few dozen bytes), so a player who walks into range (the orbs are drawn within 1100 units) or logs in while the spirits are already out sees them within a moment, not only at the next cast. Orbs keep their position when the message repeats.
+  - 3D: the orb sprite pool is 24 (was 14) so several summoners in view do not run out of sprites; your own orbs are drawn first.
+  - Server unchanged (it only relays 'fx'); no Go rebuild needed. Checked: node tools/build_client.js, syntax check, constants check, and a message round-trip test of the sender / receiver code. NOT run with two real browsers here.
+
+v5_449  FIRE ORBS: half size again, one colour per skill, colours synced to other players (client only: web-src/client/02_combat.js, 05_render2d.js, 06_render3d.js, 08_network_social.js)
+  - Orbs are half the size again (wolves 5.5, guardian 7.5 units; the tail puffs and rings scale with them).
+  - One fire colour per skill (ORB_PAL): Spirit Wolves = orange, Phantom Guardian = azure, Pack Frenzy = crimson (every spirit turns crimson while the frenzy lasts), Phantom Legion = violet. Spirits carry a variant (v) set where the skill creates them; the glow, tail, hit ring and 3D texture all follow it.
+  - Other players see the orbs in the same colours: the 'sp' effect message now also carries v (one digit per spirit, in kind order); the server just relays it. Their orbs keep their position when the set changes instead of snapping back to the orbit.
+
+v5_448  FIRE ORBS: half size + real fire tail (client only: web-src/client/05_render2d.js, 06_render3d.js)
+  - Orbs are half the size (wolves 11, guardian 15 units).
+  - The small ember sprites that followed the orb (and the small burst sprites at the hit) are gone. The orb now leaves a fire tail like the sample: soft glowing puffs that rise and fade yellow -> orange -> red (TRAIL, drawn in 2D by drawOrbs2D and in 3D by the T3.trl sprite pool of 120; 50 on low-end).
+
+v5_447  SPIRIT SUMMONER FIRE ORBS (client only: web-src/client/05_render2d.js, 06_render3d.js)
+  - Spirit Wolves, Phantom Guardian, Pack Frenzy and Phantom Legion: every orbiting spirit is now ONE big glowing fire orb (like fire_guardian_spirit_sample.html) instead of a cluster of small sparks (wolf = 6 sparks, guardian = 6 sparks). Wolves are 22 units, the guardian 30; Pack Frenzy orbs glow redder.
+  - The orb floats above the ground with a pulsing core, a rising ember trail and a pulsing ground ring. When it strikes it dashes to its target during the 0.35 s strike warning, bursts on the hit, then flies back to its orbit slot (0.7 s).
+  - 2D: drawOrbs2D. 3D: one additive glow sprite per orb (T3.orbs pool of 14). Other players' orbs are drawn the same way (they orbit; the dash is shown only for your own spirits).
+  - The old line from the spirit to its target was removed for these spirits (the orb itself flies there); the red ring on the target stays. Damage, cooldowns, range and the network message are unchanged. Dao Clone and Stone Sentinels (other classes) look as before.
+
 v5_446  VIBRANT COLOURS (client only: web-src/client/01_core.js, 06_render3d.js, web/index.html and the colour lists in the web/*.js files)
   - ONE knob: VIB in 01_core.js. 0 = the old look, 1 = vibrant (default), 2 = very vivid. To try a value without rebuilding: browser console, localStorage.setItem('woa_vib','0.5') and reload ('0' turns it off, removing the key restores the default).
   - 3D look: the 3D view gets a light saturation + contrast lift (a CSS filter on the 3D canvas: saturate 1.18, contrast 1.04 at VIB 1). It covers the world, trees, characters, pets and effects at once. Skipped on low-end devices (a filter over the whole canvas costs speed there). The sun is a little warmer and the day sky a little bluer.

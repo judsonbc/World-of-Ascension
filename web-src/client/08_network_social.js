@@ -687,10 +687,18 @@ function playFx(m){
     case 'ac':if(q){q.act={n:String(m.e||'').slice(0,12),id:(q.act?q.act.id:0)+1}}break;   /* v5_322 another player's one-shot move (drinking ...) */
     case 'dg':if(q){q.dg=clamp(m.d|0,1,3);q.dgS=performance.now()/1000;q.dgU=0;q.face=+m.f||0}break; /* v5_304 dodge: 1 forward roll, 2 side roll, 3 back dive */
     case 'jz':if(q){q.jzT=clamp(+m.z||0,0,400);q.jzAt=performance.now()/1000}break; /* v5_170 another player's height above the ground (jumping / standing on a structure) */
+    case 'ss':{ /* v5_451 another player's orb starts a strike: dash to that monster (visual only; the owner's client reports the damage). v5_452: fields s j u z x y (see spiritStrikeSend) */
+      if(!q||!q.spx)break;const e=q.spx.list.filter(x=>x.k===(m.s|0))[m.j|0];if(!e)break;
+      let tg=m.u===undefined?null:monAt(m.u|0);
+      if(!tg||tg.dead){const tx=+m.x,ty=+m.y;if(!isFinite(tx)||!isFinite(ty))break;tg={x:tx,y:ty,r:20,dead:false}} /* monster not known here (or already dead): strike its spot */
+      e.tg=tg;e.wu=e.wu0=clamp((+m.z||300)/1000,.05,.6);ring(tg.x,tg.y,(tg.r||20)+26,'#ff5a4a');break}
     case 'sp':{ /* v5_165 another player's spirits (visual only) */
       if(!q)break;const a=Array.isArray(m.a)?m.a:[],list=[];
-      for(let kd=1;kd<=4;kd++){const n=clamp(a[kd-1]|0,0,6);for(let j=0;j<n;j++)list.push({k:kd,col,fz:m.f?1:0})}
-      q.spx=list.length?{e:performance.now()/1000+clamp(+m.t||0,0,20),list}:null;break}
+      const vs=typeof m.v==='string'?m.v:'',ol=q.spx?q.spx.list:[],oc={};let vi=0;
+      for(let kd=1;kd<=4;kd++){const n=clamp(a[kd-1]|0,0,6);for(let j=0;j<n;j++){const e={k:kd,col,fz:m.f?1:0,rv:clamp(+vs[vi++]||0,0,3)},o=ol.filter(x=>x.k===kd)[j];
+        if(o){e.ox=o.ox;e.oy=o.oy;e.lx=o.lx;e.ly=o.ly;e.sd=o.sd;e.lt=o.lt;e.rt=o.rt;e.tg=o.tg;e.wu=o.wu;e.wu0=o.wu0;e.dsh=o.dsh;e.dfx=o.dfx;e.dfy=o.dfy;e.bk=o.bk} /* keep each orb where it is when the set changes */
+        list.push(e)}}
+      q.spx=list.length?{e:performance.now()/1000+clamp(+m.d||0,0,20)+.5,list}:null;break}
   }
 }
 /* v5_248 the Here / Online window can be dragged by its title bar (position remembered) and collapsed to just the title bar */
