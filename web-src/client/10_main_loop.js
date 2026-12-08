@@ -199,6 +199,10 @@ $('passIn').addEventListener('keydown',e=>{if(e.key==='Enter')doAuth('login')});
 $('pass2In').addEventListener('keydown',e=>{if(e.key==='Enter')doAuth('register')});
 $('emailIn').addEventListener('keydown',e=>{if(e.key==='Enter')$('passIn').focus()});
 $('emailIn').value=AUTH.email;
+if(!AUTH.token&&LASTLOGIN){const b=$('bContinue');b.textContent='Continue as '+LASTLOGIN.email;b.hidden=false;
+  b.addEventListener('click',()=>{AUTH.token=LASTLOGIN.token;AUTH.email=LASTLOGIN.email;authSet('al_token',AUTH.token);authSet('al_email',AUTH.email);b.hidden=true;
+    api('/api/me').then(enterAccount).catch(e=>{if(e.status===401){authForget();AUTH.token='';b.hidden=true;authMsg('Session expired. Please log in again.')}else authMsg('Cannot reach the game server. Logging in needs the server to be running.')})});
+  authMsg('Playing another account in this tab? Log in below. Continuing as '+LASTLOGIN.email+' signs that account out of any other tab.',true)}
 if(AUTH.token)api('/api/me').then(enterAccount).catch(e=>{
   if(e.status===401){authForget();AUTH.token='';authMsg('Session expired. Please log in again.')}
   else authMsg('Cannot reach the game server. Logging in needs the server to be running.');

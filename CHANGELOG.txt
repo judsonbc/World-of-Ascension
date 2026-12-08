@@ -1,3 +1,30 @@
+v5_456c  PARTY SHARE EXP: GREEN STAR CHIP, NO CHAT LINE (client only: web-src/client)
+  - The floating "Party share: +N EXP (monster)" line is removed; the party share EXP chip already shows it.
+  - The party share EXP chip now uses a green star (your own EXP chip keeps the gold star).
+  - Server unchanged: no Go rebuild.
+
+v5_456b  TWO ACCOUNTS IN TWO TABS (client only: web/index.html, web-src/client/01_core.js, 10_main_loop.js, web/game.js)
+  - A new tab no longer logs itself into the account of the last login. That used to sign the account out of the first tab before you could pick another account. A new tab now shows the login form (email filled in) plus a 'Continue as ...' button. A refresh of a tab still keeps that tab's own login.
+  - So: tab 1 = account A, new tab = log in with account B. Both play at the same time. (One account is still one live session: the same account in two tabs signs the older tab out. 'Duplicate tab' copies the login, so log in again there.)
+  - Server unchanged: no Go rebuild.
+
+v5_456  LOOT / EXP CHIPS: NO ADDING, OLD CHIP ROLLS UP (client only: web/index.html, web-src/client/03_items_forge_bag.js, web/game.js)
+  - The chips stay in one horizontal row (EXP to the right of coins), one chip per kind. Nothing is added up any more.
+  - When the same kind is looted again, the old chip slowly rolls upward (about 0.9 s) and fades out, and the new chip takes its place showing only the new amount.
+  - Phone mode: the chips are smaller (about 60% of the PC size).
+  - Each chip is gone 1.5 s after it appeared (1.1 s shown, 0.4 s fade).
+  - Server unchanged: no Go rebuild.
+
+v5_455  EXP CHIP NEXT TO THE COIN CHIP (client only: web-src/client/02_combat.js, 03_items_forge_bag.js, 08_network_social.js)
+  - Every EXP gain now also shows a small chip in the loot row (bottom left, next to coins / ore): the same gold star as the quest EXP reward and "+N". Kills that come within about 1.5 s add up in the same chip, like coins.
+  - Your own EXP (gold border) and your share of a party member\u2019s kill (green border, "Party share") are two separate chips. The chat line "Party share: +N EXP" is unchanged.
+  - The EXP chips always sit to the right of coins / ore / potions (lootIcon got an optional order argument). No EXP chip at the maximum level. Server unchanged: no Go rebuild.
+
+v5_454  PET FROZE UNDER THE SCREEN SAVER (client only: web-src/client/03_pets.js, 05_render2d.js)
+  - Cause: the pet's walking (petStep) ran inside the drawing code, and the screen saver / lock skips drawing (and a hidden tab only steps the game logic), so the pet stopped where it was and did not follow you. A Tiger / Wolf also could not run up to an enemy to attack.
+  - Fix: new petUpdate(dt) moves the pet in the game step (updateMisc, right after petFight). petStep, used by the 2D / 3D drawing, now only returns the hop height. Nothing else about the pet changed.
+  - Server unchanged: no Go rebuild. Run build.bat (Node builds web/game.js).
+
 v5_453  GHOST WOLF BESIDE THE SPIRIT SUMMONER REMOVED (client only: web/models3d.js, web-src/client/05_render2d.js)
   - Every Spirit Summoner had a small translucent cyan wolf floating at its side all the time (3D: R.suWolf in models3d.js, 2D: the wolf drawn behind the body in 05_render2d.js). Both are gone. The Summoner's fire orbs (Spirit Wolves, Phantom Guardian, ...) are unchanged.
   - 3D: R.suWolf is kept as a hidden object (never shown) so the code that animates it does not need to change. 2D: only the wolf was removed, the Summoner's scarf lines stay.

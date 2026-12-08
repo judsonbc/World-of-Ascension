@@ -523,7 +523,7 @@ function netMsg(m){
       if(!out){const k=pcKey(nm),showing=cpOpen()&&CP.cur==='pm:'+k;if(!showing)feed('[Whisper] '+nm+': '+String(m.m),'#ff9ee8',12000)}
       pcAdd(nm,String(m.m),out,m.id,{off:!!m.off,ts:m.ts|0});break}
     case 'party':setParty(m.m||[],m.l);break;
-    case 'kp':{const o=monAt(m.i);if(o){const x=Math.max(1,Math.round(o.exp*Math.max(.1,Math.min(1,1-(P.lvl-o.lvl)*.04))*clamp(+m.f||0,0,1)));gainExp(x);feed('Party share: +'+x+' EXP ('+o.name+')','#8ff0b0')}break}
+    case 'kp':{const o=monAt(m.i);if(o){const x=Math.max(1,Math.round(o.exp*Math.max(.1,Math.min(1,1-(P.lvl-o.lvl)*.04))*clamp(+m.f||0,0,1)));gainExp(x,true)}break}
     case 'pchat':{
       const mine=m.id===NET.id,nm=String(m.n),txt=String(m.m),q=mine?P:NET.peers.get(m.id),pm=PARTY.m.find(x=>x.id===m.id),wi=CP.who.get(nm.toLowerCase());
       const sk=mine?SKIN:q?q.sk:wi?wi.sk:0,lv=mine?P.lvl:pm?pm.lv:q?q.lvl:0;

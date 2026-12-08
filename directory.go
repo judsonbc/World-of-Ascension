@@ -13,7 +13,7 @@ package main
 //
 //   -dir-token  / WOA_DIRECTORY_TOKEN   write token of the directory (required to register)
 //   -dir-url    / WOA_DIRECTORY_URL     default https://world-of-ascension-server.judsonbc.workers.dev
-//   -dir-id     / WOA_ROOM_ID           unique room id, letters digits - _ .  (default: derived from the name)
+//   -dir-id     / WOA_ROOM_ID           unique room id: a-z 0-9 - only, max 64  (default: derived from the name)
 //   -dir-name   / WOA_SERVER_NAME       name shown in the list (default "World of Ascension")
 //   -dir-region / WOA_REGION            e.g. eu, us, asia
 //   -dir-host   / WOA_PUBLIC_HOST       the address PLAYERS use (public IP, domain). Required: a LAN address is useless to the list
@@ -69,7 +69,7 @@ func validRoomID(id string) bool {
 	}
 	for _, c := range id {
 		switch {
-		case c >= 'a' && c <= 'z', c >= 'A' && c <= 'Z', c >= '0' && c <= '9', c == '-', c == '_', c == '.':
+		case c >= 'a' && c <= 'z', c >= '0' && c <= '9', c == '-':
 		default:
 			return false
 		}
@@ -144,6 +144,7 @@ func setupDirectory(urlF, tokenF, idF, nameF, regionF, hostF string, portF, maxF
 	if c.every < 10*time.Second {
 		c.every = 30 * time.Second
 	}
+	c.roomID = strings.ToLower(strings.TrimSpace(c.roomID)) // the directory only accepts a-z 0-9 -
 	if c.roomID == "" {
 		c.roomID = slugRoomID(c.name)
 	}
@@ -152,7 +153,7 @@ func setupDirectory(urlF, tokenF, idF, nameF, regionF, hostF string, portF, maxF
 		return false
 	}
 	if !validRoomID(c.roomID) {
-		log.Printf("server list: NOT registering - room id %q is not valid (letters, digits, - _ . only, max 64). Set -dir-id.", c.roomID)
+		log.Printf("server list: NOT registering - room id %q is not valid (lowercase letters, digits and - only, max 64). Set -dir-id.", c.roomID)
 		return false
 	}
 	if c.host == "" {

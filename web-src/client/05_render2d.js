@@ -595,7 +595,7 @@ function updateMisc(dt){
       if(sp.cd<=0&&!pvpOnly()&&!inTown()){let b=(P.target&&!P.target.isPl&&!P.target.dead&&!P.target.pend&&dist(P.target.x,P.target.y,P.x,P.y)<sp.r)?P.target:null,bd=sp.r;if(!b)for(const m of mons){if(m.dead||m.pend)continue;const d=dist(m.x,m.y,P.x,P.y);if(d<bd){bd=d;b=m}}
         if(b){sp.cd=sp.iv;sp.tg=b;sp.wu=Math.min(SPIRIT_WU,sp.iv*.6);sp.wu0=sp.wu;sp.wr=0;spiritStrikeSend(sp,b)}}}
   }
-  petFight(dt);
+  petFight(dt);petUpdate(dt); /* v5_454 the pet walks in the game step, so it also follows you under the screen saver / in a hidden tab */
   ORBS.length=0;updTrail(dt);spiritViz(P,P.spirits,dt);spiritSync();
   if(MP)for(const q of NET.peers.values())if(q.spx){if(performance.now()/1000>q.spx.e){q.spx=null;continue}if(Math.hypot(q.x-P.x,q.y-P.y)<1100){
       for(const e of q.spx.list)if(e.wu>0){ /* v5_451 their orb is striking: count the warning down, burst on the target when it ends (visual only, no damage here) */

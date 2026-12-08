@@ -13,7 +13,7 @@ Switching it on (all optional; without -dir-token nothing changes)
   -dir-token   write token of the directory (same one you enter in the list server's /admin page). Keeps listing OFF when empty.
   -dir-host    the address PLAYERS use: public IP or domain. NOT a 192.168.x.x LAN address.
   -dir-port    public port if different from the one the server listens on (443 behind https hosting). Default: listen port.
-  -dir-id      unique room id (letters, digits, - _ .). Default: made from -dir-name. Two servers must never share an id.
+  -dir-id      unique room id (a-z, 0-9 and - only, max 64). Default: made from -dir-name. Two servers must never share an id.
   -dir-name    shown in the list.   -dir-region  e.g. eu / us / asia.   -dir-max  capacity shown as "12 / 100".
   -dir-url     directory address, default https://world-of-ascension-server.judsonbc.workers.dev
   -dir-every   heartbeat interval, default 30s (minimum 10s)

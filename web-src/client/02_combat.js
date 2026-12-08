@@ -8,8 +8,10 @@ function lvBanner(lv,gained,realm){
   b.hidden=false;b.style.animation='none';void b.offsetWidth;b.style.animation='';
   clearTimeout(lvUpT);clearTimeout(lvUpT2);lvUpT=setTimeout(()=>{b.className='fade'},1900);lvUpT2=setTimeout(()=>{b.hidden=true;b.className=''},2450);
 }
-function gainExp(n){
+function gainExp(n,party){ /* party = true: your share of a party member's kill (08_network_social.js 'kp') */
   if(P.lvl>=MAXLV)return;
+  /* v5_455 EXP chip next to the coin chip: the quest star, "+N". Your own EXP and the party share are two separate chips (gold / green), each adding up while kills keep coming. */
+  if(n>=1)lootIcon(party?'xpp':'xp','&#9733;',Math.round(n),party?'#8ff0b0':'#f6d27a',party?'Party share EXP':'EXP',party?QIC_STAR_P:QIC_STAR,party?6:5);
   P.exp+=n;if(SV.on)SV.exp+=n;let gained=0,bt=null;
   while(P.lvl<MAXLV&&P.exp>=expNext()){
     P.exp-=expNext();

@@ -308,12 +308,20 @@ function petRoamStep(f,px,py,dt,trail,face){
   f.ph=(f.ph||0)+dt*(2.5+f.mv*7);
   return f.mv>.05?Math.abs(Math.sin(f.ph))*7*f.mv+2:Math.sin(f.ph)*1.6+2.5;
 }
+/* v5_454 THE PET MOVES IN THE GAME STEP, NOT WHILE DRAWING. Before, its walking / following (petStep) ran inside the draw code, so whenever nothing was drawn (screen saver /
+   lock, or a hidden tab where only the background worker steps the game) the pet froze where it was, did not follow you, and a Tiger / Wolf could not even reach an enemy to bite it.
+   petUpdate(dt) is called from updateMisc right after petFight; petStep (used by the 2D / 3D drawing) now only returns the hop height of that last step. */
+let petHop=0;
+function petUpdate(dt){
+  petValidate();if(!P.pet){petHop=0;return}
+  if(!P.pf||Math.hypot(P.pf.x-P.x,P.pf.y-P.y)>PET_SNAP)P.pf={x:P.x+54,y:P.y,mv:0};
+  petHop=(P.pf.tgt&&petTgtOk(P.pf.tgt))?petMeleeStep(P.pf,P.pf.tgt,dt) /* v5_281 Tiger / Wolf: go to the enemy */
+    :petRoamStep(P.pf,P.x,P.y,dt,petMvT>0,P.face||0);
+}
 function petStep(is3){
   petValidate();if(!P.pet)return 0;
-  const now=performance.now(),dt=Math.min(.1,petT?(now-petT)/1000:.016);petT=now;
-  if(!P.pf||Math.hypot(P.pf.x-P.x,P.pf.y-P.y)>PET_SNAP)P.pf={x:P.x+54,y:P.y,mv:0};
-  if(P.pf.tgt&&petTgtOk(P.pf.tgt))return petMeleeStep(P.pf,P.pf.tgt,dt); /* v5_281 Tiger / Wolf: go to the enemy */
-  return petRoamStep(P.pf,P.x,P.y,dt,petMvT>0,P.face||0);
+  if(!P.pf)petUpdate(.016); /* summoned a moment ago and no game step has run yet */
+  return petHop;
 }
 /* ---- 3D pet models (web/pets3d.js). Each view (world, bag, forge) owns its own rig; the model is rebuilt only when the summoned pet changes. ---- */
 const PET_WORLD_K=1.15;

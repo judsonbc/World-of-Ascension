@@ -50,7 +50,7 @@ func main() {
 	dataFlag := flag.String("data", "", "folder for all player data: accounts, saves, friends, coupons (default ./data, or ALOTUS_DATA). Use the same one every time")
 	dirURL := flag.String("dir-url", "", "server list directory URL (or WOA_DIRECTORY_URL)")
 	dirToken := flag.String("dir-token", "", "directory write token: turns on listing this server in the server list (or WOA_DIRECTORY_TOKEN)")
-	dirID := flag.String("dir-id", "", "unique room id in the list: letters, digits, - _ . (or WOA_ROOM_ID; default made from -dir-name)")
+	dirID := flag.String("dir-id", "", "unique room id in the list: a-z 0-9 - only (or WOA_ROOM_ID; default made from -dir-name)")
 	dirName := flag.String("dir-name", "", "server name shown in the list (or WOA_SERVER_NAME)")
 	dirRegion := flag.String("dir-region", "", "region shown in the list, e.g. eu / us / asia (or WOA_REGION)")
 	dirHost := flag.String("dir-host", "", "PUBLIC address players use: domain or public IP (or WOA_PUBLIC_HOST). Required for listing")

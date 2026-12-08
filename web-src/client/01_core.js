@@ -848,6 +848,8 @@ const authForget=()=>{const t=AUTH.token; /* this tab's login is dropped; the sh
   try{sessionStorage.removeItem('al_token');sessionStorage.removeItem('al_email')}catch(e){}
   try{if(!t||localStorage.getItem('al_token')===t){localStorage.removeItem('al_token');localStorage.removeItem('al_email')}}catch(e){}};
 try{AUTH.token=authGet('al_token')||'';AUTH.email=authGet('al_email')||''}catch(e){}
+/* v5_456 a NEW tab must not log itself into the shared 'last login' by itself: that signed the account out of the first tab (one live session per account) before the player could pick another account. Only a tab with its own login (a refresh) enters automatically; a new tab shows the login form with a 'Continue as ...' button. */
+let LASTLOGIN=null;try{if(AUTH.token&&sessionStorage.getItem('al_token')===null){LASTLOGIN={token:AUTH.token,email:AUTH.email};AUTH.token=''}}catch(e){}
 const saveKey=()=>'ashenlotus_'+String(AUTH.email||'').toLowerCase();   /* one local save slot PER account, so two accounts in the same browser can never overwrite each other */
 let cloudT=0,cloudStr=null,cloudBusy=false,cloudRetryT=0,cloudWarnAt=0;
 function cloudPush(str){if(!AUTH.ok)return;cloudStr=str;if(!cloudT)cloudT=setTimeout(cloudFlush,2000)}

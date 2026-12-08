@@ -195,20 +195,25 @@ const NPC={x:C-165,y:C-105}; /* behind the pagoda (hub is 1.5x) */
 /* loot feed: small icon chips above the joystick (same item within 4s stacks) */
 const lootChips=new Map();
 /* v5_427 chips fade out faster (about 2 s: 1.5 s shown, then a short fade) */
-function lootIcon(key,icon,n,col,tip,svg){ /* svg = a picture instead of the glyph (the HP / Qi potions use the same flasks as the bag) */
+function lootIcon(key,icon,n,col,tip,svg,ord){ /* ord (v5_455): CSS order of the chip in the row, so the EXP chips always sit to the right of coins / ore / potions */ /* svg = a picture instead of the glyph (the HP / Qi potions use the same flasks as the bag) */
+  /* v5_456 one chip per kind in a horizontal row (EXP to the right of coins). Nothing adds up: when the same kind is looted again the old chip rolls upward and fades out, and the new chip takes its place with only the new amount. Each chip lives 1.5 s (1.1 s shown + 0.4 s fade) */
   const box=$('loot');if(!box)return;
-  let c=lootChips.get(key);
-  const gone=c=>{c.el.remove();if(lootChips.get(key)===c)lootChips.delete(key)};
-  const arm=c=>{clearTimeout(c.tm);c.el.classList.remove('lo');c.tm=setTimeout(()=>{c.el.classList.add('lo');c.tm=setTimeout(()=>gone(c),450)},1550)};
-  if(c){c.n+=n;c.el.querySelector('.ln').textContent='+'+c.n.toLocaleString()}
-  else{
-    const el=document.createElement('div');el.className='lc';el.style.borderColor=col;
-    el.innerHTML=(svg?'<b class="li">'+svg+'</b>':'<b style="color:'+col+'">'+icon+'</b>')+'<span class="ln"></span>';el.querySelector('.ln').textContent='+'+n.toLocaleString();
-    box.appendChild(el);c={el,n,tm:0};lootChips.set(key,c);
-    while(box.children.length>6){const f=box.firstChild;for(const [k,v] of lootChips)if(v.el===f){lootChips.delete(k);clearTimeout(v.tm)}f.remove()}
-  }
-  arm(c);
+  const el=document.createElement('div');el.className='lc';el.style.borderColor=col;if(ord)el.style.order=ord;
+  el.innerHTML=(svg?'<b class="li">'+svg+'</b>':'<b style="color:'+col+'">'+icon+'</b>')+'<span class="ln"></span>';el.querySelector('.ln').textContent='+'+n.toLocaleString();
+  const old=lootChips.get(key);
+  if(old){
+    const o=old.el,x=o.offsetLeft,y=o.offsetTop,w=o.offsetWidth;
+    clearTimeout(old.tm);box.appendChild(el);
+    o.style.position='absolute';o.style.left=x+'px';o.style.top=y+'px';o.style.width=w+'px';o.style.boxSizing='border-box';o.style.animation='none';
+    o.classList.remove('lo');void o.offsetWidth;o.classList.add('up');
+    setTimeout(()=>o.remove(),950);
+  }else box.appendChild(el);
+  const c={el,tm:0};lootChips.set(key,c);
+  const gone=()=>{el.remove();if(lootChips.get(key)===c)lootChips.delete(key)};
+  c.tm=setTimeout(()=>{el.classList.add('lo');c.tm=setTimeout(gone,400)},1100);
+  while(box.children.length>8){const f=box.firstChild;for(const [k,v] of lootChips)if(v.el===f){lootChips.delete(k);clearTimeout(v.tm)}f.remove()}
 }
+
 function bagLog(t,c){P.recent.unshift({t,c});if(P.recent.length>20)P.recent.pop();saveSoon();if(!$('bag').hidden)renderBag()}
 function addPot(k,n){if(n<=0)return;lootIcon('p'+k,k==='tp'?'&#10162;':'&#9879;',n,POTS[k].c,'',ICONS[k]?ICONS[k]():'');P.pots[k]=Math.min(POT_MAX,P.pots[k]+n);pop(P.x-14,P.y-58,'+'+n+' '+POT_SH[k],POTS[k].c,12);bagLog('+'+n+' '+POTS[k].n+(n>1?'s':''),POTS[k].c)}
 /* ---------- dodge: quick dash with a brief invulnerable window, aimed by dragging the small pad ---------- */
