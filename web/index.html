@@ -770,7 +770,7 @@ html.phone .sk.big:last-child{right:calc(181*var(--u))}
 #loot{position:absolute;left:calc(10*var(--u));bottom:calc(68*var(--u));display:flex;gap:calc(6*var(--u));flex-wrap:wrap;max-width:calc(300*var(--u));pointer-events:none}
 .lc{display:flex;align-items:center;gap:6px;padding:2px 9px 2px 6px;border-radius:99px;background:rgba(10,14,18,.75);border:1.5px solid;font:700 max(12px,calc(12*var(--u))) var(--body);color:#fff;animation:lootIn .18s ease-out}
 .lc b{font-size:max(16px,calc(17*var(--u)));line-height:1}
-.lc b.li{display:block;width:max(18px,calc(19*var(--u)));height:max(18px,calc(19*var(--u)))}.lc b.li svg{display:block;width:100%;height:100%}.lc{transition:opacity .45s}.lc.lo{opacity:0}
+.lc b.li{display:block;width:max(18px,calc(19*var(--u)));height:max(18px,calc(19*var(--u)))}.lc b.li svg{display:block;width:100%;height:100%}.lc{transition:opacity .4s}.lc.lo{opacity:0}.lc.up{transform:translateY(-44px);opacity:0;transition:transform .9s ease-out,opacity .6s ease-in .3s}/* v5_456 old chip rolls upward when the same kind is looted again */
 @keyframes lootIn{from{transform:translateY(8px);opacity:0}}
 #dodge{position:absolute;right:calc(20*var(--u));bottom:calc(132*var(--u));width:calc(74*var(--u));height:calc(74*var(--u));border-radius:50%;border:calc(2*var(--u)) solid #8fd0ff;background:radial-gradient(circle at 35% 28%,#2a4256,#0d1317 78%);touch-action:none;pointer-events:auto;user-select:none}
 #dodge i{position:absolute;left:50%;top:50%;width:42%;height:42%;margin:-21% 0 0 -21%;border-radius:50%;background:rgba(143,208,255,.55);border:1px solid rgba(191,233,255,.8);pointer-events:none}
@@ -806,7 +806,7 @@ html.phone .sk.big:last-child{right:calc(181*var(--u))}
  html.phone #bbar #ls .ic,html.phone #bbar #qb .ic{width:calc(44*var(--u));height:auto;aspect-ratio:1;min-width:0;flex:0 1 auto;font-size:calc(20*var(--u))}
  html.phone #msgs{display:flex;flex-direction:column;justify-content:flex-end;align-items:center;position:absolute;left:calc((152px + 100vw - 590*var(--u))/2);transform:translateX(-50%);bottom:calc(24*var(--u) + 44*var(--u) + 8px + env(safe-area-inset-bottom,0px));width:min(calc(100vw - 152px - 590*var(--u) - 16px),420px);pointer-events:none}
  html.phone #msgs #log,html.phone #msgs #loot{position:static;left:auto;bottom:auto;max-width:100%;align-items:center;justify-content:center;text-align:center}
- html.phone #msgs #loot{margin-top:calc(4*var(--u))}
+ html.phone #msgs #loot{margin-top:calc(4*var(--u));position:relative}
  html.phone #hud #online{top:calc(172*var(--u) + 48*var(--u))}
 }
 /* ---- PHONE LAYOUT (touch devices): bigger buttons and menus, joystick raised ---- */
@@ -821,6 +821,8 @@ html.phone #ab{transform:scale(1.1);transform-origin:100% 100%;right:env(safe-ar
 html.phone #dodge{right:calc(28*var(--u) + env(safe-area-inset-right,0px));bottom:calc(142*var(--u) + env(safe-area-inset-bottom,0px));width:calc(92*var(--u));height:calc(92*var(--u))}
 html.phone #jump{right:calc(53*var(--u) + env(safe-area-inset-right,0px));bottom:calc(246*var(--u) + env(safe-area-inset-bottom,0px));width:calc(42*var(--u));height:calc(42*var(--u))}
 html.phone #loot{left:14px;bottom:calc(64px + 128px + 8px + env(safe-area-inset-bottom,0px));max-width:min(70vw,360px)}
+/* v5_456 smaller loot / EXP chips on the phone */
+html.phone #loot{gap:3px}html.phone .lc{gap:4px;padding:1px 7px 1px 4px;border-width:1px;font-size:10px}html.phone .lc b{font-size:12px}html.phone .lc b.li{width:13px;height:13px}html.phone .lc.up{transform:translateY(-30px)}
 html.phone #ab .ic{transform:none}
 html.phone #ls{width:calc(36*var(--u));left:calc(5.5*var(--u) + env(safe-area-inset-left,0px));top:calc(152*var(--u));gap:calc(14*var(--u))}
 html.phone #mmw{width:calc(180*var(--u));height:calc(180*var(--u))}
@@ -1013,7 +1015,7 @@ html.phone #bookRows .row .btn{min-height:0}
 #authMsg{min-height:16px;font-size:12px;letter-spacing:.03em}
 #whoBox:not([hidden]),#playBox:not([hidden]){display:flex}
 #resetBox{display:flex;flex-direction:column;gap:8px}
-#whoBox[hidden],#playBox[hidden],#authBox[hidden],#resetBox[hidden]{display:none}
+#bContinue[hidden],#whoBox[hidden],#playBox[hidden],#authBox[hidden],#resetBox[hidden]{display:none}
 #netStat{font-size:12px;letter-spacing:.04em;color:var(--mist)}
 .nmrow{display:flex;flex-direction:column;gap:6px}
 .nmrow label{font-size:11px;letter-spacing:.1em;text-transform:uppercase;color:var(--gold)}
@@ -1722,6 +1724,7 @@ html.phone #nest .nesttabs .btn,html.phone #nest .nbtns .btn{font-size:12px;padd
         <input id="emailIn" type="email" maxlength="254" placeholder="Email" autocomplete="username" spellcheck="false">
         <input id="passIn" type="password" maxlength="128" placeholder="Password (8+ characters)" autocomplete="current-password">
         <input id="pass2In" type="password" maxlength="128" placeholder="Confirm (to register)" autocomplete="new-password">
+        <button class="btn" id="bContinue" type="button" hidden style="grid-column:1/-1"></button>
         <div class="acts">
           <button class="btn pri" id="bLogin" type="button">Log in</button>
           <button class="btn" id="bRegister" type="button">Register</button>

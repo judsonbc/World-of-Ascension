@@ -59,7 +59,7 @@ const SCENERY_N=1950*5; /* scatter props per world (1500*MAP_K before v5_257); M
 const RING_MONS=[300,400,500,600,700,800,900,1000,300]; /* monsters per ring 1-9; must equal ringMons in game.go */
 const MAP_K=5,WORLD=6400*MAP_K,C=WORLD/2,TOWN=400,MAXLV=1000,FORGE_MAX=100;
 let RIM=3080*MAP_K; /* current map radius: the Colosseum swaps in ARENA_R */
-const GAME_VERSION='v5_453'; /* v5_444 filled in by tools/build_client.js from the file VERSION (the same number as in the zip name) */
+const GAME_VERSION='v5_456'; /* v5_444 filled in by tools/build_client.js from the file VERSION (the same number as in the zip name) */
 (function(){try{const mk=()=>{const e=document.createElement('div');e.id='verTag';e.textContent=GAME_VERSION;e.style.cssText='position:fixed;right:8px;bottom:3px;z-index:101;font:600 10px/1 Figtree,Arial,sans-serif;letter-spacing:.04em;color:#ffc43d;opacity:.55;pointer-events:none;text-shadow:0 1px 2px #000;user-select:none';document.body.appendChild(e)};if(document.body)mk();else document.addEventListener('DOMContentLoaded',mk)}catch(e){}})();
 const NW=16,ARENA=0,ARENA_R=2250; /* World 0 (Arena) is the PvP arena, worlds 1-15 are the hunting worlds; keep equal to arenaWi / arenaR in game.go */
 const WORLDS=[
@@ -850,6 +850,8 @@ const authForget=()=>{const t=AUTH.token; /* this tab's login is dropped; the sh
   try{sessionStorage.removeItem('al_token');sessionStorage.removeItem('al_email')}catch(e){}
   try{if(!t||localStorage.getItem('al_token')===t){localStorage.removeItem('al_token');localStorage.removeItem('al_email')}}catch(e){}};
 try{AUTH.token=authGet('al_token')||'';AUTH.email=authGet('al_email')||''}catch(e){}
+/* v5_456 a NEW tab must not log itself into the shared 'last login' by itself: that signed the account out of the first tab (one live session per account) before the player could pick another account. Only a tab with its own login (a refresh) enters automatically; a new tab shows the login form with a 'Continue as ...' button. */
+let LASTLOGIN=null;try{if(AUTH.token&&sessionStorage.getItem('al_token')===null){LASTLOGIN={token:AUTH.token,email:AUTH.email};AUTH.token=''}}catch(e){}
 const saveKey=()=>'ashenlotus_'+String(AUTH.email||'').toLowerCase();   /* one local save slot PER account, so two accounts in the same browser can never overwrite each other */
 let cloudT=0,cloudStr=null,cloudBusy=false,cloudRetryT=0,cloudWarnAt=0;
 function cloudPush(str){if(!AUTH.ok)return;cloudStr=str;if(!cloudT)cloudT=setTimeout(cloudFlush,2000)}
@@ -1020,8 +1022,10 @@ function lvBanner(lv,gained,realm){
   b.hidden=false;b.style.animation='none';void b.offsetWidth;b.style.animation='';
   clearTimeout(lvUpT);clearTimeout(lvUpT2);lvUpT=setTimeout(()=>{b.className='fade'},1900);lvUpT2=setTimeout(()=>{b.hidden=true;b.className=''},2450);
 }
-function gainExp(n){
+function gainExp(n,party){ /* party = true: your share of a party member's kill (08_network_social.js 'kp') */
   if(P.lvl>=MAXLV)return;
+  /* v5_455 EXP chip next to the coin chip: the quest star, "+N". Your own EXP and the party share are two separate chips (gold / green), each adding up while kills keep coming. */
+  if(n>=1)lootIcon(party?'xpp':'xp','&#9733;',Math.round(n),party?'#8ff0b0':'#f6d27a',party?'Party share EXP':'EXP',party?QIC_STAR_P:QIC_STAR,party?6:5);
   P.exp+=n;if(SV.on)SV.exp+=n;let gained=0,bt=null;
   while(P.lvl<MAXLV&&P.exp>=expNext()){
     P.exp-=expNext();
@@ -2119,20 +2123,25 @@ const NPC={x:C-165,y:C-105}; /* behind the pagoda (hub is 1.5x) */
 /* loot feed: small icon chips above the joystick (same item within 4s stacks) */
 const lootChips=new Map();
 /* v5_427 chips fade out faster (about 2 s: 1.5 s shown, then a short fade) */
-function lootIcon(key,icon,n,col,tip,svg){ /* svg = a picture instead of the glyph (the HP / Qi potions use the same flasks as the bag) */
+function lootIcon(key,icon,n,col,tip,svg,ord){ /* ord (v5_455): CSS order of the chip in the row, so the EXP chips always sit to the right of coins / ore / potions */ /* svg = a picture instead of the glyph (the HP / Qi potions use the same flasks as the bag) */
+  /* v5_456 one chip per kind in a horizontal row (EXP to the right of coins). Nothing adds up: when the same kind is looted again the old chip rolls upward and fades out, and the new chip takes its place with only the new amount. Each chip lives 1.5 s (1.1 s shown + 0.4 s fade) */
   const box=$('loot');if(!box)return;
-  let c=lootChips.get(key);
-  const gone=c=>{c.el.remove();if(lootChips.get(key)===c)lootChips.delete(key)};
-  const arm=c=>{clearTimeout(c.tm);c.el.classList.remove('lo');c.tm=setTimeout(()=>{c.el.classList.add('lo');c.tm=setTimeout(()=>gone(c),450)},1550)};
-  if(c){c.n+=n;c.el.querySelector('.ln').textContent='+'+c.n.toLocaleString()}
-  else{
-    const el=document.createElement('div');el.className='lc';el.style.borderColor=col;
-    el.innerHTML=(svg?'<b class="li">'+svg+'</b>':'<b style="color:'+col+'">'+icon+'</b>')+'<span class="ln"></span>';el.querySelector('.ln').textContent='+'+n.toLocaleString();
-    box.appendChild(el);c={el,n,tm:0};lootChips.set(key,c);
-    while(box.children.length>6){const f=box.firstChild;for(const [k,v] of lootChips)if(v.el===f){lootChips.delete(k);clearTimeout(v.tm)}f.remove()}
-  }
-  arm(c);
+  const el=document.createElement('div');el.className='lc';el.style.borderColor=col;if(ord)el.style.order=ord;
+  el.innerHTML=(svg?'<b class="li">'+svg+'</b>':'<b style="color:'+col+'">'+icon+'</b>')+'<span class="ln"></span>';el.querySelector('.ln').textContent='+'+n.toLocaleString();
+  const old=lootChips.get(key);
+  if(old){
+    const o=old.el,x=o.offsetLeft,y=o.offsetTop,w=o.offsetWidth;
+    clearTimeout(old.tm);box.appendChild(el);
+    o.style.position='absolute';o.style.left=x+'px';o.style.top=y+'px';o.style.width=w+'px';o.style.boxSizing='border-box';o.style.animation='none';
+    o.classList.remove('lo');void o.offsetWidth;o.classList.add('up');
+    setTimeout(()=>o.remove(),950);
+  }else box.appendChild(el);
+  const c={el,tm:0};lootChips.set(key,c);
+  const gone=()=>{el.remove();if(lootChips.get(key)===c)lootChips.delete(key)};
+  c.tm=setTimeout(()=>{el.classList.add('lo');c.tm=setTimeout(gone,400)},1100);
+  while(box.children.length>8){const f=box.firstChild;for(const [k,v] of lootChips)if(v.el===f){lootChips.delete(k);clearTimeout(v.tm)}f.remove()}
 }
+
 function bagLog(t,c){P.recent.unshift({t,c});if(P.recent.length>20)P.recent.pop();saveSoon();if(!$('bag').hidden)renderBag()}
 function addPot(k,n){if(n<=0)return;lootIcon('p'+k,k==='tp'?'&#10162;':'&#9879;',n,POTS[k].c,'',ICONS[k]?ICONS[k]():'');P.pots[k]=Math.min(POT_MAX,P.pots[k]+n);pop(P.x-14,P.y-58,'+'+n+' '+POT_SH[k],POTS[k].c,12);bagLog('+'+n+' '+POTS[k].n+(n>1?'s':''),POTS[k].c)}
 /* ---------- dodge: quick dash with a brief invulnerable window, aimed by dragging the small pad ---------- */
@@ -2889,12 +2898,20 @@ function petRoamStep(f,px,py,dt,trail,face){
   f.ph=(f.ph||0)+dt*(2.5+f.mv*7);
   return f.mv>.05?Math.abs(Math.sin(f.ph))*7*f.mv+2:Math.sin(f.ph)*1.6+2.5;
 }
+/* v5_454 THE PET MOVES IN THE GAME STEP, NOT WHILE DRAWING. Before, its walking / following (petStep) ran inside the draw code, so whenever nothing was drawn (screen saver /
+   lock, or a hidden tab where only the background worker steps the game) the pet froze where it was, did not follow you, and a Tiger / Wolf could not even reach an enemy to bite it.
+   petUpdate(dt) is called from updateMisc right after petFight; petStep (used by the 2D / 3D drawing) now only returns the hop height of that last step. */
+let petHop=0;
+function petUpdate(dt){
+  petValidate();if(!P.pet){petHop=0;return}
+  if(!P.pf||Math.hypot(P.pf.x-P.x,P.pf.y-P.y)>PET_SNAP)P.pf={x:P.x+54,y:P.y,mv:0};
+  petHop=(P.pf.tgt&&petTgtOk(P.pf.tgt))?petMeleeStep(P.pf,P.pf.tgt,dt) /* v5_281 Tiger / Wolf: go to the enemy */
+    :petRoamStep(P.pf,P.x,P.y,dt,petMvT>0,P.face||0);
+}
 function petStep(is3){
   petValidate();if(!P.pet)return 0;
-  const now=performance.now(),dt=Math.min(.1,petT?(now-petT)/1000:.016);petT=now;
-  if(!P.pf||Math.hypot(P.pf.x-P.x,P.pf.y-P.y)>PET_SNAP)P.pf={x:P.x+54,y:P.y,mv:0};
-  if(P.pf.tgt&&petTgtOk(P.pf.tgt))return petMeleeStep(P.pf,P.pf.tgt,dt); /* v5_281 Tiger / Wolf: go to the enemy */
-  return petRoamStep(P.pf,P.x,P.y,dt,petMvT>0,P.face||0);
+  if(!P.pf)petUpdate(.016); /* summoned a moment ago and no game step has run yet */
+  return petHop;
 }
 /* ---- 3D pet models (web/pets3d.js). Each view (world, bag, forge) owns its own rig; the model is rebuilt only when the summoned pet changes. ---- */
 const PET_WORLD_K=1.15;
@@ -3658,6 +3675,7 @@ function qBrief(d,k){
 /* v5_417 rewards as icons: qRewList gives [icon svg, count text, hover text] per reward; qRewards keeps the plain texts, qRewHtml draws the icon chips (the hover text is the title / alt text) */
 const qSvgIc=(inner)=>'<svg viewBox="0 0 64 64">'+inner+'</svg>';
 const QIC_STAR=qSvgIc('<polygon points="32,5 40,24 60,25 44,38 49,58 32,47 15,58 20,38 4,25 24,24" fill="#f6d27a" stroke="#7a5a10" stroke-width="2.5"/>'); /* exp */
+const QIC_STAR_P=qSvgIc('<polygon points="32,5 40,24 60,25 44,38 49,58 32,47 15,58 20,38 4,25 24,24" fill="#8ff0b0" stroke="#1f6b3c" stroke-width="2.5"/>'); /* v5_456 green star = party share exp */
 const QIC_SCROLL=qSvgIc('<rect x="14" y="8" width="36" height="48" rx="4" fill="#f1e4c3" stroke="#8a5a2b" stroke-width="2"/><path d="M22 20h20M22 29h20M22 38h14" stroke="#8a5a2b" stroke-width="3" stroke-linecap="round"/>'); /* story item */
 const QIC_TITLE=qSvgIc('<path d="M20 6h24v22c0 8-6 13-12 15-6-2-12-7-12-15z" fill="#ffc43d" stroke="#7a5a10" stroke-width="2.5"/><path d="M32 12l3.5 7 7.5 1-5.5 5 1.5 7.5-7-4-7 4 1.5-7.5-5.5-5 7.5-1z" fill="#fff6d6"/><rect x="26" y="46" width="12" height="6" fill="#b3302c"/><rect x="20" y="52" width="24" height="6" rx="2" fill="#8a5a2b"/>'); /* title */
 const QIC_GATE=qSvgIc('<path d="M10 58V26a22 22 0 0 1 44 0v32z" fill="#4a3a6a" stroke="#d2b4ff" stroke-width="3"/><path d="M20 58V28a12 12 0 0 1 24 0v30z" fill="#9a7be0" fill-opacity=".8"/><circle cx="32" cy="38" r="4" fill="#fff6d6"/>'); /* opens a world */
@@ -6308,7 +6326,7 @@ function updateMisc(dt){
       if(sp.cd<=0&&!pvpOnly()&&!inTown()){let b=(P.target&&!P.target.isPl&&!P.target.dead&&!P.target.pend&&dist(P.target.x,P.target.y,P.x,P.y)<sp.r)?P.target:null,bd=sp.r;if(!b)for(const m of mons){if(m.dead||m.pend)continue;const d=dist(m.x,m.y,P.x,P.y);if(d<bd){bd=d;b=m}}
         if(b){sp.cd=sp.iv;sp.tg=b;sp.wu=Math.min(SPIRIT_WU,sp.iv*.6);sp.wu0=sp.wu;sp.wr=0;spiritStrikeSend(sp,b)}}}
   }
-  petFight(dt);
+  petFight(dt);petUpdate(dt); /* v5_454 the pet walks in the game step, so it also follows you under the screen saver / in a hidden tab */
   ORBS.length=0;updTrail(dt);spiritViz(P,P.spirits,dt);spiritSync();
   if(MP)for(const q of NET.peers.values())if(q.spx){if(performance.now()/1000>q.spx.e){q.spx=null;continue}if(Math.hypot(q.x-P.x,q.y-P.y)<1100){
       for(const e of q.spx.list)if(e.wu>0){ /* v5_451 their orb is striking: count the warning down, burst on the target when it ends (visual only, no damage here) */
@@ -8713,7 +8731,7 @@ function netMsg(m){
       if(!out){const k=pcKey(nm),showing=cpOpen()&&CP.cur==='pm:'+k;if(!showing)feed('[Whisper] '+nm+': '+String(m.m),'#ff9ee8',12000)}
       pcAdd(nm,String(m.m),out,m.id,{off:!!m.off,ts:m.ts|0});break}
     case 'party':setParty(m.m||[],m.l);break;
-    case 'kp':{const o=monAt(m.i);if(o){const x=Math.max(1,Math.round(o.exp*Math.max(.1,Math.min(1,1-(P.lvl-o.lvl)*.04))*clamp(+m.f||0,0,1)));gainExp(x);feed('Party share: +'+x+' EXP ('+o.name+')','#8ff0b0')}break}
+    case 'kp':{const o=monAt(m.i);if(o){const x=Math.max(1,Math.round(o.exp*Math.max(.1,Math.min(1,1-(P.lvl-o.lvl)*.04))*clamp(+m.f||0,0,1)));gainExp(x,true)}break}
     case 'pchat':{
       const mine=m.id===NET.id,nm=String(m.n),txt=String(m.m),q=mine?P:NET.peers.get(m.id),pm=PARTY.m.find(x=>x.id===m.id),wi=CP.who.get(nm.toLowerCase());
       const sk=mine?SKIN:q?q.sk:wi?wi.sk:0,lv=mine?P.lvl:pm?pm.lv:q?q.lvl:0;
@@ -9905,6 +9923,10 @@ $('passIn').addEventListener('keydown',e=>{if(e.key==='Enter')doAuth('login')});
 $('pass2In').addEventListener('keydown',e=>{if(e.key==='Enter')doAuth('register')});
 $('emailIn').addEventListener('keydown',e=>{if(e.key==='Enter')$('passIn').focus()});
 $('emailIn').value=AUTH.email;
+if(!AUTH.token&&LASTLOGIN){const b=$('bContinue');b.textContent='Continue as '+LASTLOGIN.email;b.hidden=false;
+  b.addEventListener('click',()=>{AUTH.token=LASTLOGIN.token;AUTH.email=LASTLOGIN.email;authSet('al_token',AUTH.token);authSet('al_email',AUTH.email);b.hidden=true;
+    api('/api/me').then(enterAccount).catch(e=>{if(e.status===401){authForget();AUTH.token='';b.hidden=true;authMsg('Session expired. Please log in again.')}else authMsg('Cannot reach the game server. Logging in needs the server to be running.')})});
+  authMsg('Playing another account in this tab? Log in below. Continuing as '+LASTLOGIN.email+' signs that account out of any other tab.',true)}
 if(AUTH.token)api('/api/me').then(enterAccount).catch(e=>{
   if(e.status===401){authForget();AUTH.token='';authMsg('Session expired. Please log in again.')}
   else authMsg('Cannot reach the game server. Logging in needs the server to be running.');
