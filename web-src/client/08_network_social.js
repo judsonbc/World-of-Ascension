@@ -623,6 +623,7 @@ function updatePeers(dt){
       if(dx*dx+dy*dy>160000){q.x=q.tx;q.y=q.ty}else{q.x+=dx*k;q.y+=dy*k}}
     const mvd=Math.hypot(q.x-ox,q.y-oy);
     q.accD=(q.accD||0)+mvd;q.accT=(q.accT||0)+dt;q.anim+=mvd*.07;   /* v5_331 'is it moving' is judged once per drawn frame in peerMotion(), not per game step: with several steps in a frame the smoothing above moves them 78 % / 17 % / 4 % of the gap, which made walk / idle flicker (shivering) */
+    if(q.djS){const u=(performance.now()/1000-q.djS)/DJ_ROLL_T;q.dju=u>=0&&u<1&&!q.dead?u:-1;if(u>=1)q.djS=0}else q.dju=-1   /* v5_459 their double-jump roll */
     if(q.dg){const u=(performance.now()/1000-q.dgS)/DASH_T;if(u>=1||q.dead)q.dg=0;else q.dgU=u}   /* v5_304 another player's dodge animation */
     q.swing-=dt;q.hurt-=dt;
     {if(q.jzAt&&performance.now()/1000-q.jzAt>5)q.jzT=0;q.jz=(q.jz||0)+((q.jzT||0)-(q.jz||0))*Math.min(1,dt*18)} /* v5_170 their height, from 'jz' messages */
@@ -686,6 +687,7 @@ function playFx(m){
     case 'em':if(q){q.emo={n:String(m.e||'').slice(0,12)||null,id:(q.emo?q.emo.id:0)+1}}break;   /* v5_322 another player's emote (/dance ...) */
     case 'ac':if(q){q.act={n:String(m.e||'').slice(0,12),id:(q.act?q.act.id:0)+1}}break;   /* v5_322 another player's one-shot move (drinking ...) */
     case 'dg':if(q){q.dg=clamp(m.d|0,1,3);q.dgS=performance.now()/1000;q.dgU=0;q.face=+m.f||0}break; /* v5_304 dodge: 1 forward roll, 2 side roll, 3 back dive */
+    case 'dj':if(q)q.djS=performance.now()/1000;break; /* v5_459 another player's double jump: roll starts now */
     case 'jz':if(q){q.jzT=clamp(+m.z||0,0,400);q.jzAt=performance.now()/1000}break; /* v5_170 another player's height above the ground (jumping / standing on a structure) */
     case 'ss':{ /* v5_451 another player's orb starts a strike: dash to that monster (visual only; the owner's client reports the damage). v5_452: fields s j u z x y (see spiritStrikeSend) */
       if(!q||!q.spx)break;const e=q.spx.list.filter(x=>x.k===(m.s|0))[m.j|0];if(!e)break;

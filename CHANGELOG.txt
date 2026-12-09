@@ -1,3 +1,37 @@
+v5_461  CLICK-TO-MOVE WALKS AROUND OBSTACLES (client only: 05_render2d.js; rebuild game.js)
+  - Before, a click / world-map Move that pressed into a wall, building, tree or other solid for .35 s was cancelled. Now it sidesteps along the obstacle (130 units, then straight on again) and walks around it; the side flips after 12 tries.
+    It gives up ("Cannot find a way there.") only after 24 tries without getting closer (water edge, world rim, a closed pocket).
+
+v5_460  WORLD MAP WINDOW (client only: web/index.html, web-src/client/07_hud.js; rebuild game.js)
+  - Click the minimap: a window with the whole map of the current world and NO monsters: the realms (the 9 zones) as coloured rings with dashed boundaries and their names, the hub (safe ring), the villages (dots), the world edge, and you (arrow, follows the camera). The legend under it lists every realm with its level.
+  - Click a spot on the map: a small menu with the zone there and Move. Move walks you there (same as clicking the ground: auto-walk, cancels mining / following) and closes the map. A dashed line shows the route target while you walk.
+  - Phone: the generic 1.3x window zoom is off for this window; in landscape the map sits on the left and the title, legend and Close on the right, so nothing is cut off. The legend is hidden on a phone (the realm names are on the map itself).
+  - Esc, Close or a click outside closes it. The map is redrawn 4 times a second while open. Works in the Arena (one ring, no realm rings).
+
+v5_459  DOUBLE JUMP WITH A ROLL (client only: 05_render2d.js, 07_hud.js, 08_network_social.js, web/anim3d.js, tutorial; no server change, rebuild game.js)
+  - Press Space / the JUMP button again in the air: a second, higher jump. It launches you JUMP2_H (118) above the point where you pressed it, so near the top of the first jump you reach about 206 units (the first jump alone reaches 88).
+  - Walking off an edge counts as the first jump, so one air jump is still free. One extra jump per airtime; not during a dodge roll. Landing resets it.
+  - Rolling effect: the 3D avatar plays the Roll move (driven by the roll progress, .5 s) then goes back to the air loop; the 2D body does one full tumble; gold rings + a spark trail. Other players see the roll (new tiny 'dj' effect message; the server already relays any 'fx').
+  - The JUMP button stays lit in the air while the second jump is still free.
+  - ALL BUILDINGS ARE LANDABLE: standTop() in 01_core.js gives every building kind a standing height (flat roof = roof level; pitched / conical roof = eave + 60% of the roof height; landmarks 15+ = a fraction of their height). Before only the watchtower, ziggurat tiers and well could be stood on.
+    A top above what a double jump reaches (about 205 from the ground: the tall towers, spires, pyramids, Mt. Kanlaon) can only be reached from a lower roof.
+  - PROPS WITH A FLAT TOP: 9 flat-topped scenery props that were still solid (DECO_H3 in 05_render2d.js: kit/prop 0/47, 0/49, 1/19, 2/5, 2/21, 2/50, 3/6, 4/40, 4/47) can be stood on now. 3D only: the 2D scenery has just 3 shapes.
+  - Standing on any roof also puts you out of melee reach of ground monsters (v5_383 rule), as on the watchtower before.
+
+v5_458  SERVER REGISTERS ITSELF IN THE SERVER LIST VIA GITHUB (server only: new listreg.go, main.go, directory.go; Go rebuild needed, no client change)
+  - At start-up the server adds its own entry (roomId, name, region, host, port, maxPlayers) to servers.json in the GitHub repository the server list reads. It runs in the background and never delays or stops the game.
+  - It NEVER removes itself, also not on shutdown. Take a server out of the list in the list's /admin page, or edit servers.json.
+  - If the entry is already in the file exactly as it would be written, nothing is committed (restarts do not add commits). If it differs (for example you changed -dir-name) it is updated; extra fields on the entry are kept.
+  - Settings (environment variables): GITHUB_LIST_REPO (owner/name), GITHUB_LIST_TOKEN (fine-grained, Contents read+write on that repository only; use a DIFFERENT token than the player-backup one), optional GITHUB_LIST_FILE / GITHUB_LIST_BRANCH. Flags: -dir-host (public address, a LAN address is refused), -dir-port, -dir-id, -dir-name, -dir-region, -dir-max (or WOA_PUBLIC_HOST / WOA_PUBLIC_PORT / WOA_ROOM_ID / WOA_SERVER_NAME / WOA_REGION / WOA_MAX_PLAYERS).
+  - Not set up = nothing changes. Failed tries are retried (20 s, 2 min, 10 min), then it logs a message and stops trying.
+  - No heartbeat (it would be hundreds of commits a day): the list shows a server offline from its live /api/status check.
+
+v5_457  SERVER LIST: CLOUDFLARE DIRECTORY REMOVED (server only: directory.go, main.go; Go rebuild needed, no client change)
+  - The 30-second heartbeat to the Cloudflare Worker (register / update / delete on shutdown) is removed. The server list now stores its servers in a JSON file on GitHub and you add servers in the list's /admin page.
+  - GET /api/status is unchanged (name, roomId, region, version, players, maxPlayers), so the list still shows live player counts.
+  - Still accepted but ignored (so old start scripts do not fail): -dir-token, -dir-url, -dir-host, -dir-port, -dir-every. -dir-name, -dir-id, -dir-region, -dir-max still set what /api/status reports.
+  - SERVER_LIST.txt, README.txt and run-lan.bat updated.
+
 v5_456c  PARTY SHARE EXP: GREEN STAR CHIP, NO CHAT LINE (client only: web-src/client)
   - The floating "Party share: +N EXP (monster)" line is removed; the party share EXP chip already shows it.
   - The party share EXP chip now uses a green star (your own EXP chip keeps the gold star).

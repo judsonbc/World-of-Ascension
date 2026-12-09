@@ -103,11 +103,76 @@ function hud(){
      ha.firstElementChild.style.transform='rotate('+an+'rad) translateX('+R+'px)';
      const lb=ha.lastElementChild;lb.style.transform='translate('+(Math.cos(an)*(R+28))+'px,'+(Math.sin(an)*(R+28))+'px) translate(-50%,-50%)';
      lb.textContent='Hub '+(d>=1000?(d/1000).toFixed(1)+'k':Math.round(d))}}
-  jumpEl.classList.toggle('cd',!!P.air||P.jcd>0);
+  jumpEl.classList.toggle('cd',P.air?(P.jn|0)>=2:P.jcd>0); /* v5_459 stays lit in the air while the second jump is still free */
   dodgeEl.classList.toggle('cd',P.dcd>0);{const t=P.dcd>0?P.dcd.toFixed(1)+'s':'DODGE';if(dodgeEl.lastElementChild.textContent!==t)dodgeEl.lastElementChild.textContent=t}
 }
 function toggleMap(){const w=$('mmw');w.classList.toggle('off');$('bMap').classList.toggle('on',!w.classList.contains('off'))}
 $('bMap').classList.add('on');
+/* ---------- v5_460 WORLD MAP: click the minimap -> a window with the whole map of this world: the realms (zones) as coloured rings with their boundaries, names and levels, the hub, the villages and you. No monsters.
+   Click a spot on it: a small menu with Move (walk there, like a ground click). Esc, Close or a click outside closes it. ---------- */
+const WM={tm:0,sel:null};
+function wmGeom(){const cv=$('wmCv'),S=cv.width;return{cv,S,k:(S/2-6)/(RIM+40),c:S/2}}
+function wmZoneAt(d){if(d<TOWN)return W[curWorld].hub+' \u00b7 safe';if(curWorld===ARENA)return 'Arena Grounds \u00b7 PvP';for(const z of ZONES)if(d<z.d)return z.n+' \u00b7 Lv '+z.lv+'+';return ZONES[ZONES.length-1].n}
+function wmDraw(){
+  const {cv,S,k,c}=wmGeom(),g=cv.getContext('2d'),arena=curWorld===ARENA,wx=x=>c+(x-C)*k,wy=y=>c+(y-C)*k;
+  g.clearRect(0,0,S,S);g.fillStyle='#0d1115';g.fillRect(0,0,S,S);
+  g.fillStyle='#1b1f26';g.beginPath();g.arc(c,c,(RIM+30)*k,0,6.2832);g.fill();
+  ZONES.map(z=>[Math.min(RIM,z.d),z.fill]).reverse().forEach(([r,col])=>{g.fillStyle=col;g.beginPath();g.arc(c,c,r*k,0,6.2832);g.fill()});
+  g.fillStyle='#6b6a58';g.beginPath();g.arc(c,c,TOWN*k,0,6.2832);g.fill();
+  for(const b of bld){g.fillStyle='rgba(225,205,150,.7)';g.fillRect(wx(b.x)-1.5,wy(b.y)-1.5,3,3)}
+  /* realm boundaries */
+  if(!arena){g.strokeStyle='rgba(232,224,202,.5)';g.lineWidth=1.5;g.setLineDash([7,5]);
+    for(const z of ZONES)if(z.d<RIM){g.beginPath();g.arc(c,c,z.d*k,0,6.2832);g.stroke()}
+    g.setLineDash([]);g.strokeStyle='rgba(52,230,164,.8)';g.beginPath();g.arc(c,c,TOWN*k,0,6.2832);g.stroke()}
+  g.strokeStyle='rgba(232,224,202,.9)';g.lineWidth=2.5;g.beginPath();g.arc(c,c,RIM*k,0,6.2832);g.stroke();
+  /* realm names (on the vertical axis, in the middle of each ring band) */
+  g.textAlign='center';g.textBaseline='middle';g.lineJoin='round';
+  const label=(t,x,y,f,col)=>{g.font=f;g.lineWidth=3.5;g.strokeStyle='rgba(8,10,14,.85)';g.strokeText(t,x,y);g.fillStyle=col;g.fillText(t,x,y)};
+  if(!arena)ZONES.forEach((z,i)=>{const r0=i?Math.min(RIM,ZONES[i-1].d):TOWN,r1=Math.min(RIM,z.d);if(r1-r0<=0)return;label(z.n,c,c-(r0+r1)/2*k,'600 13px sans-serif','#f1ead6')});
+  label(W[curWorld].hub,c,c+TOWN*k+15,'700 12px sans-serif','#9bf2cf');
+  if(arena)label('Arena Grounds',c,c-RIM*k*.55,'700 14px sans-serif','#f1ead6');
+  /* the picked spot and you */
+  if(WM.sel){const x=wx(WM.sel.x),y=wy(WM.sel.y);g.strokeStyle='#8ff0c4';g.lineWidth=2;g.beginPath();g.arc(x,y,9,0,6.2832);g.stroke();g.beginPath();g.moveTo(x-14,y);g.lineTo(x+14,y);g.moveTo(x,y-14);g.lineTo(x,y+14);g.stroke()}
+  if(P.mv){const x=wx(P.mv.x),y=wy(P.mv.y);g.strokeStyle='rgba(232,224,202,.8)';g.lineWidth=1.5;g.setLineDash([4,4]);g.beginPath();g.moveTo(wx(P.x),wy(P.y));g.lineTo(x,y);g.stroke();g.setLineDash([]);g.beginPath();g.arc(x,y,5,0,6.2832);g.stroke()}
+  g.save();g.translate(wx(P.x),wy(P.y));g.rotate(MODE3D&&window.THREE?Math.atan2(-Math.cos(camView.yaw),-Math.sin(camView.yaw)):P.face);
+  g.beginPath();g.moveTo(13,0);g.lineTo(-8,-8);g.lineTo(-3,0);g.lineTo(-8,8);g.closePath();g.fillStyle='#ffe9a8';g.fill();g.lineWidth=2;g.strokeStyle='#1a1408';g.stroke();g.restore();
+  label('You',wx(P.x),wy(P.y)-17,'700 12px sans-serif','#ffe9a8');
+}
+function wmMenuClose(){WM.sel=null;const m=$('wmMenu');m.style.display='none'}
+function wmMove(x,y){
+  if(P.dead>0){say('You cannot move while defeated.','#8d9aa2');return}
+  P.sel=null;P.target=null;P.task=null;P.fol=null;stopMine('Auto-mine off.');P.mv={x,y};
+  ring(x,y,46,'#8ff0c4');ring(x,y,26,'#ffffff');wmClose();
+}
+function wmOpen(){
+  if(!started)return;
+  $('wmTitle').textContent='World Map \u00b7 '+W[curWorld].n;
+  const L=$('wmLeg');L.innerHTML='';
+  const row=(col,t)=>{const s=document.createElement('span'),i=document.createElement('i');i.style.background=col;s.appendChild(i);s.appendChild(document.createTextNode(t));s.title=t;L.appendChild(s)};
+  row('#6b6a58',W[curWorld].hub+' (safe)');
+  if(curWorld!==ARENA)ZONES.forEach(z=>row(z.fill,z.n+' \u00b7 Lv '+z.lv+'+'));
+  wmMenuClose();$('wmap').hidden=false;wmDraw();clearInterval(WM.tm);WM.tm=setInterval(wmDraw,250);
+}
+function wmClose(){$('wmap').hidden=true;clearInterval(WM.tm);wmMenuClose()}
+$('mmw').addEventListener('click',e=>{e.stopPropagation();wmOpen()});
+$('mmw').addEventListener('pointerdown',e=>e.stopPropagation());$('mmw').addEventListener('contextmenu',e=>e.preventDefault());
+$('mmw').title='Click for the world map';
+$('wmClose').addEventListener('click',wmClose);
+$('wmap').addEventListener('pointerdown',e=>{if(e.target===$('wmap'))wmClose()});
+addEventListener('keydown',e=>{if(e.key==='Escape'&&!$('wmap').hidden)wmClose()});
+$('wmCv').addEventListener('click',e=>{
+  const {cv,S,k,c}=wmGeom(),r=cv.getBoundingClientRect(),px=(e.clientX-r.left)/r.width*S,py=(e.clientY-r.top)/r.height*S;
+  let x=C+(px-c)/k,y=C+(py-c)/k;const d=dist(x,y,C,C);
+  if(d>RIM){wmMenuClose();wmDraw();return}
+  if(d>RIM-60){x=C+(x-C)/d*(RIM-60);y=C+(y-C)/d*(RIM-60)}
+  WM.sel={x,y};wmDraw();
+  const m=$('wmMenu');m.innerHTML='';
+  const hd=document.createElement('div');hd.className='pmh';hd.textContent=wmZoneAt(dist(x,y,C,C));m.appendChild(hd);
+  const b=document.createElement('button');b.type='button';b.textContent='\u{1F3C3} Move';b.addEventListener('click',ev=>{ev.stopPropagation();wmMove(x,y)});m.appendChild(b);
+  m.style.display='flex';
+  const wr=$('wmWrap').getBoundingClientRect(),w=m.offsetWidth,hh=m.offsetHeight;
+  m.style.left=Math.max(0,Math.min(wr.width-w,e.clientX-wr.left+8))+'px';m.style.top=Math.max(0,Math.min(wr.height-hh,e.clientY-wr.top+8))+'px';
+});
 /* v5_59 Who's online: the button is the ONLY thing that shows / hides the list (moving, clicking the map or the joystick no longer closes it).
    The choice is remembered (al_online); the button lights up while the list is on. Default = shown. */
 let ONL_OPEN=true;try{ONL_OPEN=localStorage.getItem('al_online')!=='0'}catch(e){}

@@ -48,15 +48,16 @@ func main() {
 	couponGold := flag.Int("coupon-gold", 100, "gold each new coupon is worth")
 	couponNote := flag.String("coupon-note", "", "label saved with the new coupons (e.g. the shop or batch name)")
 	dataFlag := flag.String("data", "", "folder for all player data: accounts, saves, friends, coupons (default ./data, or ALOTUS_DATA). Use the same one every time")
-	dirURL := flag.String("dir-url", "", "server list directory URL (or WOA_DIRECTORY_URL)")
-	dirToken := flag.String("dir-token", "", "directory write token: turns on listing this server in the server list (or WOA_DIRECTORY_TOKEN)")
-	dirID := flag.String("dir-id", "", "unique room id in the list: a-z 0-9 - only (or WOA_ROOM_ID; default made from -dir-name)")
-	dirName := flag.String("dir-name", "", "server name shown in the list (or WOA_SERVER_NAME)")
-	dirRegion := flag.String("dir-region", "", "region shown in the list, e.g. eu / us / asia (or WOA_REGION)")
-	dirHost := flag.String("dir-host", "", "PUBLIC address players use: domain or public IP (or WOA_PUBLIC_HOST). Required for listing")
+	dirID := flag.String("dir-id", "", "room id reported in /api/status: a-z 0-9 - only (or WOA_ROOM_ID; default made from -dir-name)")
+	dirName := flag.String("dir-name", "", "server name reported in /api/status (or WOA_SERVER_NAME)")
+	dirRegion := flag.String("dir-region", "", "region reported in /api/status, e.g. eu / us / asia (or WOA_REGION)")
+	dirMax := flag.Int("dir-max", 0, "capacity reported in /api/status, 0 = not shown (or WOA_MAX_PLAYERS)")
+	// v5_457 the Cloudflare directory heartbeat is gone. These old flags are still accepted (so an existing start script does not break) but ignored.
+	dirHost := flag.String("dir-host", "", "PUBLIC address players use: domain or public IP (or WOA_PUBLIC_HOST). Needed to register in the server list by itself")
 	dirPort := flag.Int("dir-port", 0, "PUBLIC port players use (or WOA_PUBLIC_PORT; default = the port this server listens on; 443 behind https)")
-	dirMax := flag.Int("dir-max", 0, "capacity shown in the list, 0 = not shown (or WOA_MAX_PLAYERS)")
-	dirEvery := flag.Duration("dir-every", 0, "how often to tell the directory this server is alive (or WOA_DIRECTORY_EVERY; default 30s)")
+	oldDirToken := flag.String("dir-token", "", "OBSOLETE, ignored (servers are now added in the server list's /admin page)")
+	_ = flag.String("dir-url", "", "OBSOLETE, ignored")
+	_ = flag.Duration("dir-every", 0, "OBSOLETE, ignored")
 	couponList := flag.Bool("coupon-list", false, "list every coupon code and whether it has been used, then exit")
 	flag.Parse()
 	initDataDir(*dataFlag)
@@ -144,7 +145,7 @@ func main() {
 		fmt.Printf("Port %d is already in use - using port %d instead.\n", *port, actual)
 	}
 	*port = actual
-	listOn := setupDirectory(*dirURL, *dirToken, *dirID, *dirName, *dirRegion, *dirHost, *dirPort, *dirMax, *dirEvery, actual)
+	setupStatus(*dirID, *dirName, *dirRegion, *dirMax)
 
 	local := fmt.Sprintf("http://localhost:%d", *port)
 	fmt.Println("World of Ascension MULTIPLAYER server running")
@@ -169,18 +170,15 @@ func main() {
 	if !*noOpen {
 		go func() { time.Sleep(400 * time.Millisecond); openBrowser(local) }()
 	}
-	stopDirectory := func() {}
-	if listOn {
-		stopDirectory = startDirectory()
-	} else if dirCfg.token == "" {
-		fmt.Println("  Server list: not listed (give -dir-token and -dir-host to appear in the server list). Status is still at /api/status")
+	if *oldDirToken != "" || os.Getenv("WOA_DIRECTORY_TOKEN") != "" {
+		fmt.Println("  Server list: -dir-token / WOA_DIRECTORY_TOKEN is no longer used (see SERVER_LIST.txt: GITHUB_LIST_REPO / GITHUB_LIST_TOKEN)")
 	}
+	startListRegistration(*dirHost, *dirPort, actual) // v5_458 adds this server to servers.json on GitHub (never removes it)
 	// v5_186 Ctrl+C / stop: write every pending account save to disk before exiting
 	go func() {
 		c := make(chan os.Signal, 1)
 		signal.Notify(c, os.Interrupt, syscall.SIGTERM)
 		<-c
-		stopDirectory() // take this server out of the list first so players are not sent to a server that is going down
 		accts.flush()
 		if ghConfigured() { // v5_274 a deploy / restart sends this signal: push the newest data to GitHub before the disk is lost (the host waits ~30 s)
 			done := make(chan struct{})

@@ -1,34 +1,47 @@
-CONNECTING THIS GAME SERVER TO THE SERVER LIST  (added after v5_453)
+CONNECTING THIS GAME SERVER TO THE SERVER LIST  (v5_458: the server can add itself; GitHub instead of Cloudflare)
 
-What it does
-  1. The game server tells the directory (the Cloudflare Worker) "I exist, here is my address, I have N players" every 30 seconds.
-  2. woa-server-list reads the directory and ALSO asks each game server directly: GET http://<address>/api/status
-     -> live player count, version, and proof the server is really reachable.
-  3. Stop the game server with Ctrl+C and it removes itself from the directory first.
+How it works
+  1. The server list (woa-server-list) keeps its list of servers in a JSON file (servers.json) in a GitHub repository.
+  2. THIS GAME SERVER CAN ADD ITSELF to that file when it starts (listreg.go). It never removes itself, not even on shutdown.
+     If its entry is already there unchanged, nothing is committed.
+  3. Or you add it by hand in the list's /admin page, or by editing servers.json on github.com.
+  4. woa-server-list asks each listed game server directly: GET http://<address>/api/status
+     -> live player count, version, and proof the server is really reachable. There is no heartbeat.
 
-Switching it on (all optional; without -dir-token nothing changes)
-  WorldOfEly.exe -lan -data "%USERPROFILE%\WorldOfAscension_data" ^
-      -dir-token YOUR_DIRECTORY_TOKEN -dir-host play.example.com -dir-name "My Server" -dir-region eu
+Switching on self-registration (all optional; without these nothing changes)
+  Environment variables on the host:
+    GITHUB_LIST_REPO    owner/name of the repository that holds servers.json (the same as GITHUB_REPO on the list server)
+    GITHUB_LIST_TOKEN   fine-grained token for THAT repository only, Contents = Read and write.
+                        Use a different token than the player-backup one (GITHUB_TOKEN). Anyone who has it can edit the list:
+                        only put it on servers you run yourself.
+    GITHUB_LIST_FILE    optional, default servers.json         GITHUB_LIST_BRANCH  optional, default: the repository's default branch
+  Start options:
+    -dir-host    the address PLAYERS use: public IP or domain (or WOA_PUBLIC_HOST). A 192.168.x.x / localhost address is refused.
+    -dir-port    public port if different from the one the server listens on (443 behind https hosting) (or WOA_PUBLIC_PORT)
+    -dir-name    shown in the list (WOA_SERVER_NAME).    -dir-region  eu / us / asia (WOA_REGION).    -dir-max  capacity (WOA_MAX_PLAYERS).
+    -dir-id      unique room id: a-z, 0-9 and - only, max 64 (WOA_ROOM_ID). Default: made from -dir-name. Two servers must never share an id.
+  Example:
+    WorldOfEly.exe -lan -data "%USERPROFILE%\WorldOfAscension_data" -dir-host play.example.com -dir-name "My Server" -dir-region eu
+  (with GITHUB_LIST_REPO and GITHUB_LIST_TOKEN set in the environment)
 
-  -dir-token   write token of the directory (same one you enter in the list server's /admin page). Keeps listing OFF when empty.
-  -dir-host    the address PLAYERS use: public IP or domain. NOT a 192.168.x.x LAN address.
-  -dir-port    public port if different from the one the server listens on (443 behind https hosting). Default: listen port.
-  -dir-id      unique room id (a-z, 0-9 and - only, max 64). Default: made from -dir-name. Two servers must never share an id.
-  -dir-name    shown in the list.   -dir-region  e.g. eu / us / asia.   -dir-max  capacity shown as "12 / 100".
-  -dir-url     directory address, default https://world-of-ascension-server.judsonbc.workers.dev
-  -dir-every   heartbeat interval, default 30s (minimum 10s)
-  Every flag also has an environment variable: WOA_DIRECTORY_TOKEN, WOA_PUBLIC_HOST, WOA_PUBLIC_PORT, WOA_ROOM_ID, WOA_SERVER_NAME,
-  WOA_REGION, WOA_MAX_PLAYERS, WOA_DIRECTORY_URL, WOA_DIRECTORY_EVERY (handy on Render and similar hosts, so the token is not in a script).
+  On start the window says  "Server list: registering ..."  and a moment later the log says  server list: "<id>" added in the list
+  (or "updated", or "already in the list, nothing to change"). A failure is retried after 20 s, 2 min and 10 min, then reported; the game keeps running.
+  If the entry exists with different values (for example you changed -dir-name), it is updated to match this server's settings.
+
+Removing a server
+  Delete it in the list's /admin page, or remove its entry from servers.json. It comes back at its next start if self-registration is still on.
+
+Old settings
+  -dir-token, -dir-url, -dir-every and WOA_DIRECTORY_TOKEN belonged to the Cloudflare Worker. They are still accepted so old start scripts do
+  not break, but they are ignored.
 
 Checking it
-  Start the server: the window should say  server list: registered as "<id>" ...
   Open http://<your-server>/api/status      -> {"game":"World of Ascension","players":0,...}
-  Open the list server page (http://localhost:8888/) -> your server, with a live player count.
+  Open the list server page                 -> your server, with a live player count.
   /api/admin/servers on the list server shows  "live": true  for servers that answered /api/status.
 
 Notes
   - /api/status contains no private data (no names, no accounts), only the counts above.
-  - woa-server-list: PROBE_STATUS=false turns the direct check off (directory data only). A server that cannot be reached from the
-    list server (LAN only, firewall) is NOT marked offline because of that; it keeps whatever the directory says.
-  - The heartbeat sends roomId, name, region, host, port, maxPlayers (what the list's admin "Add" already sends) plus players,
-    version, lastSeen. If the directory answers "exists" (409) the server updates itself with PUT /directory/<roomId>.
+  - woa-server-list: PROBE_STATUS=false turns the direct check off. A server that cannot be reached from the list server (LAN only,
+    firewall) is NOT marked offline because of that.
+  - A server that is down and was never reachable stays listed until you delete it; the list marks it offline once it stops answering /api/status.

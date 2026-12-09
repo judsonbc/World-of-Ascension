@@ -523,7 +523,7 @@ const mons=[],ores=[],items=[],projs=[],fx=[],tele=[],texts=[],deco=[],delayed=[
 /* v5_168 spatial grid of the scenery (trees, rocks, crystals, ruin blocks ...) so the player can collide with it: cell -> list of indexes into deco */
 let DG=new Map();
 /* v5_171 VILLAGES: every world has villages of houses, halls and watchtowers (bld). b = {x,y,hw,hh (half sizes), t (0 house, 1 hall, 2 watchtower), wh (wall height drawn),
-   H (top height for collision / standing: Infinity = a pitched roof you cannot stand on; a watchtower has a flat top you can jump onto), wc / rc (wall / roof colour), fx,fy (door side)}.
+   H (top height for collision / standing: v5_459 every building has a finite one, see standTop(); Infinity is no longer used), wc / rc (wall / roof colour), fx,fy (door side)}.
    BG = grid cell -> buildings covering that cell (a building is listed in every 256-unit cell its footprint touches). */
 let BG=new Map();
 function buildBldGrid(){BG=new Map();for(const b of bld){const x0=((b.x-b.hw-14)/256)|0,x1=((b.x+b.hw+14)/256)|0,y0=((b.y-b.hh-14)/256)|0,y1=((b.y+b.hh+14)/256)|0;
@@ -596,6 +596,21 @@ function genVillages(i,R2){
       case 41:{const r=rr(120,165);return [r,r,rr(300,440)]}
       default:return [17,17,22]}};
   const colors=()=>{const rh=P9[3]+(R2()<.4?(R2()<.5?36:-36):0);return {wc:H(P9[0]+rr(-9,9),P9[1],P9[2]+rr(-8,8)),rc:H(rh,P9[4],P9[5]+rr(-6,6)),ac:H(P9[6],P9[7],P9[8]),tc:H(P9[0]+rr(-6,6),P9[1]*.7,P9[2]*.55),gc:H(P9[6]+rr(-10,10),55,76)}};
+  /* v5_459 STANDABLE TOP of a building (world units above the ground): flat roofs / platforms = the real roof level; a pitched or conical roof = the eave plus 60% of the roof height (you stand on the slope,
+     not hovering at the ridge); landmark kinds 15+ use a fraction of their overall height wh. Taller than a double jump reaches (about 205 from the ground) is still only reachable from a lower roof. */
+  const standTop=b=>{const k=b.k,wh=b.wh,hw=b.hw,v=b.v|0;let t;
+    switch(k){
+      case 0:t=v===2?wh*.85+8:v===1?wh+wh*.72*.6:v===3?wh+wh*.8*.6:wh+wh*.75*.6;break;
+      case 1:t=wh+wh*.62*.6;break;case 12:t=wh+wh*.95*.6;break;
+      case 3:t=wh-50;break;
+      case 4:t=v===0?wh-70:wh+4;break;
+      case 5:t=wh-hw*.9+32;break;
+      case 6:t=wh+hw*1.6*.6;break;case 7:t=36+46*.6;break;case 8:t=22+wh*.86*.8;break;
+      case 10:t=wh+hw*1.2*.6;break;case 11:t=6+wh*.5;break;case 13:t=wh*.72+34;break;
+      case 17:t=49+wh*.55;break;case 18:t=10+wh*.8;break;case 26:t=56+wh*.7;break;
+      case 33:t=39+wh*.42;break;case 34:t=7+wh*.76;break;case 41:t=wh*.5;break;
+      default:t=wh*.8}
+    return Math.max(18,Math.round(t))};
   /* put one building (a ziggurat adds 3 nested records). (tx,ty) = the point its door faces. Returns the record or null. */
   const put=(k,x,y,tx,ty,site,keepList)=>{
     const d=dims(k),hw=d[0],hh=d[1],wh=d[2],rd=KROUND.includes(k),m=Math.max(hw,hh);
@@ -615,6 +630,7 @@ function genVillages(i,R2){
       if(k===0)b.v=Math.floor(R2()*4);
       if(k===0&&b.v===3)b.wh=wh*1.45;
     }
+    if(k!==2&&k!==9&&k!==14)b.H=standTop(b); /* v5_459 EVERY building has a standable top now (was: only watchtower, ziggurat, well) */
     keepList.push({x,y,hw:Math.max(hw,k===9?hw:0),hh:Math.max(hh,k===9?hh:0)});
     if(site)site.r=Math.max(site.r,Math.hypot(x-site.x,y-site.y)+m);
     return b};

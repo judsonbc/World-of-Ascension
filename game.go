@@ -894,7 +894,7 @@ func (h *Hub) step(dt float64, tick int) {
 	if extra {
 		h.tradeTick(tm) // v5_364
 		_, online := h.counts()
-		statOnline.Store(int32(online)) // read by /api/status and the server-list heartbeat (directory.go)
+		statOnline.Store(int32(online)) // read by /api/status (directory.go)
 	}
 	for _, r := range h.realms {
 		for _, p := range r.players {
