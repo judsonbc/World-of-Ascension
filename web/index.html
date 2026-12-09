@@ -676,7 +676,28 @@ html.phone #finv button{min-height:36px;padding:6px 12px;font-size:13px}
 #zn em.safe{border-color:var(--jade);color:#c9f7e3;background:rgba(6,60,40,.55)}
 #zn span{font:600 calc(12*var(--u)) var(--body);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:calc(190*var(--u))}
 #zn .ch{border-color:rgba(232,224,202,.4);color:var(--paper);background:rgba(10,14,18,.6)}
-#mmw{position:absolute;right:calc(10*var(--u));top:calc(90*var(--u));width:calc(108*var(--u));height:calc(108*var(--u))}
+#mmw{position:absolute;right:calc(10*var(--u));top:calc(90*var(--u));width:calc(108*var(--u));height:calc(108*var(--u));pointer-events:auto;cursor:pointer}
+/* v5_460 world map window (click the minimap) */
+#wmap .wmcard{display:grid;grid-template-areas:"top" "map" "leg" "btn";justify-items:center;gap:8px;max-width:98vw;max-height:98vh;overflow:auto;padding:10px}
+html.phone #wmap .card{zoom:1} /* the generic phone zoom 1.3 pushed the map off the screen */
+html.phone #wmLeg{display:none} /* no legend on a phone: the ring names are already on the map */
+#wmap .bagtop{grid-area:top;width:100%;display:flex;justify-content:space-between;align-items:baseline;gap:10px}
+#wmap .bagbtns{grid-area:btn}
+#wmHint{font:500 11px var(--body);color:var(--mist)}
+#wmWrap{grid-area:map;position:relative;width:min(52vh,86vw,620px);aspect-ratio:1}
+#wmCv{width:100%;height:100%;display:block;border-radius:50%;border:1.5px solid var(--line);background:#0d1115;cursor:crosshair;touch-action:manipulation}
+#wmMenu{position:absolute;z-index:5;display:none;flex-direction:column;gap:4px;padding:6px;min-width:120px;border-radius:9px;border:1px solid rgba(232,224,202,.4);background:rgba(10,14,18,.95);pointer-events:auto}
+#wmMenu .pmh{font:600 11px var(--body);letter-spacing:.06em;color:var(--jade,#34e6a4);padding:2px 4px 4px;border-bottom:1px solid rgba(232,224,202,.18);margin-bottom:2px;white-space:nowrap}
+#wmMenu button{font:600 13px var(--body);min-height:32px;padding:4px 11px;border-radius:7px;border:1px solid rgba(232,224,202,.35);background:rgba(24,30,36,.9);color:var(--paper);text-align:left;white-space:nowrap;cursor:pointer}
+#wmLeg{grid-area:leg;display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:4px 14px;width:100%;max-width:620px;font:500 12px var(--body);color:var(--paper)}
+#wmLeg span{display:flex;align-items:center;gap:6px;min-width:0}
+@media (orientation:landscape) and (max-height:620px){
+  #wmap .wmcard{grid-template-areas:"map top" "map leg" "map btn";grid-template-columns:auto minmax(220px,1fr);grid-template-rows:auto 1fr auto;align-items:start;justify-items:stretch;gap:8px 14px}
+  #wmWrap{width:min(86vh,52vw);justify-self:center}
+  #wmap .bagbtns{justify-self:start}
+  #wmLeg{align-content:start;max-width:none}
+}
+#wmLeg i{flex:0 0 auto;width:11px;height:11px;border-radius:50%;border:1px solid rgba(232,224,202,.5)}
 #mm{width:100%;height:100%;border-radius:50%;border:calc(1.5*var(--u)) solid var(--line);background:var(--glass);display:block}
 #mmw.off{display:none}
 
@@ -1658,6 +1679,14 @@ html.phone #nest .nesttabs .btn,html.phone #nest .nbtns .btn{font-size:12px;padd
     </div>
   </div>
 
+  <div class="modal" id="wmap" hidden>
+    <div class="card panel wmcard">
+      <div class="bagtop"><h2 id="wmTitle">World Map</h2><span id="wmHint">Tap the map to pick a place</span></div>
+      <div id="wmWrap"><canvas id="wmCv" width="720" height="720"></canvas><div id="wmMenu"></div></div>
+      <div id="wmLeg"></div>
+      <div class="bagbtns"><button class="btn" id="wmClose" type="button">Close</button></div>
+    </div>
+  </div>
   <div class="modal" id="shop" hidden>
     <div class="card panel bagcard">
       <div class="bagtop"><h2>Potion Merchant</h2><span id="shopCoins"></span></div>

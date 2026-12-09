@@ -322,6 +322,9 @@ function base2(an,P,mv,air,dt,CF,sc,time){
   if(an.getup>0){an.getup-=dt;if(cl||air||an.em){an.getup=0}else return}
   if(air){
     an.em=null;an.airT+=dt;
+    const dj=typeof P.dju==='number'&&P.dju>=0&&P.dju<1;   /* v5_459 double jump: the Roll move, driven by the roll progress, then back to the air loop */
+    if(dj){setBase(an,'djroll','Roll',{fade:.05});an.base.drv=true;an.base.t=P.dju*1.3;an.wasAir=true;return}
+    if(an.key==='djroll'){setBase(an,'jump2','Jump_Loop',{fade:.18});return}
     if(an.airT>.5&&an.key==='jump')setBase(an,'jump2','Jump_Loop',{fade:.2});
     if(!an.wasAir){an.airT=0;an.key='';setBase(an,'jump','Jump_Start',{fade:.08,t0:.1,rate:2.0})}
     return;

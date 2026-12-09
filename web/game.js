@@ -59,7 +59,7 @@ const SCENERY_N=1950*5; /* scatter props per world (1500*MAP_K before v5_257); M
 const RING_MONS=[300,400,500,600,700,800,900,1000,300]; /* monsters per ring 1-9; must equal ringMons in game.go */
 const MAP_K=5,WORLD=6400*MAP_K,C=WORLD/2,TOWN=400,MAXLV=1000,FORGE_MAX=100;
 let RIM=3080*MAP_K; /* current map radius: the Colosseum swaps in ARENA_R */
-const GAME_VERSION='v5_456'; /* v5_444 filled in by tools/build_client.js from the file VERSION (the same number as in the zip name) */
+const GAME_VERSION='v5_461'; /* v5_444 filled in by tools/build_client.js from the file VERSION (the same number as in the zip name) */
 (function(){try{const mk=()=>{const e=document.createElement('div');e.id='verTag';e.textContent=GAME_VERSION;e.style.cssText='position:fixed;right:8px;bottom:3px;z-index:101;font:600 10px/1 Figtree,Arial,sans-serif;letter-spacing:.04em;color:#ffc43d;opacity:.55;pointer-events:none;text-shadow:0 1px 2px #000;user-select:none';document.body.appendChild(e)};if(document.body)mk();else document.addEventListener('DOMContentLoaded',mk)}catch(e){}})();
 const NW=16,ARENA=0,ARENA_R=2250; /* World 0 (Arena) is the PvP arena, worlds 1-15 are the hunting worlds; keep equal to arenaWi / arenaR in game.go */
 const WORLDS=[
@@ -525,7 +525,7 @@ const mons=[],ores=[],items=[],projs=[],fx=[],tele=[],texts=[],deco=[],delayed=[
 /* v5_168 spatial grid of the scenery (trees, rocks, crystals, ruin blocks ...) so the player can collide with it: cell -> list of indexes into deco */
 let DG=new Map();
 /* v5_171 VILLAGES: every world has villages of houses, halls and watchtowers (bld). b = {x,y,hw,hh (half sizes), t (0 house, 1 hall, 2 watchtower), wh (wall height drawn),
-   H (top height for collision / standing: Infinity = a pitched roof you cannot stand on; a watchtower has a flat top you can jump onto), wc / rc (wall / roof colour), fx,fy (door side)}.
+   H (top height for collision / standing: v5_459 every building has a finite one, see standTop(); Infinity is no longer used), wc / rc (wall / roof colour), fx,fy (door side)}.
    BG = grid cell -> buildings covering that cell (a building is listed in every 256-unit cell its footprint touches). */
 let BG=new Map();
 function buildBldGrid(){BG=new Map();for(const b of bld){const x0=((b.x-b.hw-14)/256)|0,x1=((b.x+b.hw+14)/256)|0,y0=((b.y-b.hh-14)/256)|0,y1=((b.y+b.hh+14)/256)|0;
@@ -598,6 +598,21 @@ function genVillages(i,R2){
       case 41:{const r=rr(120,165);return [r,r,rr(300,440)]}
       default:return [17,17,22]}};
   const colors=()=>{const rh=P9[3]+(R2()<.4?(R2()<.5?36:-36):0);return {wc:H(P9[0]+rr(-9,9),P9[1],P9[2]+rr(-8,8)),rc:H(rh,P9[4],P9[5]+rr(-6,6)),ac:H(P9[6],P9[7],P9[8]),tc:H(P9[0]+rr(-6,6),P9[1]*.7,P9[2]*.55),gc:H(P9[6]+rr(-10,10),55,76)}};
+  /* v5_459 STANDABLE TOP of a building (world units above the ground): flat roofs / platforms = the real roof level; a pitched or conical roof = the eave plus 60% of the roof height (you stand on the slope,
+     not hovering at the ridge); landmark kinds 15+ use a fraction of their overall height wh. Taller than a double jump reaches (about 205 from the ground) is still only reachable from a lower roof. */
+  const standTop=b=>{const k=b.k,wh=b.wh,hw=b.hw,v=b.v|0;let t;
+    switch(k){
+      case 0:t=v===2?wh*.85+8:v===1?wh+wh*.72*.6:v===3?wh+wh*.8*.6:wh+wh*.75*.6;break;
+      case 1:t=wh+wh*.62*.6;break;case 12:t=wh+wh*.95*.6;break;
+      case 3:t=wh-50;break;
+      case 4:t=v===0?wh-70:wh+4;break;
+      case 5:t=wh-hw*.9+32;break;
+      case 6:t=wh+hw*1.6*.6;break;case 7:t=36+46*.6;break;case 8:t=22+wh*.86*.8;break;
+      case 10:t=wh+hw*1.2*.6;break;case 11:t=6+wh*.5;break;case 13:t=wh*.72+34;break;
+      case 17:t=49+wh*.55;break;case 18:t=10+wh*.8;break;case 26:t=56+wh*.7;break;
+      case 33:t=39+wh*.42;break;case 34:t=7+wh*.76;break;case 41:t=wh*.5;break;
+      default:t=wh*.8}
+    return Math.max(18,Math.round(t))};
   /* put one building (a ziggurat adds 3 nested records). (tx,ty) = the point its door faces. Returns the record or null. */
   const put=(k,x,y,tx,ty,site,keepList)=>{
     const d=dims(k),hw=d[0],hh=d[1],wh=d[2],rd=KROUND.includes(k),m=Math.max(hw,hh);
@@ -617,6 +632,7 @@ function genVillages(i,R2){
       if(k===0)b.v=Math.floor(R2()*4);
       if(k===0&&b.v===3)b.wh=wh*1.45;
     }
+    if(k!==2&&k!==9&&k!==14)b.H=standTop(b); /* v5_459 EVERY building has a standable top now (was: only watchtower, ziggurat, well) */
     keepList.push({x,y,hw:Math.max(hw,k===9?hw:0),hh:Math.max(hh,k===9?hh:0)});
     if(site)site.r=Math.max(site.r,Math.hypot(x-site.x,y-site.y)+m);
     return b};
@@ -5826,10 +5842,22 @@ function pat2d(cv,k,ox,oy){
    ground). Low tops (<= STEP, e.g. the pagoda's base platform) are simply walked up. Walk off an edge and you fall. Trees, tall crystals and pillars you cannot reach are always solid.
    Other players see your height: one small 'jz' effect message (rate limited, only while you are off the ground). */
 const JUMP_T=.7,JUMP_H=88,JUMP_CD=.25,STEP=12,JUMP_V0=4*JUMP_H/JUMP_T,JUMP_G=8*JUMP_H/(JUMP_T*JUMP_T);
+/* v5_459 DOUBLE JUMP: press jump again in the air (also after walking off an edge) for a second, higher jump with a tumbling roll. The second jump launches you JUMP2_H above where you pressed it (vz is SET, not added),
+   so pressing it near the top of the first jump reaches about 88 + JUMP2_H = 206 units: enough for the tall tops. P.jn = jumps used (0 on the ground, 1, 2). P.dju = roll progress 0..1 while the roll plays, else -1
+   (the 3D rig plays the Roll move from it, the 2D body spins; other players get it from the 'dj' effect message). */
+const JUMP2_H=118,JUMP2_V0=Math.sqrt(2*JUMP_G*JUMP2_H),DJ_ROLL_T=.5;
 function doJump(){
-  if(!started||P.dead>0||P.xfer||P.air||P.jcd>0)return;
-  P.air=true;P.vz=JUMP_V0;
-  ring(P.x,P.y,34,'#d9f2ff');spark(P.x,P.y,'#e8f6ff',8,90,.35,2.8);SFX('dodge');
+  if(!started||P.dead>0||P.xfer)return;
+  if(!P.air){ /* first jump: from the ground or from a top */
+    if(P.jcd>0)return;
+    P.air=true;P.vz=JUMP_V0;P.jn=1;P.dju=-1;
+    ring(P.x,P.y,34,'#d9f2ff');spark(P.x,P.y,'#e8f6ff',8,90,.35,2.8);SFX('dodge');
+    return;
+  }
+  if((P.jn|0)>=2||P.dashT>0)return; /* only one extra jump per airtime; not in the middle of a dodge roll */
+  P.jn=2;P.vz=JUMP2_V0;P.djS=performance.now()/1000;P.dju=0;
+  if(MP)fxs({k:'dj'}); /* other players play the same roll */
+  ring(P.x,P.y,46,'#ffe9a8');ring(P.x,P.y,74,'#ffffff');spark(P.x,P.y,'#ffe9a8',14,130,.4,3.2);spark(P.x,P.y,'#ffffff',8,80,.5,2.6);SFX('dodge');
 }
 const SOL_R=14;
 /* rect = [cx, cy, halfW, halfH, H], circle = [cx, cy, r, H]; offsets from the hub centre (C, C). The 3D hub (pagoda, forge, world gate, potion stall, lanterns) and the 2D hub are drawn differently, so each has its own list. */
@@ -5842,7 +5870,7 @@ SOL3.circ.push(...QSOL);SOL2.circ.push(...QSOL);
    2D draws every prop the same way (tree, rock, flat flowers), so it has its own numbers. */
 const DECO_N=54; /* props per kit (v5_255: 24 -> 54); keep equal to the number of props AL3D.kit() builds */
 const DECO_R3=[[.45,.7,.65,.6,.35,.45,0,0,.9,.4,.45,.6,.65,.5,.5,.15,.6,0,0,.6,.55,0,.8,.4,.5,.4,.5,0,.45,0,0,0,.2,.4,.8,.65,.9,0,0,.35,.2,0,.7,.8,.8,.3,.4,.4,.75,.45,.9,.9,.9,1],[.5,.85,.4,.7,.8,0,.4,.75,.3,.9,.7,.85,0,.35,1,.3,.5,.85,0,.4,.6,.25,.6,.6,0,.4,0,0,0,.5,0,.65,0,.5,0,.55,.2,.4,0,0,.4,0,.6,1.1,0,.8,.9,1,.5,0,.45,.4,.5,.8],[.8,.8,.9,.55,.9,1.1,.5,.9,1.1,.9,.4,.9,.4,.7,.45,0,1.1,.9,.3,.85,1,1,.7,1.2,.55,.4,.5,0,.7,.4,.4,.9,0,0,.9,.35,.55,0,.8,.4,.4,.65,.5,.8,.9,.8,0,.5,1,.3,.9,.3,.7,.7],[.5,0,.8,.35,.55,0,.5,.6,.45,0,1,.6,.45,1.1,.3,0,.25,0,.55,1.2,.55,.75,.85,.8,0,.5,0,0,0,0,.4,.5,.4,0,.4,.2,0,0,.55,.4,0,.65,.8,.7,.6,.6,.9,0,.3,.9,.4,.45,.6,.5],[.4,.25,.7,.6,.8,0,.45,.3,.45,.45,.8,0,.55,.9,.75,.8,0,.4,1.2,.8,.75,.45,.15,.55,0,.65,.2,.4,.65,0,0,.3,.7,.4,0,0,.7,.3,0,.9,.3,.8,1,.7,0,.5,.5,.3,.6,.7,.9,.6,.8,.2]]; /* collision radius per prop, as a fraction of drawn size 28 x scale (0 = walk-through) */
-const DECO_H3=[[null,.95,.8,.45,null,.5,0,0,1.2,null,null,.4,.8,null,1.1,null,null,0,0,.3,null,0,null,null,null,null,null,null,null,null,null,null,null,null,null,.8,.5,null,null,null,null,null,.55,1,.6,null,null,null,.4,null,null,.8,.75,.9],[null,1.1,null,null,.5,0,null,.9,null,null,.8,1.1,0,null,.6,null,null,.3,0,null,null,null,.7,null,null,null,null,null,null,null,null,.8,null,null,null,null,null,null,null,null,null,null,null,.3,null,null,null,1,.5,null,.4,null,null,.4],[2.7,1.3,1.5,1.2,.8,null,null,.7,1.1,.9,null,.75,null,.6,null,0,1,.8,null,.8,1,null,.7,.45,null,null,null,null,.5,null,null,null,null,null,null,null,null,null,.55,null,.3,.8,null,.7,null,.5,null,null,.7,null,null,null,.35,.4],[null,0,.6,null,.6,0,null,1.2,null,0,.6,null,null,.5,null,0,null,0,.85,.9,null,.7,1,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,.8,.9,.4,null,.9,null,null,null,null,null,null,.5,.6],[null,null,.8,null,1,0,null,null,null,null,.9,0,1.1,null,.9,.65,0,null,.65,null,1.25,.55,null,null,null,.8,null,null,.8,null,null,null,.5,null,null,null,.8,null,null,null,null,.5,1,.3,null,.8,null,null,.3,.65,null,1.4,null,null]]; /* standable top height per prop (null = never standable) */
+const DECO_H3=[[null,0.95,0.8,0.45,null,0.5,0,0,1.2,null,null,0.4,0.8,null,1.1,null,null,0,0,0.3,null,0,null,null,null,null,null,null,null,null,null,null,null,null,null,0.8,0.5,null,null,null,null,null,0.55,1,0.6,null,null,2.4,0.4,0.98,null,0.8,0.75,0.9],[null,1.1,null,null,0.5,0,null,0.9,null,null,0.8,1.1,0,null,0.6,null,null,0.3,0,3,null,null,0.7,null,null,null,null,null,null,null,null,0.8,null,null,null,null,null,null,null,null,null,null,null,0.3,null,null,null,1,0.5,null,0.4,null,null,0.4],[2.7,1.3,1.5,1.2,0.8,2.55,null,0.7,1.1,0.9,null,0.75,null,0.6,null,0,1,0.8,null,0.8,1,2.3,0.7,0.45,null,null,null,null,0.5,null,null,null,null,null,null,null,null,null,0.55,null,0.3,0.8,null,0.7,null,0.5,null,null,0.7,null,1.45,null,0.35,0.4],[null,0,0.6,null,0.6,0,1.85,1.2,null,0,0.6,null,null,0.5,null,0,null,0,0.85,0.9,null,0.7,1,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,0.8,0.9,0.4,null,0.9,null,null,null,null,null,null,0.5,0.6],[null,null,0.8,null,1,0,null,null,null,null,0.9,0,1.1,null,0.9,0.65,0,null,0.65,null,1.25,0.55,null,null,null,0.8,null,null,0.8,null,null,null,0.5,null,null,null,0.8,null,null,null,1.85,0.5,1,0.3,null,0.8,null,2.4,0.3,0.65,null,1.4,null,null]]; /* standable top height per prop (null = never standable). v5_459: the 9 flat-topped props that were still solid (posts, slabs, stumps, a bench-like block) are standable now */
 function decoR(d,is3,kit){return is3?DECO_R3[kit][d.k]*28*d.s:(d.k%3===0?9*d.s:d.k%3===1?14*d.s:0)} /* 2D draws every prop as one of 3 shapes: k%3 */
 function decoH(d,is3,kit){if(is3){const h=DECO_H3[kit][d.k];return h==null?Infinity:h*28*d.s}return d.k%3===1?20*d.s:Infinity}
 /* highest standable top under (x,y) that is at most `z0 + STEP` above my previous height (0 = the ground) */
@@ -5958,14 +5986,15 @@ function drawB2(b,x,y,ex){
 /* vertical movement of the player: jump, landing, standing on a top, stepping up, falling off an edge */
 function playerVert(dt){
   const z0=P.jz||0,S=supportH(P.x,P.y,z0);
+  if(P.air&&P.jn===2){const u=(performance.now()/1000-P.djS)/DJ_ROLL_T;P.dju=u<1?u:-1;if(u<1)spark(P.x,P.y,'#ffe9a8',2,36,.3,2.6)}else P.dju=-1; /* v5_459 roll progress */
   if(P.air){
     P.vz-=JUMP_G*dt;const z1=z0+P.vz*dt;
-    if(P.vz<=0&&z1<=S){P.jz=S;P.vz=0;P.air=false;P.jcd=JUMP_CD;ring(P.x,P.y,30,'#d9f2ff');spark(P.x,P.y,'#cdbfa0',6,70,.3,2.4)}
+    if(P.vz<=0&&z1<=S){P.jz=S;P.vz=0;P.air=false;P.jn=0;P.dju=-1;P.jcd=JUMP_CD;ring(P.x,P.y,30,'#d9f2ff');spark(P.x,P.y,'#cdbfa0',6,70,.3,2.4)}
     else P.jz=Math.max(0,z1);
   }else{
     if(P.jcd>0)P.jcd-=dt;
     if(S>z0+.01)P.jz=S;                   /* walked / landed onto a low top: step up */
-    else if(S<z0-.01){P.air=true;P.vz=0}  /* walked off an edge: fall */
+    else if(S<z0-.01){P.air=true;P.vz=0;P.jn=1}  /* walked off an edge: fall (v5_459 counts as the first jump, one air jump is left) */
     else P.jz=S;
   }
   /* tell the other players my height (only while off the ground, plus the final 0) */
@@ -6035,7 +6064,7 @@ function monSolid(m){
   return solidPush(m);
 }
 function updatePlayer(dt){
-  if(P.dead>0){P.air=false;P.vz=0;P.jz=0;P.dead-=dt;if(P.dead<=0)respawn();return}
+  if(P.dead>0){P.air=false;P.vz=0;P.jz=0;P.jn=0;P.dju=-1;P.dead-=dt;if(P.dead<=0)respawn();return}
   if(P.xfer){P.mv=null;P.target=null;P.task=null;P.mine=0;P.arRun=null;P.fol=null;return} /* v5_341 world transfer: standing still while the next world loads */
   P.atkCd-=dt;P.hurt-=dt;P.swing-=dt;
   P.pvpT=(MP&&PVPLVL>0&&P.dead<=0&&!inTown())?1:0; /* v5_158 legacy flag, now simply 'my mode lets me attack players' (the old 30 s flag and the always-on Arena are gone) */
@@ -6113,7 +6142,8 @@ function updatePlayer(dt){
     }
   }else if(P.mv){
     P.arMvNow=true; /* v5_311 click / tap to move is a move command too */
-    if(moveToward(P.mv.x,P.mv.y,6,dt,speed))P.mv=null;
+    if(P.mvDet){if(moveToward(P.mvDet.x,P.mvDet.y,6,dt,speed)||(P.mvDet.t-=dt)<=0)P.mvDet=null} /* v5_461 a short sidestep around an obstacle, then straight on again */
+    else if(moveToward(P.mv.x,P.mv.y,6,dt,speed)){P.mv=null;P.mvDet=null}
   }else if(auto&&P.tp<=0&&inTown()&&!pvpOnly()&&curWorld!==ARENA){
     /* v5_100 auto-hunt inside the hub: attacking is blocked there, so walk out of the hub (toward the nearest monster) and fight outside. Not used in PvP. */
     P.target=null;const m0=nearest(6000),an=m0?Math.atan2(m0.y-C,m0.x-C):Math.atan2(P.y-C,P.x-C);
@@ -6160,7 +6190,26 @@ function updatePlayer(dt){
   /* v5_311 moving by hand during auto-hunt: no clamp while you walk; the zone where you stop becomes the new starting realm (silent, no prompt) */
   if(auto){if(P.arMvNow)P.arMoving=true;else if(P.arMoving){P.arMoving=false;autoAnchorNow()}}else P.arMoving=false;
   autoRealmClamp(); /* v5_283 auto-hunt stays within 1 zone of where it was started */
-  if(solidPush(P)&&P.mv){P.mvBlk=(P.mvBlk||0)+dt;if(P.mvBlk>.35){P.mv=null;P.mvBlk=0}}else P.mvBlk=0; /* v5_167 solid structures; a click-to-move that keeps pressing into a wall is cancelled */
+  /* v5_167 solid structures. v5_461 a click-to-move (also from the world map) that runs into a wall / building / prop no longer stops: after a moment pressing on it, it sidesteps along the obstacle (130 units, then straight on again;
+     the side flips after 12 tries) and walks around it. It only gives up when it made no progress for 24 tries (water edge, world rim, a closed pocket). */
+  if(!P.mv){P.mvDet=null;P.mvTg=null;P.mvBest=0;P.mvIt=0;P.mvBlk=0;solidPush(P)}
+  else{
+    if(P.mvTg!==P.mv){P.mvTg=P.mv;P.mvBest=Math.hypot(P.mv.x-P.x,P.mv.y-P.y);P.mvIt=0;P.mvDet=null;P.mvBlk=0}
+    if(solidPush(P)){
+      P.mvBlk=(P.mvBlk||0)+dt;
+      if(P.mvBlk>.12){
+        P.mvBlk=0;const dd=Math.hypot(P.mv.x-P.x,P.mv.y-P.y);
+        if(dd<P.mvBest-40){P.mvBest=dd;P.mvIt=0}
+        P.mvIt=(P.mvIt|0)+1;
+        if(P.mvIt>24){P.mv=null;P.mvDet=null;P.mvIt=0;say('Cannot find a way there.','#8d9aa2')}
+        else{
+          if(P.mvIt%12===0)P.mvSide=-(P.mvSide||1);
+          const sd=P.mvSide||(P.mvSide=1),an=Math.atan2(P.mv.y-P.y,P.mv.x-P.x)+sd*Math.PI*.46;
+          P.mvDet={x:P.x+Math.cos(an)*130,y:P.y+Math.sin(an)*130,t:.55};
+        }
+      }
+    }else P.mvBlk=0;
+  }
   playerVert(dt);
   const mvd=Math.hypot(P.x-ox0,P.y-oy0);
   P.mvAmt+=((mvd>.05?1:0)-P.mvAmt)*Math.min(1,dt*10);P.anim+=mvd*.07;
@@ -6774,6 +6823,7 @@ function drawPlayerE(Q,S){
   const hx=dir*7,hy=-8;
   ctx.save();
   ctx.translate(x+Math.cos(Q.face)*lunge,y-bob-(Q.jz||0)*.75+Math.sin(Q.face)*lunge*.5);
+  if(Q.dju>=0&&Q.dju<1){ctx.translate(0,-2);ctx.rotate(dir*Q.dju*6.2832);ctx.translate(0,2)} /* v5_459 double jump: the body tumbles once */
   if(Q.dead>0){ctx.globalAlpha=.55;ctx.rotate(dir*Math.min(1.4,(2.5-Q.dead)*3));ctx.translate(0,6)}
   const stride=Math.sin(t)*5*mv;
   limb(-3,6,-3+stride,13,5,S.boot);limb(3,6,3-stride,13,5,S.boot);
@@ -8092,11 +8142,76 @@ function hud(){
      ha.firstElementChild.style.transform='rotate('+an+'rad) translateX('+R+'px)';
      const lb=ha.lastElementChild;lb.style.transform='translate('+(Math.cos(an)*(R+28))+'px,'+(Math.sin(an)*(R+28))+'px) translate(-50%,-50%)';
      lb.textContent='Hub '+(d>=1000?(d/1000).toFixed(1)+'k':Math.round(d))}}
-  jumpEl.classList.toggle('cd',!!P.air||P.jcd>0);
+  jumpEl.classList.toggle('cd',P.air?(P.jn|0)>=2:P.jcd>0); /* v5_459 stays lit in the air while the second jump is still free */
   dodgeEl.classList.toggle('cd',P.dcd>0);{const t=P.dcd>0?P.dcd.toFixed(1)+'s':'DODGE';if(dodgeEl.lastElementChild.textContent!==t)dodgeEl.lastElementChild.textContent=t}
 }
 function toggleMap(){const w=$('mmw');w.classList.toggle('off');$('bMap').classList.toggle('on',!w.classList.contains('off'))}
 $('bMap').classList.add('on');
+/* ---------- v5_460 WORLD MAP: click the minimap -> a window with the whole map of this world: the realms (zones) as coloured rings with their boundaries, names and levels, the hub, the villages and you. No monsters.
+   Click a spot on it: a small menu with Move (walk there, like a ground click). Esc, Close or a click outside closes it. ---------- */
+const WM={tm:0,sel:null};
+function wmGeom(){const cv=$('wmCv'),S=cv.width;return{cv,S,k:(S/2-6)/(RIM+40),c:S/2}}
+function wmZoneAt(d){if(d<TOWN)return W[curWorld].hub+' \u00b7 safe';if(curWorld===ARENA)return 'Arena Grounds \u00b7 PvP';for(const z of ZONES)if(d<z.d)return z.n+' \u00b7 Lv '+z.lv+'+';return ZONES[ZONES.length-1].n}
+function wmDraw(){
+  const {cv,S,k,c}=wmGeom(),g=cv.getContext('2d'),arena=curWorld===ARENA,wx=x=>c+(x-C)*k,wy=y=>c+(y-C)*k;
+  g.clearRect(0,0,S,S);g.fillStyle='#0d1115';g.fillRect(0,0,S,S);
+  g.fillStyle='#1b1f26';g.beginPath();g.arc(c,c,(RIM+30)*k,0,6.2832);g.fill();
+  ZONES.map(z=>[Math.min(RIM,z.d),z.fill]).reverse().forEach(([r,col])=>{g.fillStyle=col;g.beginPath();g.arc(c,c,r*k,0,6.2832);g.fill()});
+  g.fillStyle='#6b6a58';g.beginPath();g.arc(c,c,TOWN*k,0,6.2832);g.fill();
+  for(const b of bld){g.fillStyle='rgba(225,205,150,.7)';g.fillRect(wx(b.x)-1.5,wy(b.y)-1.5,3,3)}
+  /* realm boundaries */
+  if(!arena){g.strokeStyle='rgba(232,224,202,.5)';g.lineWidth=1.5;g.setLineDash([7,5]);
+    for(const z of ZONES)if(z.d<RIM){g.beginPath();g.arc(c,c,z.d*k,0,6.2832);g.stroke()}
+    g.setLineDash([]);g.strokeStyle='rgba(52,230,164,.8)';g.beginPath();g.arc(c,c,TOWN*k,0,6.2832);g.stroke()}
+  g.strokeStyle='rgba(232,224,202,.9)';g.lineWidth=2.5;g.beginPath();g.arc(c,c,RIM*k,0,6.2832);g.stroke();
+  /* realm names (on the vertical axis, in the middle of each ring band) */
+  g.textAlign='center';g.textBaseline='middle';g.lineJoin='round';
+  const label=(t,x,y,f,col)=>{g.font=f;g.lineWidth=3.5;g.strokeStyle='rgba(8,10,14,.85)';g.strokeText(t,x,y);g.fillStyle=col;g.fillText(t,x,y)};
+  if(!arena)ZONES.forEach((z,i)=>{const r0=i?Math.min(RIM,ZONES[i-1].d):TOWN,r1=Math.min(RIM,z.d);if(r1-r0<=0)return;label(z.n,c,c-(r0+r1)/2*k,'600 13px sans-serif','#f1ead6')});
+  label(W[curWorld].hub,c,c+TOWN*k+15,'700 12px sans-serif','#9bf2cf');
+  if(arena)label('Arena Grounds',c,c-RIM*k*.55,'700 14px sans-serif','#f1ead6');
+  /* the picked spot and you */
+  if(WM.sel){const x=wx(WM.sel.x),y=wy(WM.sel.y);g.strokeStyle='#8ff0c4';g.lineWidth=2;g.beginPath();g.arc(x,y,9,0,6.2832);g.stroke();g.beginPath();g.moveTo(x-14,y);g.lineTo(x+14,y);g.moveTo(x,y-14);g.lineTo(x,y+14);g.stroke()}
+  if(P.mv){const x=wx(P.mv.x),y=wy(P.mv.y);g.strokeStyle='rgba(232,224,202,.8)';g.lineWidth=1.5;g.setLineDash([4,4]);g.beginPath();g.moveTo(wx(P.x),wy(P.y));g.lineTo(x,y);g.stroke();g.setLineDash([]);g.beginPath();g.arc(x,y,5,0,6.2832);g.stroke()}
+  g.save();g.translate(wx(P.x),wy(P.y));g.rotate(MODE3D&&window.THREE?Math.atan2(-Math.cos(camView.yaw),-Math.sin(camView.yaw)):P.face);
+  g.beginPath();g.moveTo(13,0);g.lineTo(-8,-8);g.lineTo(-3,0);g.lineTo(-8,8);g.closePath();g.fillStyle='#ffe9a8';g.fill();g.lineWidth=2;g.strokeStyle='#1a1408';g.stroke();g.restore();
+  label('You',wx(P.x),wy(P.y)-17,'700 12px sans-serif','#ffe9a8');
+}
+function wmMenuClose(){WM.sel=null;const m=$('wmMenu');m.style.display='none'}
+function wmMove(x,y){
+  if(P.dead>0){say('You cannot move while defeated.','#8d9aa2');return}
+  P.sel=null;P.target=null;P.task=null;P.fol=null;stopMine('Auto-mine off.');P.mv={x,y};
+  ring(x,y,46,'#8ff0c4');ring(x,y,26,'#ffffff');wmClose();
+}
+function wmOpen(){
+  if(!started)return;
+  $('wmTitle').textContent='World Map \u00b7 '+W[curWorld].n;
+  const L=$('wmLeg');L.innerHTML='';
+  const row=(col,t)=>{const s=document.createElement('span'),i=document.createElement('i');i.style.background=col;s.appendChild(i);s.appendChild(document.createTextNode(t));s.title=t;L.appendChild(s)};
+  row('#6b6a58',W[curWorld].hub+' (safe)');
+  if(curWorld!==ARENA)ZONES.forEach(z=>row(z.fill,z.n+' \u00b7 Lv '+z.lv+'+'));
+  wmMenuClose();$('wmap').hidden=false;wmDraw();clearInterval(WM.tm);WM.tm=setInterval(wmDraw,250);
+}
+function wmClose(){$('wmap').hidden=true;clearInterval(WM.tm);wmMenuClose()}
+$('mmw').addEventListener('click',e=>{e.stopPropagation();wmOpen()});
+$('mmw').addEventListener('pointerdown',e=>e.stopPropagation());$('mmw').addEventListener('contextmenu',e=>e.preventDefault());
+$('mmw').title='Click for the world map';
+$('wmClose').addEventListener('click',wmClose);
+$('wmap').addEventListener('pointerdown',e=>{if(e.target===$('wmap'))wmClose()});
+addEventListener('keydown',e=>{if(e.key==='Escape'&&!$('wmap').hidden)wmClose()});
+$('wmCv').addEventListener('click',e=>{
+  const {cv,S,k,c}=wmGeom(),r=cv.getBoundingClientRect(),px=(e.clientX-r.left)/r.width*S,py=(e.clientY-r.top)/r.height*S;
+  let x=C+(px-c)/k,y=C+(py-c)/k;const d=dist(x,y,C,C);
+  if(d>RIM){wmMenuClose();wmDraw();return}
+  if(d>RIM-60){x=C+(x-C)/d*(RIM-60);y=C+(y-C)/d*(RIM-60)}
+  WM.sel={x,y};wmDraw();
+  const m=$('wmMenu');m.innerHTML='';
+  const hd=document.createElement('div');hd.className='pmh';hd.textContent=wmZoneAt(dist(x,y,C,C));m.appendChild(hd);
+  const b=document.createElement('button');b.type='button';b.textContent='\u{1F3C3} Move';b.addEventListener('click',ev=>{ev.stopPropagation();wmMove(x,y)});m.appendChild(b);
+  m.style.display='flex';
+  const wr=$('wmWrap').getBoundingClientRect(),w=m.offsetWidth,hh=m.offsetHeight;
+  m.style.left=Math.max(0,Math.min(wr.width-w,e.clientX-wr.left+8))+'px';m.style.top=Math.max(0,Math.min(wr.height-hh,e.clientY-wr.top+8))+'px';
+});
 /* v5_59 Who's online: the button is the ONLY thing that shows / hides the list (moving, clicking the map or the joystick no longer closes it).
    The choice is remembered (al_online); the button lights up while the list is on. Default = shown. */
 let ONL_OPEN=true;try{ONL_OPEN=localStorage.getItem('al_online')!=='0'}catch(e){}
@@ -8831,6 +8946,7 @@ function updatePeers(dt){
       if(dx*dx+dy*dy>160000){q.x=q.tx;q.y=q.ty}else{q.x+=dx*k;q.y+=dy*k}}
     const mvd=Math.hypot(q.x-ox,q.y-oy);
     q.accD=(q.accD||0)+mvd;q.accT=(q.accT||0)+dt;q.anim+=mvd*.07;   /* v5_331 'is it moving' is judged once per drawn frame in peerMotion(), not per game step: with several steps in a frame the smoothing above moves them 78 % / 17 % / 4 % of the gap, which made walk / idle flicker (shivering) */
+    if(q.djS){const u=(performance.now()/1000-q.djS)/DJ_ROLL_T;q.dju=u>=0&&u<1&&!q.dead?u:-1;if(u>=1)q.djS=0}else q.dju=-1   /* v5_459 their double-jump roll */
     if(q.dg){const u=(performance.now()/1000-q.dgS)/DASH_T;if(u>=1||q.dead)q.dg=0;else q.dgU=u}   /* v5_304 another player's dodge animation */
     q.swing-=dt;q.hurt-=dt;
     {if(q.jzAt&&performance.now()/1000-q.jzAt>5)q.jzT=0;q.jz=(q.jz||0)+((q.jzT||0)-(q.jz||0))*Math.min(1,dt*18)} /* v5_170 their height, from 'jz' messages */
@@ -8894,6 +9010,7 @@ function playFx(m){
     case 'em':if(q){q.emo={n:String(m.e||'').slice(0,12)||null,id:(q.emo?q.emo.id:0)+1}}break;   /* v5_322 another player's emote (/dance ...) */
     case 'ac':if(q){q.act={n:String(m.e||'').slice(0,12),id:(q.act?q.act.id:0)+1}}break;   /* v5_322 another player's one-shot move (drinking ...) */
     case 'dg':if(q){q.dg=clamp(m.d|0,1,3);q.dgS=performance.now()/1000;q.dgU=0;q.face=+m.f||0}break; /* v5_304 dodge: 1 forward roll, 2 side roll, 3 back dive */
+    case 'dj':if(q)q.djS=performance.now()/1000;break; /* v5_459 another player's double jump: roll starts now */
     case 'jz':if(q){q.jzT=clamp(+m.z||0,0,400);q.jzAt=performance.now()/1000}break; /* v5_170 another player's height above the ground (jumping / standing on a structure) */
     case 'ss':{ /* v5_451 another player's orb starts a strike: dash to that monster (visual only; the owner's client reports the damage). v5_452: fields s j u z x y (see spiritStrikeSend) */
       if(!q||!q.spx)break;const e=q.spx.list.filter(x=>x.k===(m.s|0))[m.j|0];if(!e)break;
