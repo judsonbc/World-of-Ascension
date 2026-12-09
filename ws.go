@@ -5,6 +5,8 @@ package main
 
 import (
 	"bufio"
+	"bytes"
+	"compress/flate"
 	"crypto/sha1"
 	"encoding/base64"
 	"encoding/binary"
@@ -30,9 +32,10 @@ const (
 )
 
 type wsConn struct {
-	c   net.Conn
-	br  *bufio.Reader
-	wmu sync.Mutex
+	c       net.Conn
+	br      *bufio.Reader
+	wmu     sync.Mutex
+	deflate bool // permessage-deflate negotiated (no context takeover, both directions)
 
 	whyMu sync.Mutex // v5_316 why this connection ended (shown in the "left" line of the server log); the first reason wins
 	why   string
@@ -79,6 +82,71 @@ func headerHas(h http.Header, key, token string) bool {
 	return false
 }
 
+// wantsDeflate: true when the client offers plain permessage-deflate that we can serve. An offer that asks for a server window size
+// is declined (we always use the full 32 KB window); client_max_window_bits is fine, the client just uses the default.
+func wantsDeflate(h http.Header) bool {
+	for _, v := range h["Sec-Websocket-Extensions"] {
+		for _, offer := range strings.Split(v, ",") {
+			parts := strings.Split(offer, ";")
+			if !strings.EqualFold(strings.TrimSpace(parts[0]), "permessage-deflate") {
+				continue
+			}
+			ok := true
+			for _, p := range parts[1:] {
+				name := strings.ToLower(strings.TrimSpace(strings.SplitN(p, "=", 2)[0]))
+				switch name {
+				case "client_max_window_bits", "client_no_context_takeover", "server_no_context_takeover":
+				default: // server_max_window_bits or anything unknown
+					ok = false
+				}
+			}
+			if ok {
+				return true
+			}
+		}
+	}
+	return false
+}
+
+var deflPool = sync.Pool{New: func() any {
+	w, _ := flate.NewWriter(io.Discard, flate.BestSpeed)
+	return w
+}}
+
+var deflTail = []byte{0x00, 0x00, 0xff, 0xff}
+
+func deflateMsg(p []byte) ([]byte, error) {
+	var buf bytes.Buffer
+	fw := deflPool.Get().(*flate.Writer)
+	fw.Reset(&buf)
+	_, err := fw.Write(p)
+	if err == nil {
+		err = fw.Flush()
+	}
+	deflPool.Put(fw)
+	if err != nil {
+		return nil, err
+	}
+	b := buf.Bytes()
+	if len(b) >= 4 && bytes.Equal(b[len(b)-4:], deflTail) {
+		b = b[:len(b)-4]
+	}
+	return b, nil
+}
+
+func inflateMsg(p []byte) ([]byte, error) {
+	fr := flate.NewReader(io.MultiReader(bytes.NewReader(p), bytes.NewReader(deflTail)))
+	defer fr.Close()
+	out, err := io.ReadAll(io.LimitReader(fr, maxMsg+1))
+	if err != nil && !errors.Is(err, io.ErrUnexpectedEOF) {
+		return nil, err
+	}
+	if len(out) > maxMsg {
+		return nil, errors.New("message too large")
+	}
+	return out, nil
+}
+
 func wsUpgrade(w http.ResponseWriter, r *http.Request) (*wsConn, error) {
 	if !headerHas(r.Header, "Connection", "upgrade") || !headerHas(r.Header, "Upgrade", "websocket") {
 		http.Error(w, "websocket upgrade required", http.StatusBadRequest)
@@ -100,22 +168,29 @@ func wsUpgrade(w http.ResponseWriter, r *http.Request) (*wsConn, error) {
 	}
 	sum := sha1.Sum([]byte(key + wsGUID))
 	accept := base64.StdEncoding.EncodeToString(sum[:])
+	// v5_463 BANDWIDTH: permessage-deflate (RFC 7692). Every message is compressed on its own (no context takeover), so it is simple and cheap.
+	useDeflate := wantsDeflate(r.Header)
+	ext := ""
+	if useDeflate {
+		ext = "Sec-WebSocket-Extensions: permessage-deflate; server_no_context_takeover; client_no_context_takeover\r\n"
+	}
 	resp := "HTTP/1.1 101 Switching Protocols\r\n" +
 		"Upgrade: websocket\r\n" +
 		"Connection: Upgrade\r\n" +
-		"Sec-WebSocket-Accept: " + accept + "\r\n\r\n"
+		"Sec-WebSocket-Accept: " + accept + "\r\n" + ext + "\r\n"
 	conn.SetWriteDeadline(time.Now().Add(5 * time.Second))
 	if _, err := conn.Write([]byte(resp)); err != nil {
 		conn.Close()
 		return nil, err
 	}
 	conn.SetWriteDeadline(time.Time{})
-	return &wsConn{c: conn, br: brw.Reader}, nil
+	return &wsConn{c: conn, br: brw.Reader, deflate: useDeflate}, nil
 }
 
 // readMessage returns the next complete text/binary message. Control frames are handled inline.
 func (w *wsConn) readMessage() ([]byte, error) {
 	var msg []byte
+	compressed := false
 	for {
 		w.c.SetReadDeadline(time.Now().Add(wsReadTimeout))
 		var h [2]byte
@@ -124,6 +199,10 @@ func (w *wsConn) readMessage() ([]byte, error) {
 		}
 		fin := h[0]&0x80 != 0
 		op := h[0] & 0x0f
+		rsv1 := h[0]&0x40 != 0
+		if h[0]&0x30 != 0 || (rsv1 && (!w.deflate || op >= 0x8 || op == 0x0)) {
+			return nil, errors.New("unexpected reserved bits")
+		}
 		masked := h[1]&0x80 != 0
 		n := uint64(h[1] & 0x7f)
 		if n == 126 {
@@ -166,8 +245,14 @@ func (w *wsConn) readMessage() ([]byte, error) {
 		case 0xA: // pong
 			continue
 		case 0x0, 0x1, 0x2: // continuation, text, binary
+			if op != 0x0 {
+				compressed = rsv1
+			}
 			msg = append(msg, payload...)
 			if fin {
+				if compressed {
+					return inflateMsg(msg)
+				}
 				return msg, nil
 			}
 		default:
@@ -176,11 +261,17 @@ func (w *wsConn) readMessage() ([]byte, error) {
 	}
 }
 
-func (w *wsConn) writeFrame(op byte, payload []byte) error {
+func (w *wsConn) writeFrame(op byte, payload []byte) error { return w.writeFrameX(op, payload, false) }
+
+func (w *wsConn) writeFrameX(op byte, payload []byte, rsv1 bool) error {
 	w.wmu.Lock()
 	defer w.wmu.Unlock()
 	hdr := make([]byte, 0, 10)
-	hdr = append(hdr, 0x80|op)
+	b0 := 0x80 | op
+	if rsv1 {
+		b0 |= 0x40
+	}
+	hdr = append(hdr, b0)
 	n := len(payload)
 	switch {
 	case n < 126:
@@ -199,7 +290,14 @@ func (w *wsConn) writeFrame(op byte, payload []byte) error {
 	return err
 }
 
-func (w *wsConn) writeText(b []byte) error { return w.writeFrame(0x1, b) }
+func (w *wsConn) writeText(b []byte) error {
+	if w.deflate && len(b) >= 100 {
+		if z, err := deflateMsg(b); err == nil && len(z) < len(b) {
+			return w.writeFrameX(0x1, z, true)
+		}
+	}
+	return w.writeFrame(0x1, b)
+}
 
 func (w *wsConn) ping() error { return w.writeFrame(0x9, nil) }
 

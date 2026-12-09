@@ -13,6 +13,7 @@ import (
 	"os/signal"
 	"path/filepath"
 	"runtime"
+	"strconv"
 	"strings"
 	"syscall"
 	"time"
@@ -59,7 +60,16 @@ func main() {
 	_ = flag.String("dir-url", "", "OBSOLETE, ignored")
 	_ = flag.Duration("dir-every", 0, "OBSOLETE, ignored")
 	couponList := flag.Bool("coupon-list", false, "list every coupon code and whether it has been used, then exit")
+	idleMin := flag.Int("idle-min", 15, "sign out players who are idle (no movement, fighting or chat) for this many minutes, 0 = never (or WOA_IDLE_MIN)")
 	flag.Parse()
+	if v := os.Getenv("WOA_IDLE_MIN"); v != "" && !flagSet("idle-min") {
+		if n, err := strconv.Atoi(strings.TrimSpace(v)); err == nil && n >= 0 {
+			*idleMin = n
+		}
+	}
+	if *idleMin >= 0 {
+		idleLimit = time.Duration(*idleMin) * time.Minute
+	}
 	initDataDir(*dataFlag)
 	ghRestoreMissing() // v5_274 data files that are missing here (fresh disk on Render free) are fetched from the GitHub backup, if it is set up
 	if *couponNew > 0 || *couponList {
@@ -198,4 +208,15 @@ func main() {
 		os.Exit(0)
 	}()
 	log.Fatal(http.Serve(ln, mux))
+}
+
+// flagSet reports whether a command-line flag was given explicitly.
+func flagSet(name string) bool {
+	found := false
+	flag.Visit(func(f *flag.Flag) {
+		if f.Name == name {
+			found = true
+		}
+	})
+	return found
 }

@@ -1,0 +1,13 @@
+BANDWIDTH CHANGES (websocket traffic was ~98% of the monthly bandwidth)
+
+1. Snapshots per player per second: 15 -> 10   (game.go: tickHz = 10)
+2. A snapshot identical to the previous one is not sent. A full one still goes out once a second (clock, dead monsters, keeps
+   other players' "seen" timers alive on the client).
+3. WebSocket compression (permessage-deflate), negotiated automatically with the browser; per-message, no context takeover
+   (ws.go). Older clients without it keep working uncompressed.
+4. Idle sign-out: a player who has not moved, fought, chatted or used a menu for 15 minutes is signed out (progress is saved).
+   Change with  -idle-min N   or the environment variable  WOA_IDLE_MIN=N   (0 = never).
+   On Render: Environment > add WOA_IDLE_MIN.
+
+Tested here: compression negotiated and decoded, a standing player receives ~1 snapshot/s, no kick while moving, kick after the
+limit while idle.

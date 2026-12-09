@@ -8,6 +8,7 @@ package main
 // saves (browser localStorage). That is fine for friends on a LAN; it is NOT cheat-proof for public servers.
 
 import (
+	"bytes"
 	"encoding/json"
 	"log"
 	"math"
@@ -29,7 +30,7 @@ const (
 	monMult     = 2 // monster density multiplier; must equal MON_MULT in web/game.js
 	nMons       = 5500 // total of ringMons below (monMult is no longer used for the count)
 	nOre        = 80 * mapK
-	tickHz      = 15
+	tickHz      = 10 // v5_463 BANDWIDTH: 15 -> 10 snapshots per second per player
 	viewR       = 1800.0
 	monHpPerLv  = 0.005
 
@@ -311,6 +312,8 @@ type Player struct {
 	tokens   float64
 	lastChat time.Time
 	email    string
+	lastSnap []byte    // v5_463 last snapshot body sent (without the once-a-second extra part): an identical one is not sent again
+	lastAct  time.Time // v5_463 last real activity (moved, fought, chatted, ...), for the idle kick
 
 	pvpT      float64 // seconds of PvP flag left (0 = peaceful)
 	lastHitBy int     // id of the last player who hit us in PvP
@@ -888,6 +891,24 @@ func (h *Hub) run() {
 	}
 }
 
+// v5_463 IDLE KICK: a player who has not moved, fought, chatted or used any menu for idleLimit is signed out (progress is saved by the leave
+// handler, the client shows the message and returns to the login screen). 0 = off. Set with -idle-min (or WOA_IDLE_MIN).
+var idleLimit = 15 * time.Minute
+
+func (h *Hub) idleSweep() {
+	if idleLimit <= 0 {
+		return
+	}
+	now := time.Now()
+	for _, q := range h.players {
+		if q.joined && !q.gone && !q.lastAct.IsZero() && now.Sub(q.lastAct) > idleLimit {
+			q.send([]byte(`{"t":"kick","m":"You were signed out because you were idle for ` + itoa(int(idleLimit/time.Minute)) + ` minutes (this saves server bandwidth). Your progress was saved. Log in again to keep playing."}`))
+			q.conn.setWhy("signed out: idle for " + idleLimit.String())
+			h.onLeave(q)
+		}
+	}
+}
+
 func (h *Hub) step(dt float64, tick int) {
 	tm := h.clock()
 	extra := tick%tickHz == 0
@@ -924,11 +945,22 @@ func (h *Hub) step(dt float64, tick int) {
 		}
 		for _, p := range r.players {
 			if p.joined {
-				p.send(r.snapshot(p, extra, tm, dead))
+				// v5_463 BANDWIDTH: a snapshot identical to the previous one is not sent. Once a second (extra) a full one always goes out:
+				// it carries the clock and the dead list, and it keeps the client's "peer seen" timers alive (they expire after 4 s).
+				base := r.snapshot(p, false, tm, nil)
+				if extra {
+					p.send(r.snapshot(p, true, tm, dead))
+				} else if bytes.Equal(base, p.lastSnap) {
+					continue
+				} else {
+					p.send(base)
+				}
+				p.lastSnap = base
 			}
 		}
 	}
 	if extra {
+		h.idleSweep() // v5_463
 		h.partySweep() // v5_316 kept party seats that ran out
 	}
 	if tick%(tickHz/3) == 0 { // party HP/level/world refresh, ~3 times a second, only sent when something changed
@@ -985,6 +1017,7 @@ func (h *Hub) onConnect(p *Player) {
 	h.nextID++
 	p.id = h.nextID
 	p.tokens = 60
+	p.lastAct = time.Now()
 	h.players[p.id] = p
 	c, n := h.counts()
 	_ = c
@@ -1227,10 +1260,16 @@ func (h *Hub) onMsg(p *Player, raw []byte) {
 	if r == nil {
 		return
 	}
+	if in.T != "p" && in.T != "pg" && in.T != "who" && in.T != "i" { // v5_463 heartbeats and automatic messages are not activity
+		p.lastAct = time.Now()
+	}
 	switch in.T {
 	case "p":
 		x := clampF(in.X, worldCentre-rimR, worldCentre+rimR)
 		y := clampF(in.Y, worldCentre-rimR, worldCentre+rimR)
+		if math.Abs(x-p.x)+math.Abs(y-p.y) > 0.5 {
+			p.lastAct = time.Now()
+		}
 		if r.wi == arenaWi { // round arena: pull back inside the wall
 			if d := dist(x, y, worldCentre, worldCentre); d > arenaR-20 {
 				x = worldCentre + (x-worldCentre)/d*(arenaR-20)
