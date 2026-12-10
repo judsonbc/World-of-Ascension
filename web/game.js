@@ -1,5 +1,146 @@
 (function(){
 'use strict';
+/* ---------- GEAR SETS (v5_487) ----------
+   15 sets (v5_490), one per world, named after cultivation realms 2-16 (Qi Gathering .. Samsara Breaker). A set piece is a normal boss drop with one extra optional field, it.set = 1..15
+   (old saves and old items have no 'set' and keep working). The forge level belongs to the SLOT, so a piece's forge tier is floor(slot forge level / 10).
+   Drop: every gear piece a boss drops has SET_DROP_CHANCE (15%) to be a set piece of the boss's world (setForWorld: world N drops set N), always Epic or Legendary.
+   Bonuses unlock by how many pieces OF THAT SET you wear: 2 and 4 = plain stats, 6 and 8 = a skill effect, 11 (all slots) = the signature effect.
+   Mixed sets count separately (4 + 4 + 3 pieces of three sets gives both 4-piece bonuses and the 2-piece bonus of the third).
+   POWER: every bonus is scaled by the LOWEST forge tier among the worn pieces of that set (tier 10 = 100%; tier 0 and tier 1 both give 10%).
+   WORLD RANK (v5_490): every set is first scaled to the same power budget (SET_REF), then multiplied by SET_MUL(N) = 1 + 0.05 x (N-1), so set 1 = x1.00 ... set 15 = x1.70. A higher world's set is therefore always stronger than a lower one at the same forge tier.
+   BALANCE: one full set-1 at tier 10 is about +15-20% power; SET_PCT_CAP / SET_ST_CAP / SETFX_CAP stop mixed sets from stacking past it. The caps grow with the best (highest world) set worn: cap x SET_MUL(best active set).
+   The skill effects are small engines (SETFX below) hooked into hitMonster / hurtPlayer / rewardKill; the enchant step can reuse them. */
+/* v5_491: every set has its own colour c (badge, drop message, tooltip title, trade window); none is close to the gold of set effects or to the Epic / Legendary colours. */
+const SET_DROP_CHANCE=.15,SET_COUNTS=[2,4,6,8,11];
+const SET_MUL_STEP=.05,SET_MUL=id=>1+SET_MUL_STEP*((id|0)-1); /* v5_490 world rank: set 1 = x1.00 .. set 15 = x1.70 on every bonus value */
+const SET_TIER_NAMES=['Iron','Bronze','Steel','Silver','Gold','Jade','Crystal','Dragon','Celestial','Rainbow']; /* forge tier 1..10 */
+const SET_PCT_CAP=.12; /* ATK / HP / DEF: all sets together, as a fraction (0.12 = +12%) */
+const SET_ST_CAP={crit:6,cdb:15,cdr:6,aspd:8,spd:5,eva:6,acc:15,cev:6,mab:10,bsa:12,mdr:6,bsd:6,qrg:1}; /* other stats: all sets together, in the stat's own unit */
+const SETFX_CAP={leech:.06,exec:.3,ward:.2,wind:.35,thorn:.2,nova:.6,surge:.12,rage:.12,purse:.25,lore:.15};
+const SET_PCT_KEYS={atk:1,hp:1,def:1}; /* these three are multipliers (value in %), everything else goes through gearStat */
+/* s2 / s4: stats at full tier ({stat: value}); f6 / f8: [effect, value]; sig: the 11-piece signature (a name + a list of [effect, value]) */
+const SETS=[
+ {n:'Qi Gathering',c:'#4fdcf2',s2:{hp:3,qrg:.3},s4:{hp:4,bsd:3},f6:['surge',.04],f8:['wind',.2],sig:{n:'Spring of Qi',fx:[['surge',.06],['wind',.15],['lore',.05]]}},
+ {n:'Foundation',c:'#a8845a',s2:{def:3,mdr:2},s4:{hp:4,bsd:3},f6:['ward',.1],f8:['thorn',.08],sig:{n:'Unmoving Foundation',fx:[['ward',.08],['thorn',.06],['wind',.1]]}},
+ {n:'Golden Core',c:'#f7e23c',s2:{atk:3,crit:2},s4:{atk:4,cdb:6},f6:['exec',.12],f8:['rage',.04],sig:{n:'Golden Core Burst',fx:[['exec',.1],['rage',.04],['nova',.3]]}},
+ {n:'Nascent Soul',c:'#ff7fc6',s2:{aspd:3,spd:2},s4:{atk:3,aspd:3,eva:2},f6:['leech',.02],f8:['rage',.04],sig:{n:'Reborn Soul',fx:[['leech',.02],['rage',.03],['surge',.04]]}},
+ {n:'Soul Severing',c:'#e24fe8',s2:{mab:4,acc:6},s4:{atk:3,bsa:6},f6:['nova',.2],f8:['exec',.12],sig:{n:'Soul Reaper',fx:[['nova',.2],['exec',.08],['leech',.02]]}},
+ {n:'Void Walker',c:'#5a6bff',s2:{eva:2,cev:3},s4:{def:3,eva:2,cdr:3},f6:['ward',.1],f8:['leech',.02],sig:{n:'Step Beyond',fx:[['ward',.06],['leech',.02],['rage',.04]]}},
+ {n:'Dao Seeker',c:'#2f9bff',s2:{atk:2,acc:6},s4:{atk:3,hp:3,qrg:.3},f6:['lore',.06],f8:['surge',.05],sig:{n:'Dao Insight',fx:[['lore',.06],['nova',.2],['wind',.1]]}},
+ {n:'Immortal Ascendant',c:'#3fdc5e',s2:{hp:3,def:2},s4:{hp:4,mdr:2},f6:['wind',.15],f8:['leech',.02],sig:{n:'Immortal Body',fx:[['wind',.15],['thorn',.06],['ward',.06]]}},
+ {n:'Celestial Sovereign',c:'#1fc9a4',s2:{atk:3,bsa:4},s4:{atk:4,cdb:6},f6:['purse',.1],f8:['lore',.05],sig:{n:'Celestial Decree',fx:[['purse',.1],['nova',.2],['exec',.06]]}},
+ {n:'Heavenly Monarch',c:'#ff2f55',s2:{atk:2,hp:2,def:2},s4:{atk:3,hp:3,def:3},f6:['exec',.1],f8:['rage',.05],sig:{n:'Heavenly Mandate',fx:[['exec',.08],['rage',.04],['leech',.02],['ward',.06]]}},
+ {n:'Primordial Lord',c:'#ff7a2e',s2:{atk:3,crit:2,hp:2},s4:{atk:4,hp:3,cdb:6},f6:['exec',.12],f8:['rage',.05],sig:{n:'Primordial Wrath',fx:[['exec',.1],['rage',.05],['nova',.3],['leech',.02]]}},
+ {n:'Eon Walker',c:'#a6f0d2',s2:{aspd:3,spd:2,cdr:2},s4:{atk:3,aspd:3,cdr:3,eva:2},f6:['surge',.05],f8:['wind',.2],sig:{n:'Timeless Stride',fx:[['surge',.06],['wind',.15],['ward',.06],['lore',.05]]}},
+ {n:'Chaos Sage',c:'#9a45ff',s2:{mab:4,bsa:4,acc:6},s4:{atk:3,mab:4,bsa:6,cev:3},f6:['nova',.25],f8:['lore',.06],sig:{n:'Chaos Unbound',fx:[['nova',.3],['exec',.08],['surge',.05],['leech',.02]]}},
+ {n:'Karma Emperor',c:'#b8f230',s2:{def:3,hp:3,mdr:2},s4:{def:4,hp:4,bsd:4},f6:['thorn',.1],f8:['ward',.12],sig:{n:'Karmic Retribution',fx:[['thorn',.08],['ward',.08],['wind',.12],['leech',.02]]}},
+ {n:'Samsara Breaker',c:'#f4efff',s2:{atk:3,hp:3,def:3},s4:{atk:4,hp:4,def:4,crit:2},f6:['exec',.12],f8:['leech',.03],sig:{n:'Samsara Shattered',fx:[['exec',.1],['rage',.05],['leech',.02],['ward',.08],['nova',.3]]}}];
+/* v5_490 POWER BUDGET: sets have different themes, so a plain x-per-world multiplier could not keep a higher set above a lower one (a stat-rich theme beats the next, weaker theme).
+   Every set is first scaled to the SAME budget (setRaw = weighted sum of its bonus values, weights below = how much a point of each stat / effect is worth), then multiplied by SET_MUL(world).
+   Result: at the same forge tier, set N+1 is always stronger than set N (tools/check_sets.js proves it). */
+const SET_W={atk:1,hp:1,def:1,crit:1,cdb:.4,cdr:1,aspd:1,spd:1,eva:1,acc:.3,cev:1,mab:.6,bsa:.5,mdr:1,bsd:1,qrg:3};
+const SETFX_W={leech:3,exec:.8,ward:.5,wind:.4,thorn:.6,nova:.5,surge:1,rage:1.5,purse:.3,lore:.5}; /* per 1% of the effect value */
+const SET_REF=36;
+function setRaw(S){let t=0;for(const o of [S.s2,S.s4])for(const k in o)t+=o[k]*(SET_W[k]||1);for(const a of [S.f6,S.f8].concat(S.sig.fx))t+=a[1]*100*(SETFX_W[a[0]]||1);return t}
+for(const S of SETS)S.k=SET_REF/setRaw(S); /* budget scale of the set (about 0.5 .. 1.1) */
+const setScale=id=>SETS[id-1].k*SET_MUL(id); /* everything a set gives is multiplied by this (budget x world rank) */
+const setOk=id=>id>=1&&id<=SETS.length;
+/* the boss's world decides the set: 15 worlds, 15 sets (world N drops set N; v5_490, was 15 worlds over 10 sets) */
+const setForWorld=w=>clamp(w|0,1,SETS.length);
+const rollSetRarity=()=>rnd()<RAR[2].w/(RAR[2].w+RAR[3].w)?2:3; /* Epic or Legendary, in the proportion of their drop weights */
+const setTierOf=lv=>clamp(Math.floor((lv|0)/10),0,10);
+const setPower=lv=>Math.max(1,setTierOf(lv))/10;
+const setTierName=lv=>{const t=setTierOf(lv);return t>0?SET_TIER_NAMES[t-1]:'Untempered'};
+/* worn pieces per set: get(slotKey) -> item {g, set, lv}; returns {setId: {n: pieces, lv: lowest forge level among them}} */
+function setWorn(get){const r={};for(const q of GEAR){const o=get(q.k);if(o&&o.g>0&&setOk(o.set|0)){const e=r[o.set]||(r[o.set]={n:0,lv:1e9});e.n++;const l=o.lv|0;if(l<e.lv)e.lv=l}}return r}
+/* every active bonus of the worn sets, already scaled by each set's power and capped: {st:{stat:value}, pct:{atk,hp,def}, fx:{effect:value}, sets:{...}} */
+function setCalc(get){
+  const w=setWorn(get),out={st:{},pct:{atk:0,hp:0,def:0},fx:{},sets:w,capMul:1};
+  const addSt=(o,pw)=>{for(const k in o){const v=o[k]*pw;if(SET_PCT_KEYS[k])out.pct[k]+=v/100;else out.st[k]=(out.st[k]||0)+v}};
+  const addFx=(a,pw)=>{out.fx[a[0]]=(out.fx[a[0]]||0)+a[1]*pw};
+  for(const id in w){
+    const e=w[id],S=SETS[id-1],pw=setPower(e.lv)*setScale(id); /* forge power x budget x world rank */
+    if(e.n>=SET_COUNTS[0]&&SET_MUL(id)>out.capMul)out.capMul=SET_MUL(id);
+    if(e.n>=SET_COUNTS[0])addSt(S.s2,pw);
+    if(e.n>=SET_COUNTS[1])addSt(S.s4,pw);
+    if(e.n>=SET_COUNTS[2])addFx(S.f6,pw);
+    if(e.n>=SET_COUNTS[3])addFx(S.f8,pw);
+    if(e.n>=SET_COUNTS[4])for(const a of S.sig.fx)addFx(a,pw);
+  }
+  const cm=out.capMul; /* caps grow with the best set worn */
+  for(const k in out.pct)out.pct[k]=Math.min(SET_PCT_CAP*cm,out.pct[k]);
+  for(const k in out.st)out.st[k]=Math.min((SET_ST_CAP[k]!==undefined?SET_ST_CAP[k]:15)*cm,out.st[k]);
+  for(const k in out.fx)out.fx[k]=Math.min((SETFX_CAP[k]!==undefined?SETFX_CAP[k]:1)*cm,out.fx[k]);
+  return out}
+/* the bonuses of YOUR worn gear. Memoised on the set pieces + their slot forge levels (cheap to build), so equipping / forging / loading always refresh it. */
+const SET_NONE={st:{},pct:{atk:0,hp:0,def:0},fx:{},sets:{},capMul:1};
+let setMemo={sig:'',v:SET_NONE};
+function setNow(){
+  let sig='';for(let i=0;i<GEAR.length;i++){const o=P.gear[GEAR[i].k];if(o.g>0&&o.set>0)sig+=i+':'+o.set+':'+(o.lv|0)+';'}
+  if(!sig)return SET_NONE;
+  if(sig!==setMemo.sig)setMemo={sig,v:setCalc(k=>P.gear[k])};
+  return setMemo.v}
+const setStat=k=>setNow().st[k]||0;   /* added to gearStat(k) */
+const setPct=k=>setNow().pct[k]||0;   /* ATK / HP / DEF multiplier: (1 + setPct('atk')) */
+const setFx=k=>setNow().fx[k]||0;     /* strength of one skill effect (0 = not active) */
+/* ---------- skill effects ---------- */
+const SET_CD={ward:0,wind:0},SET_CD_WARD=25,SET_CD_WIND=90,SET_WIND_HP=.3,SET_EXEC_HP=.3,SET_RAGE_T=5,SET_NOVA_R=150,SET_NOVA_MAX=6,SET_LEECH_CAP=.03,SET_WARD_T=5;
+let setNovaBusy=false;
+const setSec=()=>performance.now()/1000;
+const SET_GOLD='#ffc43d'; /* v5_488 every gear set effect (buff icon, floating text, ring) is drawn in gold so it is easy to tell from skill effects */
+const SETBUF={ward:null,rage:null}; /* running set buffs: {v: value, until: HBCLK time} (read by the buff icons in hud) */
+/* Execute: more damage against a monster under 30% HP (multiplier used inside hitMonster) */
+function setDmgMul(m){const e=setFx('exec');return e>0&&m.maxhp>0&&m.hp/m.maxhp<SET_EXEC_HP?1+e:1}
+/* Lifesteal: after a normal hit (not after the extra hits of skills / thorns / shockwaves, which run with sigBusy set) */
+function setOnHit(m,dmg){
+  const v=setFx('leech');if(v<=0||dmg<=0)return;
+  const h=healS(Math.max(1,Math.round(Math.min(maxHp()*SET_LEECH_CAP,dmg*v))));
+  if(h>0&&P.hp<maxHp())P.hp=Math.min(maxHp(),P.hp+h)}
+/* After the player took damage (and is still alive): Thorns, Barrier, Second Wind */
+function setOnHurt(dmg,mon,byPlayer){
+  const t=setSec(),th=setFx('thorn'),wd=setFx('ward'),wn=setFx('wind');
+  if(th>0&&mon&&!mon.dead&&!mon.pend&&!byPlayer){const rd=Math.round(dmg*th);if(rd>0){sigBusy=true;try{hitMonster(mon,rd,false,true)}finally{sigBusy=false}}}
+  if(wd>0&&t>=SET_CD.ward){SET_CD.ward=t+SET_CD_WARD;sigShield(wd,SET_WARD_T);SETBUF.ward={v:P.sh,until:HBCLK+SET_WARD_T,amt:Math.round(maxHp()*wd)};pop(P.x,P.y-44,'BARRIER',SET_GOLD,13)}
+  if(wn>0&&t>=SET_CD.wind&&P.hp<maxHp()*SET_WIND_HP){SET_CD.wind=t+SET_CD_WIND;const h=healS(Math.round(maxHp()*wn));if(h>0){P.hp=Math.min(maxHp(),P.hp+h);pop(P.x,P.y-44,'SECOND WIND +'+h,SET_GOLD,13)}}}
+/* When you kill a monster: Qi Surge, Battle Fury, Shockwave (a shockwave kill never triggers another shockwave) */
+function setOnKill(m){
+  const su=setFx('surge'),rg=setFx('rage'),nv=setFx('nova');
+  if(su>0)P.qi=Math.min(maxQi(),P.qi+maxQi()*su);
+  if(rg>0){sigBuff(rg,SET_RAGE_T);SETBUF.rage={v:rg,until:HBCLK+SET_RAGE_T}}
+  if(nv>0&&!setNovaBusy){
+    let c=0;setNovaBusy=true;sigBusy=true;
+    try{for(const q of mons){if(q===m||q.dead||q.pend)continue;if(dist(q.x,q.y,m.x,m.y)<SET_NOVA_R+q.r){hitMonster(q,Math.max(1,Math.round(atkVal()*nv)),false,true);if(++c>=SET_NOVA_MAX)break}}}
+    finally{sigBusy=false;setNovaBusy=false}
+    ring(m.x,m.y,SET_NOVA_R,SET_GOLD);spark(m.x,m.y,SET_GOLD,10,200,.4,2.6)}}
+/* ---------- text for the bag / forge / drop messages ---------- */
+const setF1=v=>String(Math.round(v*10)/10);
+const SETFX_TXT={
+  leech:v=>'Lifesteal: heal '+setF1(v*100)+'% of the damage you deal',
+  exec:v=>'Execute: +'+setF1(v*100)+'% damage to enemies under '+SET_EXEC_HP*100+'% HP',
+  ward:v=>'Barrier: a shield of '+setF1(v*100)+'% max HP when hit ('+SET_CD_WARD+' s cooldown)',
+  wind:v=>'Second Wind: heal '+setF1(v*100)+'% max HP when hit below '+SET_WIND_HP*100+'% HP ('+SET_CD_WIND+' s cooldown)',
+  thorn:v=>'Thorns: reflect '+setF1(v*100)+'% of the damage you take',
+  nova:v=>'Shockwave: a kill deals '+setF1(v*100)+'% ATK to enemies around it',
+  surge:v=>'Qi Surge: a kill restores '+setF1(v*100)+'% max Qi',
+  rage:v=>'Battle Fury: a kill gives +'+setF1(v*100)+'% ATK for '+SET_RAGE_T+' s',
+  purse:v=>'Fortune: +'+setF1(v*100)+'% coins from kills',
+  lore:v=>'Scholar: +'+setF1(v*100)+'% EXP from kills'};
+function setStatTxt(o,pw){const a=[];for(const k in o){const v=o[k]*pw;a.push(SET_PCT_KEYS[k]?'+'+setF1(v)+'% '+k.toUpperCase():'+'+setF1(v)+(STAT_LBL[k]||' '+k))}return a.join(', ')}
+const setFxTxt=(a,pw)=>SETFX_TXT[a[0]](a[1]*pw);
+/* the five lines of one set, at power pw: [{pieces, txt}] */
+function setLines(id,pw){
+  const S=SETS[id-1];pw*=setScale(id); /* v5_490 budget x world rank */
+  return [{n:SET_COUNTS[0],t:setStatTxt(S.s2,pw)},{n:SET_COUNTS[1],t:setStatTxt(S.s4,pw)},{n:SET_COUNTS[2],t:setFxTxt(S.f6,pw)},{n:SET_COUNTS[3],t:setFxTxt(S.f8,pw)},
+    {n:SET_COUNTS[4],t:S.sig.n+' \u2014 '+S.sig.fx.map(a=>setFxTxt(a,pw)).join('; ')}]}
+/* tooltip block (HTML built only from the constants above) for set id, with a tick on every bonus you have active */
+function setTipHTML(id){
+  if(!setOk(id))return '';
+  const S=SETS[id-1],e=setNow().sets[id],n=e?e.n:0,pw=e?setPower(e.lv):1;
+  let h='<div class="setbox"><b style="color:'+S.c+'">'+S.n+' Set</b> <span class="setn">'+n+' / '+SET_COUNTS[SET_COUNTS.length-1]+' worn</span>';
+  h+='<div class="setp">'+(e?'Set power '+Math.round(pw*100)+'%: your lowest worn piece of this set is forge tier '+setTierOf(e.lv)+' ('+setTierName(e.lv)+'). Forge every slot to raise it.':'Full-tier values shown. Bonuses scale with the lowest forge tier among the set pieces you wear.')+'</div>';
+  h+='<div class="setp">World '+id+' set, rank x'+(Math.round(SET_MUL(id)*100)/100).toFixed(2)+' (every higher world drops a stronger set).</div>';
+  for(const L of setLines(id,pw)){const on=n>=L.n;h+='<div class="setl'+(on?' on':'')+'">'+(on?'\u2714':'\u25CB')+' <b>'+L.n+'</b> pieces: '+L.t+'</div>'}
+  return h+'</div>'}
 /* v5_217: the browser's right-click menu is disabled everywhere on the page (capture phase, so it also covers overlays, chat, and the login screen). It only cancels the default menu: the game's own right-click handlers (PvP select/attack, camera drag) still run. To allow the menu again, delete this line. */
 document.addEventListener('contextmenu',e=>e.preventDefault(),true);
 const $=id=>document.getElementById(id);
@@ -59,7 +200,7 @@ const SCENERY_N=1950*5; /* scatter props per world (1500*MAP_K before v5_257); M
 const RING_MONS=[300,400,500,600,700,800,900,1000,300]; /* monsters per ring 1-9; must equal ringMons in game.go */
 const MAP_K=5,WORLD=6400*MAP_K,C=WORLD/2,TOWN=400,MAXLV=1000,FORGE_MAX=100;
 let RIM=3080*MAP_K; /* current map radius: the Colosseum swaps in ARENA_R */
-const GAME_VERSION='v5_484'; /* v5_444 filled in by tools/build_client.js from the file VERSION (the same number as in the zip name) */
+const GAME_VERSION='v5_490'; /* v5_444 filled in by tools/build_client.js from the file VERSION (the same number as in the zip name) */
 (function(){try{const mk=()=>{const e=document.createElement('div');e.id='verTag';e.textContent=GAME_VERSION;e.style.cssText='position:fixed;right:8px;bottom:3px;z-index:101;font:600 10px/1 Figtree,Arial,sans-serif;letter-spacing:.04em;color:#ffc43d;opacity:.55;pointer-events:none;text-shadow:0 1px 2px #000;user-select:none';document.body.appendChild(e)};if(document.body)mk();else document.addEventListener('DOMContentLoaded',mk)}catch(e){}})();
 const NW=16,ARENA=0,ARENA_R=2250; /* World 0 (Arena) is the PvP arena, worlds 1-15 are the hunting worlds; keep equal to arenaWi / arenaR in game.go */
 const WORLDS=[
@@ -347,12 +488,12 @@ for(const k in STATBASE)STATBASE[k]=r2(STATBASE[k]*gearMul(k));
 const BLADE_ATK=7*FORGE_MULT,ROBE_DEF=6*FORGE_MULT,ROBE_HP=40*FORGE_MULT; /* Blade / Robe forge bonus per level */
 const rd1=v=>Math.max(.1,Math.round(v*10)/10);
 function rollRarity(){let t=rnd()*100;for(let i=0;i<RAR.length;i++){t-=RAR[i].w;if(t<0)return i}return 0}
-function rollGear(q,g,f,r){
+function rollGear(q,g,f,r,sid){ /* v5_487 sid = set id (1-15) for a set piece */
   const A=RAR[r],st={},lf=.85+.3*clamp(f,0,1),roll=()=>(A.lo+rnd()*(A.hi-A.lo))*lf;
   for(const k of Object.keys(q.st))st[k]=SPECIAL[k]?r2(Math.max(.01,g*q.st[k][0]*roll())):rd1(g*q.st[k][0]*roll());
   const pool=Object.keys(STATBASE).filter(k=>!(k in st));
   for(let i=0;i<A.ex&&pool.length;i++){const k=pool.splice(Math.floor(rnd()*pool.length),1)[0];st[k]=rd1(g*STATBASE[k]*.7*roll())}
-  return {slot:q.k,g,r,st,col:A.c};
+  const it={slot:q.k,g,r,st,col:A.c};if(sid>0&&setOk(sid))it.set=sid|0;return it;
 }
 const gearScore=o=>{let v=0;for(const k in o.st)v+=o.st[k]/(STATBASE[k]||SPECIAL[k]||1);return v};
 /* old saves have no rolled stats: they become Common items with the old fixed stats */
@@ -392,8 +533,8 @@ const forgeP=k=>flatForgePct(k,q=>P.gear[q.k]);
 const GQ={};for(const q of GEAR)GQ[q.k]=q;
 /* forge % text of the Blade / Robe (core slots) for a curve fraction */
 const corePctArr=(q,fr,lv)=>{const b=k=>lv==null?'':'+'+fg2(forgeBase(q,k,lv))+' '+k.toUpperCase()+', ';return q.k==='wpn'?[b('atk')+'+'+fg2(slotFlatPctF(q,'atk',fr)*100)+'% ATK']:[b('def')+'+'+fg2(slotFlatPctF(q,'def',fr)*100)+'% DEF',b('hp')+'+'+fg2(slotFlatPctF(q,'hp',fr)*100)+'% HP']}; /* lv given: also the flat forge baseline */
-function gearStat(key){let v=0;for(const q of GEAR){const o=P.gear[q.k],a=q.st[key];if(q.core||o.g>0)v+=forgeBase(q,key,o.lv);if(o.g>0){v+=o.st[key]||0;if(a&&!FLAT_STATS[key])v+=forgeEff(o.lv)*a[1]}}return v} /* v5_148 ATK / HP / DEF forge is a % (forgeP), the other stats keep a per-level add */
-const gearName=(q,o)=>RAR[o.r|0].n+' '+TIER[o.g-1]+' '+q.n;
+function gearStat(key){let v=0;for(const q of GEAR){const o=P.gear[q.k],a=q.st[key];if(q.core||o.g>0)v+=forgeBase(q,key,o.lv);if(o.g>0){v+=o.st[key]||0;if(a&&!FLAT_STATS[key])v+=forgeEff(o.lv)*a[1]}}return v+setStat(key)} /* v5_487 + set bonuses */ /* v5_148 ATK / HP / DEF forge is a % (forgeP), the other stats keep a per-level add */
+const gearName=(q,o)=>RAR[o.r|0].n+' '+TIER[o.g-1]+' '+q.n+(o.set>0&&setOk(o.set|0)?' ('+SETS[o.set-1].n+')':''); /* v5_487 set pieces carry their set name */
 const critChance=()=>Math.min(.75,.15+P.lvl*.0001+gearStat('crit')/100+(CLB[P.cls].crit||0)+(P.ceT>0?.25:0));
 const atkCd=()=>.55/(1+Math.min(60,gearStat('aspd'))/100);
 const moveSpd=()=>200*(1+Math.min(25,gearStat('spd'))/100)*(P.spdMul||1)*(P.vlT>0?1.35:1)*(CLB[P.cls].spd||1)*(P.slowT>0?SLOW_HIT_MUL:1)*(P.sprT>0?SPRINT_MUL:1);
@@ -402,11 +543,11 @@ const SLOW_HIT_MUL=.9,SLOW_HIT_T=2,SPRINT_MUL=1.3,SPRINT_T=3,SPRINT_SHOW_T=3; /*
 const SPRINT_ICO='data:image/png;base64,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';
 const realmIdx=()=>Math.floor((P.lvl-1)/10);
 const realmName=i=>i<REALMS.length?REALMS[i]:'Sovereign Tier '+(i-REALMS.length+1);
-const maxHp=()=>Math.round((100+P.lvl*32+gearStat('hp'))*(1+forgeP('hp'))*(1+realmIdx()*.1)*(CLB[P.cls].hp||1)*(1+petPct('hp')));
+const maxHp=()=>Math.round((100+P.lvl*32+gearStat('hp'))*(1+forgeP('hp'))*(1+realmIdx()*.1)*(CLB[P.cls].hp||1)*(1+petPct('hp'))*(1+setPct('hp')));
 const qrgVal=()=>Math.min(QRG_CAP,gearStat('qrg')); /* v5_143 gear Qi regen, % of max Qi per second */
 const QI_MUL=1.5; /* v5_143: max Qi reduced by 25% (was 2 since v5_123 = 2x max Qi). 1 = base pool, 2 = the old doubled pool */
 const maxQi=()=>Math.round((60+P.lvl*4)*(CLB[P.cls].qi||1)*QI_MUL);
-const atkVal=()=>Math.round((10+P.lvl*3.5+gearStat('atk'))*(1+forgeP('atk'))*(1+realmIdx()*.12)*(1+(P.bfT>0?P.bf:0))*(1+petPct('atk')));
+const atkVal=()=>Math.round((10+P.lvl*3.5+gearStat('atk'))*(1+forgeP('atk'))*(1+realmIdx()*.12)*(1+(P.bfT>0?P.bf:0))*(1+petPct('atk'))*(1+setPct('atk')));
 /* DEF now grows with level (3 per level, +4% per realm) and armor level. Shared defense curve (keep equal to pDef* in game.go):
    reduction = def / (def + PDEF_K + attackerLevel*PDEF_K_LV), capped at PDEF_CAP. The ATTACKER's level is in the formula, so
    the same DEF protects less against a higher-level monster or player. */
@@ -418,7 +559,7 @@ const MON_ATK_MUL=3;
 const monGap=(mLv,pLv)=>{const g=mLv-pLv;return g>=0?1+Math.min(3,g*.03):Math.max(.4,1+g*.01)};
 /* level gap, you hitting a monster: monsters above your level shrug off more damage (x1/(1+0.03*gap), down to x0.2) */
 const atkGap=(mLv,pLv)=>{const g=mLv-pLv;return g>0?Math.max(.2,1/(1+g*.03)):1};
-const defVal=()=>Math.round((P.lvl*3+gearStat('def'))*(1+forgeP('def'))*(1+realmIdx()*.04)*(CLB[P.cls].def||1)*(1+petPct('def')));
+const defVal=()=>Math.round((P.lvl*3+gearStat('def'))*(1+forgeP('def'))*(1+realmIdx()*.04)*(CLB[P.cls].def||1)*(1+petPct('def'))*(1+setPct('def')));
 /* ---------- EVASION + ACCURACY ----------
    Evasion: % chance to dodge a monster / player hit completely (base 5% + gear, capped at EVA_CAP). An attacker above your level pierces it:
    -EVA_LV_PEN %-points of dodge per level above you.
@@ -919,8 +1060,8 @@ function load(){
     if(!s)return false;
     P.lvl=Math.min(MAXLV,Math.max(1,s.lvl|0));P.exp=s.exp|0;P.coins=s.coins|0;P.ore=s.ore|0;P.wlv=s.wlv|0;P.alv=s.alv|0;applyLook(s.sk===undefined?(parseInt(localStorage.getItem(lookKey())||'0',10)||0):s.sk);
     const gm=s.gv===GEAR_VER?()=>1:GEAR_OLD[s.gv]?gearMulFrom(s.gv):gearMul; /* older saves: rolled stats were on the old scale, bring them to the new one (v3 saves are already scaled, so only the ratio is applied) */
-    if(s.gear&&typeof s.gear==='object')for(const q of GEAR){const o=s.gear[q.k];if(o){const t=P.gear[q.k];t.g=clamp(o.g|0,0,NW);t.lv=clamp(o.lv|0,0,FORGE_MAX);t.r=clamp(o.r|0,0,RAR.length-1);t.st={};if(o.st&&typeof o.st==='object')for(const k in o.st)if(k in STATBASE||k in SPECIAL){const v=+o.st[k];if(v>=0&&v<1e6)t.st[k]=r2(v*gm(k))}fixGear(t,q)}}
-    const parseGear=(arr,cap)=>{const out=[];if(Array.isArray(arr))for(const o of arr.slice(0,cap)){const q=o&&GEAR.find(z=>z.k===o.slot);if(!q)continue;const it={slot:q.k,g:clamp(o.g|0,1,NW),r:clamp(o.r|0,0,RAR.length-1),st:{}};if(o.st&&typeof o.st==='object')for(const k in o.st)if(k in STATBASE||k in SPECIAL){const v=+o.st[k];if(v>=0&&v<1e6)it.st[k]=r2(v*gm(k))}addQrg(it,q);it.col=RAR[it.r].c;it.u=bagUid++;out.push(it)}return out};
+    if(s.gear&&typeof s.gear==='object')for(const q of GEAR){const o=s.gear[q.k];if(o){const t=P.gear[q.k];t.g=clamp(o.g|0,0,NW);t.lv=clamp(o.lv|0,0,FORGE_MAX);t.r=clamp(o.r|0,0,RAR.length-1);t.st={};delete t.set;if(setOk(o.set|0)&&t.r>=2)t.set=o.set|0;if(o.st&&typeof o.st==='object')for(const k in o.st)if(k in STATBASE||k in SPECIAL){const v=+o.st[k];if(v>=0&&v<1e6)t.st[k]=r2(v*gm(k))}fixGear(t,q)}}
+    const parseGear=(arr,cap)=>{const out=[];if(Array.isArray(arr))for(const o of arr.slice(0,cap)){const q=o&&GEAR.find(z=>z.k===o.slot);if(!q)continue;const it={slot:q.k,g:clamp(o.g|0,1,NW),r:clamp(o.r|0,0,RAR.length-1),st:{}};if(o.st&&typeof o.st==='object')for(const k in o.st)if(k in STATBASE||k in SPECIAL){const v=+o.st[k];if(v>=0&&v<1e6)it.st[k]=r2(v*gm(k))}if(setOk(o.set|0)&&it.r>=2)it.set=o.set|0;addQrg(it,q);it.col=RAR[it.r].c;it.u=bagUid++;out.push(it)}return out};
     P.bag=parseGear(s.bag,200);P.wh=parseGear(s.wh,WH_CAP);P.eggs=clamp(s.eg|0,0,99999);P.pets=parsePets(s.pt);P.pet=petLoad(s.sp);P.pf=null;
     PVPLVL=clamp(s.pm|0,0,3);
     if(s.pots)P.pots={hp:clamp(s.pots.hp|0,0,9999),qi:clamp(s.pots.qi|0,0,9999),tp:clamp(s.pots.tp|0,0,9999),ck:clamp(s.pots.ck|0,0,9999)};P.autoPot=s.ap!==0;P.apHp=clamp((s.ah|0)||35,5,95);P.apQi=clamp((s.aq|0)||20,5,95);P.fightBack=s.fb!==0;P.tapMove=s.tm!==0;P.joySmall=s.js===1;applyJoySize();
@@ -1071,9 +1212,10 @@ function hitMonster(m,dmg,crit,sure){ /* sure (v5_219): skip the accuracy roll, 
     if(!MP&&!inTown())pullPack(m);
     pop(m.x,m.y-m.r-8,'MISS','#9aa7ad',12);SFX('miss');combatPing();return 0;
   }
-  dmg=Math.max(1,Math.round(dmg*(1-monRed(m))*atkGap(m.lvl,P.lvl)*(1+(m.boss?bsaVal():mabVal())/100)));
+  dmg=Math.max(1,Math.round(dmg*(1-monRed(m))*atkGap(m.lvl,P.lvl)*(1+(m.boss?bsaVal():mabVal())/100)*setDmgMul(m)));
   m.hp-=dmg;m.flash=.12;monHitFx(m,crit,sure,P.x,P.y);
   if(P.lsT>0||P.markT>0||P.linkT>0)sigOnHit(m,dmg); /* v5_160 lifesteal / death mark / soul web */
+  if(!sigBusy)setOnHit(m,dmg); /* v5_487 set lifesteal */
   spark(m.x,m.y,crit?'#ffd36b':'#ffd9a0',crit?12:6,170,.35,2.6);if(crit)shake=Math.max(shake,.5);
   if(m.state==='idle'&&!inTown())m.state='chase';
   if(!MP&&!inTown())pullPack(m); /* v5_281 solo: the whole pack joins in (shared worlds: the server does it) */
@@ -1100,10 +1242,11 @@ function killMonster(m,noReward){
 function rewardKill(m,noLoot){
   achKill(m); /* v5_471 achievements */
   qKill(m); /* v5_384 quest drops go to everyone who hit it, also when someone else landed a boss's last hit */
-  gainExp(Math.max(1,Math.round(m.exp*Math.max(.1,Math.min(1,1-(P.lvl-m.lvl)*.04)))));
+  gainExp(Math.max(1,Math.round(m.exp*Math.max(.1,Math.min(1,1-(P.lvl-m.lvl)*.04))*(1+setFx('lore')))));
+  setOnKill(m); /* v5_487 set Qi surge / battle fury / shockwave */
   if(noLoot){say(m.name+' fell to another fighter\u2019s last hit. Its loot goes to them.','#8d9aa2');return}  /* boss loot: last hit only */
   /* every drop goes straight into the bag */
-  const coin=Math.round((2+m.lvl*2)*(m.boss?15:1)*(.7+rnd()*.6));
+  const coin=Math.round((2+m.lvl*2)*(m.boss?15:1)*(.7+rnd()*.6)*(1+setFx('purse')));
   P.coins+=coin;achCoins(coin);lootIcon('c','&#9679;',coin,'#ffc43d');pop(P.x,P.y-30,'+'+coin,'#ffc43d',12);bagLog('+'+coin.toLocaleString()+' coins','#ffc43d');
   if(m.boss||rnd()<.12){const o=m.boss?4+Math.floor(m.lvl/100):1;P.ore+=o;lootIcon('o','&#9670;',o,'#7fe0ee');pop(P.x+14,P.y-44,'+'+o+' ore','#7fe0ee',12);bagLog('+'+o+' darksteel ore','#7fe0ee')}
   addPot('hp',m.boss?3+Math.floor(rnd()*4):(rnd()<POT_DROP?1:0));
@@ -1117,8 +1260,9 @@ function dropGear(m){
   const t=rnd(),n=t<.55?1:t<.88?2:3,w=W[curWorld],f=(m.lvl-w.lo)/Math.max(1,w.hi-w.lo);
   for(let i=0;i<n;i++){
     const miss=GEAR.filter(q=>P.gear[q.k].g===0),pool=miss.length&&rnd()<.5?miss:GEAR;
-    const q=pool[Math.floor(rnd()*pool.length)],it=rollGear(q,curWorld,f,rollRarity());
-    say(m.name+' dropped '+gearName(q,it)+'!',it.col);
+    const sid=curWorld>=1&&rnd()<SET_DROP_CHANCE?setForWorld(curWorld):0; /* v5_487 about 15% of drops are set pieces (Epic or Legendary) */
+    const q=pool[Math.floor(rnd()*pool.length)],it=rollGear(q,curWorld,f,sid?rollSetRarity():rollRarity(),sid);
+    say(m.name+' dropped '+(sid?'a SET piece: ':'')+gearName(q,it)+'!',sid?SETS[sid-1].c:it.col);
     takeGear(it);
   }
 }
@@ -1792,6 +1936,7 @@ function hurtPlayer(dmg,byPlayer,atkLv,mon,pvpCrit){
   P.hp-=dmg;P.slowT=SLOW_HIT_T;P.sprT=0;P.runT=0; /* v5_279 a hit ends the sprint, hides the Sprint button until you run 3 s again, and slows you 10% */ P.hurt=.25;P.task=null;P.mine=0;combatPing();SFX(P.hp<=0?'die':'hurt'); /* home scroll keeps channelling when hit */
   spark(P.x,P.y,'#ff6a5a',8,150,.35,2.4);shake=Math.max(shake,.3);
   pop(P.x,P.y-24,'-'+dmg+(tCrit?'!':''),tCrit?'#ffb02e':'#ff7a6a',tCrit?17:14);
+  if(P.hp>0)setOnHurt(dmg,mon,byPlayer); /* v5_487 set thorns / barrier / second wind */
   if(P.hp<=0){
     achCount('dd');sigReset();P.hp=0;P.dead=2.5;P.target=null;P.mv=null;P.task=null;P.tp=0;stopMine();
     if(byPlayer&&auto){auto=false;$('bAuto').classList.remove('on');say('Auto-hunt turned off: you were defeated by a player.','#ff4b38')}
@@ -2016,6 +2161,7 @@ function renderForge(){
       if(t){
         b.className='bslot '+t.r+(fgSel===k?' sel':'');b.title=t.nm;b.innerHTML=t.ic;
         const l=document.createElement('span');l.className='q';l.textContent='+'+t.obj[t.key];b.appendChild(l);
+        if(t.gear&&t.o.set>0&&setOk(t.o.set)){const sg=document.createElement('span');sg.className='stg';sg.textContent='SET';sg.style.background=SETS[t.o.set-1].c;b.appendChild(sg)}
       }else{
         b.className='bslot empty'+(fgSel===k?' sel':'');b.title=q.n+' (not found)';b.style.cursor='pointer';
         const sl=document.createElement('span');sl.className='sl';sl.textContent=q.ic;b.appendChild(sl);
@@ -2044,6 +2190,7 @@ function renderForge(){
       bar();
       add('fgs','<b>Now:</b> '+statTxt(o.st,lv,q),'desc');
       if(lv<FORGE_MAX)add('fgs','<b>Next level:</b> '+statTxt(o.st,lv+1,q),'desc');
+      if(o.set>0&&setOk(o.set))add('fgs',setTipHTML(o.set),'desc'); /* v5_487 set bonuses (the power follows the lowest forge tier of the set pieces you wear) */
       if(lv<FORGE_MAX){const d=forgeGain(lv);add('fgs','<b>Forge gain:</b> <span class="fgg">'+Object.keys(q.st).map(k=>FLAT_STATS[k]?(forgeBase(q,k,1)?'+'+fg2(forgeBase(q,k,1))+' '+STAT_LBL[k].trim()+', ':'')+'+'+fg2(slotFlatPctF(q,k,d)*100)+'% '+STAT_LBL[k].trim():'+'+fg2(d*FORGE_PCT_REF*q.st[k][1])+STAT_LBL[k]).join(', ')+'</span>','desc');if(lv>=10)add('fgs','Higher forge levels give more than lower ones.','desc')}
     }else{
       const lvTxt=add('fgl','+'+lv+(lv<FORGE_MAX?' \u2192 +'+(lv+1):' MAX'));
@@ -2295,8 +2442,8 @@ function bagItems(){
   for(const k of ['hp','ck','qi','tp'])if(P.pots[k]>0)a.push({id:k,n:POTS[k].n,v:P.pots[k],t:fmtQ(P.pots[k]),r:k==='hp'||k==='ck'?'epic':(k==='tp'?'leg':''),ic:ICONS[k](),d:POTS[k].d+'.',pot:k});
   if(P.wlv>0&&P.gear.wpn.g===0)a.push({id:'blade',n:'Primary Weapon (Blade)',v:P.wlv,t:'+'+P.wlv,r:'epic',eq:1,ic:ICONS.blade('#ffc43d'),d:'Your starting Blade, forge level +'+P.wlv+'. A boss-dropped Primary Weapon can replace it. Temper it at the Lotus Forge.'});
   if(P.alv>0&&P.gear.robe.g===0)a.push({id:'robe',n:'Robe',v:P.alv,t:'+'+P.alv,r:'epic',eq:1,ic:ICONS.robe(skinOf(SKIN).robe),d:'Your starting Robe, forge level +'+P.alv+'. A boss-dropped Robe can replace it. Temper it at the Lotus Forge.'});
-  for(const q of GEAR){const o=P.gear[q.k];if(o.g>0)a.push({id:'g_'+q.k,n:gearName(q,o),v:o.r*1e6+Math.round(gearScore(o)*100)+o.lv,t:'+'+o.lv,r:RAR[o.r].cls||'rare',eq:1,ic:ICONS[q.k](RAR[o.r].c),d:gearDesc(q,o)})}
-  for(const it of bagArr()){const q=GEAR.find(z=>z.k===it.slot);a.push({id:'s_'+it.u,n:gearName(q,it),v:1,t:'G'+it.g,r:RAR[it.r].cls||'rare',ic:ICONS[q.k](RAR[it.r].c),d:statTxt(it.st,0,null)+'. Sells for '+oreOf(it)+' ore.',stored:it})}
+  for(const q of GEAR){const o=P.gear[q.k];if(o.g>0)a.push({id:'g_'+q.k,n:gearName(q,o),v:o.r*1e6+Math.round(gearScore(o)*100)+o.lv,t:'+'+o.lv,r:RAR[o.r].cls||'rare',eq:1,ic:ICONS[q.k](RAR[o.r].c),d:gearDesc(q,o),set:o.set|0})}
+  for(const it of bagArr()){const q=GEAR.find(z=>z.k===it.slot);a.push({id:'s_'+it.u,n:gearName(q,it),v:1,t:'G'+it.g,r:RAR[it.r].cls||'rare',ic:ICONS[q.k](RAR[it.r].c),d:statTxt(it.st,0,null)+'. Sells for '+oreOf(it)+' ore.'+(it.set>0?' Set piece: sell it only if you do not need it.':''),stored:it,set:it.set|0})}
   return petBagItems(a);
 }
 function sellStored(u){const A=bagArr(),i=A.findIndex(x=>x.u===u);if(i<0)return;const it=A[i],q=GEAR.find(z=>z.k===it.slot),ore=oreOf(it);A.splice(i,1);P.ore+=ore;bagLog('Sold '+gearName(q,it)+' \u2192 '+ore+' ore','#7fe0ee');bagSel=null;bagConfirm=null;save();renderBag()}
@@ -2304,18 +2451,21 @@ function sellMany(){const A=bagArr();let n=0,ore=0;
   for(let i=A.length-1;i>=0;i--){const it=A[i];if(bagPick.has(it.u)){ore+=oreOf(it);n++;A.splice(i,1)}}
   if(n){P.ore+=ore;bagLog('Sold '+n+' piece'+(n>1?'s':'')+' \u2192 '+ore.toLocaleString()+' ore','#7fe0ee');say('Sold '+n+' piece'+(n>1?'s':'')+' for '+ore.toLocaleString()+' ore.','#7fe0ee',5000);save()}
   bagPick.clear();bagConfirm=null;bagSel=null;renderBag()}
+/* v5_487 a bag item built from a worn slot (keeps the set tag); setScore = gearScore, +25% for set pieces so Auto-equip best does not break a set by accident */
+const itemOf=(o,slot,u)=>{const it={slot,g:o.g,r:o.r,st:o.st,col:RAR[o.r].c,u};if(o.set>0)it.set=o.set;return it};
+const setScore=o=>gearScore(o)*(o.set>0?1.25:1);
 function equipStored(u){const A=bagArr(),i=A.findIndex(x=>x.u===u);if(i<0)return;const it=A[i],o=P.gear[it.slot];
   const q=GEAR.find(z=>z.k===it.slot),oldName=o.g>0?gearName(q,o):'';
-  if(o.g>0)A[i]={slot:it.slot,g:o.g,r:o.r,st:o.st,col:RAR[o.r].c,u:it.u};else A.splice(i,1);
-  o.g=it.g;o.r=it.r;o.st=it.st;bagSel=o.g>0&&oldName?'s_'+it.u:null;bagConfirm=null;
+  if(o.g>0)A[i]=itemOf(o,it.slot,it.u);else A.splice(i,1);
+  o.g=it.g;o.r=it.r;o.st=it.st;if(it.set>0)o.set=it.set;else delete o.set;bagSel=o.g>0&&oldName?'s_'+it.u:null;bagConfirm=null;
   say('Equipped '+gearName(q,it)+(oldName?'. '+oldName+' is in your bag (selected). Tap Equip to wear it again.':'.'),it.col,7000);bagLog('Equipped '+gearName(q,it)+(oldName?'; '+oldName+' \u2192 bag':''),it.col);
   save();renderBag();if(!$('forge').hidden)renderForge()}
 /* v5_76 Unequip: the worn piece goes back to the bag (selected), the slot keeps its forge level. A weapon / robe slot falls back to the plain Blade / Robe.
    Wearing a piece never changes the bag count (it moves from 'worn' to 'bag'), so there is always room. */
 function unequipGear(k){
   const q=GEAR.find(z=>z.k===k),o=q&&P.gear[k];if(!o||o.g<=0)return;
-  const nm=gearName(q,o),it={slot:k,g:o.g,r:o.r,st:o.st,col:RAR[o.r].c,u:bagUid++};
-  bagArr().push(it);o.g=0;o.r=0;o.st={};
+  const nm=gearName(q,o),it=itemOf(o,k,bagUid++);
+  bagArr().push(it);o.g=0;o.r=0;o.st={};delete o.set;
   P.hp=Math.min(P.hp,maxHp());P.qi=Math.min(P.qi,maxQi());
   bagSel='s_'+it.u;bagConfirm=null;
   say('Unequipped '+nm+'. It is in your bag (selected).',it.col,5000);bagLog('Unequipped '+nm,it.col);
@@ -2326,13 +2476,13 @@ function unequipGear(k){
 function autoEquipBest(){
   const A=bagArr(),done=[];
   for(const q of GEAR){
-    const o=P.gear[q.k];let bi=-1,bs=o.g>0?gearScore(o):-1,bg=o.g>0?o.g:0;
-    for(let i=0;i<A.length;i++){const it=A[i];if(it.slot!==q.k)continue;const sc=gearScore(it);
+    const o=P.gear[q.k];let bi=-1,bs=o.g>0?setScore(o):-1,bg=o.g>0?o.g:0;
+    for(let i=0;i<A.length;i++){const it=A[i];if(it.slot!==q.k)continue;const sc=setScore(it);
       if(sc>bs+1e-9||(Math.abs(sc-bs)<=1e-9&&it.g>bg)){bi=i;bs=sc;bg=it.g}}
     if(bi<0)continue;
     const it=A[bi],had=o.g>0;
-    if(had)A[bi]={slot:q.k,g:o.g,r:o.r,st:o.st,col:RAR[o.r].c,u:it.u};else A.splice(bi,1);
-    o.g=it.g;o.r=it.r;o.st=it.st;done.push(gearName(q,it));
+    if(had)A[bi]=itemOf(o,q.k,it.u);else A.splice(bi,1);
+    o.g=it.g;o.r=it.r;o.st=it.st;if(it.set>0)o.set=it.set;else delete o.set;done.push(gearName(q,it));
   }
   bagSel=null;bagConfirm=null;
   if(done.length){say('Auto-equipped: '+done.join(', ')+'.','#ffc43d',7000);bagLog('Auto-equipped '+done.length+' piece'+(done.length>1?'s':''),'#ffc43d');save()}
@@ -2356,6 +2506,7 @@ function renderBag(){
     if(!it.eq&&it.v>(bagSeen[it.id]||0)){const ad=document.createElement('span');ad.className='ad';ad.textContent='NEW';b.appendChild(ad)}
     if(it.pet&&P.pet===it.pet.key){const ad=document.createElement('span');ad.className='eqr';ad.textContent='OUT';b.appendChild(ad)}
     const q=document.createElement('span');q.className='q';q.textContent=it.t;b.appendChild(q);
+    if(it.set>0&&setOk(it.set)){const sg=document.createElement('span');sg.className='stg';sg.textContent='SET';sg.style.background=SETS[it.set-1].c;b.appendChild(sg)}
     b.addEventListener('click',()=>pick(it));return b};
   /* equipped gear around the avatar: left and right columns */
   const SIDE_L=['wpn','wpn2','glove','brace','ring','belt'],SIDE_R=['ear','neck','robe','legs','boot'];
@@ -2402,7 +2553,9 @@ function renderBag(){
   else{
     const d=document.createElement('div'),nm=document.createElement('b');nm.textContent=sel.n+(sel.pot?' \u00d7 '+sel.v:'');
     nm.style.color=sel.pot?POTS[sel.pot].c:'#e8e0ca';d.appendChild(nm);
-    const sm=document.createElement('small');sm.textContent=sel.d;d.appendChild(sm);info.appendChild(d);
+    const sm=document.createElement('small');sm.textContent=sel.d;d.appendChild(sm);
+    if(sel.set>0&&setOk(sel.set)){const bx=document.createElement('div');bx.innerHTML=setTipHTML(sel.set);d.appendChild(bx.firstChild)} /* v5_487 set bonuses with a tick on the active ones */
+    info.appendChild(d);
     if(sel.stored){const u=sel.stored.u,w=document.createElement('div');w.className='bagact';
       if(bagConfirm===u){
         const it=sel.stored,q=GEAR.find(z=>z.k===it.slot),o=P.gear[it.slot];
@@ -2457,6 +2610,7 @@ function renderWh(){
       const q=GEAR.find(z=>z.k===it.slot);
       b.className='bslot '+(RAR[it.r].cls||'rare')+(whSel===it.u?' sel':'');b.title=gearName(q,it);b.innerHTML=ICONS[q.k](RAR[it.r].c);
       const t=document.createElement('span');t.className='q';t.textContent='G'+it.g;b.appendChild(t);
+      if(it.set>0&&setOk(it.set)){const sg=document.createElement('span');sg.className='stg';sg.textContent='SET';sg.style.background=SETS[it.set-1].c;b.appendChild(sg)}
       b.addEventListener('click',()=>{whSel=it.u;renderWh()});el.appendChild(b);
     }
   };
@@ -2466,7 +2620,9 @@ function renderWh(){
   if(!it){const e=document.createElement('span');e.style.color='#8d9aa2';e.textContent='Tap a piece to move it between the bag and the Warehouse.';info.appendChild(e);return}
   const q=GEAR.find(z=>z.k===it.slot),d=document.createElement('div'),nm=document.createElement('b');
   nm.textContent=gearName(q,it);nm.style.color=RAR[it.r].c;d.appendChild(nm);
-  const sm=document.createElement('small');sm.textContent=statTxt(it.st,0,null);d.appendChild(sm);info.appendChild(d);
+  const sm=document.createElement('small');sm.textContent=statTxt(it.st,0,null);d.appendChild(sm);
+  if(it.set>0&&setOk(it.set)){const bx=document.createElement('div');bx.innerHTML=setTipHTML(it.set);d.appendChild(bx.firstChild)}
+  info.appendChild(d);
   const b=document.createElement('button');b.type='button';b.className='btn pri';b.textContent=inW?'Withdraw to bag':'Store in Warehouse';
   b.addEventListener('click',()=>whMove(it.u,!inW));info.appendChild(b);
 }
@@ -5367,7 +5523,8 @@ function achUi(){
 function achOpen(){if(!started)return;const el=achUi();$('menu').hidden=true;el.hidden=false;achRender()}
 function achClose(){if(ACH_UI)ACH_UI.hidden=true}
 /* v5_484 orange number on the Menu button = achievements ready to claim (same badge as the Online button; hidden at 0) */
-function achBadge(){const b=$('gearN');if(!b)return;let n=0;for(const a of ACH_LIST)if(achReady(a))n++;const t=n>99?'99+':String(n);if(b.textContent!==t)b.textContent=t;const d=n?'':'none';if(b.style.display!==d)b.style.display=d;b.title=n?n+' achievement'+(n>1?'s':'')+' ready to claim':''}
+function achBadge(){let n=0;for(const a of ACH_LIST)if(achReady(a))n++;const t=n>99?'99+':String(n),d=n?'':'none',tt=n?n+' achievement'+(n>1?'s':'')+' ready to claim':'';
+  for(const id of ['gearN','achN']){const b=$(id);if(!b)continue;if(b.textContent!==t)b.textContent=t;if(b.style.display!==d)b.style.display=d;b.title=tt}}
 function achRender(){
   achBadge();
   if(!ACH_UI||ACH_UI.hidden)return;
@@ -5403,7 +5560,7 @@ function achTick(dt){
   achRender();
 }
 /* menu button */
-{const lo=$('bLogoutGame');if(lo){const b=document.createElement('button');b.className='btn';b.id='bAch';b.type='button';b.textContent='Achievements';b.title='Achievements and titles (/ach)';lo.parentNode.insertBefore(b,lo);b.addEventListener('click',achOpen)}}
+{const lo=$('bLogoutGame');if(lo){const b=document.createElement('button');b.className='btn';b.id='bAch';b.type='button';b.textContent='Achievements';{const n=document.createElement('span');n.className='bd';n.id='achN';n.style.display='none';n.textContent='0';b.appendChild(n)} /* v5_486 same orange number as on the Menu button */ b.title='Achievements and titles (/ach)';lo.parentNode.insertBefore(b,lo);b.addEventListener('click',achOpen)}}
 /* ---------- input ---------- */
 const keys={};
 window.addEventListener('keydown',e=>{
@@ -8474,7 +8631,7 @@ const pad2=n=>(n<10?'0':'')+n;
    keep counting down while you hold the mouse still. */
 let bfTipName='',bfTipEl=null,bfTipHide=0;
 function bfTipBox(){if(!bfTipEl){bfTipEl=document.createElement('div');bfTipEl.id='bftip';bfTipEl.hidden=true;($('hud')||document.body).appendChild(bfTipEl)}return bfTipEl}
-function bfTipFill(b){const e=bfTipBox();e.innerHTML='';const n=document.createElement('b');n.textContent=b[3];e.appendChild(n);const d=document.createElement('small');d.textContent=b[4];e.appendChild(d);if(b[5]>0){const t=document.createElement('small');t.textContent=b[5]+' s left';e.appendChild(t)}}
+function bfTipFill(b){const e=bfTipBox();e.innerHTML='';const n=document.createElement('b');n.textContent=b[3];if(b[6])n.style.color=SET_GOLD;e.appendChild(n);const d=document.createElement('small');d.textContent=b[4];e.appendChild(d);if(b[5]>0){const t=document.createElement('small');t.textContent=b[5]+' s left';e.appendChild(t)}}
 function bfTipPlace(x,y){const e=bfTipBox(),w=e.offsetWidth,h=e.offsetHeight;e.style.left=Math.max(4,Math.min(innerWidth-w-4,x+14))+'px';e.style.top=Math.max(4,Math.min(innerHeight-h-4,y+18))+'px'}
 function bfTipShow(name,x,y){bfTipName=name;const b=(window.BUFF_NOW||[]).find(z=>z[3]===name);if(!b)return bfTipOff();bfTipFill(b);bfTipBox().hidden=false;bfTipPlace(x,y)}
 function bfTipOff(){bfTipName='';clearTimeout(bfTipHide);if(bfTipEl)bfTipEl.hidden=true}
@@ -8529,7 +8686,8 @@ function hud(){
   if(zk!==zoneKey){const first=!zoneKey;zoneKey=zk;if(started&&!first){const b=$('banner');b.innerHTML='';b.appendChild(document.createTextNode(base));const sm=document.createElement('small');sm.textContent=W[curWorld].n;b.appendChild(sm);b.style.animation='none';void b.offsetWidth;b.style.animation=''}}
   /* buffs */
   const bs=[];
-  if(P.bfT>0)bs.push(['\u25b2',fmtT(P.bfT),'#ffd36b','ATK Boost','+'+Math.round(P.bf*100)+'% ATK.',fmtT(P.bfT)]);
+  const sbR=SETBUF.rage&&SETBUF.rage.until>HBCLK&&P.bfT>0&&Math.abs(P.bf-SETBUF.rage.v)<1e-9; /* v5_488 the ATK boost is the set's Battle Fury */
+  if(P.bfT>0){if(sbR)bs.push(['\u25b2',fmtT(P.bfT),SET_GOLD,'Battle Fury (Gear Set)','+'+Math.round(P.bf*100)+'% ATK from your gear set.',fmtT(P.bfT),1]);else bs.push(['\u25b2',fmtT(P.bfT),'#ffd36b','ATK Boost','+'+Math.round(P.bf*100)+'% ATK.',fmtT(P.bfT)])}
   if(P.vlT>0)bs.push(['\u2601',fmtT(P.vlT),'#b79cff','Haste','+35% move speed (Smoke Veil also adds an ATK boost).',fmtT(P.vlT)]);
   if(P.drT>0)bs.push(['\u26e8',fmtT(P.drT),'#ffb070','Damage Reduction','Takes '+Math.round(P.dr*100)+'% less damage from hits.',fmtT(P.drT)]);
   if(P.ceT>0)bs.push(['\u25ce',fmtT(P.ceT),'#ffe27a','Eagle Eye','+25% crit chance.',fmtT(P.ceT)]);
@@ -8543,10 +8701,12 @@ function hud(){
   if(P.gsT>0)bs.push(['\u21e0',fmtT(P.gsT),'#9fe8c8','Gale Step','Your Piercing / Volley arrows hit harder (+40%).',fmtT(P.gsT)]);
   if(P.inv>.5)bs.push(['\u2727',fmtT(P.inv),'#ffffff','Untouchable','You cannot take damage.',fmtT(P.inv)]);
   for(const k in HB){const h=HB[k],l=h[4]-HBCLK;if(l<=0){delete HB[k];continue}bs.push([h[0],fmtT(l),h[1],h[2],h[3],fmtT(l)])}
-  if(P.sh>0&&P.shT>0)bs.push(['\u25c8',fmtT(P.shT),'#a9b8ff','Shield','Absorbs '+Math.round(P.sh).toLocaleString()+' damage.',fmtT(P.shT)]);
+  if(P.sh>0&&P.shT>0){const sbW=SETBUF.ward&&SETBUF.ward.until>HBCLK&&P.sh<=SETBUF.ward.v&&P.shT<=SETBUF.ward.until-HBCLK+.05; /* v5_488 the shield is the set's Barrier */
+    if(sbW)bs.push(['\u25c8',fmtT(P.shT),SET_GOLD,'Barrier (Gear Set)','Absorbs '+Math.round(P.sh).toLocaleString()+' damage (gear set).',fmtT(P.shT),1]);
+    else bs.push(['\u25c8',fmtT(P.shT),'#a9b8ff','Shield','Absorbs '+Math.round(P.sh).toLocaleString()+' damage.',fmtT(P.shT)])}
   const bk=bs.map(x=>x[0]+x[3]).join('|'); /* v5_164 rebuilt only when the SET of buffs changes (a rebuild every second swallowed phone taps); the numbers update in place */
   if(bk===buffKey){const ch=$('buffs').children;for(let i=0;i<bs.length&&i<ch.length;i++){const em=ch[i].firstElementChild;if(em&&em.textContent!==String(bs[i][1]))em.textContent=bs[i][1]}}
-  if(bk!==buffKey){buffKey=bk;const bx=$('buffs');bx.innerHTML='';for(const x of bs){const e=document.createElement('div');e.className='bf';e.dataset.n=x[3];e.style.color=x[2];e.textContent=x[0];const em=document.createElement('em');em.textContent=x[1];e.appendChild(em);bx.appendChild(e)}}
+  if(bk!==buffKey){buffKey=bk;const bx=$('buffs');bx.innerHTML='';for(const x of bs){const e=document.createElement('div');e.className=x[6]?'bf set':'bf';e.dataset.n=x[3];e.style.color=x[2];e.textContent=x[0];const em=document.createElement('em');em.textContent=x[1];e.appendChild(em);bx.appendChild(e)}}
   bfTipRefresh(bs);
   /* potions */
   st($('potN'),kfmt(P.pots.hp));st($('ckN'),kfmt(P.pots.ck));$('ckCd').hidden=pot.ck<=0;st($('ckCd'),fmtT(pot.ck)+'s');$('bCk').style.opacity=P.pots.ck>0?1:.5;st($('potQN'),kfmt(P.pots.qi));
@@ -8695,8 +8855,48 @@ $('bSaver').addEventListener('click',()=>{if(!started)return;$('menu').hidden=tr
   for(const el of [mv,sv])el.addEventListener('change',()=>el.blur()); /* give the keyboard back to the game */
 })();
 /* ---------- stats window + click-outside-to-close ---------- */
+/* v5_488 stats window: two tabs, "Stats" and "Gear sets". Stats that a gear set raises are drawn in gold (tooltip says by how much). */
+let swTab='stats',swSetsRef=null;
+const SW_SETSTAT={swHp:['hp',1],swAtk:['atk',1],swDef:['def',1],swQrg:['qrg'],swCrit:['crit'],swCdb:['cdb'],swCev:['cev'],swCdr:['cdr'],swAs:['aspd'],swMs:['spd'],swAcc:['acc'],swEva:['eva'],swMab:['mab'],swMdr:['mdr'],swBsa:['bsa'],swBsd:['bsd']}; /* [stat key, 1 = a % multiplier] */
+function swMarkSets(){
+  const S=setNow();
+  for(const id in SW_SETSTAT){
+    const m=SW_SETSTAT[id],v=m[1]?(S.pct[m[0]]||0)*100:(S.st[m[0]]||0),e=$(id);if(!e)continue;
+    const on=v>0.0001;e.classList.toggle('sgb',on);
+    const t=on?'Gear sets: +'+setF1(v)+(m[1]||m[0]==='qrg'||/%/.test(STAT_LBL[m[0]]||'')?'%':'')+' (included)':'';
+    if(e.title!==t)e.title=t}}
+function swSetsRender(){
+  const box=$('swSets'),S=setNow();
+  const ids=Object.keys(S.sets).map(Number).sort((a,b)=>S.sets[b].n-S.sets[a].n||a-b);
+  const nAct=ids.length;st($('swSetN'),nAct?'('+nAct+')':'');
+  if(swTab!=='sets'||swSetsRef===S)return;
+  swSetsRef=S;box.innerHTML='';
+  const mk=(tag,cls,txt)=>{const e=document.createElement(tag);if(cls)e.className=cls;if(txt!==undefined)e.textContent=txt;return e};
+  if(!ids.length){box.appendChild(mk('div','sgNone','No gear set pieces worn. Set pieces drop from bosses (15% of gear drops, Epic or Legendary) and have a SET badge in your bag. Wear 2, 4, 6, 8 or all 11 pieces of one set to unlock its bonuses.'));return}
+  for(const id of ids){
+    const e=S.sets[id],D=SETS[id-1],pw=setPower(e.lv),c=mk('div','sgSet'),hd=mk('div','sgHead'),nm=mk('b','',D.n+' Set');nm.style.color=D.c;
+    hd.appendChild(nm);hd.appendChild(mk('span','',e.n+' / '+SET_COUNTS[SET_COUNTS.length-1]+' worn'));c.appendChild(hd);
+    c.appendChild(mk('div','sgSub','Set power '+Math.round(pw*100)+'% \u2014 lowest worn piece is forge tier '+setTierOf(e.lv)+' ('+setTierName(e.lv)+')'));
+    c.appendChild(mk('div','sgSub','World '+id+' set, rank x'+(Math.round(SET_MUL(id)*100)/100).toFixed(2)));
+    for(const L of setLines(id,pw)){const on=e.n>=L.n;c.appendChild(mk('div','sgL'+(on?' on':''),(on?'\u2714 ':'\u25CB ')+L.n+' pieces: '+L.t))}
+    box.appendChild(c)}
+  /* totals of everything the worn sets give you (after the caps) */
+  box.appendChild(mk('h5','','Total from all sets (after caps)'));
+  const row=(a,b)=>{const r=mk('div','sgTot');r.appendChild(mk('span','',a));r.appendChild(mk('b','',b));box.appendChild(r)};
+  let any=false;
+  for(const k of ['atk','hp','def']){const v=S.pct[k]*100;if(v>0){any=true;row(k.toUpperCase(),'+'+setF1(v)+'%'+(S.pct[k]>=SET_PCT_CAP*(S.capMul||1)-1e-9?' (cap)':''))}}
+  for(const k in S.st){const v=S.st[k];if(v>0){any=true;row((STAT_LBL[k]||k).replace(/^[% ]+/,'').replace(/^./,x=>x.toUpperCase()),'+'+setF1(v)+(/^%/.test(STAT_LBL[k]||'')?'%':''))}}
+  for(const k in S.fx){const v=S.fx[k];if(v>0){any=true;const t=SETFX_TXT[k](v);const i=t.indexOf(':');row(i>0?t.slice(0,i):k,i>0?t.slice(i+2):'');}}
+  if(!any)box.appendChild(mk('div','sgNone','Wear 2 or more pieces of one set to unlock the first bonus.'))}
+function swSetTab(t){
+  swTab=t;swSetsRef=null;
+  $('swMain').hidden=t!=='stats';$('swSets').hidden=t!=='sets';
+  for(const [id,k] of [['swTabStats','stats'],['swTabSets','sets']]){const b=$(id);b.classList.toggle('on',t===k);b.setAttribute('aria-selected',String(t===k))}
+  statsUpdate()}
+$('swTabStats').addEventListener('click',()=>swSetTab('stats'));$('swTabSets').addEventListener('click',()=>swSetTab('sets'));
 function statsUpdate(){
   const w=$('statsWin');if(w.hidden)return;
+  swSetsRender();if(swTab==='sets')return;swMarkSets();
   st($('swCls'),CLASSES[P.cls].n);st($('swLv'),P.lvl);st($('swRealm'),realmName(realmIdx()));st($('swPw'),power().toLocaleString());
   st($('swHp'),maxHp().toLocaleString());st($('swQi'),maxQi().toLocaleString());st($('swQrg'),'+'+(Math.round(qrgVal()*100)/100)+'%/s');
   st($('swAtk'),atkVal().toLocaleString());st($('swDef'),defVal().toLocaleString());
@@ -8784,12 +8984,12 @@ function netSend(o){const w=NET.ws;if(w&&w.readyState===1)w.send(JSON.stringify(
 function partyShare(kind,v){if(typeof MP!=='undefined'&&MP&&typeof PARTY!=='undefined'&&PARTY.m.length>1&&v>0)netSend({t:'pbuff',m:kind,d:+v.toFixed(3)})}
 function fxs(o){if(MP){o.t='fx';netSend(o)}}
 /* equipped gear shared with other players (so they can inspect you): slot -> [grade, rarity, forge level, stat rolls] */
-function eqPack(){const o={};for(const q of GEAR){const g=P.gear[q.k];if(g&&g.g>0){const st={};for(const k in g.st){const v=+g.st[k];if(isFinite(v))st[k]=Math.round(v*100)/100}o[q.k]=[g.g|0,g.r|0,g.lv|0,st]}}return o}
+function eqPack(){const o={};for(const q of GEAR){const g=P.gear[q.k];if(g&&g.g>0){const st={};for(const k in g.st){const v=+g.st[k];if(isFinite(v))st[k]=Math.round(v*100)/100}o[q.k]=g.set>0?[g.g|0,g.r|0,g.lv|0,st,g.set|0]:[g.g|0,g.r|0,g.lv|0,st]}}return o} /* v5_487 5th number = set id (older clients ignore it) */
 function eqClean(raw){const o={};if(!raw||typeof raw!=='object')return o;
   for(const q of GEAR){const a=raw[q.k];if(!Array.isArray(a))continue;
     const g=clamp(a[0]|0,1,TIER.length),r=clamp(a[1]|0,0,RAR.length-1),lv=clamp(a[2]|0,0,500),st={};
     if(a[3]&&typeof a[3]==='object')for(const k in a[3]){if(Object.prototype.hasOwnProperty.call(STAT_LBL,k)){const v=+a[3][k];if(isFinite(v))st[k]=v}}
-    o[q.k]={g,r,lv,st}}
+    o[q.k]={g,r,lv,st};if(setOk(a[4]|0)&&r>=2)o[q.k].set=a[4]|0}
   return o}
 function mkPeer(i){
   return {isPl:true,eq:eqClean(i.eq),id:i.id,name:String(i.n||'?').slice(0,16),sk:i.sk|0,lvl:clamp(i.lv|0,1,MAXLV),wlv:i.wl|0,alv:i.al|0,mh:Math.max(1,i.mh|0),hp:Math.max(1,i.mh|0),
@@ -9539,7 +9739,7 @@ function renderOnline(){
 const CMDHELP=[
  'Spawn:  /boss [1-5] [level]  \u00b7 /bossclear  \u00b7 /bosses (list + distance)  \u00b7 /gotoboss',
  'Me:  /heal  \u00b7 /god (invincible on/off)  \u00b7 /speed 0.5-5  \u00b7 /home  \u00b7 /where',
- 'Stats:  /lvl N  \u00b7 /exp N  \u00b7 /coins N  \u00b7 /ore N  \u00b7 /pots N  \u00b7 /gear [grade] [common|rare|epic|legendary] [count]',
+ 'Stats:  /lvl N  \u00b7 /exp N  \u00b7 /coins N  \u00b7 /ore N  \u00b7 /pots N  \u00b7 /gear [grade] [common|rare|epic|legendary] [count] \u00b7 /set list|status|clear|wear|1-10 ...',
  'Reset:  /coinsreset (coins to 0)  \u00b7 /orereset (ore to 0)  \u00b7 /walletreset (both)   also /coins reset  \u00b7 /ore reset',
  'Pets:  /pet [species] [class] [count] (species: chicken dragon fairy phoenix tiger wolf random \u00b7 class: F E D C B A S)  \u00b7 /egg [count]  \u00b7 /petreset (remove every pet and egg)',
  'Forge:  /forge (show levels)  \u00b7 /forge [slot|all] 0-'+FORGE_MAX+' (set forge level)  \u00b7 /forgereset [slot|all] (back to 0)  \u00b7 slots: wpn wpn2 robe ear neck ring brace glove belt legs boot',
@@ -9632,6 +9832,27 @@ const CMDS={
   gear(a){
     const g=clamp(CMDNUM(a[0],Math.max(1,curWorld))|0,1,NW),rr=a[1]===undefined||a[1]==='random'?-1:(a[1] in RARNAME?RARNAME[a[1]]:clamp(CMDNUM(a[1],0)|0,0,RAR.length-1)),n=clamp(CMDNUM(a[2],1)|0,1,20);
     for(let i=0;i<n;i++){const q=GEAR[Math.floor(rnd()*GEAR.length)];takeGear(rollGear(q,g,.5,rr<0?rollRarity():rr))}
+    renderBag&&!$('bag').hidden&&renderBag()},
+  /* v5_487 admin gear sets:  /set list  |  /set status  |  /set <1-15> [count|all|slot] [epic|legendary] [grade]  gives set pieces to the bag  |  /set wear <1-15> [forge level]  wears a full set at once (old pieces go to the bag)  |  /set clear  takes every worn set piece off */
+  set(a){
+    const w0=String(a[0]||'').toLowerCase(),slotOf=k=>GEAR.find(q=>q.k===k);
+    if(w0==='list'){for(let i=0;i<SETS.length;i++)say((i+1)+'. '+SETS[i].n+' (worlds '+[...Array(15).keys()].filter(w=>setForWorld(w+1)===i+1).map(w=>w+1).join(', ')+')',SETS[i].c);return}
+    if(w0==='status'){const w=setNow().sets,ids=Object.keys(w);if(!ids.length){say('No set pieces worn.','#8d9aa2');return}
+      for(const id of ids){const e=w[id];say(SETS[id-1].n+': '+e.n+'/'+SET_COUNTS[SET_COUNTS.length-1]+' pieces, lowest forge +'+e.lv+' (tier '+setTierOf(e.lv)+', power '+Math.round(setPower(e.lv)*100)+'%), active: '+SET_COUNTS.filter(c=>e.n>=c).join('/')+' pc',SETS[id-1].c)}
+      const t=setNow();say('Totals: '+Object.keys(t.pct).filter(k=>t.pct[k]>0).map(k=>'+'+(t.pct[k]*100).toFixed(1)+'% '+k.toUpperCase()).concat(Object.keys(t.fx).map(k=>k+' '+(t.fx[k]*100).toFixed(1)+'%')).join(', '),'#ffc43d');return}
+    if(w0==='clear'){let n=0;for(const q of GEAR)if(P.gear[q.k].g>0&&P.gear[q.k].set>0){unequipGear(q.k);n++}say('Took off '+n+' set piece'+(n===1?'':'s')+'.','#ffc43d');return}
+    if(w0==='wear'){
+      const id=clamp(CMDNUM(a[1],setForWorld(Math.max(1,curWorld)))|0,1,SETS.length),lv=a[2]===undefined?null:clamp(CMDNUM(a[2],0)|0,0,FORGE_MAX),g=clamp(Math.max(1,curWorld),1,NW);
+      for(const q of GEAR){const o=P.gear[q.k];if(o.g>0)unequipGear(q.k);const it=rollGear(q,g,.5,rollSetRarity(),id);o.g=it.g;o.r=it.r;o.st=it.st;o.set=id;if(lv!==null)o.lv=lv}
+      P.hp=Math.min(P.hp,maxHp());save();renderBag&&!$('bag').hidden&&renderBag();if(!$('forge').hidden)renderForge();
+      say('Wearing the full '+SETS[id-1].n+' set'+(lv!==null?' at forge +'+lv:'')+'.',SETS[id-1].c);return}
+    const id=clamp(CMDNUM(a[0],setForWorld(Math.max(1,curWorld)))|0,1,SETS.length);
+    if(!(a[0]!==undefined&&!isNaN(parseFloat(a[0])))&&a[0]!==undefined){say('Usage: /set list | status | clear | wear <1-15> [forge lv] | <1-15> [count|all|slot] [epic|legendary] [grade]','#ff4b38');return}
+    let slots=null,n=1;
+    if(a[1]==='all')slots=GEAR.slice();else if(a[1]&&slotOf(a[1]))slots=[slotOf(a[1])];else n=clamp(CMDNUM(a[1],1)|0,1,20);
+    const rar=a.includes('epic')?2:a.includes('legendary')?3:-1,gr=a.find((x,i)=>i>=2&&/^\d+$/.test(x)),g=clamp(gr?+gr:Math.max(1,curWorld),1,NW);
+    const cnt=slots?slots.length:n;
+    for(let i=0;i<cnt;i++){const q=slots?slots[i]:GEAR[Math.floor(rnd()*GEAR.length)];takeGear(rollGear(q,g,.5,rar<0?rollSetRarity():rar,id))}
     renderBag&&!$('bag').hidden&&renderBag()},
   /* v5_143 admin: set / reset forge level. The level belongs to the SLOT (wpn / robe use the Blade / Robe level), so it works with or without an item worn. */
   forge(a){
@@ -10059,16 +10280,17 @@ const trNew=()=>({u:[],c:0,o:0,e:0,pt:{}});
 const MK={lastAck:null,ackN:0,ackWait:false,ackT:0,seen:new Set(),tab:'b',list:[],t0:0,q:'',rar:'',sort:'new',pend:null,sellU:null,price:'',hrs:24,box:null,claiming:false,warned:0};
 const trFmt=n=>(+n||0).toLocaleString();
 const trQ=(u)=>bagArr().find(x=>x.u===u);
-const trOut=it=>({slot:it.slot,g:it.g,r:it.r,st:it.st});
+const trOut=it=>{const o={slot:it.slot,g:it.g,r:it.r,st:it.st};if(it.set>0)o.set=it.set;return o}; /* v5_487 the set tag travels with the piece */
 function trSan(o){ /* an item that came from another player / the server: rebuilt field by field, exactly like a save is loaded */
   if(!o||typeof o!=='object')return null;const q=GEAR.find(z=>z.k===o.slot);if(!q)return null;
   const it={slot:q.k,g:clamp(o.g|0,1,NW),r:clamp(o.r|0,0,RAR.length-1),st:{}};
   if(o.st&&typeof o.st==='object')for(const k in o.st)if(k in STATBASE||k in SPECIAL){const v=+o.st[k];if(v>=0&&v<1e6)it.st[k]=r2(v)}
+  if(setOk(o.set|0)&&it.r>=2)it.set=o.set|0;
   addQrg(it,q);it.col=RAR[it.r].c;return it}
 const trName=it=>{const q=GEAR.find(z=>z.k===it.slot);return gearName(q,it)};
 function trItemRow(it,right){
   const d=document.createElement('div');d.className='trit';
-  const a=document.createElement('div');a.className='trin';const b=document.createElement('b');b.textContent=trName(it)+' (G'+it.g+')';b.style.color=it.col;
+  const a=document.createElement('div');a.className='trin';const b=document.createElement('b');b.textContent=trName(it)+' (G'+it.g+')';b.style.color=it.set>0&&setOk(it.set)?SETS[it.set-1].c:it.col;
   const s=document.createElement('small');s.textContent=statTxt(it.st,0,null);a.appendChild(b);a.appendChild(s);d.appendChild(a);if(right)d.appendChild(right);return d}
 function trBtn(txt,fn,cls){const b=document.createElement('button');b.type='button';b.className='btn'+(cls?' '+cls:'');b.textContent=txt;b.addEventListener('click',e=>{e.stopPropagation();fn()});return b}
 const trOnline=()=>NET.on&&NET.joined;
