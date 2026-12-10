@@ -7,7 +7,7 @@ const pad2=n=>(n<10?'0':'')+n;
    keep counting down while you hold the mouse still. */
 let bfTipName='',bfTipEl=null,bfTipHide=0;
 function bfTipBox(){if(!bfTipEl){bfTipEl=document.createElement('div');bfTipEl.id='bftip';bfTipEl.hidden=true;($('hud')||document.body).appendChild(bfTipEl)}return bfTipEl}
-function bfTipFill(b){const e=bfTipBox();e.innerHTML='';const n=document.createElement('b');n.textContent=b[3];e.appendChild(n);const d=document.createElement('small');d.textContent=b[4];e.appendChild(d);if(b[5]>0){const t=document.createElement('small');t.textContent=b[5]+' s left';e.appendChild(t)}}
+function bfTipFill(b){const e=bfTipBox();e.innerHTML='';const n=document.createElement('b');n.textContent=b[3];if(b[6])n.style.color=SET_GOLD;e.appendChild(n);const d=document.createElement('small');d.textContent=b[4];e.appendChild(d);if(b[5]>0){const t=document.createElement('small');t.textContent=b[5]+' s left';e.appendChild(t)}}
 function bfTipPlace(x,y){const e=bfTipBox(),w=e.offsetWidth,h=e.offsetHeight;e.style.left=Math.max(4,Math.min(innerWidth-w-4,x+14))+'px';e.style.top=Math.max(4,Math.min(innerHeight-h-4,y+18))+'px'}
 function bfTipShow(name,x,y){bfTipName=name;const b=(window.BUFF_NOW||[]).find(z=>z[3]===name);if(!b)return bfTipOff();bfTipFill(b);bfTipBox().hidden=false;bfTipPlace(x,y)}
 function bfTipOff(){bfTipName='';clearTimeout(bfTipHide);if(bfTipEl)bfTipEl.hidden=true}
@@ -62,7 +62,8 @@ function hud(){
   if(zk!==zoneKey){const first=!zoneKey;zoneKey=zk;if(started&&!first){const b=$('banner');b.innerHTML='';b.appendChild(document.createTextNode(base));const sm=document.createElement('small');sm.textContent=W[curWorld].n;b.appendChild(sm);b.style.animation='none';void b.offsetWidth;b.style.animation=''}}
   /* buffs */
   const bs=[];
-  if(P.bfT>0)bs.push(['\u25b2',fmtT(P.bfT),'#ffd36b','ATK Boost','+'+Math.round(P.bf*100)+'% ATK.',fmtT(P.bfT)]);
+  const sbR=SETBUF.rage&&SETBUF.rage.until>HBCLK&&P.bfT>0&&Math.abs(P.bf-SETBUF.rage.v)<1e-9; /* v5_488 the ATK boost is the set's Battle Fury */
+  if(P.bfT>0){if(sbR)bs.push(['\u25b2',fmtT(P.bfT),SET_GOLD,'Battle Fury (Gear Set)','+'+Math.round(P.bf*100)+'% ATK from your gear set.',fmtT(P.bfT),1]);else bs.push(['\u25b2',fmtT(P.bfT),'#ffd36b','ATK Boost','+'+Math.round(P.bf*100)+'% ATK.',fmtT(P.bfT)])}
   if(P.vlT>0)bs.push(['\u2601',fmtT(P.vlT),'#b79cff','Haste','+35% move speed (Smoke Veil also adds an ATK boost).',fmtT(P.vlT)]);
   if(P.drT>0)bs.push(['\u26e8',fmtT(P.drT),'#ffb070','Damage Reduction','Takes '+Math.round(P.dr*100)+'% less damage from hits.',fmtT(P.drT)]);
   if(P.ceT>0)bs.push(['\u25ce',fmtT(P.ceT),'#ffe27a','Eagle Eye','+25% crit chance.',fmtT(P.ceT)]);
@@ -76,10 +77,12 @@ function hud(){
   if(P.gsT>0)bs.push(['\u21e0',fmtT(P.gsT),'#9fe8c8','Gale Step','Your Piercing / Volley arrows hit harder (+40%).',fmtT(P.gsT)]);
   if(P.inv>.5)bs.push(['\u2727',fmtT(P.inv),'#ffffff','Untouchable','You cannot take damage.',fmtT(P.inv)]);
   for(const k in HB){const h=HB[k],l=h[4]-HBCLK;if(l<=0){delete HB[k];continue}bs.push([h[0],fmtT(l),h[1],h[2],h[3],fmtT(l)])}
-  if(P.sh>0&&P.shT>0)bs.push(['\u25c8',fmtT(P.shT),'#a9b8ff','Shield','Absorbs '+Math.round(P.sh).toLocaleString()+' damage.',fmtT(P.shT)]);
+  if(P.sh>0&&P.shT>0){const sbW=SETBUF.ward&&SETBUF.ward.until>HBCLK&&P.sh<=SETBUF.ward.v&&P.shT<=SETBUF.ward.until-HBCLK+.05; /* v5_488 the shield is the set's Barrier */
+    if(sbW)bs.push(['\u25c8',fmtT(P.shT),SET_GOLD,'Barrier (Gear Set)','Absorbs '+Math.round(P.sh).toLocaleString()+' damage (gear set).',fmtT(P.shT),1]);
+    else bs.push(['\u25c8',fmtT(P.shT),'#a9b8ff','Shield','Absorbs '+Math.round(P.sh).toLocaleString()+' damage.',fmtT(P.shT)])}
   const bk=bs.map(x=>x[0]+x[3]).join('|'); /* v5_164 rebuilt only when the SET of buffs changes (a rebuild every second swallowed phone taps); the numbers update in place */
   if(bk===buffKey){const ch=$('buffs').children;for(let i=0;i<bs.length&&i<ch.length;i++){const em=ch[i].firstElementChild;if(em&&em.textContent!==String(bs[i][1]))em.textContent=bs[i][1]}}
-  if(bk!==buffKey){buffKey=bk;const bx=$('buffs');bx.innerHTML='';for(const x of bs){const e=document.createElement('div');e.className='bf';e.dataset.n=x[3];e.style.color=x[2];e.textContent=x[0];const em=document.createElement('em');em.textContent=x[1];e.appendChild(em);bx.appendChild(e)}}
+  if(bk!==buffKey){buffKey=bk;const bx=$('buffs');bx.innerHTML='';for(const x of bs){const e=document.createElement('div');e.className=x[6]?'bf set':'bf';e.dataset.n=x[3];e.style.color=x[2];e.textContent=x[0];const em=document.createElement('em');em.textContent=x[1];e.appendChild(em);bx.appendChild(e)}}
   bfTipRefresh(bs);
   /* potions */
   st($('potN'),kfmt(P.pots.hp));st($('ckN'),kfmt(P.pots.ck));$('ckCd').hidden=pot.ck<=0;st($('ckCd'),fmtT(pot.ck)+'s');$('bCk').style.opacity=P.pots.ck>0?1:.5;st($('potQN'),kfmt(P.pots.qi));
@@ -228,8 +231,48 @@ $('bSaver').addEventListener('click',()=>{if(!started)return;$('menu').hidden=tr
   for(const el of [mv,sv])el.addEventListener('change',()=>el.blur()); /* give the keyboard back to the game */
 })();
 /* ---------- stats window + click-outside-to-close ---------- */
+/* v5_488 stats window: two tabs, "Stats" and "Gear sets". Stats that a gear set raises are drawn in gold (tooltip says by how much). */
+let swTab='stats',swSetsRef=null;
+const SW_SETSTAT={swHp:['hp',1],swAtk:['atk',1],swDef:['def',1],swQrg:['qrg'],swCrit:['crit'],swCdb:['cdb'],swCev:['cev'],swCdr:['cdr'],swAs:['aspd'],swMs:['spd'],swAcc:['acc'],swEva:['eva'],swMab:['mab'],swMdr:['mdr'],swBsa:['bsa'],swBsd:['bsd']}; /* [stat key, 1 = a % multiplier] */
+function swMarkSets(){
+  const S=setNow();
+  for(const id in SW_SETSTAT){
+    const m=SW_SETSTAT[id],v=m[1]?(S.pct[m[0]]||0)*100:(S.st[m[0]]||0),e=$(id);if(!e)continue;
+    const on=v>0.0001;e.classList.toggle('sgb',on);
+    const t=on?'Gear sets: +'+setF1(v)+(m[1]||m[0]==='qrg'||/%/.test(STAT_LBL[m[0]]||'')?'%':'')+' (included)':'';
+    if(e.title!==t)e.title=t}}
+function swSetsRender(){
+  const box=$('swSets'),S=setNow();
+  const ids=Object.keys(S.sets).map(Number).sort((a,b)=>S.sets[b].n-S.sets[a].n||a-b);
+  const nAct=ids.length;st($('swSetN'),nAct?'('+nAct+')':'');
+  if(swTab!=='sets'||swSetsRef===S)return;
+  swSetsRef=S;box.innerHTML='';
+  const mk=(tag,cls,txt)=>{const e=document.createElement(tag);if(cls)e.className=cls;if(txt!==undefined)e.textContent=txt;return e};
+  if(!ids.length){box.appendChild(mk('div','sgNone','No gear set pieces worn. Set pieces drop from bosses (15% of gear drops, Epic or Legendary) and have a SET badge in your bag. Wear 2, 4, 6, 8 or all 11 pieces of one set to unlock its bonuses.'));return}
+  for(const id of ids){
+    const e=S.sets[id],D=SETS[id-1],pw=setPower(e.lv),c=mk('div','sgSet'),hd=mk('div','sgHead'),nm=mk('b','',D.n+' Set');nm.style.color=D.c;
+    hd.appendChild(nm);hd.appendChild(mk('span','',e.n+' / '+SET_COUNTS[SET_COUNTS.length-1]+' worn'));c.appendChild(hd);
+    c.appendChild(mk('div','sgSub','Set power '+Math.round(pw*100)+'% \u2014 lowest worn piece is forge tier '+setTierOf(e.lv)+' ('+setTierName(e.lv)+')'));
+    c.appendChild(mk('div','sgSub','World '+id+' set, rank x'+(Math.round(SET_MUL(id)*100)/100).toFixed(2)));
+    for(const L of setLines(id,pw)){const on=e.n>=L.n;c.appendChild(mk('div','sgL'+(on?' on':''),(on?'\u2714 ':'\u25CB ')+L.n+' pieces: '+L.t))}
+    box.appendChild(c)}
+  /* totals of everything the worn sets give you (after the caps) */
+  box.appendChild(mk('h5','','Total from all sets (after caps)'));
+  const row=(a,b)=>{const r=mk('div','sgTot');r.appendChild(mk('span','',a));r.appendChild(mk('b','',b));box.appendChild(r)};
+  let any=false;
+  for(const k of ['atk','hp','def']){const v=S.pct[k]*100;if(v>0){any=true;row(k.toUpperCase(),'+'+setF1(v)+'%'+(S.pct[k]>=SET_PCT_CAP*(S.capMul||1)-1e-9?' (cap)':''))}}
+  for(const k in S.st){const v=S.st[k];if(v>0){any=true;row((STAT_LBL[k]||k).replace(/^[% ]+/,'').replace(/^./,x=>x.toUpperCase()),'+'+setF1(v)+(/^%/.test(STAT_LBL[k]||'')?'%':''))}}
+  for(const k in S.fx){const v=S.fx[k];if(v>0){any=true;const t=SETFX_TXT[k](v);const i=t.indexOf(':');row(i>0?t.slice(0,i):k,i>0?t.slice(i+2):'');}}
+  if(!any)box.appendChild(mk('div','sgNone','Wear 2 or more pieces of one set to unlock the first bonus.'))}
+function swSetTab(t){
+  swTab=t;swSetsRef=null;
+  $('swMain').hidden=t!=='stats';$('swSets').hidden=t!=='sets';
+  for(const [id,k] of [['swTabStats','stats'],['swTabSets','sets']]){const b=$(id);b.classList.toggle('on',t===k);b.setAttribute('aria-selected',String(t===k))}
+  statsUpdate()}
+$('swTabStats').addEventListener('click',()=>swSetTab('stats'));$('swTabSets').addEventListener('click',()=>swSetTab('sets'));
 function statsUpdate(){
   const w=$('statsWin');if(w.hidden)return;
+  swSetsRender();if(swTab==='sets')return;swMarkSets();
   st($('swCls'),CLASSES[P.cls].n);st($('swLv'),P.lvl);st($('swRealm'),realmName(realmIdx()));st($('swPw'),power().toLocaleString());
   st($('swHp'),maxHp().toLocaleString());st($('swQi'),maxQi().toLocaleString());st($('swQrg'),'+'+(Math.round(qrgVal()*100)/100)+'%/s');
   st($('swAtk'),atkVal().toLocaleString());st($('swDef'),defVal().toLocaleString());

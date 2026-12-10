@@ -2,7 +2,7 @@
 const CMDHELP=[
  'Spawn:  /boss [1-5] [level]  \u00b7 /bossclear  \u00b7 /bosses (list + distance)  \u00b7 /gotoboss',
  'Me:  /heal  \u00b7 /god (invincible on/off)  \u00b7 /speed 0.5-5  \u00b7 /home  \u00b7 /where',
- 'Stats:  /lvl N  \u00b7 /exp N  \u00b7 /coins N  \u00b7 /ore N  \u00b7 /pots N  \u00b7 /gear [grade] [common|rare|epic|legendary] [count]',
+ 'Stats:  /lvl N  \u00b7 /exp N  \u00b7 /coins N  \u00b7 /ore N  \u00b7 /pots N  \u00b7 /gear [grade] [common|rare|epic|legendary] [count] \u00b7 /set list|status|clear|wear|1-10 ...',
  'Reset:  /coinsreset (coins to 0)  \u00b7 /orereset (ore to 0)  \u00b7 /walletreset (both)   also /coins reset  \u00b7 /ore reset',
  'Pets:  /pet [species] [class] [count] (species: chicken dragon fairy phoenix tiger wolf random \u00b7 class: F E D C B A S)  \u00b7 /egg [count]  \u00b7 /petreset (remove every pet and egg)',
  'Forge:  /forge (show levels)  \u00b7 /forge [slot|all] 0-'+FORGE_MAX+' (set forge level)  \u00b7 /forgereset [slot|all] (back to 0)  \u00b7 slots: wpn wpn2 robe ear neck ring brace glove belt legs boot',
@@ -95,6 +95,27 @@ const CMDS={
   gear(a){
     const g=clamp(CMDNUM(a[0],Math.max(1,curWorld))|0,1,NW),rr=a[1]===undefined||a[1]==='random'?-1:(a[1] in RARNAME?RARNAME[a[1]]:clamp(CMDNUM(a[1],0)|0,0,RAR.length-1)),n=clamp(CMDNUM(a[2],1)|0,1,20);
     for(let i=0;i<n;i++){const q=GEAR[Math.floor(rnd()*GEAR.length)];takeGear(rollGear(q,g,.5,rr<0?rollRarity():rr))}
+    renderBag&&!$('bag').hidden&&renderBag()},
+  /* v5_487 admin gear sets:  /set list  |  /set status  |  /set <1-15> [count|all|slot] [epic|legendary] [grade]  gives set pieces to the bag  |  /set wear <1-15> [forge level]  wears a full set at once (old pieces go to the bag)  |  /set clear  takes every worn set piece off */
+  set(a){
+    const w0=String(a[0]||'').toLowerCase(),slotOf=k=>GEAR.find(q=>q.k===k);
+    if(w0==='list'){for(let i=0;i<SETS.length;i++)say((i+1)+'. '+SETS[i].n+' (worlds '+[...Array(15).keys()].filter(w=>setForWorld(w+1)===i+1).map(w=>w+1).join(', ')+')',SETS[i].c);return}
+    if(w0==='status'){const w=setNow().sets,ids=Object.keys(w);if(!ids.length){say('No set pieces worn.','#8d9aa2');return}
+      for(const id of ids){const e=w[id];say(SETS[id-1].n+': '+e.n+'/'+SET_COUNTS[SET_COUNTS.length-1]+' pieces, lowest forge +'+e.lv+' (tier '+setTierOf(e.lv)+', power '+Math.round(setPower(e.lv)*100)+'%), active: '+SET_COUNTS.filter(c=>e.n>=c).join('/')+' pc',SETS[id-1].c)}
+      const t=setNow();say('Totals: '+Object.keys(t.pct).filter(k=>t.pct[k]>0).map(k=>'+'+(t.pct[k]*100).toFixed(1)+'% '+k.toUpperCase()).concat(Object.keys(t.fx).map(k=>k+' '+(t.fx[k]*100).toFixed(1)+'%')).join(', '),'#ffc43d');return}
+    if(w0==='clear'){let n=0;for(const q of GEAR)if(P.gear[q.k].g>0&&P.gear[q.k].set>0){unequipGear(q.k);n++}say('Took off '+n+' set piece'+(n===1?'':'s')+'.','#ffc43d');return}
+    if(w0==='wear'){
+      const id=clamp(CMDNUM(a[1],setForWorld(Math.max(1,curWorld)))|0,1,SETS.length),lv=a[2]===undefined?null:clamp(CMDNUM(a[2],0)|0,0,FORGE_MAX),g=clamp(Math.max(1,curWorld),1,NW);
+      for(const q of GEAR){const o=P.gear[q.k];if(o.g>0)unequipGear(q.k);const it=rollGear(q,g,.5,rollSetRarity(),id);o.g=it.g;o.r=it.r;o.st=it.st;o.set=id;if(lv!==null)o.lv=lv}
+      P.hp=Math.min(P.hp,maxHp());save();renderBag&&!$('bag').hidden&&renderBag();if(!$('forge').hidden)renderForge();
+      say('Wearing the full '+SETS[id-1].n+' set'+(lv!==null?' at forge +'+lv:'')+'.',SETS[id-1].c);return}
+    const id=clamp(CMDNUM(a[0],setForWorld(Math.max(1,curWorld)))|0,1,SETS.length);
+    if(!(a[0]!==undefined&&!isNaN(parseFloat(a[0])))&&a[0]!==undefined){say('Usage: /set list | status | clear | wear <1-15> [forge lv] | <1-15> [count|all|slot] [epic|legendary] [grade]','#ff4b38');return}
+    let slots=null,n=1;
+    if(a[1]==='all')slots=GEAR.slice();else if(a[1]&&slotOf(a[1]))slots=[slotOf(a[1])];else n=clamp(CMDNUM(a[1],1)|0,1,20);
+    const rar=a.includes('epic')?2:a.includes('legendary')?3:-1,gr=a.find((x,i)=>i>=2&&/^\d+$/.test(x)),g=clamp(gr?+gr:Math.max(1,curWorld),1,NW);
+    const cnt=slots?slots.length:n;
+    for(let i=0;i<cnt;i++){const q=slots?slots[i]:GEAR[Math.floor(rnd()*GEAR.length)];takeGear(rollGear(q,g,.5,rar<0?rollSetRarity():rar,id))}
     renderBag&&!$('bag').hidden&&renderBag()},
   /* v5_143 admin: set / reset forge level. The level belongs to the SLOT (wpn / robe use the Blade / Robe level), so it works with or without an item worn. */
   forge(a){

@@ -147,7 +147,8 @@ function achUi(){
 function achOpen(){if(!started)return;const el=achUi();$('menu').hidden=true;el.hidden=false;achRender()}
 function achClose(){if(ACH_UI)ACH_UI.hidden=true}
 /* v5_484 orange number on the Menu button = achievements ready to claim (same badge as the Online button; hidden at 0) */
-function achBadge(){const b=$('gearN');if(!b)return;let n=0;for(const a of ACH_LIST)if(achReady(a))n++;const t=n>99?'99+':String(n);if(b.textContent!==t)b.textContent=t;const d=n?'':'none';if(b.style.display!==d)b.style.display=d;b.title=n?n+' achievement'+(n>1?'s':'')+' ready to claim':''}
+function achBadge(){let n=0;for(const a of ACH_LIST)if(achReady(a))n++;const t=n>99?'99+':String(n),d=n?'':'none',tt=n?n+' achievement'+(n>1?'s':'')+' ready to claim':'';
+  for(const id of ['gearN','achN']){const b=$(id);if(!b)continue;if(b.textContent!==t)b.textContent=t;if(b.style.display!==d)b.style.display=d;b.title=tt}}
 function achRender(){
   achBadge();
   if(!ACH_UI||ACH_UI.hidden)return;
@@ -183,4 +184,4 @@ function achTick(dt){
   achRender();
 }
 /* menu button */
-{const lo=$('bLogoutGame');if(lo){const b=document.createElement('button');b.className='btn';b.id='bAch';b.type='button';b.textContent='Achievements';b.title='Achievements and titles (/ach)';lo.parentNode.insertBefore(b,lo);b.addEventListener('click',achOpen)}}
+{const lo=$('bLogoutGame');if(lo){const b=document.createElement('button');b.className='btn';b.id='bAch';b.type='button';b.textContent='Achievements';{const n=document.createElement('span');n.className='bd';n.id='achN';n.style.display='none';n.textContent='0';b.appendChild(n)} /* v5_486 same orange number as on the Menu button */ b.title='Achievements and titles (/ach)';lo.parentNode.insertBefore(b,lo);b.addEventListener('click',achOpen)}}

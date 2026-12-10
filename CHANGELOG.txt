@@ -1,3 +1,40 @@
+v5_490  15 GEAR SETS, ONE PER WORLD (web-src/client/00_sets.js, 07_hud.js, 01_core.js + 09_chat_ui.js comments; new tools/check_sets.js; rebuilt web/game.js; client only)
+  - 15 sets now (was 10): five new ones named after the next realms: Primordial Lord, Eon Walker, Chaos Sage, Karma Emperor, Samsara Breaker. Set N = world N: setForWorld(w) = w (was 15 worlds over 10 sets). Bosses of world N drop set N pieces (15% of gear drops, Epic / Legendary, as before).
+  - A HIGHER WORLD'S SET IS ALWAYS STRONGER: every set is scaled to one power budget (SET_REF, weighted stats / effects, SET_W / SETFX_W), then multiplied by SET_MUL(N) = 1 + 0.05 x (N-1): world 1 = x1.00 ... world 15 = x1.70. At the same forge tier set N+1 > set N.
+  - The caps (SET_PCT_CAP / SET_ST_CAP / SETFX_CAP) grow with the highest set worn (cap x its world rank), so a world 15 set is not flattened by the old caps. Mixed sets still cannot stack past that.
+  - BALANCE NOTE: the old 10 sets were uneven (Golden Core was worth about 1.6x Qi Gathering). The budget scaling evens them out, so some old sets got weaker (Golden Core, Soul Severing) and some stronger (Dao Seeker .. Celestial Sovereign).
+  - OLD ITEMS: a piece keeps its set id. Ids 1-10 now mean world 1-10 sets (before, e.g. set 4 dropped in worlds 5-6 and set 10 in worlds 14-15); old pieces keep working with the new numbers.
+  - Bag / forge tooltip and the Gear sets tab show 'World N set, rank xN'. /set list shows 15 sets, /set wear <1-15>.
+  - node tools/check_sets.js: 15 sets, strictly increasing power by world, every full set under the caps (run it after changing any set).
+
+v5_489  SCROLL BAR IN THE CHARACTER STATS WINDOW (web/index.html CSS only: #statsWin max-height + overflow-y:auto + thin gold scroll bar)
+  - Both tabs (Stats and Gear sets) scroll inside the window when it is taller than the screen. Phone rules (own max-height) unchanged.
+
+v5_488b  FIX: GEAR SETS TAB DEAD AFTER A REBUILD (web-src/client/00_sets.js + 07_hud.js; VERSION -> v5_488)
+  - v5_488 was edited only in the built web/game.js. build.bat runs tools/build_client.js, which regenerates web/game.js from web-src/client, so every rebuild silently removed swSetTab / swSetsRender / swMarkSets and the gold set buffs while the new HTML (tab buttons) stayed: the 'Gear sets' tab did nothing.
+  - The whole v5_488 code is now in web-src (SET_GOLD + SETBUF in 00_sets.js, the stats window tabs + gold buff icons in 07_hud.js). A rebuild gives exactly the v5_488 game.js. The 'port to web-src' note of v5_488 is done.
+
+v5_488  GEAR SET EFFECTS IN GOLD + GEAR SETS TAB IN THE STATS WINDOW (web/game.js + web/index.html only)
+  - Buff icons that come from a gear set effect (Barrier shield, Battle Fury ATK boost) now get a gold border + glow, a gold icon and a gold tooltip title, named '(Gear Set)'. Floating texts BARRIER / SECOND WIND and the Shockwave ring are gold too (SET_GOLD).
+  - NOTE: edited in the built web/game.js (web-src was not in the zip); port to web-src/client/00_sets.js + 01_core.js before the next rebuild.
+  - CHARACTER STATS WINDOW now has two tabs: 'Stats' (the old window) and 'Gear sets'. Gear sets tab: every set you wear (name in the set colour, pieces worn / 11, set power and lowest forge tier, the five bonus lines with a gold tick on the active ones) and a gold 'Total from all sets (after caps)' list (ATK / HP / DEF %, other stats, skill effects). The tab label shows how many sets are worn.
+  - On the Stats tab every stat a gear set raises (HP, ATK, DEF, Qi regen, crit, crit dmg, crit EVA, crit DMG reduction, attack speed, move speed, accuracy, evasion, monster / boss dmg boost + reduction) is drawn in gold with a tooltip 'Gear sets: +x (included)'. The values themselves already included the set bonuses (gearStat / setPct), so ATK / DEF / CRIT under the HP bar were already right.
+  - Edited: web/game.js (statsUpdate, swSetsRender, swMarkSets, swSetTab), web/index.html (#swTabs, #swMain, #swSets + CSS).
+
+v5_487  GEAR SETS (client only: new web-src/client/00_sets.js; hooks in 01_core.js, 02_combat.js, 03_items_forge_bag.js, 08_network_social.js, 09_trade_market.js, 09_chat_ui.js; web/index.html CSS; rebuilt web/game.js)
+  - 10 sets named after realms (Qi Gathering .. Heavenly Monarch). Boss drops: 15% of pieces are set pieces (Epic / Legendary) of the world's set (setForWorld). Items get an optional field 'set'.
+  - Bonuses at 2 / 4 (stats), 6 / 8 (skill effect), 11 pieces (signature); sets count separately; power = lowest forge tier of the worn pieces of that set (min 10%). Caps: SET_PCT_CAP, SET_ST_CAP, SETFX_CAP.
+  - Bag / warehouse / forge show a SET badge and the bonus list with ticks. Auto-equip best values set pieces +25%.
+  - Admin: /set list | status | clear | wear <1-10> [forge lv] | <1-10> [count|all|slot] [epic|legendary] [grade].
+
+v5_486  NUMBER BADGE ON THE ACHIEVEMENTS BUTTON (04_achievements.js: span #achN inside #bAch, updated by achBadge() together with the Menu button badge; web/index.html: #bAch .bd style; client only)
+  - The Achievements button in the Menu shows the same orange number as the Menu button: how many achievements are ready to claim (hidden at 0, 99+ above 99). Checked in a browser on PC, phone portrait and phone landscape: the badge is not clipped by the menu.
+
+v5_485  WORLD MAP WINDOW FITS THE SCREEN (web/index.html CSS only: #wmap .wmcard, #wmWrap, #wmCv, #wmLeg, .bagtop; client only)
+  - The window card was limited to 420px by the generic .card width, so the map stuck out of it. Now the card is as wide as its content and the map is sized from the screen: min(620px, screen width - 56px, screen height - the other rows). The canvas border no longer adds 3px, the title row no longer reserves the 34px close-button space, the legend scrolls inside itself if it is long, the buttons wrap.
+  - Checked in a real browser at 1920x1080, 1366x768, 1024x600, phone portrait 390x844 / 360x640 / 320x568, phone landscape 844x390 / 667x375 / 740x360 / 568x320, tablet portrait and landscape: nothing is cut off and the window never scrolls.
+  - VERSION file bumped (the version tag in the game reads it).
+
 v5_484  ACHIEVEMENT BADGE ON THE MENU BUTTON (web/index.html: <span class="bd" id="gearN"> in #bGear; 04_achievements.js: achBadge(), called every second from achTick and from achRender; rebuilt web/game.js; client only)
   - An orange number on the Menu button shows how many achievements can be claimed right now (the same badge style as the Online button). It is hidden at 0, shows 99+ above 99, and updates by itself after Claim / Claim all.
 
