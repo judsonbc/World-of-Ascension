@@ -357,6 +357,9 @@ function cpSend(){
   if(tc){inp.value='';if(tc[1].toLowerCase()==='trade')tradeRequest((tc[2]||'').trim().replace(/^"(.*)"$/,'$1'));else mkOpen();return}
   const pc=t.match(/^\/(invite|accept|decline|leave|kick|leader|promote|disband|party|p)(?:\s+(.*))?$/i);
   if(pc){inp.value='';partyCmd(pc[1].toLowerCase(),(pc[2]||'').trim().replace(/^"(.*)"$/,'$1'));return}
+  const wpc=t.match(/^\/(?:wp|waypoints?|travel)(?:\s+(\d+|add|del|delete)(?:\s+(\w+))?)?\s*$/i); /* v5_469, v5_470 add / del */
+  if(wpc){inp.value='';wpCmd(wpc[1],wpc[2]);return}
+  if(/^\/(?:ach|achievements?|titles?)\s*$/i.test(t)){inp.value='';achOpen();return} /* v5_471 */
   const emc=t.match(/^\/(?:emote\s+|e\s+)?([a-z]+)\s*$/i);
   if(emc&&emoteCmd(emc[1].toLowerCase())){inp.value='';return}
   if(t[0]==='/'){if(online)netSend({t:'chat',m:t});else runCmd(t)}

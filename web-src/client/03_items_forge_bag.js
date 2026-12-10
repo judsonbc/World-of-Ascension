@@ -55,7 +55,7 @@ function fgDo(t){
     const lv2=t2.obj[t2.key];if(lv2>=FORGE_MAX){renderForge();return}
     const c2=forgeCost(lv2,t2.armor);if(P.ore<c2.ore||P.coins<c2.coins){renderForge();return}
     P.ore-=c2.ore;P.coins-=c2.coins;
-    if(rnd()*100<c2.chance){t2.obj[t2.key]++;say(t2.nm+' tempered to +'+t2.obj[t2.key]+'.','#ffc43d');forgePop(true,t2.nm,t2.obj[t2.key])}
+    if(rnd()*100<c2.chance){t2.obj[t2.key]++;achCount('fs');say(t2.nm+' tempered to +'+t2.obj[t2.key]+'.','#ffc43d');forgePop(true,t2.nm,t2.obj[t2.key])}
     else{say('The strike failed. Materials lost.','#ff4b38');forgePop(false,t2.nm,t2.obj[t2.key])}
     P.hp=Math.min(P.hp,maxHp());save();renderForge();
   },FG_TIME);
@@ -264,14 +264,14 @@ function dgEnd(e){
 }
 dodgeEl.addEventListener('pointerup',dgEnd);dodgeEl.addEventListener('pointercancel',dgEnd);
 addEventListener('keydown',e=>{if(e.key==='Shift'&&!e.repeat&&started&&!/INPUT|TEXTAREA/.test((document.activeElement||{}).tagName||'')){const [mx,my]=moveDir();doDodge(mx,my)}});
-function cancelTp(why){if(P.tp>0){P.tp=0;if(why)say(why,'#ff4b38')}}
+function cancelTp(why){if(P.tp>0){P.tp=0;WP.dest=null;if(why)say(why,'#ff4b38')}}
 function useTp(){
   if(!started||P.dead>0)return;
   if(P.tp>0)return;
   if(pot.tp>0){say('Home Scroll is recharging ('+Math.ceil(pot.tp)+'s).','#8d9aa2');return}
   if(P.pots.tp<=0){say('No Home Scrolls left. Buy some from the Potion Merchant (N in your hub).','#8d9aa2');return}
   if(inTown()){say('You are already in the hub.','#8d9aa2');return}
-  P.tp=TP_CHANNEL;P.tpx=P.x;P.tpy=P.y;P.target=null;P.task=null;P.mine=0;
+  WP.dest=null;P.tp=TP_CHANNEL;P.tpx=P.x;P.tpy=P.y;P.target=null;P.task=null;P.mine=0;
   say('Teleporting home in '+TP_CHANNEL+'s… stay still.','#d2b4ff');
 }
 let tpAcc=0,tpRing=0;
@@ -287,7 +287,8 @@ function tpFx(dt){
   shake=Math.max(shake,pr*.08);
 }
 function finishTp(){
-  P.tp=0;if(P.pots.tp<=0)return;
+  P.tp=0;if(WP.dest){wpFinish();return} /* v5_469 a fast travel to a waypoint */
+  if(P.pots.tp<=0)return;
   P.pots.tp--;pot.tp=TP_CD;
   spark(P.x,P.y,'#ffffff',30,260,.9,3.4,120);ring(P.x,P.y,90,'#ffffff');ring(P.x,P.y,60,'#b794f4');
   P.x=C;P.y=C+110;P.target=null;P.mv=null;P.task=null;P.mine=0;stopMine();

@@ -131,6 +131,8 @@ function wmDraw(){
   if(!arena)ZONES.forEach((z,i)=>{const r0=i?Math.min(RIM,ZONES[i-1].d):TOWN,r1=Math.min(RIM,z.d);if(r1-r0<=0)return;label(z.n,c,c-(r0+r1)/2*k,'600 13px sans-serif','#f1ead6')});
   label(W[curWorld].hub,c,c+TOWN*k+15,'700 12px sans-serif','#9bf2cf');
   if(arena)label('Arena Grounds',c,c-RIM*k*.55,'700 14px sans-serif','#f1ead6');
+  /* v5_469 discovered waypoints: diamonds */
+  for(const q of wpList()){const x=wx(q.x),y=wy(q.y);g.fillStyle=q.extra?WPX_COL:'#8ff0c4';g.strokeStyle='#0d1115';g.lineWidth=2;g.beginPath();g.moveTo(x,y-10);g.lineTo(x+7.5,y);g.lineTo(x,y+10);g.lineTo(x-7.5,y);g.closePath();g.stroke();g.fill()}
   /* the picked spot and you */
   if(WM.sel){const x=wx(WM.sel.x),y=wy(WM.sel.y);g.strokeStyle='#8ff0c4';g.lineWidth=2;g.beginPath();g.arc(x,y,9,0,6.2832);g.stroke();g.beginPath();g.moveTo(x-14,y);g.lineTo(x+14,y);g.moveTo(x,y-14);g.lineTo(x,y+14);g.stroke()}
   if(P.mv){const x=wx(P.mv.x),y=wy(P.mv.y);g.strokeStyle='rgba(232,224,202,.8)';g.lineWidth=1.5;g.setLineDash([4,4]);g.beginPath();g.moveTo(wx(P.x),wy(P.y));g.lineTo(x,y);g.stroke();g.setLineDash([]);g.beginPath();g.arc(x,y,5,0,6.2832);g.stroke()}
@@ -151,14 +153,32 @@ function wmOpen(){
   const L=$('wmLeg');L.innerHTML='';
   const row=(col,t)=>{const s=document.createElement('span'),i=document.createElement('i');i.style.background=col;s.appendChild(i);s.appendChild(document.createTextNode(t));s.title=t;L.appendChild(s)};
   row('#6b6a58',W[curWorld].hub+' (safe)');
+  if(curWorld!==ARENA)row('#8ff0c4','Waypoint (fast travel): '+(wpList().length?'click a diamond':'walk into a realm to find one'));
+  if(curWorld!==ARENA)row(WPX_COL,'Bought waypoint ('+(WP.x[curWorld]||[]).length+'/'+WPX_MAX+')');
   if(curWorld!==ARENA)ZONES.forEach(z=>row(z.fill,z.n+' \u00b7 Lv '+z.lv+'+'));
   wmMenuClose();$('wmap').hidden=false;wmDraw();clearInterval(WM.tm);WM.tm=setInterval(wmDraw,250);
+}
+/* v5_470 'Add waypoint here' (buys a waypoint where you stand) */
+function wmAddMenu(e){
+  const m=$('wmMenu');m.innerHTML='';WM.sel=null;wmDraw();
+  const hd=document.createElement('div');hd.className='pmh';hd.textContent='\u25C6 Add waypoint here';m.appendChild(hd);
+  const why=wpxWhy();
+  if(why){const t=document.createElement('div');t.style.cssText='font:500 12px var(--body);color:#ff9a7a;max-width:230px;white-space:normal;padding:2px 4px';t.textContent=why;m.appendChild(t)}
+  else{const c=wpxCost(P.x,P.y),L=(WP.x[curWorld]||[]).length;
+    const t=document.createElement('div');t.style.cssText='font:500 12px var(--body);color:var(--paper);padding:2px 4px';t.textContent='Cost: '+c.toLocaleString()+' coins \u00b7 slot '+(L+1)+' of '+WPX_MAX;m.appendChild(t);
+    const b=document.createElement('button');b.type='button';b.textContent='\u{1FA99} Buy waypoint';b.disabled=P.coins<c;if(P.coins<c)b.title='Not enough coins';
+    b.addEventListener('click',ev=>{ev.stopPropagation();if(wpxBuy()){wmMenuClose();wmOpen()}});m.appendChild(b)}
+  m.style.display='flex';
+  const wr=$('wmWrap').getBoundingClientRect(),w=m.offsetWidth,hh=m.offsetHeight;
+  m.style.left=Math.max(0,Math.min(wr.width-w,e.clientX-wr.left+8))+'px';m.style.top=Math.max(0,Math.min(wr.height-hh,e.clientY-wr.top+8))+'px';
 }
 function wmClose(){$('wmap').hidden=true;clearInterval(WM.tm);wmMenuClose()}
 $('mmw').addEventListener('click',e=>{e.stopPropagation();wmOpen()});
 $('mmw').addEventListener('pointerdown',e=>e.stopPropagation());$('mmw').addEventListener('contextmenu',e=>e.preventDefault());
 $('mmw').title='Click for the world map';
 $('wmClose').addEventListener('click',wmClose);
+{const ab=document.createElement('button');ab.type='button';ab.className='btn';ab.id='wmAdd';ab.textContent='\u25C6 Add waypoint here';ab.title='Buy a waypoint where you stand (price depends on the distance from the hub)';
+  $('wmClose').parentNode.insertBefore(ab,$('wmClose'));ab.addEventListener('click',e=>{e.stopPropagation();wmAddMenu(e)})}
 $('wmap').addEventListener('pointerdown',e=>{if(e.target===$('wmap'))wmClose()});
 addEventListener('keydown',e=>{if(e.key==='Escape'&&!$('wmap').hidden)wmClose()});
 $('wmCv').addEventListener('click',e=>{
@@ -166,10 +186,14 @@ $('wmCv').addEventListener('click',e=>{
   let x=C+(px-c)/k,y=C+(py-c)/k;const d=dist(x,y,C,C);
   if(d>RIM){wmMenuClose();wmDraw();return}
   if(d>RIM-60){x=C+(x-C)/d*(RIM-60);y=C+(y-C)/d*(RIM-60)}
+  let wq=null;{let bd=18;for(const q of wpList()){const dd=Math.hypot(c+(q.x-C)*k-px,c+(q.y-C)*k-py);if(dd<bd){bd=dd;wq=q}}} /* v5_469 clicked a waypoint diamond */
+  if(wq){x=wq.x;y=wq.y}
   WM.sel={x,y};wmDraw();
   const m=$('wmMenu');m.innerHTML='';
-  const hd=document.createElement('div');hd.className='pmh';hd.textContent=wmZoneAt(dist(x,y,C,C));m.appendChild(hd);
+  const hd=document.createElement('div');hd.className='pmh';hd.textContent=wq?'\u25C6 '+(wq.extra?'':'Waypoint \u00b7 ')+wq.n:wmZoneAt(dist(x,y,C,C));m.appendChild(hd);
   const b=document.createElement('button');b.type='button';b.textContent='\u{1F3C3} Move';b.addEventListener('click',ev=>{ev.stopPropagation();wmMove(x,y)});m.appendChild(b);
+  if(wq){const f=document.createElement('button');f.type='button';f.textContent=WP.cd>0?'\u2728 Fast travel ('+Math.ceil(WP.cd)+'s)':'\u2728 Fast travel';f.addEventListener('click',ev=>{ev.stopPropagation();wmClose();wpGo(wq.k)});m.appendChild(f)}
+  if(wq&&wq.extra){const d=document.createElement('button');d.type='button';d.textContent='\u{1F5D1} Delete waypoint';d.addEventListener('click',ev=>{ev.stopPropagation();if(d.dataset.sure!=='1'){d.dataset.sure='1';d.textContent='Delete? Tap again (no refund)';return}wpxDel(+wq.k.slice(1));wmMenuClose();wmOpen()});m.appendChild(d)}
   m.style.display='flex';
   const wr=$('wmWrap').getBoundingClientRect(),w=m.offsetWidth,hh=m.offsetHeight;
   m.style.left=Math.max(0,Math.min(wr.width-w,e.clientX-wr.left+8))+'px';m.style.top=Math.max(0,Math.min(wr.height-hh,e.clientY-wr.top+8))+'px';

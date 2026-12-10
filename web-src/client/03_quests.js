@@ -450,7 +450,7 @@ function qRewList(d){ /* [icon svg, count text, hover text, box class (same colo
   const r=[[ic('coin'),qK(d.rCoins),d.rCoins.toLocaleString()+' coins','leg'],[ic('ore'),qK(d.rOre),d.rOre.toLocaleString()+' darksteel ore','leg']];
   if(d.sq&&d.item)r.push([QIC_SCROLL,'','story item: '+d.item,'pa']);
   r.push([ICONS.blade(RAR[gr].c),'1','1 piece of World '+d.w+' gear ('+RAR[gr].n+' or better)',RAR[gr].cls||'rare']);
-  r.push([ICONS.egg(),'1','1 Pet Egg','pu']);
+  r.push([ICONS.egg(),String(qEggN(d.w)),qEggN(d.w)+' Pet Eggs','pu']);
   r.push([ic('hp'),String(p.hp),p.hp+' Health Potions','epic']);
   r.push([ic('qi'),String(p.qi),p.qi+' Mana Potions','']);
   r.push([ic('ck'),String(p.ck),p.ck+' Fried Chicken','epic']);
@@ -626,7 +626,7 @@ function qCompleteStory(){ /* v5_392 a story quest is finished: coins, ore, the 
   if(d.item&&!q.si.includes(d.item))q.si.push(d.item);
   bagLog('Story item: '+d.item,'#9fe8c8');
   {const g=GEAR[Math.floor(rnd()*GEAR.length)];takeGear(rollGear(g,a.w,.9,Math.max(d.last?2:1,rollRarity())))} /* v5_410 every story quest also gives one piece of gear of its world (Rare or better, the last quest of a chapter Epic or better) and a Pet Egg, like the seal quests */
-  giveEgg(null);qGivePots(d);
+  giveEgg(null,qEggN(d.w));qGivePots(d);
   ring(P.x,P.y,90,'#ffffff');spark(P.x,P.y,'#ffe9a8',26,200,.9,3,100);
   if(d.last){
     ring(P.x,P.y,120,'#ffc43d');spark(P.x,P.y,'#ffffff',40,260,1,3.4,110);
@@ -645,7 +645,7 @@ function qComplete(){
   P.coins+=d.rCoins;P.ore+=d.rOre;lootIcon('c','&#9679;',d.rCoins,'#ffc43d');lootIcon('o','&#9670;',d.rOre,'#7fe0ee');
   bagLog('+'+d.rCoins.toLocaleString()+' coins, +'+d.rOre+' darksteel ore (quest)','#ffc43d');
   const g=GEAR[Math.floor(rnd()*GEAR.length)];takeGear(rollGear(g,a.w,.9,Math.max(1,rollRarity()))); /* one piece, Rare or better */
-  giveEgg(null);qGivePots(d);
+  giveEgg(null,qEggN(d.w));qGivePots(d);
   ring(P.x,P.y,120,'#ffffff');ring(P.x,P.y,80,nx.acc);spark(P.x,P.y,'#ffffff',40,260,1,3.4,110);
   say(d.name+' is complete! '+nx.n+' is open. You earned the title '+d.title+'.','#ffc43d',10000);
   gainExp(Math.round(expNext()*.5));

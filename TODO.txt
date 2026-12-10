@@ -1,0 +1,31 @@
+WORLD OF ASCENSION - TO DO LIST (feature ideas)
+Mark a line [x] when it is finished. Add the version number next to it, for example [x] (v5_470).
+Each idea reuses systems the game already has, noted in brackets.
+
+TOP 3 (suggested first)
+[ ] World boss events: a huge boss at set times, server-wide announcement, damage tracked, rewards by contribution.  [boss waves, party EXP share]
+[ ] Daily / weekly quests with a streak bonus and a login calendar, plus achievements and titles shown under the name.  [quest system]
+[ ] Dungeons / rift runs: instanced party area with floors, a timer and a final boss; difficulty scales with the party; weekly rotation.  [parties, realms]
+
+THINGS TO DO TOGETHER
+[ ] Guilds: guild chat, shared storage chest, guild levels, guild-versus-guild event in the Arena.  [friends, party, Arena]
+
+REASONS TO LOG IN EVERY DAY
+[ ] Seasonal events: limited-time themes with their own monsters and cosmetics.  [sky / weather, coupons]
+[x] (v5_471) Achievements and titles (for example "Boss Slayer", "Explorer of all 9 realms").  [quest chips, name labels]
+
+PROGRESS AND CUSTOMIZATION
+[ ] Gear sets and enchant effects: set bonuses and special effects on forge items.  [forge]
+[ ] Pet growth: pet skills, evolution, pet battles or races.  [pets]
+[ ] Cosmetics: outfits, auras, trails (including dodge roll / double jump effects).  [3D avatars, skillfx]
+[ ] Housing: a small plot or room to decorate and invite friends into.
+
+MOVEMENT AND EXPLORING
+[ ] Hidden spots and treasure that need the double jump or a roof climb.  [landable buildings, double jump]
+[x] (v5_469) Fast-travel waypoints unlocked by discovering them, used from the world map (or /wp). One per realm, saved with the character. (v5_470) 5 extra waypoints per world bought with coins by distance. Ideas for later: travel between worlds.
+[ ] Mounts: faster travel across the big map.  [pathfinder, auto-walk]
+
+SOCIAL AND COMPETITION
+[ ] Leaderboards: weekly level, boss damage and Arena wins.
+[ ] Ranked Arena seasons with matchmaking and seasonal rewards.  [Arena]
+[ ] Market polish: search and price history.  [market]

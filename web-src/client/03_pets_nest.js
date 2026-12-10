@@ -68,7 +68,7 @@ function nestHatch(n){
   for(let i=0;i<n;i++){
     const s=hatchRoll(),k=petKey(s,0),isNew=!(petsObj()[k]>0),freed=P.eggs===1;
     if(isNew&&!got[k]&&bagCount()>=BAG_CAP&&!freed){full=true;break}
-    P.eggs--;petAdd(s,0,1);got[k]=(got[k]||0)+1;done++;
+    P.eggs--;petAdd(s,0,1);got[k]=(got[k]||0)+1;done++;achCount('eh');
   }
   nestRes={kind:'hatch',done,got,full};
   if(!done){nestRender();return}
@@ -195,7 +195,7 @@ function nestCombineAll(){
       if(c+1>top){top=c+1;topS=s}
       bagLog('Combined \u2192 '+PET_SP[s].n+' Class '+PET_CLS[c+1],PET_CLS_COL[c+1]);
     }else{
-      const lose=rnd()<.5?A:B;petTake(lose.s,c,1);bad++;
+      const lose=rnd()<.5?A:B;petTake(lose.s,c,1);bad++;achCombineFail(c);
       out[i]={ok:0,s:lose.s,c,ch};
       bagLog('Combine failed: lost '+PET_SP[lose.s].n+' Class '+PET_CLS[c],'#ff8a7a');
     }

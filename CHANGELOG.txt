@@ -1,3 +1,70 @@
+v5_483  BOSS EGG DROP 2-10 (03_pets.js: EGG_DROP_MIN=2, EGG_DROP_MAX=10, any whole number in between, no longer multiplied by EGG_MULT; quest and achievement eggs unchanged; client only; rebuilt web/game.js)
+
+v5_482  HATCH 20% + COMBINE x4 (03_pets.js: EGG_SPECIAL_CHANCE 25 -> 20, PET_UP x4 = 20 / 16 / 12 / 8 / 4 / 2; client only; rebuilt web/game.js)
+  - 20% of hatched eggs are special pets (80% Chicken). Combine chances F>E 20, E>D 16, D>C 12, C>B 8, B>A 4, A>S 2.
+
+v5_481  HATCH 25% + COMBINE x5 (03_pets.js: EGG_SPECIAL_CHANCE 5 -> 25, PET_UP x5 = 25 / 20 / 15 / 10 / 5 / 2.5; client only; rebuilt web/game.js)
+  - 25% of hatched eggs are special pets (75% Chicken). Combine chances F>E 25, E>D 20, D>C 15, C>B 10, B>A 5, A>S 2.5. The texts in the Pet Nest and the bag read the new numbers by themselves.
+
+v5_480  EVERY ACHIEVEMENT PAYS PET EGGS (04_achievements.js achReward: the smallest tier gives 1 x EGG_MULT = 10 eggs, was 0; client only; rebuilt web/game.js)
+
+v5_479  ALL EGG REWARDS x10 (EGG_MULT=10 in 03_pets.js; client only; rebuilt web/game.js)
+  - Boss drop 10-50 eggs, quest 20 (World 1) .. 100 (World 15), achievements 20 / 100 / 500. Change EGG_MULT to rebalance.
+
+v5_478  MORE PET EGGS (client only: 03_pets.js, 03_quests.js, 04_achievements.js; rebuilt web/game.js; no server change)
+  - Boss drop: a random 1-5 eggs per boss kill (EGG_DROP_MIN / EGG_DROP_MAX in 03_pets.js), last hit only as before. Bag full with no eggs: the whole drop is sold for 10 ore per egg.
+  - Quest eggs (every story quest and seal quest) now scale with the world: qEggN(w) = 2 eggs in World 1 up to 10 eggs in World 15 (was 1). The quest reward icons show the number.
+  - Achievement eggs: x2 / x5 / x10 of the old 1 / 2 / 5 = 2 / 10 / 50 eggs (rewards of 20k+ / 100k+ / 1M+ base coins). Peak of Ascension now pays 50 eggs.
+
+v5_477  COMBINE-FAIL ACHIEVEMENTS NOW NEED 10 FAILS PER CLASS (was 100) (04_achievements.js m1-m6: g:10, counter -10 on claim, descriptions; rebuilt web/game.js; client only)
+  - Still repeatable. Counters already saved above 10 stay and can be claimed several times (Claim all does it).
+
+v5_476  FIX: FAILED COMBINES IN THE PET NEST NOW COUNT FOR THE COMBINE-FAIL ACHIEVEMENTS (03_pets_nest.js nestCombineAll calls achCombineFail(c); rebuilt web/game.js; client only)
+  - Since v5_237 all combining is done in the Pet Nest (Combine all), but only the old bag combine (doCombine) counted failures, so the counters stayed at 0.
+
+v5_475  PET COMBINE-FAIL ACHIEVEMENTS: 100 FAILS FOR EVERY CLASS, REPEATABLE (client only: 04_achievements.js; rebuilt web/game.js; no server change)
+  - All six now need 100 failed combines of their class (F, E, D, C, B, A pets) and give a random special pet one class higher (E, D, C, B, A, S). Before: 100 / 200 / 300 / 400 / 500 / 600.
+  - They are REPEATABLE (flag rep:1 in ACH_LIST): claiming pays the full reward and takes 100 off that class's counter (rs()), so it starts again; fails above 100 are kept for the next round (250 fails = 2 claims, 50 left). The title is unlocked on the first claim. The row shows 'claimed xN' (ACH.rn, saved as 'rn'). 'Claim all' repeats a repeatable one while it is still ready.
+  - A full bag refuses the claim and keeps the counter (nothing is lost).
+  - Tested offline: reset on claim, carry-over, repeat claims, bag-full refusal, save / load round trip, fake-DOM render.
+v5_474  PET COMBINE-FAIL ACHIEVEMENTS COUNT PER CLASS (client only: 04_achievements.js, 03_pets.js; rebuilt web/game.js; no server change)
+  - v5_473 counted all failed combines together. Now each class has its own counter (ACH.cfc, saved as 'cf' = 6 numbers): failed combines of Class F pets 100 -> Class E pet, of Class E pets 200 -> Class D pet, of Class D 300 -> Class C, of Class C 400 -> Class B, of Class B 500 -> Class A, of Class A 600 -> Class S pet (random special species, as before). Titles unchanged.
+  - A failed combine (doCombine in 03_pets.js) adds 1 to the counter of the class of the two pets being combined (achCombineFail). A single number saved by v5_473 is ignored (counting starts at 0).
+  - Tested offline: per-class counting, claim gives the right class, save / load round trip.
+v5_473  BIGGER ACHIEVEMENT REWARDS + PET COMBINE-FAIL ACHIEVEMENTS (client only: 04_achievements.js, 03_pets.js; rebuilt web/game.js; no server change)
+  - Rewards are bigger and more varied. Every achievement now pays coins x3 and Health + Mana Potions x2 of its base numbers (ACH_MULT_C / ACH_MULT_P in 04_achievements.js), plus ore (about 1 per 100 base coins, at least 5), Home Scrolls (1 to 10), and Pet Eggs for the bigger ones (1 from 20k base coins, 2 from 100k, 5 from 1M). achReward() / achRewText() build it; the window shows the full reward under each row.
+  - 6 new achievements for FAILED pet combines (Pet Nest, combine fails: counter ACH.cf, saved): 100 / 200 / 300 / 400 / 500 / 600 fails give a special pet (random Dragon, Fairy, Phoenix, Tiger or Wolf) of Class E / D / C / B / A / S. Titles: Unlucky Tamer, Stubborn Tamer, Relentless Tamer, Unbroken Tamer, Fate Defier, Destiny Breaker. 46 achievements in total.
+  - The pet (and any Pet Eggs) needs a bag slot: with a full bag the claim is refused with a message and nothing is lost (an already stacked pet of the same species and class does not need a slot).
+  - Tested offline with stubbed globals: reward totals, pet creation per class, full-bag refusal, stacked-pet exception, fake-DOM render. NOT run in a browser.
+v5_472  MORE ACHIEVEMENTS: ORE, PETS, FORGE, PVP, WORLDS, DEATHS (client only: 04_achievements.js; hooks in 02_combat.js, 03_items_forge_bag.js, 03_pets.js, 03_pets_nest.js, 05_render2d.js, 08_network_social.js; rebuilt web/game.js; no server change)
+  - 19 new achievements, 40 in total. Ore mined by hand: 100 / 5,000 / 100,000 (ACH.om, counted in the mining code). Pet eggs hatched: 5 / 100 / 1,000 (ACH.eh, hatching in the bag and in the Pet Nest). Pets owned (live): a special pet, all 5 special species, a special pet of class B or better, class S.
+  - Forge strikes that succeed: 10 / 100 / 500 (ACH.fs). PvP kills: 1 / 25 / 250 (ACH.pk, counted by us because the game does not save its own PvP kill count). Worlds opened (live): 5 / all 15. Falling in battle 25 times (ACH.dd).
+  - New saved counters in the 'ac' save field: om, eh, fs, pk, dd (older saves just start at 0; progress that is counted live, such as pets and worlds, is already complete if you qualify).
+  - Pet class / species achievements show no 'x / y' count (the bar only).
+  - Tested offline with stubbed globals (progress, ids unique, save / load round trip) and the window render with a fake DOM. NOT run in a browser.
+v5_471  ACHIEVEMENTS AND TITLES (client only: new web-src/client/04_achievements.js; 01_core.js, 02_combat.js, 04_waypoints.js, 09_chat_ui.js, 10_main_loop.js; rebuilt web/game.js; no server change)
+  - 21 achievements in tiers: monsters defeated (100 / 2,000 / 20,000), bosses (1 / 25 / 250), realm waypoints (5 found, all 9 realms of one world 'Explorer of all 9 Realms', every realm of all 15 worlds), bought waypoints (1 / 15), fast travels (25 / 250), coins earned from monsters (100k / 10M), level (50 / 200 / 500 / max), quests finished (5 / 15).
+  - Open it: Menu > Achievements, or chat /ach (also /achievements, /titles). Ready ones are listed first with a Claim button (Claim all too); a message tells you when one is finished. Claiming pays coins + Health and Mana Potions and unlocks the title.
+  - Titles: Wear / Worn on a claimed achievement puts its title as a purple chip under your name, next to the realm chip and the quest-title chip. The first claimed title is worn at once. Only you see it (other players would need a server change).
+  - Counters (kills, bosses, coins earned, bought waypoints, fast travels) and the claimed list are saved with the character as 'ac' (older clients ignore it). Waypoint, level and quest progress is counted live. To add or change an achievement edit ACH_LIST in 04_achievements.js (ids are saved: do not reuse an id for something else).
+  - Tested offline with stubbed globals: progress, claim once only, wear / unwear, save / load round trip, bad data dropped, window render with a fake DOM. NOT run in a browser: please open the window once on a PC and a phone.
+v5_470a: the world map's Add waypoint here and Close buttons are smaller (12 px text, 3 px padding; web/index.html, #wmap .bagbtns .btn).
+v5_470  BOUGHT WAYPOINTS (client only: 04_waypoints.js, 07_hud.js, 01_core.js, 09_chat_ui.js; rebuilt web/game.js; no server change)
+  - Each world now allows 5 EXTRA waypoints (WPX_MAX) on top of the free realm waypoint. You buy one where you stand: world map > 'Add waypoint here' (shows the price, then Buy), or chat /wp add (price) and /wp add yes (buy).
+  - Price depends on the distance from the hub: player level x WPX_BASE (40) x 0.5 next to the hub up to x3 at the map rim (minimum 100 coins). Example at level 100: about 2,000 coins near the hub, about 11,700 at the rim. Tune WPX_BASE / wpxCost in 04_waypoints.js.
+  - Bought waypoints are GOLD diamonds on the world map (realm waypoints stay green); the legend shows 'Bought waypoint (n/5)'. Click one: Move, Fast travel, Delete (tap twice, no refund). Chat: /wp lists all, /wp N travels, /wp del N deletes a bought one.
+  - Not allowed: the Arena, the hub (use the Home Scroll), within 300 units of another waypoint, when all 5 slots are used (delete one first), not enough coins.
+  - Fast travel works exactly as before (3 s channel, 30 s cooldown, same world). Saved with the character as 'wx' (older clients ignore it).
+  - Tested offline with stubbed globals: pricing, the 5-slot limit, save / load round trip with bad data dropped, delete, travel to a bought waypoint. NOT run in a browser: please look at the map menu once.
+v5_469  REALM WAYPOINTS: FAST TRAVEL (client only: new web-src/client/04_waypoints.js; 01_core.js, 03_items_forge_bag.js, 07_hud.js, 09_chat_ui.js, 10_main_loop.js; rebuild game.js; no server change)
+  - The first time you step into a realm (zone ring) of a world, the spot where you entered it becomes that realm's waypoint: a message, a ring and sparks. The hub has none (the Home Scroll already goes there). None in the Arena.
+  - World map (click the minimap): discovered waypoints are green diamonds. Click one: a menu with Move and Fast travel. The legend says how to find them.
+  - Chat: /wp lists the waypoints of this world, /wp 2 travels to number 2 (also /waypoint, /travel).
+  - Fast travel uses the Home Scroll channel: stand still 3 s (moving cancels it), no scroll is used, 30 s cooldown (WP_CD in 04_waypoints.js), auto-hunt is turned off on arrival. Same world only. Refused when you are already within 250 units of it.
+  - Saved with the character (new 'wp' list in the save, ignored by older clients). The destination is checked with freeDest so you never land inside a building.
+  - Tested offline (stubbed globals): discovery per realm, no waypoint in the hub / Arena, save / load round trip and bad data dropped, channel start / cancel / finish, cooldown, too-close and undiscovered refusals, death while channelling.
+  - TODO.txt: this item is ticked.
+
 v5_468  PATHFINDER REFINED: NO MORE CLIPPING CORNERS (client only: 05_render2d.js; rebuild game.js)
   - Cause of the remaining hits: the route kept only 1 unit of clearance beyond the player's body and the player turned at each waypoint from up to 18 units away, so it cut corners into the wall.
   - Two passes: a wide one (player radius + 8, 24-unit grid) that keeps well clear of corners, then a tight one (radius + 1, 14-unit grid) for narrow gaps between buildings. Wider checks along the route (every 8 units).

@@ -2,10 +2,10 @@
    P.eggs  = number of eggs (one stacked bag slot).
    P.pets  = { 's:c': count } stacks, s = species index (0 chicken, 1-5 special), c = class index (0 F ... 6 S). One bag slot per stack.
    Chicken is the common pet: it has no class and cannot be combined. */
-const EGG_DROP_CHANCE=1,EGG_DROP_N=1,EGG_ORE=10;                /* boss egg drop (bag full: the egg is sold for ore) */
-const EGG_SPECIAL_CHANCE=5;                                     /* % chance a hatched egg is a special pet (else a chicken) */
+const EGG_DROP_CHANCE=1,EGG_DROP_MIN=2,EGG_DROP_MAX=10,EGG_ORE=10,EGG_MULT=10;  /* v5_478 a boss drops a random 1-5 eggs; quest eggs: qEggN(world) = x2 (World 1) .. x10 (World 15) */                /* boss egg drop (bag full: the egg is sold for ore) */
+const EGG_SPECIAL_CHANCE=20;                                    /* % chance a hatched egg is a special pet (else a chicken); v5_482: 20 (was 5) */
 const PET_CLS=['F','E','D','C','B','A','S'],PET_CLS_COL=['#c4cdd2','#5aa9ff','#c07bff','#ff6a4a','#ffb02e','#4de3b0','#ff7ae0'],PET_CLS_SLOT=['cm','','pu','epic','leg','pa','ps'];
-const PET_UP=[5,4,3,2,1,.5];                                    /* % chance to combine class i + class i into class i+1 (F>E 5, E>D 4, D>C 3, C>B 2, B>A 1, A>S .5) */
+const PET_UP=[20,16,12,8,4,2];                                    /* % chance to combine class i + class i into class i+1 (v5_482 x4: F>E 20, E>D 16, D>C 12, C>B 8, B>A 4, A>S 2; original 5 / 4 / 3 / 2 / 1 / .5) */
 const PET_SP=[{n:'Chicken',col:'#f3e6c4'},{n:'Dragon',col:'#5cd36a'},{n:'Fairy',col:'#ff9ad5'},{n:'Phoenix',col:'#ff7a2a'},{n:'Tiger',col:'#ffb347'},{n:'Wolf',col:'#aab7c4'}];
 P.eggs=0;P.pets={};P.pet=null;P.pf=null; /* P.pet = key of the summoned pet ('s:c') or null; P.pf = where it is (follows you) */
 let petComb=null; /* combine mode: {a:'s:c' first pet, b:'s:c' second pet or null} */
@@ -30,13 +30,14 @@ ICONS.pet=[
  c=>svgW('<path d="M12 28L8 4l16 12zM52 28l4-24-16 12z" fill="#aab7c4" stroke="#33414f" stroke-width="2"/><path d="M12 28q-4 18 12 28h16q16-10 12-28-8-10-20-10t-20 10z" fill="#aab7c4" stroke="#33414f" stroke-width="2"/><path d="M24 40q8-6 16 0l-4 16H28z" fill="#e8eef4" stroke="#33414f" stroke-width="1.5"/><path d="M28 44h8l-4 7z" fill="#222"/><circle cx="23" cy="32" r="2.8" fill="#ffd23a" stroke="#222"/><circle cx="41" cy="32" r="2.8" fill="#ffd23a" stroke="#222"/><path d="M20 22l3 5M44 22l-3 5" stroke="#6b7a88" stroke-width="2"/>')];
 const petIcon=(s,c)=>ICONS.pet[s](petCol(s,c));
 /* ---- boss drop ---- */
-function giveEgg(m){
-  const n=EGG_DROP_N;
+const qEggN=w=>(2+Math.round((Math.max(1,Math.min(15,w|0))-1)*8/14))*EGG_MULT; /* v5_478 eggs a quest of world w pays: 2 (World 1) .. 10 (World 15) */
+function giveEgg(m,cnt){
+  const n=cnt>0?Math.floor(cnt):EGG_DROP_MIN+Math.floor(rnd()*(EGG_DROP_MAX-EGG_DROP_MIN+1)); /* v5_483 a boss drops 2-10 eggs (EGG_MULT now only scales quest + achievement eggs) */
   if(P.eggs===0&&bagCount()>=BAG_CAP){
-    P.ore+=EGG_ORE;lootIcon('o','&#9670;',EGG_ORE,'#7fe0ee');
-    say('Bag full. Sold a Pet Egg for '+EGG_ORE+' ore.','#7fe0ee');bagLog('Bag full: sold Pet Egg \u2192 '+EGG_ORE+' ore','#7fe0ee');save();return}
-  P.eggs+=n;if(typeof nestRender==='function')nestRender();lootIcon('egg','&#9711;',n,'#f4ecd8');pop(P.x+28,P.y-52,'+'+n+' Pet Egg','#f4ecd8',13);
-  say((m?m.name+' dropped a Pet Egg! ':'')+'Open the Pet Nest (U, or Menu > Pet Nest) to hatch it.','#f4ecd8',6000);bagLog('+'+n+' Pet Egg'+(n>1?'s':''),'#f4ecd8');qCount('egg',n);save();
+    const ore=EGG_ORE*n;P.ore+=ore;lootIcon('o','&#9670;',ore,'#7fe0ee');
+    say('Bag full. Sold '+n+' Pet Egg'+(n>1?'s':'')+' for '+ore+' ore.','#7fe0ee');bagLog('Bag full: sold '+n+' Pet Egg'+(n>1?'s':'')+' \u2192 '+ore+' ore','#7fe0ee');save();return}
+  P.eggs+=n;if(typeof nestRender==='function')nestRender();lootIcon('egg','&#9711;',n,'#f4ecd8');pop(P.x+28,P.y-52,'+'+n+' Pet Egg'+(n>1?'s':''),'#f4ecd8',13);
+  say((m?m.name+' dropped '+(n>1?n+' Pet Eggs':'a Pet Egg')+'! ':'')+'Open the Pet Nest (U, or Menu > Pet Nest) to hatch it.','#f4ecd8',6000);bagLog('+'+n+' Pet Egg'+(n>1?'s':''),'#f4ecd8');qCount('egg',n);save();
 }
 /* ---- hatching ---- */
 function hatchRoll(){return rnd()*100<EGG_SPECIAL_CHANCE?1+Math.floor(rnd()*5):0}
@@ -46,7 +47,7 @@ function hatchEggs(n){
   for(let i=0;i<n;i++){
     const s=hatchRoll(),k=petKey(s,0),isNew=!(petsObj()[k]>0),freed=P.eggs===1;
     if(isNew&&!got[k]&&bagCount()>=BAG_CAP&&!freed){if(!done)say('Your bag is full. Make room to hatch this egg.','#8d9aa2',4000);break}
-    P.eggs--;petAdd(s,0,1);got[k]=(got[k]||0)+1;done++;if(!first)first=k;
+    P.eggs--;petAdd(s,0,1);got[k]=(got[k]||0)+1;done++;achCount('eh');if(!first)first=k;
   }
   if(!done){renderBag();return}
   const sp=Object.keys(got).filter(k=>petParse(k).s>0);
@@ -83,7 +84,7 @@ function doCombine(){
     bagLog('Combined \u2192 '+PET_SP[s].n+' Class '+PET_CLS[c+1],PET_CLS_COL[c+1]);
     petComb=null;bagSel='pet_'+petKey(s,c+1);
   }else{
-    const lose=rnd()<.5?A:B;
+    const lose=rnd()<.5?A:B;achCombineFail(c);
     petTake(lose.s,c,1);
     say('Combine failed (' + ch + '% chance). A '+PET_SP[lose.s].n+' [Class '+PET_CLS[c]+'] was destroyed.','#ff8a7a',8000);
     bagLog('Combine failed: lost '+PET_SP[lose.s].n+' Class '+PET_CLS[c],'#ff8a7a');
