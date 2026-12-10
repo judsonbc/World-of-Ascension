@@ -240,10 +240,12 @@ function folStep(dt,speed){
   const q=NET.peers.get(f.id);
   if(!q){const m=PARTY.m.find(x=>x.id===f.id);P.fol=null;say('Stopped following'+(m?' '+m.n:'')+': not in your world.','#8d9aa2');return false}
   if(q.dead)return false;
+  if(f.wait>0){f.wait-=dt;return false} /* v5_464 could not find a way round an obstacle: rest a few seconds, then try again */
   const d=dist(q.x,q.y,P.x,P.y);
   if(!f.go&&d>FOL_FAR){f.go=true;P.target=null;P.fatk=false}
   if(!f.go)return false;
-  if(moveToward(q.x,q.y,FOL_NEAR,dt,speed)){f.go=false;return false}
+  /* v5_464 obstacles: moveToward sidesteps buildings / props like click-to-move (kind 'fol'); with no way round, mvGiveUp pauses the follow for a few seconds */
+  if(moveToward(q.x,q.y,FOL_NEAR,dt,speed,'fol')){f.go=false;return false}
   P.arMvNow=true; /* counts as walking: the auto-hunt realm limit waits and the anchor is set where you stop */
   return true;
 }

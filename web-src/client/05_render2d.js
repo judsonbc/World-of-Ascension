@@ -1,10 +1,121 @@
 /* ---------- update ---------- */
-function moveToward(tx,ty,stop,dt,speed){
+/* v5_464 ONE WALKING PRIMITIVE FOR EVERY AUTOMATIC MOVE (click / world-map move, follow the leader, auto-hunt chase, auto-mine, run back after a death, ...).
+   moveToward records the real target of the frame in MVQ (kind = which command asked), and while P.mvDet is set it walks to that sidestep point instead. The solid-structure block
+   at the end of the player update (search "v5_464 OBSTACLES") starts / ends the sidestep and calls mvGiveUp(kind) when there is no way round. */
+const MVQ={on:false,x:0,y:0,k:''};
+function moveToward(tx,ty,stop,dt,speed,kind){
+  MVQ.on=true;MVQ.x=tx;MVQ.y=ty;MVQ.k=kind||'';
   const dx=tx-P.x,dy=ty-P.y,d=Math.hypot(dx,dy);
-  if(d<=stop)return true;
+  if(d<=stop){P.mvDet=null;P.pp=null;return true}
+  if(P.mvDet){
+    const ex=P.mvDet.x-P.x,ey=P.mvDet.y-P.y,ed=Math.hypot(ex,ey);
+    if(P.mvDetK!==MVQ.k||(P.mvDet.t-=dt)<=0||ed<=6)P.mvDet=null;
+    else{const s2=Math.min(speed*dt,ed);P.x+=ex/ed*s2;P.y+=ey/ed*s2;P.face=Math.atan2(ey,ex);return false}
+  }
+  /* v5_467 PATHFINDER: when the straight line is blocked, follow a planned route (see ppUpdate); the sidestep above / in the obstacle block stays as the fallback */
+  ppUpdate(tx,ty,stop,dt,MVQ.k,d);
+  const pp=P.pp;
+  if(pp&&pp.pts){
+    while(pp.i<pp.pts.length&&Math.hypot(pp.pts[pp.i].x-P.x,pp.pts[pp.i].y-P.y)<=3)pp.i++; /* v5_468 exact arrival (the step is clamped onto the waypoint): no corner cutting */
+    if(pp.i>=pp.pts.length)P.pp={k:pp.k,tx:pp.tx,ty:pp.ty,pts:null,mk:'done'}; /* route walked: straight on to the target (not planned again for the same target) */
+    else{
+      const w=pp.pts[pp.i],wx=w.x-P.x,wy=w.y-P.y,wd=Math.hypot(wx,wy),s3=Math.min(speed*dt,wd);
+      P.x+=wx/wd*s3;P.y+=wy/wd*s3;P.face=Math.atan2(wy,wx);return false;
+    }
+  }
   const s=Math.min(speed*dt,d-stop+.01);
   P.x+=dx/d*s;P.y+=dy/d*s;P.face=Math.atan2(dy,dx);
   return false;
+}
+/* ---------- v5_467 PATHFINDER (client only, no server / bandwidth cost) ----------
+   Every automatic move (click / world-map move, follow, chase, ore, run back after a death ...) walks straight. When the straight line to the target is blocked by a wall / building / prop,
+   ppUpdate plans a route: A* (wide pass, then a tight pass for narrow gaps) whose blocked cells come from the same solidPush the walking uses, limited to a window round the start and target (800+ units margin) and to
+   PF_MAX cells, then string-pulled to a few waypoints. If no route is found (closed pocket, water edge, search too big) nothing changes: the old sidestep + mvGiveUp take over.
+   Moving targets (chase / follow) are re-planned at most twice a second; fixed ones are planned once. Not used while standing on a roof / in the air. */
+const PF_O={x:0,y:0,jz:0,air:false,sr:0}; /* sr is set at use: SOL_R is declared further down in this file */
+let pfSr=0;
+function pfBlocked(x,y){
+  if(Math.hypot(x-C,y-C)>RIM-30)return true;
+  PF_O.x=x;PF_O.y=y;PF_O.jz=0;PF_O.air=false;PF_O.sr=pfSr;return solidPush(PF_O);
+}
+function pfLos(x0,y0,x1,y1){
+  const d=Math.hypot(x1-x0,y1-y0),n=Math.max(1,Math.ceil(d/8));
+  for(let i=1;i<n;i++){const t=i/n;if(pfBlocked(x0+(x1-x0)*t,y0+(y1-y0)*t))return false}
+  return true;
+}
+/* v5_468 two passes: 1) wide (player radius + 8, 24-unit grid): keeps well clear of corners; 2) tight (radius + 1, 14-unit grid) for narrow gaps between buildings. The route ends exactly on every waypoint
+   (no corner cutting) and its last leg to the real target is checked too. */
+function pfPlan(sx,sy,tx,ty,stop){
+  let part=null;
+  for(const [CS,sr,mx] of [[24,SOL_R+8,9000],[14,SOL_R+1,12000]]){
+    pfSr=sr;const r=pfPlan1(sx,sy,tx,ty,stop,CS,mx);
+    if(r&&r.full)return r.pts;
+    if(r&&(!part||r.hv<part.hv))part=r; /* remember the route that gets closest */
+  }
+  return part?part.pts:null; /* target not reachable (inside a solid / closed pocket): walk to the nearest point that can be reached */
+}
+function pfPlan1(sx,sy,tx,ty,stop,CS,PFMAX){
+  const M=Math.max(800,Math.hypot(tx-sx,ty-sy)*.6),minX=Math.min(sx,tx)-M,maxX=Math.max(sx,tx)+M,minY=Math.min(sy,ty)-M,maxY=Math.max(sy,ty)+M,
+    K=131071,cell=v=>Math.round(v/CS),goalR=Math.max(stop*.8,CS*1.2),
+    bc=new Map(),isB=(ix,iy)=>{const k=ix*K+iy;let v=bc.get(k);if(v===undefined){v=pfBlocked(ix*CS,iy*CS);bc.set(k,v)}return v},
+    six=cell(sx),siy=cell(sy),sk=six*K+siy,g=new Map([[sk,0]]),par=new Map(),xy=new Map([[sk,[six,siy]]]),closed=new Set(),
+    h=(ix,iy)=>{const a=Math.abs(ix*CS-tx),b=Math.abs(iy*CS-ty);return(a+b+(Math.SQRT2-2)*Math.min(a,b))/CS},
+    heap=[[h(six,siy),six,siy]];
+  const push=n=>{heap.push(n);let i=heap.length-1;while(i>0){const p=(i-1)>>1;if(heap[p][0]<=heap[i][0])break;[heap[p],heap[i]]=[heap[i],heap[p]];i=p}},
+    pop=()=>{const top=heap[0],last=heap.pop();if(heap.length){heap[0]=last;let i=0;for(;;){let l=i*2+1,r=l+1,m=i;if(l<heap.length&&heap[l][0]<heap[m][0])m=l;if(r<heap.length&&heap[r][0]<heap[m][0])m=r;if(m===i)break;[heap[m],heap[i]]=[heap[i],heap[m]];i=m}}return top};
+  const DIR=[[1,0,1],[-1,0,1],[0,1,1],[0,-1,1],[1,1,Math.SQRT2],[1,-1,Math.SQRT2],[-1,1,Math.SQRT2],[-1,-1,Math.SQRT2]];
+  let n=0,goal=null,best=null,bestH=1e9,full=true;
+  while(heap.length&&n<PFMAX){
+    const [,ix,iy]=pop(),k=ix*K+iy;if(closed.has(k))continue;closed.add(k);n++;
+    {const hv=h(ix,iy);if(hv<bestH){bestH=hv;best=[ix,iy]}}
+    if(Math.hypot(ix*CS-tx,iy*CS-ty)<=goalR&&!(k!==sk&&isB(ix,iy))){goal=[ix,iy];break}
+    const gk=g.get(k);
+    for(const [dx,dy,c] of DIR){
+      const nx=ix+dx,ny=iy+dy,nk=nx*K+ny;if(closed.has(nk))continue;
+      const wx=nx*CS,wy=ny*CS;if(wx<minX||wx>maxX||wy<minY||wy>maxY)continue;
+      if(isB(nx,ny))continue;
+      if(dx&&dy&&(isB(ix+dx,iy)||isB(ix,iy+dy)))continue; /* no cutting a corner */
+      const ng=gk+c,og=g.get(nk);if(og!==undefined&&og<=ng)continue;
+      g.set(nk,ng);par.set(nk,k);xy.set(nk,[nx,ny]);push([ng+h(nx,ny),nx,ny]);
+    }
+  }
+  if(!goal){if(best&&bestH<h(six,siy)-2){goal=best;full=false}else return null}
+  const cells=[];let k=goal[0]*K+goal[1];
+  while(k!==undefined){const q=xy.get(k);cells.push({x:q[0]*CS,y:q[1]*CS});k=par.get(k)}
+  cells.reverse();cells[0]={x:sx,y:sy};
+  const last=cells[cells.length-1];
+  if(full&&!pfBlocked(tx,ty)&&pfLos(last.x,last.y,tx,ty))cells.push({x:tx,y:ty}); /* the last leg to the real target must be clear as well */
+  const out=[];let i=0;
+  while(i<cells.length-1){ /* string pulling: the farthest waypoint (within 12 cells) that is in a clear line */
+    let j=Math.min(cells.length-1,i+12);while(j>i+1&&!pfLos(cells[i].x,cells[i].y,cells[j].x,cells[j].y))j--;
+    out.push(cells[j]);i=j;
+  }
+  return out.length?{pts:out,full:full,hv:bestH}:null;
+}
+function ppUpdate(tx,ty,stop,dt,kind,d){
+  if((P.jz||0)>STEP||P.air){P.pp=null;return}
+  const mov=kind==='target'||kind==='fol';let pp=P.pp;
+  if(pp&&(pp.k!==kind||Math.hypot(tx-pp.tx,ty-pp.ty)>(mov?90:50))){P.pp=pp=null;P.ppT=0} /* another command / the target moved */
+  P.ppT=(P.ppT||0)-dt;
+  if(pp&&(pp.pts||pp.mk))return; /* following a route, or already tried for this target */
+  if(P.ppT>0||d<=stop+40)return;
+  P.ppT=mov?.5:.25;
+  pfSr=SOL_R+4;if(pfLos(P.x,P.y,tx,ty))return; /* clear line (with a small margin): just walk */
+  const pts=pfPlan(P.x,P.y,tx,ty,stop);
+  P.pp=pts?{k:kind,tx:tx,ty:ty,pts:pts,i:0}:{k:kind,tx:tx,ty:ty,pts:null,mk:'none'};
+  if(!pts)P.ppT=3; /* no route: do not search again for 3 s (the sidestep fallback handles it) */
+}
+/* what each command does when it cannot find a way (24 sidesteps without getting closer): the same things the stuck-target watchdog / click-to-move already did */
+function mvGiveUp(k){
+  P.mvDet=null;P.mvIt=0;P.mvTg=null;
+  switch(k){
+    case 'mv':P.mv=null;say('Cannot find a way there.','#8d9aa2');break;
+    case 'fol':if(P.fol){P.fol.go=false;P.fol.wait=4}break; /* rest a few seconds, then try again */
+    case 'arrun':P.arRun=null;break;
+    case 'task':{const o=P.task;P.task=null;P.mine=0;if(o){P.skipO=o;P.skipOT=15}if(!amine)say('Cannot reach that ore vein.','#8d9aa2');break} /* auto-mine picks another vein (this one is skipped for 15 s) */
+    case 'target':{const m=P.target;if(m&&auto&&!m.isPl){P.skipM=m;P.skipT=10}P.target=null;P.tgM=null;P.fatk=false;if(!auto)say('Cannot reach that target.','#8d9aa2');break}
+    case 'oor':P.rsv=-1;break;
+  }
 }
 /* ---------- v5_167 GROUND TEXTURE + SOLID STRUCTURES ----------
    groundTile(): a tileable 256 px canvas of soil patches, grass tufts, rocks and pebbles, drawn in light grey / warm tones so that it MULTIPLIES with each world's own ground colour
@@ -305,6 +416,13 @@ function solidPush(o){
   }
   return hit;
 }
+/* v5_466 FREE DESTINATION: a click / world-map Move / chat location that lands INSIDE a building, hub structure or solid prop is moved to the nearest spot outside it (a small margin
+   from the wall), so the walk can arrive. Uses the same push-out as walking (solidPush), repeated in case the nearest edge is inside the next building. */
+function freeDest(x,y){
+  const o={x:x,y:y,jz:0,air:false,sr:SOL_R+8};
+  for(let n=0;n<8&&solidPush(o);n++){}
+  return{x:o.x,y:o.y};
+}
 /* v5_381 MONSTERS ARE SOLID-BLOCKED TOO: the same push-out the player gets (buildings, props, hub structures), with the monster's own body radius. A chasing monster slides along a wall instead of walking through it.
    Only monsters near you are checked (far ones cannot be seen or touched; they are pushed out as soon as they come within MON_SOLID_D). */
 const MON_SOLID_D=1500;
@@ -336,7 +454,7 @@ function updatePlayer(dt){
   }
   {const rd=Math.hypot(P.x-(P.rlx===undefined?P.x:P.rlx),P.y-(P.rly===undefined?P.y:P.rly));P.rlx=P.x;P.rly=P.y; /* v5_278 how long you have been running without stopping (teleports / knock-backs are ignored) */
    if(rd>dt*40&&rd<dt*moveSpd()*4)P.runT=(P.runT||0)+dt;else if(rd<=dt*40)P.runT=0}
-  P.arMvNow=false;const mx0=P.x,my0=P.y; /* v5_397 position at the start of the frame: the reserved-skill approach only walks when nothing else moved you */
+  MVQ.on=false;P.arMvNow=false;const mx0=P.x,my0=P.y; /* v5_397 position at the start of the frame: the reserved-skill approach only walks when nothing else moved you */
   const speed=P.cast>0?0:moveSpd(); /* rooted while casting */
   let ix=(keys['d']||keys['arrowright']?1:0)-(keys['a']||keys['arrowleft']?1:0)+joy.x;
   let iy=(keys['s']||keys['arrowdown']?1:0)-(keys['w']||keys['arrowup']?1:0)+joy.y;
@@ -354,16 +472,16 @@ function updatePlayer(dt){
   }else if(P.fol&&folStep(dt,speed)){
     /* v5_338 following the party leader (see folStep): out of range -> run to the leader; in range the normal fight / auto-hunt rules below apply */
   }else if(P.arRun){
-    /* v5_335 running back to the auto-hunt anchor after a death (set in respawn). Steering by hand cancels it (the branch above), auto-hunt off / another world / 40 s
-       without arriving ends it (the realm clamp then puts the player back as before). Monsters are ignored on the way; the anchor itself is not changed. */
-    const r=P.arRun;r.t+=dt;
-    /* stuck watchdog: the distance to the anchor must shrink by 40 within every 2.5 s, else the run is given up (a building / structure in the way) and the realm clamp teleports as before */
-    const dl=Math.hypot(r.x-P.x,r.y-P.y);if(r.bd===undefined||dl<r.bd-40){r.bd=dl;r.st=0}else r.st=(r.st||0)+dt;
-    if(!auto||curWorld===ARENA||!autoAnc||r.t>40||r.st>2.5||moveToward(r.x,r.y,40,dt,speed))P.arRun=null;
+    /* v5_335 running back to the auto-hunt anchor after a death (set in respawn). Steering by hand cancels it (the branch above), auto-hunt off / another world / no way round at all ends it
+       (the realm clamp then puts the player back as before). v5_466: no 40 s limit any more. Monsters are ignored on the way; the anchor itself is not changed. */
+    const r=P.arRun;
+    /* v5_465 no stuck watchdog any more: a building / structure in the way is walked around (moveToward sidestep, see v5_464 OBSTACLES), so the run back is no longer given up after a few
+       seconds without getting closer. It still ends with auto-hunt off, in another world, and when mvGiveUp('arrun') finds no way round at all (24 sidesteps, no progress). v5_466: the 40 s limit is gone too. */
+    if(!auto||curWorld===ARENA||!autoAnc||moveToward(r.x,r.y,40,dt,speed,'arrun'))P.arRun=null;
   }else if(P.task){
     const o=P.task;
     if(o.cd>0){P.task=null;P.mine=0}
-    else if(moveToward(o.x,o.y,46,dt,speed)){
+    else if(moveToward(o.x,o.y,46,dt,speed,'task')){
       P.mine+=dt;
       if(P.mine>=1.6){
         const n=1+(rnd()<.4?1:0)+(P.lvl>20?1:0)+Math.floor(P.lvl/60);
@@ -385,7 +503,7 @@ function updatePlayer(dt){
     else if(inTown())P.target=null; /* v5_90 no attacking inside the hub */
     else if(m.isPl&&(!MP||!NET.peers.has(m.id)||!pvpOk(m)))P.target=null; /* v5_158 a player target is only valid while my PvP mode allows it (outside the hub) */
     else if(dist(m.x,m.y,P.x,P.y)>(m.isPl?900:650)){P.target=null}
-    else if(moveToward(m.x,m.y,rng?rng*BASIC_STAND:reach-6,dt,speed)===false){/* chasing */}
+    else if(moveToward(m.x,m.y,rng?rng*BASIC_STAND:reach-6,dt,speed,'target')===false){/* chasing */}
     if(P.target&&dist(m.x,m.y,P.x,P.y)<=reach&&P.atkCd<=0&&!(P.atkBlk>0)&&!trOpen()){ /* v5_362 no normal attack for SKILL_ATK_BLOCK (1 s) after a skill cast starts; it comes back by itself */
       P.face=Math.atan2(m.y-P.y,m.x-P.x);
       const c=rnd()<critChance(),dd=dist(m.x,m.y,P.x,P.y);let d=Math.round(atkVal()*(.9+rnd()*.2)*(c?critMul():1)*(1+babVal()/100));
@@ -395,12 +513,11 @@ function updatePlayer(dt){
     }
   }else if(P.mv){
     P.arMvNow=true; /* v5_311 click / tap to move is a move command too */
-    if(P.mvDet){if(moveToward(P.mvDet.x,P.mvDet.y,6,dt,speed)||(P.mvDet.t-=dt)<=0)P.mvDet=null} /* v5_461 a short sidestep around an obstacle, then straight on again */
-    else if(moveToward(P.mv.x,P.mv.y,6,dt,speed)){P.mv=null;P.mvDet=null}
+    if(moveToward(P.mv.x,P.mv.y,6,dt,speed,'mv')){P.mv=null;P.mvDet=null}
   }else if(auto&&P.tp<=0&&inTown()&&!pvpOnly()&&curWorld!==ARENA){
     /* v5_100 auto-hunt inside the hub: attacking is blocked there, so walk out of the hub (toward the nearest monster) and fight outside. Not used in PvP. */
     P.target=null;const m0=nearest(6000),an=m0?Math.atan2(m0.y-C,m0.x-C):Math.atan2(P.y-C,P.x-C);
-    moveToward(C+Math.cos(an)*(TOWN+60),C+Math.sin(an)*(TOWN+60),4,dt,speed);
+    moveToward(C+Math.cos(an)*(TOWN+60),C+Math.sin(an)*(TOWN+60),4,dt,speed,'hub');
   }else if(auto&&P.tp<=0){
     P.target=nearest(1000);if(!P.target&&curWorld===ARENA){let b=null,bd=1000;for(const q of foes()){const d=dist(q.x,q.y,P.x,P.y);if(d<bd){bd=d;b=q}}P.target=b}
   }
@@ -415,7 +532,7 @@ function updatePlayer(dt){
       const oor=skOor(rid); /* v5_397 target out of THIS skill's reach: keep the reservation and walk into range, cast on arrival */
       if(oor){
         if(wantsMove())P.rsv=-1; /* steering by hand cancels it */
-        else if(P.tp<=0&&!P.pend&&!(P.cast>0)&&P.x===mx0&&P.y===my0&&!(P.dashT>0)){P.mv=null;P.arMvNow=true;moveToward(oor.t.x,oor.t.y,oor.stop,dt,speed)}
+        else if(P.tp<=0&&!P.pend&&!(P.cast>0)&&P.x===mx0&&P.y===my0&&!(P.dashT>0)){P.mv=null;P.arMvNow=true;moveToward(oor.t.x,oor.t.y,oor.stop,dt,speed,'oor')}
       }else if(!(P.skLock>0)||P.rsv>=AUTO_SLOTS){const r=P.rsv;P.rsv=-1;useSkill(r)}}} /* v5_189 reserved skill fires first, as soon as it is ready */
   if((auto||P.fatk||(P.target&&!P.target.dead))&&P.tp<=0){ /* v5_111 skills with AUTO lit cast in EVERY attack mode: auto-hunt, F, Space, click / double-click attack, Attack button, PvP attack and fight-back */
     const t=P.target;
@@ -431,6 +548,7 @@ function updatePlayer(dt){
   if(P.cast>0)P.cast-=dt;
   if(P.pend){const q=P.pend;q.t+=dt;if(P.dead>0){P.pend=null;teleClearOwn()}else if(q.t>=q.D){P.pend=null;P.teleOn=q.spec;try{useSkill(q.i,q.auto,true)}finally{P.teleOn=null}}} /* v5_349 second half of a telegraphed cast: the hit, only inside the shown area */
   if(P.skipT>0){P.skipT-=dt;if(P.skipT<=0)P.skipM=null} /* v5_315 */
+  if(P.skipOT>0){P.skipOT-=dt;if(P.skipOT<=0)P.skipO=null} /* v5_464 an ore vein that could not be reached is skipped for a while */
   blinkTick(dt); /* v5_363 blink glide + trails */
   trWatch(); /* v5_368 an open trade ends when you move, cast or die */
   P.dcd=Math.max(0,(P.dcd||0)-dt);P.skLock=Math.max(0,(P.skLock||0)-dt);P.atkBlk=Math.max(0,(P.atkBlk||0)-dt);
@@ -445,20 +563,24 @@ function updatePlayer(dt){
   autoRealmClamp(); /* v5_283 auto-hunt stays within 1 zone of where it was started */
   /* v5_167 solid structures. v5_461 a click-to-move (also from the world map) that runs into a wall / building / prop no longer stops: after a moment pressing on it, it sidesteps along the obstacle (130 units, then straight on again;
      the side flips after 12 tries) and walks around it. It only gives up when it made no progress for 24 tries (water edge, world rim, a closed pocket). */
-  if(!P.mv){P.mvDet=null;P.mvTg=null;P.mvBest=0;P.mvIt=0;P.mvBlk=0;solidPush(P)}
+  /* v5_464 OBSTACLES: the sidestep of v5_461 now works for EVERY automatic move (see moveToward): when a wall / building / prop blocks the walk for a moment, the player sidesteps along it (130 units, side flips
+     after 12 tries) and goes on; with no progress for 24 tries mvGiveUp(kind) decides what each command does. Steering by hand is not touched. */
+  const mq=MVQ.on?MVQ:null;
+  if(!mq){P.mvDet=null;P.mvTg=null;P.mvBest=0;P.mvIt=0;P.mvBlk=0;P.pp=null;P.ppT=0;solidPush(P)}
   else{
-    if(P.mvTg!==P.mv){P.mvTg=P.mv;P.mvBest=Math.hypot(P.mv.x-P.x,P.mv.y-P.y);P.mvIt=0;P.mvDet=null;P.mvBlk=0}
+    if(!P.mvTg||P.mvK!==mq.k||Math.hypot(mq.x-P.mvTg.x,mq.y-P.mvTg.y)>250){P.mvBest=Math.hypot(mq.x-P.x,mq.y-P.y);P.mvIt=0;P.mvDet=null;P.mvBlk=0} /* a new command / a target that jumped */
+    P.mvTg={x:mq.x,y:mq.y};P.mvK=mq.k;
     if(solidPush(P)){
       P.mvBlk=(P.mvBlk||0)+dt;
       if(P.mvBlk>.12){
-        P.mvBlk=0;const dd=Math.hypot(P.mv.x-P.x,P.mv.y-P.y);
+        P.mvBlk=0;const dd=Math.hypot(mq.x-P.x,mq.y-P.y);
         if(dd<P.mvBest-40){P.mvBest=dd;P.mvIt=0}
         P.mvIt=(P.mvIt|0)+1;
-        if(P.mvIt>24){P.mv=null;P.mvDet=null;P.mvIt=0;say('Cannot find a way there.','#8d9aa2')}
+        if(P.mvIt>24)mvGiveUp(mq.k);
         else{
           if(P.mvIt%12===0)P.mvSide=-(P.mvSide||1);
-          const sd=P.mvSide||(P.mvSide=1),an=Math.atan2(P.mv.y-P.y,P.mv.x-P.x)+sd*Math.PI*.46;
-          P.mvDet={x:P.x+Math.cos(an)*130,y:P.y+Math.sin(an)*130,t:.55};
+          const sd=P.mvSide||(P.mvSide=1),an=Math.atan2(mq.y-P.y,mq.x-P.x)+sd*Math.PI*.46;
+          P.mvDet={x:P.x+Math.cos(an)*130,y:P.y+Math.sin(an)*130,t:.55};P.mvDetK=mq.k;P.pp=null;P.ppT=0; /* v5_467 pushed into something while following a route: plan again after the sidestep */
         }
       }
     }else P.mvBlk=0;

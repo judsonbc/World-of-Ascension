@@ -11,3 +11,10 @@ BANDWIDTH CHANGES (websocket traffic was ~98% of the monthly bandwidth)
 
 Tested here: compression negotiated and decoded, a standing player receives ~1 snapshot/s, no kick while moving, kick after the
 limit while idle.
+
+MOVING AROUND BUILDINGS / PROPS (web-src/client/04_input_wardrobe.js, 05_render2d.js, 08_network_social.js)
+Every automatic move now sidesteps obstacles like click-to-move / the world map: follow the party leader, auto-hunt chasing a monster,
+auto-mine walking to a vein, the run back to the auto-hunt spot after a death, and walking out of the hub. If there is no way round
+after 24 tries each command reacts: follow pauses 4 s and retries, auto-hunt skips that monster for 10 s, auto-mine skips that vein
+for 15 s, the run back after death is cancelled, click / map move says "Cannot find a way there.".
+Run  node tools/build_client.js  (build.bat does it) to rebuild web/game.js.

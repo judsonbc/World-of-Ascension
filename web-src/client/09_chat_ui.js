@@ -419,6 +419,7 @@ function cpGoLoc(wn,x,y){
   if(wi<0){say('Unknown location.','#8d9aa2');return}
   if(wi!==curWorld){say('That location is in '+wn+'. Travel to that world first.','#8d9aa2');return}
   const d=dist(x,y,C,C);if(d>RIM-20){x=C+(x-C)/d*(RIM-20);y=C+(y-C)/d*(RIM-20)} /* keep the destination inside the map edge */
+  {const fd=freeDest(x,y);x=fd.x;y=fd.y} /* v5_466 inside a building: the nearest spot outside it */
   P.mv={x:x,y:y};P.target=null;P.task=null;P.mine=0;stopMine('Auto-mine off.');
   say('Heading to ('+Math.round(x)+', '+Math.round(y)+').','#8d9aa2');
 }

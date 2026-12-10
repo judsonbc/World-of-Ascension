@@ -1,3 +1,29 @@
+v5_468  PATHFINDER REFINED: NO MORE CLIPPING CORNERS (client only: 05_render2d.js; rebuild game.js)
+  - Cause of the remaining hits: the route kept only 1 unit of clearance beyond the player's body and the player turned at each waypoint from up to 18 units away, so it cut corners into the wall.
+  - Two passes: a wide one (player radius + 8, 24-unit grid) that keeps well clear of corners, then a tight one (radius + 1, 14-unit grid) for narrow gaps between buildings. Wider checks along the route (every 8 units).
+  - The player now walks exactly onto each waypoint (no corner cutting), and the last leg to the real target is checked too.
+  - A target that cannot be reached (inside a solid, closed pocket) now walks to the nearest reachable point instead of pressing into the wall.
+  - Tested offline with mock walls (U pocket, house diagonal, 29 / 32-unit alleys, zig-zag walls, long wall, target inside a house): the route never touches a wall.
+
+v5_467  PATHFINDER FOR EVERY AUTOMATIC MOVE (client only: 05_render2d.js; rebuild game.js; no server / bandwidth change)
+  - moveToward (the one walking primitive: click, world-map Move, chat location, follow the leader, chase, auto-mine, run back after a death) now plans a route when the straight line to the target is blocked by a wall / building / prop.
+  - A* on a 24-unit grid; a cell is blocked when solidPush says a player (radius + 1) would collide there, so it uses the same collision data as walking. Window round start and target (800+ units margin), at most 9000 cells searched, then string-pulled to a few waypoints.
+  - Fixed targets are planned once; moving targets (chase / follow) at most twice a second. No planning on a roof or in the air. If no route is found (closed pocket, water edge, too big) the v5_464 sidestep + mvGiveUp work as before and the search is not repeated for 3 s.
+  - If the player is pushed into something while following a route, the sidestep runs and the route is planned again.
+  - Fix in the same version: the first build used SOL_R before its declaration (a top-level error that stopped game.js from loading, so nobody could log in). Now set at use.
+
+v5_466  NO 40 s LIMIT ON THE RUN BACK; A MOVE TARGET INSIDE A BUILDING IS MOVED OUTSIDE (client only: 05_render2d.js, 04_input_wardrobe.js, 07_hud.js, 09_chat_ui.js; rebuild game.js)
+  - The run back to the auto-hunt anchor after a death no longer ends after 40 s. It now only ends when you steer by hand, auto-hunt is off, you change world / enter the Arena, or there is truly no way round (mvGiveUp 'arrun').
+  - New freeDest(x,y) (05_render2d.js): when a destination is inside a building, hub structure or solid prop, it is moved to the nearest spot outside it (small margin from the wall), using the same push-out as walking.
+    Used by: a click / tap on the ground, Move from the world map, and a [Location] link in chat. So the walk can always arrive, also when you click on a building.
+  - Server unchanged: no Go rebuild. Run build.bat (Node builds web/game.js).
+
+v5_465  RUN BACK AFTER A DEATH IS NO LONGER CANCELLED BY OBSTACLES (client only: 05_render2d.js; rebuild game.js)
+  - After a death with auto-hunt on, the run back to the anchor had its own stuck watchdog (no 40 units closer within 9 s = give up and let the realm clamp teleport). It was there because the run could not get round a wall / building.
+  - Since v5_464 every automatic move sidesteps obstacles and walks around them, so the watchdog is removed: the run keeps going round the obstacle.
+  - Still ends: steering by hand, auto-hunt off, another world / the Arena, 40 s without arriving, and mvGiveUp('arrun') when there is truly no way round (24 sidesteps without getting closer: water edge, world rim, closed pocket).
+  - Server unchanged: no Go rebuild. Run build.bat (Node builds web/game.js).
+
 v5_461  CLICK-TO-MOVE WALKS AROUND OBSTACLES (client only: 05_render2d.js; rebuild game.js)
   - Before, a click / world-map Move that pressed into a wall, building, tree or other solid for .35 s was cancelled. Now it sidesteps along the obstacle (130 units, then straight on again) and walks around it; the side flips after 12 tries.
     It gives up ("Cannot find a way there.") only after 24 tries without getting closer (water edge, world rim, a closed pocket).

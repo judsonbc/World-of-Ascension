@@ -141,6 +141,7 @@ function wmDraw(){
 function wmMenuClose(){WM.sel=null;const m=$('wmMenu');m.style.display='none'}
 function wmMove(x,y){
   if(P.dead>0){say('You cannot move while defeated.','#8d9aa2');return}
+  {const fd=freeDest(x,y);x=fd.x;y=fd.y} /* v5_466 a spot inside a building: the nearest spot outside it */
   P.sel=null;P.target=null;P.task=null;P.fol=null;stopMine('Auto-mine off.');P.mv={x,y};
   ring(x,y,46,'#8ff0c4');ring(x,y,26,'#ffffff');wmClose();
 }

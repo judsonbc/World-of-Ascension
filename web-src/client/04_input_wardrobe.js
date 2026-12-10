@@ -118,6 +118,7 @@ function cvClick0(e){
   let gx=wx,gy=wy;if(MODE3D&&T3.r&&!w3){const h=skyHeading(e);if(!h)return;gx=P.x+h.x*600;gy=P.y+h.y*600}
   {const dc=dist(gx,gy,C,C);if(dc>RIM-60){gx=C+(gx-C)/dc*(RIM-60);gy=C+(gy-C)/dc*(RIM-60)}} /* v5_312 the world-edge clamp now also applies to a normal ground click */ /* v5_276 clicked the sky / above the horizon: walk 600 units toward that direction */
   if(PHONE&&P.tapMove===false)return; /* v5_134 phone option 'Tap to move' is off: the joystick is the only way to walk (monsters, ore and the shop can still be tapped) */
+  {const fd=freeDest(gx,gy);gx=fd.x;gy=fd.y} /* v5_466 clicked inside a building / solid: walk to the nearest spot outside it */
   P.sel=null;P.mv={x:gx,y:gy};P.target=null;P.task=null;P.fol=null;stopMine('Auto-mine off.');
   ring(gx,gy,46,'#8ff0c4');ring(gx,gy,26,'#ffffff');
 }
@@ -209,7 +210,7 @@ setInterval(()=>{
 },1000);
 function toggleAuto(){auto=!auto;if(auto){stopMine();autoAnchorNow()}else autoAnc=null; /* v5_283 the zone you start in is the anchor */ $('bAuto').classList.toggle('on',auto);say(auto?'Auto-hunt on.':'Auto-hunt off.','#8d9aa2')}
 let amine=false,amT=0,amWait=false;
-function nearestOre(){let best=null,bd=1e9;for(const o of ores){if(o.cd>0)continue;const d=dist(o.x,o.y,P.x,P.y);if(d<bd){bd=d;best=o}}return best}
+function nearestOre(){let best=null,bd=1e9;for(const o of ores){if(o.cd>0)continue;if(o===P.skipO&&P.skipOT>0)continue;const d=dist(o.x,o.y,P.x,P.y);if(d<bd){bd=d;best=o}}return best}
 function stopMine(msg){if(!amine)return;amine=false;amWait=false;$('bMine').classList.remove('on');if(msg)say(msg,'#8d9aa2')}
 function startMine(){ /* toggle: keeps walking to the next ready ore vein after each one is mined */
   if(amine){stopMine('Auto-mine off.');P.task=null;P.mine=0;return}
