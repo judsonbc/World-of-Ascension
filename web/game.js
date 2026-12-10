@@ -59,7 +59,7 @@ const SCENERY_N=1950*5; /* scatter props per world (1500*MAP_K before v5_257); M
 const RING_MONS=[300,400,500,600,700,800,900,1000,300]; /* monsters per ring 1-9; must equal ringMons in game.go */
 const MAP_K=5,WORLD=6400*MAP_K,C=WORLD/2,TOWN=400,MAXLV=1000,FORGE_MAX=100;
 let RIM=3080*MAP_K; /* current map radius: the Colosseum swaps in ARENA_R */
-const GAME_VERSION='v5_467'; /* v5_444 filled in by tools/build_client.js from the file VERSION (the same number as in the zip name) */
+const GAME_VERSION='v5_475'; /* v5_444 filled in by tools/build_client.js from the file VERSION (the same number as in the zip name) */
 (function(){try{const mk=()=>{const e=document.createElement('div');e.id='verTag';e.textContent=GAME_VERSION;e.style.cssText='position:fixed;right:8px;bottom:3px;z-index:101;font:600 10px/1 Figtree,Arial,sans-serif;letter-spacing:.04em;color:#ffc43d;opacity:.55;pointer-events:none;text-shadow:0 1px 2px #000;user-select:none';document.body.appendChild(e)};if(document.body)mk();else document.addEventListener('DOMContentLoaded',mk)}catch(e){}})();
 const NW=16,ARENA=0,ARENA_R=2250; /* World 0 (Arena) is the PvP arena, worlds 1-15 are the hunting worlds; keep equal to arenaWi / arenaR in game.go */
 const WORLDS=[
@@ -908,7 +908,7 @@ document.addEventListener('visibilitychange',()=>{if(document.hidden)saveNow()})
 window.addEventListener('pagehide',saveNow);window.addEventListener('beforeunload',saveNow);
 function save(){
   if(!AUTH.ok)return;
-  const str=JSON.stringify({v:2,pm:PVPLVL,ts:Date.now(),gv:GEAR_VER,sv:AUTH.ver===null?undefined:AUTH.ver,lvl:P.lvl,exp:P.exp,coins:P.coins,ore:P.ore,wlv:P.wlv,alv:P.alv,wv:2,wi:curWorld===ARENA?1:curWorld,eq:EQ,as:AUTOSK.map(x=>x?1:0),sk:SKIN,lkv:2,lk:LOOKS.map((v,i)=>i===P.cls?SKIN:v),gear:P.gear,bag:bagArr(),pots:P.pots,wh:whArr(),eg:P.eggs|0,pt:P.pets,sp:P.pet||'',fb:P.fightBack?1:0,tm:P.tapMove?1:0,js:P.joySmall?1:0,mk:1,sg:1,q:qSave(),cl:P.cls,cs:CLS_STORE.map(x=>x?{e:x.e,a:x.a.map(y=>y?1:0)}:null),ap:P.autoPot?1:0,ah:P.apHp,aq:P.apQi});
+  const str=JSON.stringify({v:2,pm:PVPLVL,ts:Date.now(),gv:GEAR_VER,sv:AUTH.ver===null?undefined:AUTH.ver,lvl:P.lvl,exp:P.exp,coins:P.coins,ore:P.ore,wlv:P.wlv,alv:P.alv,wv:2,wi:curWorld===ARENA?1:curWorld,eq:EQ,as:AUTOSK.map(x=>x?1:0),sk:SKIN,lkv:2,lk:LOOKS.map((v,i)=>i===P.cls?SKIN:v),gear:P.gear,bag:bagArr(),pots:P.pots,wh:whArr(),eg:P.eggs|0,pt:P.pets,sp:P.pet||'',fb:P.fightBack?1:0,tm:P.tapMove?1:0,js:P.joySmall?1:0,mk:1,sg:1,q:qSave(),wp:wpSave(),wx:wpxSave(),ac:achSave(),cl:P.cls,cs:CLS_STORE.map(x=>x?{e:x.e,a:x.a.map(y=>y?1:0)}:null),ap:P.autoPot?1:0,ah:P.apHp,aq:P.apQi});
   try{localStorage.setItem(saveKey(),str)}catch(e){}
   cloudPush(str);
   netInfo();
@@ -924,6 +924,7 @@ function load(){
     P.bag=parseGear(s.bag,200);P.wh=parseGear(s.wh,WH_CAP);P.eggs=clamp(s.eg|0,0,99999);P.pets=parsePets(s.pt);P.pet=petLoad(s.sp);P.pf=null;
     PVPLVL=clamp(s.pm|0,0,3);
     if(s.pots)P.pots={hp:clamp(s.pots.hp|0,0,9999),qi:clamp(s.pots.qi|0,0,9999),tp:clamp(s.pots.tp|0,0,9999),ck:clamp(s.pots.ck|0,0,9999)};P.autoPot=s.ap!==0;P.apHp=clamp((s.ah|0)||35,5,95);P.apQi=clamp((s.aq|0)||20,5,95);P.fightBack=s.fb!==0;P.tapMove=s.tm!==0;P.joySmall=s.js===1;applyJoySize();
+    wpLoad(s.wp);wpxLoad(s.wx);achLoad(s.ac); /* v5_469 waypoints, v5_470 bought waypoints */
     qLoad(s); /* v5_384 quests: before the saved world is checked against the world locks */
     let wi=s.wi|0;if(s.wv!==2&&wi<=10)wi++; /* older saves: world numbers started at 0 for Ashen Reach */
     wi=clamp(wi,0,NW-1);if(wi===ARENA)wi=1;if(!worldOpen(wi))wi=1;if(wi!==curWorld)buildWorld(wi);
@@ -1097,12 +1098,13 @@ function killMonster(m,noReward){
 }
 /* experience and loot are personal: everyone who damaged the monster gets their own */
 function rewardKill(m,noLoot){
+  achKill(m); /* v5_471 achievements */
   qKill(m); /* v5_384 quest drops go to everyone who hit it, also when someone else landed a boss's last hit */
   gainExp(Math.max(1,Math.round(m.exp*Math.max(.1,Math.min(1,1-(P.lvl-m.lvl)*.04)))));
   if(noLoot){say(m.name+' fell to another fighter\u2019s last hit. Its loot goes to them.','#8d9aa2');return}  /* boss loot: last hit only */
   /* every drop goes straight into the bag */
   const coin=Math.round((2+m.lvl*2)*(m.boss?15:1)*(.7+rnd()*.6));
-  P.coins+=coin;lootIcon('c','&#9679;',coin,'#ffc43d');pop(P.x,P.y-30,'+'+coin,'#ffc43d',12);bagLog('+'+coin.toLocaleString()+' coins','#ffc43d');
+  P.coins+=coin;achCoins(coin);lootIcon('c','&#9679;',coin,'#ffc43d');pop(P.x,P.y-30,'+'+coin,'#ffc43d',12);bagLog('+'+coin.toLocaleString()+' coins','#ffc43d');
   if(m.boss||rnd()<.12){const o=m.boss?4+Math.floor(m.lvl/100):1;P.ore+=o;lootIcon('o','&#9670;',o,'#7fe0ee');pop(P.x+14,P.y-44,'+'+o+' ore','#7fe0ee',12);bagLog('+'+o+' darksteel ore','#7fe0ee')}
   addPot('hp',m.boss?3+Math.floor(rnd()*4):(rnd()<POT_DROP?1:0));
   addPot('qi',m.boss?3+Math.floor(rnd()*4):(rnd()<POT_DROP?1:0));
@@ -1791,7 +1793,7 @@ function hurtPlayer(dmg,byPlayer,atkLv,mon,pvpCrit){
   spark(P.x,P.y,'#ff6a5a',8,150,.35,2.4);shake=Math.max(shake,.3);
   pop(P.x,P.y-24,'-'+dmg+(tCrit?'!':''),tCrit?'#ffb02e':'#ff7a6a',tCrit?17:14);
   if(P.hp<=0){
-    sigReset();P.hp=0;P.dead=2.5;P.target=null;P.mv=null;P.task=null;P.tp=0;stopMine();
+    achCount('dd');sigReset();P.hp=0;P.dead=2.5;P.target=null;P.mv=null;P.task=null;P.tp=0;stopMine();
     if(byPlayer&&auto){auto=false;$('bAuto').classList.remove('on');say('Auto-hunt turned off: you were defeated by a player.','#ff4b38')}
     const lost=curWorld===ARENA?0:Math.floor(P.coins*.1);P.coins-=lost;
     say('You fell. '+(lost?lost+' coins were lost. ':'')+'Returning to the Sanctum…','#ff4b38');
@@ -1999,7 +2001,7 @@ function fgDo(t){
     const lv2=t2.obj[t2.key];if(lv2>=FORGE_MAX){renderForge();return}
     const c2=forgeCost(lv2,t2.armor);if(P.ore<c2.ore||P.coins<c2.coins){renderForge();return}
     P.ore-=c2.ore;P.coins-=c2.coins;
-    if(rnd()*100<c2.chance){t2.obj[t2.key]++;say(t2.nm+' tempered to +'+t2.obj[t2.key]+'.','#ffc43d');forgePop(true,t2.nm,t2.obj[t2.key])}
+    if(rnd()*100<c2.chance){t2.obj[t2.key]++;achCount('fs');say(t2.nm+' tempered to +'+t2.obj[t2.key]+'.','#ffc43d');forgePop(true,t2.nm,t2.obj[t2.key])}
     else{say('The strike failed. Materials lost.','#ff4b38');forgePop(false,t2.nm,t2.obj[t2.key])}
     P.hp=Math.min(P.hp,maxHp());save();renderForge();
   },FG_TIME);
@@ -2208,14 +2210,14 @@ function dgEnd(e){
 }
 dodgeEl.addEventListener('pointerup',dgEnd);dodgeEl.addEventListener('pointercancel',dgEnd);
 addEventListener('keydown',e=>{if(e.key==='Shift'&&!e.repeat&&started&&!/INPUT|TEXTAREA/.test((document.activeElement||{}).tagName||'')){const [mx,my]=moveDir();doDodge(mx,my)}});
-function cancelTp(why){if(P.tp>0){P.tp=0;if(why)say(why,'#ff4b38')}}
+function cancelTp(why){if(P.tp>0){P.tp=0;WP.dest=null;if(why)say(why,'#ff4b38')}}
 function useTp(){
   if(!started||P.dead>0)return;
   if(P.tp>0)return;
   if(pot.tp>0){say('Home Scroll is recharging ('+Math.ceil(pot.tp)+'s).','#8d9aa2');return}
   if(P.pots.tp<=0){say('No Home Scrolls left. Buy some from the Potion Merchant (N in your hub).','#8d9aa2');return}
   if(inTown()){say('You are already in the hub.','#8d9aa2');return}
-  P.tp=TP_CHANNEL;P.tpx=P.x;P.tpy=P.y;P.target=null;P.task=null;P.mine=0;
+  WP.dest=null;P.tp=TP_CHANNEL;P.tpx=P.x;P.tpy=P.y;P.target=null;P.task=null;P.mine=0;
   say('Teleporting home in '+TP_CHANNEL+'s… stay still.','#d2b4ff');
 }
 let tpAcc=0,tpRing=0;
@@ -2231,7 +2233,8 @@ function tpFx(dt){
   shake=Math.max(shake,pr*.08);
 }
 function finishTp(){
-  P.tp=0;if(P.pots.tp<=0)return;
+  P.tp=0;if(WP.dest){wpFinish();return} /* v5_469 a fast travel to a waypoint */
+  if(P.pots.tp<=0)return;
   P.pots.tp--;pot.tp=TP_CD;
   spark(P.x,P.y,'#ffffff',30,260,.9,3.4,120);ring(P.x,P.y,90,'#ffffff');ring(P.x,P.y,60,'#b794f4');
   P.x=C;P.y=C+110;P.target=null;P.mv=null;P.task=null;P.mine=0;stopMine();
@@ -2608,10 +2611,10 @@ setInterval(()=>{if(started)save()},8000); /* v5_186 20 s -> 8 s */
    P.eggs  = number of eggs (one stacked bag slot).
    P.pets  = { 's:c': count } stacks, s = species index (0 chicken, 1-5 special), c = class index (0 F ... 6 S). One bag slot per stack.
    Chicken is the common pet: it has no class and cannot be combined. */
-const EGG_DROP_CHANCE=1,EGG_DROP_N=1,EGG_ORE=10;                /* boss egg drop (bag full: the egg is sold for ore) */
-const EGG_SPECIAL_CHANCE=5;                                     /* % chance a hatched egg is a special pet (else a chicken) */
+const EGG_DROP_CHANCE=1,EGG_DROP_MIN=2,EGG_DROP_MAX=10,EGG_ORE=10,EGG_MULT=10;  /* v5_478 a boss drops a random 1-5 eggs; quest eggs: qEggN(world) = x2 (World 1) .. x10 (World 15) */                /* boss egg drop (bag full: the egg is sold for ore) */
+const EGG_SPECIAL_CHANCE=20;                                    /* % chance a hatched egg is a special pet (else a chicken); v5_482: 20 (was 5) */
 const PET_CLS=['F','E','D','C','B','A','S'],PET_CLS_COL=['#c4cdd2','#5aa9ff','#c07bff','#ff6a4a','#ffb02e','#4de3b0','#ff7ae0'],PET_CLS_SLOT=['cm','','pu','epic','leg','pa','ps'];
-const PET_UP=[5,4,3,2,1,.5];                                    /* % chance to combine class i + class i into class i+1 (F>E 5, E>D 4, D>C 3, C>B 2, B>A 1, A>S .5) */
+const PET_UP=[20,16,12,8,4,2];                                    /* % chance to combine class i + class i into class i+1 (v5_482 x4: F>E 20, E>D 16, D>C 12, C>B 8, B>A 4, A>S 2; original 5 / 4 / 3 / 2 / 1 / .5) */
 const PET_SP=[{n:'Chicken',col:'#f3e6c4'},{n:'Dragon',col:'#5cd36a'},{n:'Fairy',col:'#ff9ad5'},{n:'Phoenix',col:'#ff7a2a'},{n:'Tiger',col:'#ffb347'},{n:'Wolf',col:'#aab7c4'}];
 P.eggs=0;P.pets={};P.pet=null;P.pf=null; /* P.pet = key of the summoned pet ('s:c') or null; P.pf = where it is (follows you) */
 let petComb=null; /* combine mode: {a:'s:c' first pet, b:'s:c' second pet or null} */
@@ -2636,13 +2639,14 @@ ICONS.pet=[
  c=>svgW('<path d="M12 28L8 4l16 12zM52 28l4-24-16 12z" fill="#aab7c4" stroke="#33414f" stroke-width="2"/><path d="M12 28q-4 18 12 28h16q16-10 12-28-8-10-20-10t-20 10z" fill="#aab7c4" stroke="#33414f" stroke-width="2"/><path d="M24 40q8-6 16 0l-4 16H28z" fill="#e8eef4" stroke="#33414f" stroke-width="1.5"/><path d="M28 44h8l-4 7z" fill="#222"/><circle cx="23" cy="32" r="2.8" fill="#ffd23a" stroke="#222"/><circle cx="41" cy="32" r="2.8" fill="#ffd23a" stroke="#222"/><path d="M20 22l3 5M44 22l-3 5" stroke="#6b7a88" stroke-width="2"/>')];
 const petIcon=(s,c)=>ICONS.pet[s](petCol(s,c));
 /* ---- boss drop ---- */
-function giveEgg(m){
-  const n=EGG_DROP_N;
+const qEggN=w=>(2+Math.round((Math.max(1,Math.min(15,w|0))-1)*8/14))*EGG_MULT; /* v5_478 eggs a quest of world w pays: 2 (World 1) .. 10 (World 15) */
+function giveEgg(m,cnt){
+  const n=cnt>0?Math.floor(cnt):EGG_DROP_MIN+Math.floor(rnd()*(EGG_DROP_MAX-EGG_DROP_MIN+1)); /* v5_483 a boss drops 2-10 eggs (EGG_MULT now only scales quest + achievement eggs) */
   if(P.eggs===0&&bagCount()>=BAG_CAP){
-    P.ore+=EGG_ORE;lootIcon('o','&#9670;',EGG_ORE,'#7fe0ee');
-    say('Bag full. Sold a Pet Egg for '+EGG_ORE+' ore.','#7fe0ee');bagLog('Bag full: sold Pet Egg \u2192 '+EGG_ORE+' ore','#7fe0ee');save();return}
-  P.eggs+=n;if(typeof nestRender==='function')nestRender();lootIcon('egg','&#9711;',n,'#f4ecd8');pop(P.x+28,P.y-52,'+'+n+' Pet Egg','#f4ecd8',13);
-  say((m?m.name+' dropped a Pet Egg! ':'')+'Open the Pet Nest (U, or Menu > Pet Nest) to hatch it.','#f4ecd8',6000);bagLog('+'+n+' Pet Egg'+(n>1?'s':''),'#f4ecd8');qCount('egg',n);save();
+    const ore=EGG_ORE*n;P.ore+=ore;lootIcon('o','&#9670;',ore,'#7fe0ee');
+    say('Bag full. Sold '+n+' Pet Egg'+(n>1?'s':'')+' for '+ore+' ore.','#7fe0ee');bagLog('Bag full: sold '+n+' Pet Egg'+(n>1?'s':'')+' \u2192 '+ore+' ore','#7fe0ee');save();return}
+  P.eggs+=n;if(typeof nestRender==='function')nestRender();lootIcon('egg','&#9711;',n,'#f4ecd8');pop(P.x+28,P.y-52,'+'+n+' Pet Egg'+(n>1?'s':''),'#f4ecd8',13);
+  say((m?m.name+' dropped '+(n>1?n+' Pet Eggs':'a Pet Egg')+'! ':'')+'Open the Pet Nest (U, or Menu > Pet Nest) to hatch it.','#f4ecd8',6000);bagLog('+'+n+' Pet Egg'+(n>1?'s':''),'#f4ecd8');qCount('egg',n);save();
 }
 /* ---- hatching ---- */
 function hatchRoll(){return rnd()*100<EGG_SPECIAL_CHANCE?1+Math.floor(rnd()*5):0}
@@ -2652,7 +2656,7 @@ function hatchEggs(n){
   for(let i=0;i<n;i++){
     const s=hatchRoll(),k=petKey(s,0),isNew=!(petsObj()[k]>0),freed=P.eggs===1;
     if(isNew&&!got[k]&&bagCount()>=BAG_CAP&&!freed){if(!done)say('Your bag is full. Make room to hatch this egg.','#8d9aa2',4000);break}
-    P.eggs--;petAdd(s,0,1);got[k]=(got[k]||0)+1;done++;if(!first)first=k;
+    P.eggs--;petAdd(s,0,1);got[k]=(got[k]||0)+1;done++;achCount('eh');if(!first)first=k;
   }
   if(!done){renderBag();return}
   const sp=Object.keys(got).filter(k=>petParse(k).s>0);
@@ -2689,7 +2693,7 @@ function doCombine(){
     bagLog('Combined \u2192 '+PET_SP[s].n+' Class '+PET_CLS[c+1],PET_CLS_COL[c+1]);
     petComb=null;bagSel='pet_'+petKey(s,c+1);
   }else{
-    const lose=rnd()<.5?A:B;
+    const lose=rnd()<.5?A:B;achCombineFail(c);
     petTake(lose.s,c,1);
     say('Combine failed (' + ch + '% chance). A '+PET_SP[lose.s].n+' [Class '+PET_CLS[c]+'] was destroyed.','#ff8a7a',8000);
     bagLog('Combine failed: lost '+PET_SP[lose.s].n+' Class '+PET_CLS[c],'#ff8a7a');
@@ -3101,7 +3105,7 @@ function nestHatch(n){
   for(let i=0;i<n;i++){
     const s=hatchRoll(),k=petKey(s,0),isNew=!(petsObj()[k]>0),freed=P.eggs===1;
     if(isNew&&!got[k]&&bagCount()>=BAG_CAP&&!freed){full=true;break}
-    P.eggs--;petAdd(s,0,1);got[k]=(got[k]||0)+1;done++;
+    P.eggs--;petAdd(s,0,1);got[k]=(got[k]||0)+1;done++;achCount('eh');
   }
   nestRes={kind:'hatch',done,got,full};
   if(!done){nestRender();return}
@@ -3228,7 +3232,7 @@ function nestCombineAll(){
       if(c+1>top){top=c+1;topS=s}
       bagLog('Combined \u2192 '+PET_SP[s].n+' Class '+PET_CLS[c+1],PET_CLS_COL[c+1]);
     }else{
-      const lose=rnd()<.5?A:B;petTake(lose.s,c,1);bad++;
+      const lose=rnd()<.5?A:B;petTake(lose.s,c,1);bad++;achCombineFail(c);
       out[i]={ok:0,s:lose.s,c,ch};
       bagLog('Combine failed: lost '+PET_SP[lose.s].n+' Class '+PET_CLS[c],'#ff8a7a');
     }
@@ -3700,7 +3704,7 @@ function qRewList(d){ /* [icon svg, count text, hover text, box class (same colo
   const r=[[ic('coin'),qK(d.rCoins),d.rCoins.toLocaleString()+' coins','leg'],[ic('ore'),qK(d.rOre),d.rOre.toLocaleString()+' darksteel ore','leg']];
   if(d.sq&&d.item)r.push([QIC_SCROLL,'','story item: '+d.item,'pa']);
   r.push([ICONS.blade(RAR[gr].c),'1','1 piece of World '+d.w+' gear ('+RAR[gr].n+' or better)',RAR[gr].cls||'rare']);
-  r.push([ICONS.egg(),'1','1 Pet Egg','pu']);
+  r.push([ICONS.egg(),String(qEggN(d.w)),qEggN(d.w)+' Pet Eggs','pu']);
   r.push([ic('hp'),String(p.hp),p.hp+' Health Potions','epic']);
   r.push([ic('qi'),String(p.qi),p.qi+' Mana Potions','']);
   r.push([ic('ck'),String(p.ck),p.ck+' Fried Chicken','epic']);
@@ -3876,7 +3880,7 @@ function qCompleteStory(){ /* v5_392 a story quest is finished: coins, ore, the 
   if(d.item&&!q.si.includes(d.item))q.si.push(d.item);
   bagLog('Story item: '+d.item,'#9fe8c8');
   {const g=GEAR[Math.floor(rnd()*GEAR.length)];takeGear(rollGear(g,a.w,.9,Math.max(d.last?2:1,rollRarity())))} /* v5_410 every story quest also gives one piece of gear of its world (Rare or better, the last quest of a chapter Epic or better) and a Pet Egg, like the seal quests */
-  giveEgg(null);qGivePots(d);
+  giveEgg(null,qEggN(d.w));qGivePots(d);
   ring(P.x,P.y,90,'#ffffff');spark(P.x,P.y,'#ffe9a8',26,200,.9,3,100);
   if(d.last){
     ring(P.x,P.y,120,'#ffc43d');spark(P.x,P.y,'#ffffff',40,260,1,3.4,110);
@@ -3895,7 +3899,7 @@ function qComplete(){
   P.coins+=d.rCoins;P.ore+=d.rOre;lootIcon('c','&#9679;',d.rCoins,'#ffc43d');lootIcon('o','&#9670;',d.rOre,'#7fe0ee');
   bagLog('+'+d.rCoins.toLocaleString()+' coins, +'+d.rOre+' darksteel ore (quest)','#ffc43d');
   const g=GEAR[Math.floor(rnd()*GEAR.length)];takeGear(rollGear(g,a.w,.9,Math.max(1,rollRarity()))); /* one piece, Rare or better */
-  giveEgg(null);qGivePots(d);
+  giveEgg(null,qEggN(d.w));qGivePots(d);
   ring(P.x,P.y,120,'#ffffff');ring(P.x,P.y,80,nx.acc);spark(P.x,P.y,'#ffffff',40,260,1,3.4,110);
   say(d.name+' is complete! '+nx.n+' is open. You earned the title '+d.title+'.','#ffc43d',10000);
   gainExp(Math.round(expNext()*.5));
@@ -5214,6 +5218,189 @@ sg_a25:'Windrun',sg_a50:'Phoenix',sg_a100:'Skyfall',sg_a200:'Traps',sg_a300:'Bou
 sg_s25:'Lantern',sg_s50:'Frenzy',sg_s100:'Ghosts',sg_s200:'Web',sg_s300:'Chorus',sg_s500:'Dragon',sg_s750:'Legion',sg_s1000:'Gate'};
 /* skIco(type) -> the skill's SVG icon (inherits the skill colour through currentColor); '' when the type has none (the caller then falls back to the old glyph) */
 const skIco=t=>SKI[t]?'<svg class="ski" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'+SKI[t]+'</svg>':'';
+/* ---------- v5_471 ACHIEVEMENTS AND TITLES ----------
+   About 20 achievements in tiers (kills, bosses, realm waypoints, bought waypoints, fast travel, coins, level, quests). Progress is counted live or kept in ACH
+   (saved with the character as 'ac'; older clients ignore it). A finished achievement shows 'Claim' in the window (Menu > Achievements, or chat /ach):
+   it pays coins + potions and unlocks its TITLE. One claimed title can be worn: it appears as a chip under your name (next to the realm and quest-title chips).
+   Only you see it for now (other players would need a server change). Add / change achievements in ACH_LIST: id (unique, saved), n name, d text, g goal, v() progress, t title, r [coins, potions of each kind]. */
+const ACH_CNT=['k','b','ce','wx','ft','om','eh','fs','pk','dd']; /* saved counters: kills, bosses, coins earned, bought waypoints, fast travels, ore mined, eggs hatched, forge successes, PvP kills, deaths. ACH.cfc = failed pet combines PER CLASS (index 0 = Class F pets ... 5 = Class A pets), saved as 'cf' */
+const ACH={k:0,b:0,ce:0,wx:0,ft:0,om:0,eh:0,fs:0,pk:0,dd:0,cfc:[0,0,0,0,0,0],rn:{},d:{},t:'',tm:0};
+const achWpWorld=()=>{let m=0;for(const w in WP.d)m=Math.max(m,Object.keys(WP.d[w]).length);return m};
+const achWpAll=()=>{let n=0;for(const w in WP.d)n+=Object.keys(WP.d[w]).length;return n};
+const achWorlds=()=>{let n=0;for(let i=1;i<NW;i++){try{if(worldOpen(i))n++}catch(e){}}return n};
+const achPetSp=()=>{const s={};for(const k in petsObj())if(petsObj()[k]>0){const q=petParse(k);if(q.s>0)s[q.s]=1}return Object.keys(s).length}; /* different special species owned */
+const achPetCls=()=>{let c=-1;for(const k in petsObj())if(petsObj()[k]>0){const q=petParse(k);if(q.s>0)c=Math.max(c,q.c)}return c+1}; /* best class of a special pet: 1 = F ... 7 = S */
+const achQuests=()=>{try{return Object.keys(qs().d).length}catch(e){return 0}};
+const ACH_LIST=[
+  {id:'k1',n:'Hunter',d:'Defeat 100 monsters',g:100,v:()=>ACH.k,t:'Hunter',r:[500,5]},
+  {id:'k2',n:'Slayer',d:'Defeat 2,000 monsters',g:2000,v:()=>ACH.k,t:'Slayer',r:[5000,10]},
+  {id:'k3',n:'Reaper',d:'Defeat 20,000 monsters',g:20000,v:()=>ACH.k,t:'Reaper',r:[50000,20]},
+  {id:'b1',n:'First Giant',d:'Defeat a boss',g:1,v:()=>ACH.b,t:'Giantfeller',r:[1000,5]},
+  {id:'b2',n:'Boss Slayer',d:'Defeat 25 bosses',g:25,v:()=>ACH.b,t:'Boss Slayer',r:[10000,10]},
+  {id:'b3',n:'Titan Bane',d:'Defeat 250 bosses',g:250,v:()=>ACH.b,t:'Titan Bane',r:[100000,20]},
+  {id:'w1',n:'Wayfinder',d:'Discover 5 realm waypoints',g:5,v:achWpAll,t:'Wayfinder',r:[500,5]},
+  {id:'w2',n:'Realm Explorer',d:'Discover all '+ZD.length+' realm waypoints of one world',g:ZD.length,v:achWpWorld,t:'Explorer of all '+ZD.length+' Realms',r:[5000,10]},
+  {id:'w3',n:'World Explorer',d:'Discover every realm waypoint in all '+(NW-1)+' worlds',g:(NW-1)*ZD.length,v:achWpAll,t:'Explorer of All Worlds',r:[200000,30]},
+  {id:'x1',n:'Pathfinder',d:'Buy a waypoint',g:1,v:()=>ACH.wx,t:'Pathfinder',r:[1000,5]},
+  {id:'x2',n:'Waymaker',d:'Buy 15 waypoints',g:15,v:()=>ACH.wx,t:'Waymaker',r:[20000,10]},
+  {id:'f1',n:'Swiftstep',d:'Fast travel 25 times',g:25,v:()=>ACH.ft,t:'Swiftstep',r:[2000,5]},
+  {id:'f2',n:'Windwalker',d:'Fast travel 250 times',g:250,v:()=>ACH.ft,t:'Windwalker',r:[20000,10]},
+  {id:'c1',n:'Coin Collector',d:'Earn 100,000 coins from monsters',g:1e5,v:()=>ACH.ce,t:'Coin Collector',r:[5000,5]},
+  {id:'c2',n:'Gold Hoarder',d:'Earn 10,000,000 coins from monsters',g:1e7,v:()=>ACH.ce,t:'Gold Hoarder',r:[100000,20]},
+  {id:'l1',n:'Rising',d:'Reach level 50',g:50,v:()=>P.lvl,t:'Rising Cultivator',r:[2000,5]},
+  {id:'l2',n:'Veteran',d:'Reach level 200',g:200,v:()=>P.lvl,t:'Veteran',r:[20000,10]},
+  {id:'l3',n:'Ascendant',d:'Reach level 500',g:500,v:()=>P.lvl,t:'Ascendant',r:[100000,20]},
+  {id:'l4',n:'Peak of Ascension',d:'Reach level '+MAXLV,g:MAXLV,v:()=>P.lvl,t:'Peak of Ascension',r:[1000000,50]},
+  {id:'o1',n:'Prospector',d:'Mine 100 darksteel ore',g:100,v:()=>ACH.om,t:'Prospector',r:[500,5]},
+  {id:'o2',n:'Miner',d:'Mine 5,000 darksteel ore',g:5000,v:()=>ACH.om,t:'Deepdelver',r:[10000,10]},
+  {id:'o3',n:'Ore Lord',d:'Mine 100,000 darksteel ore',g:1e5,v:()=>ACH.om,t:'Ore Lord',r:[100000,20]},
+  {id:'h1',n:'Egg Hatcher',d:'Hatch 5 Pet Eggs',g:5,v:()=>ACH.eh,t:'Egg Hatcher',r:[1000,5]},
+  {id:'h2',n:'Nest Keeper',d:'Hatch 100 Pet Eggs',g:100,v:()=>ACH.eh,t:'Nest Keeper',r:[20000,10]},
+  {id:'h3',n:'Breeder',d:'Hatch 1,000 Pet Eggs',g:1000,v:()=>ACH.eh,t:'Master Breeder',r:[100000,20]},
+  {id:'p1',n:'Special Friend',d:'Own a special pet (Dragon, Fairy, Phoenix, Tiger or Wolf)',g:1,v:achPetSp,t:'Beastfriend',r:[2000,5]},
+  {id:'p2',n:'Menagerie',d:'Own all 5 special pet species',g:5,v:achPetSp,t:'Menagerie Keeper',r:[50000,20]},
+  {id:'p3',n:'Elite Tamer',d:'Own a special pet of class B or better',g:5,nb:1,v:achPetCls,t:'Elite Tamer',r:[30000,10]},
+  {id:'p4',n:'S-Class Tamer',d:'Own a special pet of class S',g:7,nb:1,v:achPetCls,t:'Soulbound',r:[200000,30]},
+  {id:'g1',n:'Apprentice Smith',d:'Succeed at 10 forge strikes',g:10,v:()=>ACH.fs,t:'Apprentice Smith',r:[1000,5]},
+  {id:'g2',n:'Journeyman Smith',d:'Succeed at 100 forge strikes',g:100,v:()=>ACH.fs,t:'Journeyman Smith',r:[20000,10]},
+  {id:'g3',n:'Master Smith',d:'Succeed at 500 forge strikes',g:500,v:()=>ACH.fs,t:'Master Smith',r:[100000,20]},
+  {id:'v1',n:'Duelist',d:'Defeat a player in PvP',g:1,v:()=>ACH.pk,t:'Duelist',r:[2000,5]},
+  {id:'v2',n:'Gladiator',d:'Defeat 25 players in PvP',g:25,v:()=>ACH.pk,t:'Gladiator',r:[30000,10]},
+  {id:'v3',n:'Arena Champion',d:'Defeat 250 players in PvP',g:250,v:()=>ACH.pk,t:'Arena Champion',r:[200000,30]},
+  {id:'r1',n:'Worldwalker',d:'Open 5 worlds',g:5,v:achWorlds,t:'Worldwalker',r:[5000,10]},
+  {id:'r2',n:'Gatebreaker',d:'Open all '+(NW-1)+' worlds',g:NW-1,v:achWorlds,t:'Gatebreaker',r:[200000,30]},
+  {id:'d1',n:'Persistent',d:'Fall in battle 25 times',g:25,v:()=>ACH.dd,t:'Undying',r:[2000,10]},
+  {id:'m1',n:'Unlucky Tamer',d:'Fail 10 combines of Class F pets (repeatable)',g:10,rep:1,v:()=>ACH.cfc[0],rs:()=>{ACH.cfc[0]=Math.max(0,ACH.cfc[0]-10)},t:'Unlucky Tamer',r:[2000,5],pet:1},
+  {id:'m2',n:'Stubborn Tamer',d:'Fail 10 combines of Class E pets (repeatable)',g:10,rep:1,v:()=>ACH.cfc[1],rs:()=>{ACH.cfc[1]=Math.max(0,ACH.cfc[1]-10)},t:'Stubborn Tamer',r:[5000,5],pet:2},
+  {id:'m3',n:'Relentless Tamer',d:'Fail 10 combines of Class D pets (repeatable)',g:10,rep:1,v:()=>ACH.cfc[2],rs:()=>{ACH.cfc[2]=Math.max(0,ACH.cfc[2]-10)},t:'Relentless Tamer',r:[10000,10],pet:3},
+  {id:'m4',n:'Unbroken Tamer',d:'Fail 10 combines of Class C pets (repeatable)',g:10,rep:1,v:()=>ACH.cfc[3],rs:()=>{ACH.cfc[3]=Math.max(0,ACH.cfc[3]-10)},t:'Unbroken Tamer',r:[20000,10],pet:4},
+  {id:'m5',n:'Fate Defier',d:'Fail 10 combines of Class B pets (repeatable)',g:10,rep:1,v:()=>ACH.cfc[4],rs:()=>{ACH.cfc[4]=Math.max(0,ACH.cfc[4]-10)},t:'Fate Defier',r:[50000,20],pet:5},
+  {id:'m6',n:'Destiny Breaker',d:'Fail 10 combines of Class A pets (repeatable)',g:10,rep:1,v:()=>ACH.cfc[5],rs:()=>{ACH.cfc[5]=Math.max(0,ACH.cfc[5]-10)},t:'Destiny Breaker',r:[100000,20],pet:6},
+  {id:'q1',n:'Questor',d:'Finish 5 quests',g:5,v:achQuests,t:'Questor',r:[5000,10]},
+  {id:'q2',n:'Chronicler',d:'Finish 15 quests',g:15,v:achQuests,t:'Chronicler',r:[50000,20]}
+];
+/* the reward of an achievement (v5_473): coins x3, potions x2 of the base numbers r:[coins,potions] in ACH_LIST, plus ore, Home Scrolls, Pet Eggs for the bigger ones,
+   and for a.pet = class number (1 = E ... 6 = S): one special pet (random Dragon / Fairy / Phoenix / Tiger / Wolf) of that class. Change ACH_MULT_C / ACH_MULT_P to rebalance. */
+const ACH_MULT_C=3,ACH_MULT_P=2;
+function achReward(a){
+  const c0=a.r[0],p0=a.r[1];
+  return {c:c0*ACH_MULT_C,p:p0*ACH_MULT_P,o:Math.max(5,Math.round(c0/100)),tp:Math.max(1,Math.ceil(p0/5)),e:(c0>=1e6?50:c0>=1e5?10:c0>=2e4?2:1)*EGG_MULT, /* v5_480 every achievement pays eggs (smallest tier 1 x EGG_MULT) */  /* v5_478 eggs x2 / x5 / x10 of the old 1 / 2 / 5 */ pet:a.pet};
+}
+function achRewText(a){
+  const r=achReward(a),o=[r.c.toLocaleString()+' coins',r.p+' Health + '+r.p+' Mana Potions',r.o.toLocaleString()+' ore',r.tp+' Home Scroll'+(r.tp>1?'s':'')];
+  if(r.e)o.push(r.e+' Pet Egg'+(r.e>1?'s':''));
+  if(r.pet!==undefined)o.push('a special pet of Class '+PET_CLS[r.pet]+' (random species)');
+  return o.join(', ')+', title';
+}
+const achById=id=>ACH_LIST.find(a=>a.id===id);
+const achVal=a=>{let v=0;try{v=+a.v()||0}catch(e){}return Math.max(0,Math.min(a.g,v))};
+const achReady=a=>(a.rep||!ACH.d[a.id])&&achVal(a)>=a.g; /* a.rep: repeatable, ready again whenever its counter is full */
+function achSave(){const o={d:Object.keys(ACH.d),t:ACH.t,cf:ACH.cfc.map(Math.round),rn:Object.assign({},ACH.rn)};for(const c of ACH_CNT)o[c]=Math.round(ACH[c]);return o}
+function achLoad(o){
+  for(const c of ACH_CNT)ACH[c]=0;ACH.cfc=[0,0,0,0,0,0];ACH.rn={};ACH.d={};ACH.t='';ACH.tm=0;
+  if(!o||typeof o!=='object')return;
+  const n=v=>{v=+v;return isFinite(v)&&v>0?Math.floor(v):0};
+  for(const c of ACH_CNT)ACH[c]=n(o[c]);
+  if(o.rn&&typeof o.rn==='object')for(const id in o.rn){const a=achById(id);if(a&&a.rep)ACH.rn[id]=n(o.rn[id])}
+  if(Array.isArray(o.cf))for(let i=0;i<6;i++)ACH.cfc[i]=n(o.cf[i]); /* (a single number from v5_473 is ignored) */
+  if(Array.isArray(o.d))for(const id of o.d.slice(0,200))if(achById(id))ACH.d[id]=1;
+  if(typeof o.t==='string'&&ACH.d[o.t])ACH.t=o.t;
+}
+/* events from the rest of the game */
+function achKill(m){ACH.k++;if(m&&m.boss)ACH.b++}
+function achCoins(n){ACH.ce+=n}
+function achCombineFail(c){if(c>=0&&c<6)ACH.cfc[c]++} /* a failed pet combine of two Class c pets (0 = F) */
+function achCount(k,n){ACH[k]=(ACH[k]||0)+(n===undefined?1:n)}
+/* claim: pays the reward and unlocks the title */
+function achClaim(id,quiet){
+  const a=achById(id);if(!a||!achReady(a))return false;
+  const r=achReward(a);let sp=0;
+  if(r.pet!==undefined){ /* the pet needs a bag slot unless that exact pet is already stacked */
+    sp=1+Math.floor(rnd()*5);
+    if(!(petsObj()[petKey(sp,r.pet)]>0)&&bagCount()>=BAG_CAP){say('Your bag is full. Make room, then claim \u201c'+a.n+'\u201d again.','#ff9a7a',5000);return false}
+  }
+  if(r.e>0&&P.eggs===0&&bagCount()>=BAG_CAP){say('Your bag is full. Make room, then claim \u201c'+a.n+'\u201d again.','#ff9a7a',5000);return false}
+  ACH.d[id]=1;if(a.rep){ACH.rn[id]=(ACH.rn[id]|0)+1;if(a.rs)a.rs();achSeen[id]=0}
+  P.coins+=r.c;P.ore+=r.o;P.eggs=(P.eggs|0)+r.e;addPot('hp',r.p);addPot('qi',r.p);addPot('tp',r.tp);
+  let pn='';if(r.pet!==undefined){petAdd(sp,r.pet,1);pn=PET_SP[sp].n+' [Class '+PET_CLS[r.pet]+']'}
+  bagLog('Achievement: '+a.n+' (+'+r.c.toLocaleString()+' coins'+(pn?', '+pn:'')+', title "'+a.t+'")','#d2b4ff');
+  if(!quiet){say('Achievement claimed: '+a.n+' \u2014 '+r.c.toLocaleString()+' coins, '+r.p+' Health + '+r.p+' Mana Potions, '+r.o.toLocaleString()+' ore, '+r.tp+' Home Scroll'+(r.tp>1?'s':'')+(r.e?', '+r.e+' Pet Egg'+(r.e>1?'s':''):'')+(pn?', '+pn:'')+', title \u201c'+a.t+'\u201d.','#d2b4ff',9000);pop(P.x,P.y-60,a.n,'#d2b4ff',16);ring(P.x,P.y,90,'#d2b4ff');spark(P.x,P.y,'#d2b4ff',24,200,1,3,100);
+    if(pn){pop(P.x,P.y-84,'\u2605 '+pn,PET_CLS_COL[r.pet],18);spark(P.x,P.y-20,PET_CLS_COL[r.pet],34,220,.9,3.2)}}
+  else if(pn)say('Achievement pet: '+pn+'.',PET_CLS_COL[r.pet],6000);
+  if(!ACH.t)ACH.t=id; /* the first title is worn at once */
+  achChip();save();if(typeof renderBag==='function')renderBag();return true;
+}
+function achWear(id){
+  if(id&&!ACH.d[id])return;
+  ACH.t=ACH.t===id?'':(id||'');achChip();saveSoon();
+}
+/* the title chip under the hero's name */
+function achChip(){
+  const row=$('ttl');if(!row)return;let tg=$('aTag');const a=ACH.t&&achById(ACH.t);
+  if(a){if(!tg){tg=document.createElement('span');tg.id='aTag';tg.className='rt';tg.style.color='#d2b4ff';row.appendChild(tg)}tg.textContent=a.t;tg.title='Achievement: '+a.n}
+  else if(tg)tg.remove();
+}
+/* window */
+let ACH_UI=null;
+function achUi(){
+  if(ACH_UI)return ACH_UI;
+  const st=document.createElement('style');
+  st.textContent='#ach .achcard{width:min(560px,96vw);max-height:92vh;display:flex;flex-direction:column;gap:8px;padding:12px;overflow:hidden}html.phone #ach .card{zoom:1}'
+   +'#achHead{display:flex;flex-wrap:wrap;gap:6px;align-items:center;font:500 12px var(--body);color:var(--paper)}#achHead b{color:#d2b4ff}'
+   +'#achList{overflow:auto;display:flex;flex-direction:column;gap:5px;min-height:0;-webkit-overflow-scrolling:touch}'
+   +'.achr{display:grid;grid-template-columns:1fr auto;gap:2px 8px;align-items:center;padding:6px 8px;border-radius:8px;border:1px solid rgba(232,224,202,.18);background:rgba(16,22,28,.7)}'
+   +'.achr.rdy{border-color:#d2b4ff;box-shadow:0 0 8px rgba(210,180,255,.35)}.achr.dn{opacity:.85}'
+   +'.achr .an{font:700 13px var(--body);color:var(--paper)}.achr .ad{grid-column:1;font:500 11px var(--body);color:var(--mist,#9aa7ae)}'
+   +'.achr .ab{grid-column:1/3;height:6px;border-radius:3px;background:rgba(255,255,255,.1);overflow:hidden}.achr .ab i{display:block;height:100%;background:linear-gradient(90deg,#8ff0c4,#d2b4ff)}'
+   +'.achr .ar{grid-column:1/3;font:500 11px var(--body);color:#ffc43d}.achr button{grid-row:1/3;grid-column:2;font:600 12px var(--body);min-height:0;padding:3px 10px;border-radius:6px;white-space:nowrap}';
+  document.head.appendChild(st);
+  const el=document.createElement('div');el.className='modal';el.id='ach';el.hidden=true;
+  el.innerHTML='<div class="card panel achcard"><div class="bagtop"><h2>Achievements</h2><span id="achSum" style="font:500 11px var(--body);color:var(--mist,#9aa7ae)"></span></div><div id="achHead"></div><div id="achList"></div><div class="bagbtns"><button class="btn" id="achAll" type="button">Claim all</button><button class="btn" id="achX" type="button">Close</button></div></div>';
+  ($('wmap')?$('wmap').parentNode:document.body).appendChild(el);
+  const sm=el.querySelectorAll('.bagbtns .btn');sm.forEach(b=>{b.style.cssText='flex:0 0 auto;min-height:0;padding:3px 10px;font-size:12px;border-radius:6px;white-space:nowrap'});
+  el.addEventListener('pointerdown',e=>{if(e.target===el)achClose()});
+  $('achX').addEventListener('click',achClose);
+  $('achAll').addEventListener('click',()=>{let n=0;for(const a of ACH_LIST){if(achClaim(a.id,true))n++;if(a.rep)for(let g=0;g<200&&achReady(a)&&achClaim(a.id,true);g++)n++}if(n)say(n+' achievement'+(n>1?'s':'')+' claimed.','#d2b4ff',6000);achRender()});
+  addEventListener('keydown',e=>{if(e.key==='Escape'&&!el.hidden)achClose()});
+  ACH_UI=el;return el;
+}
+function achOpen(){if(!started)return;const el=achUi();$('menu').hidden=true;el.hidden=false;achRender()}
+function achClose(){if(ACH_UI)ACH_UI.hidden=true}
+function achRender(){
+  if(!ACH_UI||ACH_UI.hidden)return;
+  const L=$('achList'),done=ACH_LIST.filter(a=>ACH.d[a.id]).length,rdy=ACH_LIST.filter(achReady).length,cur=ACH.t&&achById(ACH.t);
+  $('achSum').textContent=done+' / '+ACH_LIST.length+' claimed'+(rdy?' \u00b7 '+rdy+' ready':'');
+  $('achHead').innerHTML='Title worn: <b>'+(cur?cur.t:'none')+'</b>'+(cur?'':' \u2014 claim an achievement, then press Wear');
+  $('achAll').disabled=!rdy;
+  /* ready ones first, then in progress (closest first), then claimed */
+  const rank=a=>achReady(a)?0:((ACH.d[a.id]&&!a.rep)?2:1),pr=a=>achVal(a)/a.g;
+  const S=ACH_LIST.slice().sort((a,b)=>rank(a)-rank(b)||(rank(a)===1?pr(b)-pr(a):0));
+  L.innerHTML='';
+  for(const a of S){
+    const v=achVal(a),r=document.createElement('div');r.className='achr'+(achReady(a)?' rdy':'')+(ACH.d[a.id]&&!a.rep?' dn':'');
+    const nm=document.createElement('div');nm.className='an';nm.textContent=a.n+' \u00b7 \u201c'+a.t+'\u201d';r.appendChild(nm);
+    const ds=document.createElement('div');ds.className='ad';ds.textContent=(a.nb?a.d:a.d+' ('+Math.floor(v).toLocaleString()+' / '+a.g.toLocaleString()+')')+(a.rep&&ACH.rn[a.id]?' \u00b7 claimed \u00d7'+ACH.rn[a.id]:'');r.appendChild(ds);
+    const bt=document.createElement('button');bt.type='button';bt.className='btn';
+    if(achReady(a)){bt.className='btn pri';bt.textContent='Claim';bt.addEventListener('click',()=>{achClaim(a.id);achRender()})}
+    else if(ACH.d[a.id]){bt.textContent=ACH.t===a.id?'Worn \u2713':'Wear';bt.addEventListener('click',()=>{achWear(a.id);achRender()})}
+    else{bt.textContent=Math.floor(v/a.g*100)+'%';bt.disabled=true}
+    r.appendChild(bt);
+    const ab=document.createElement('div');ab.className='ab';const bi=document.createElement('i');bi.style.width=(v/a.g*100)+'%';ab.appendChild(bi);r.appendChild(ab);
+    const rw=document.createElement('div');rw.className='ar';rw.textContent='Reward: '+achRewText(a);r.appendChild(rw);
+    L.appendChild(r);
+  }
+}
+/* once a second: announce finished achievements, keep the chip and an open window up to date */
+let achT=0,achSeen={};
+function achTick(dt){
+  achT+=dt;if(achT<1)return;achT=0;
+  if(!started)return;
+  achChip();
+  for(const a of ACH_LIST)if(achReady(a)&&!achSeen[a.id]){achSeen[a.id]=1;say('Achievement complete: '+a.n+'! Open Menu > Achievements (or type /ach) to claim it.','#d2b4ff',7000)}
+  achRender();
+}
+/* menu button */
+{const lo=$('bLogoutGame');if(lo){const b=document.createElement('button');b.className='btn';b.id='bAch';b.type='button';b.textContent='Achievements';b.title='Achievements and titles (/ach)';lo.parentNode.insertBefore(b,lo);b.addEventListener('click',achOpen)}}
 /* ---------- input ---------- */
 const keys={};
 window.addEventListener('keydown',e=>{
@@ -5746,6 +5933,121 @@ $('wdReset').addEventListener('click',()=>wdApply(AL3D.packLook({p:0,h:WD.cls>0?
 $('wdRand').addEventListener('click',()=>{const A=AL3D,c=WD.cls,R=n=>Math.random()*n|0,l={p:R(A.SKINS.length),h:R(A.HAIRS.length),o:R(A.OUTFITS.length),w:R(A.HEADS.length),a:R(A.AURAS.length),g:A.look(wdLookOf(c)).g,r:R(A.ARMORS.length),x:0};wdApply(A.packLook(l))});
 $('wardrobe').addEventListener('mousedown',e=>{if(e.target.id==='wardrobe')$('wardrobe').hidden=true});
 
+/* ---------- v5_469 REALM WAYPOINTS (fast travel) ----------
+   The first time you step into a realm (zone ring) of a world, the spot where you entered it becomes that realm's WAYPOINT (diamond on the world map, saved with the character).
+   World map (click the minimap): click a diamond -> menu with Move and Fast travel; or chat: /wp lists them, /wp 2 travels to number 2.
+   Fast travel = the Home Scroll channel (stand still TP_CHANNEL s, moving cancels it) with its own cooldown. Same world only; not in the Arena. Positions are stored as the player stood there (checked with freeDest). */
+/* ---------- v5_470 EXTRA WAYPOINTS (bought) ----------
+   Besides the free realm waypoint, each world allows WPX_MAX (5) extra waypoints that you BUY with coins at the spot where you stand
+   (world map: 'Add waypoint here', or chat: /wp add). The price grows with the distance from the hub (WPX_BASE x level x (0.5 .. 3.0)).
+   They are gold diamonds on the map (the free realm waypoints stay green). A bought waypoint can be deleted from its map menu (/wp del N), no refund,
+   which frees the slot. Fast travel works the same as for realm waypoints. Saved with the character as 'wx'. */
+const WPX_MAX=5,WPX_BASE=40,WPX_MIN_GAP=300,WPX_COL='#ffcf5a';
+const WP={d:{},x:{},cd:0,t:0,dest:null,ask:null},WP_CD=30;
+function wpSave(){const o=[];for(const w in WP.d)for(const z in WP.d[w]){const p=WP.d[w][z];o.push([w|0,z|0,Math.round(p[0]),Math.round(p[1])])}return o}
+function wpxSave(){const o=[];for(const w in WP.x)for(const p of WP.x[w])o.push([w|0,Math.round(p[0]),Math.round(p[1])]);return o}
+function wpxLoad(a){
+  WP.x={};if(!Array.isArray(a))return;
+  for(const r of a.slice(0,200)){
+    if(!Array.isArray(r))continue;const w=r[0]|0,x=+r[1],y=+r[2];
+    if(!(w>=0&&w<NW)||w===ARENA||!isFinite(x)||!isFinite(y))continue;
+    const L=WP.x[w]=WP.x[w]||[];if(L.length<WPX_MAX)L.push([x,y]);
+  }
+}
+function wpLoad(a){
+  WP.d={};WP.dest=null;if(!Array.isArray(a))return;
+  for(const r of a.slice(0,400)){
+    if(!Array.isArray(r))continue;const w=r[0]|0,z=r[1]|0,x=+r[2],y=+r[3];
+    if(!(w>=0&&w<NW)||w===ARENA||!(z>=0&&z<=20)||!isFinite(x)||!isFinite(y))continue;
+    (WP.d[w]=WP.d[w]||{})[z]=[x,y];
+  }
+}
+/* the waypoints of the current world: [{k ('r3' realm waypoint / 'e1' bought), z (realm), x, y, n (name), lv, extra}], realm waypoints first (nearest realm first), then the bought ones */
+function wpList(){
+  const m=WP.d[curWorld]||{},out=[];
+  if(curWorld===ARENA)return out;
+  for(const z in m){const zi=z|0,p=m[z],Z=ZONES[zi];out.push({k:'r'+zi,z:zi,x:p[0],y:p[1],n:(Z&&Z.n)||('Realm '+(zi+1)),lv:Z?Z.lv:0,extra:false})}
+  out.sort((a,b)=>a.z-b.z);
+  (WP.x[curWorld]||[]).forEach((p,i)=>{const zi=zoneIdxAt(p[0],p[1]),Z=ZONES[zi];out.push({k:'e'+i,z:zi,x:p[0],y:p[1],n:'Waypoint '+(i+1)+' \u00b7 '+((Z&&Z.n)||('Realm '+(zi+1))),lv:Z?Z.lv:0,extra:true})});
+  return out;
+}
+/* price of a bought waypoint where you stand: distance from the hub decides (0.5x next to the hub .. 3x at the rim) */
+function wpxCost(x,y){const f=clamp((dist(x,y,C,C)-TOWN)/Math.max(1,RIM-TOWN),0,1);return Math.max(100,Math.round(P.lvl*WPX_BASE*(.5+2.5*f)))}
+/* can a waypoint be bought here? returns '' or the reason it cannot */
+function wpxWhy(){
+  if(!started||P.dead>0||P.xfer)return 'You cannot do that right now.';
+  if(curWorld===ARENA)return 'No waypoints in the Arena.';
+  if(inTown())return 'The hub is safe ground: use the Home Scroll. Walk out into a realm to add a waypoint.';
+  if((WP.x[curWorld]||[]).length>=WPX_MAX)return 'All '+WPX_MAX+' extra waypoints of this world are used. Delete one first (world map: click a gold diamond > Delete, or /wp del N).';
+  for(const q of wpList())if(dist(P.x,P.y,q.x,q.y)<WPX_MIN_GAP)return 'There is already a waypoint here ('+q.n+'). Move a little further away.';
+  return '';
+}
+function wpxBuy(){
+  const why=wpxWhy();if(why){say(why,'#ff9a7a');return false}
+  const f=freeDest(P.x,P.y),c=wpxCost(f.x,f.y);
+  if(P.coins<c){say('A waypoint here costs '+c.toLocaleString()+' coins (you have '+P.coins.toLocaleString()+').','#ff9a7a');return false}
+  P.coins-=c;achCount('wx');const L=WP.x[curWorld]=WP.x[curWorld]||[];L.push([f.x,f.y]);
+  const n='Waypoint '+L.length;
+  say(n+' added where you stand (-'+c.toLocaleString()+' coins). It is a gold diamond on the world map.',WPX_COL,7000);
+  bagLog('Bought '+n+' (-'+c.toLocaleString()+' coins)',WPX_COL);
+  pop(P.x,P.y-50,n,WPX_COL,15);ring(P.x,P.y,80,WPX_COL);ring(P.x,P.y,50,'#ffffff');spark(P.x,P.y,WPX_COL,22,200,.9,3,100);
+  save();return true;
+}
+function wpxDel(i){
+  const L=WP.x[curWorld]||[];if(!(i>=0&&i<L.length))return false;
+  L.splice(i,1);if(!L.length)delete WP.x[curWorld];
+  say('Waypoint deleted (no refund). Extra waypoints left to use: '+(WPX_MAX-L.length)+'.','#8d9aa2');save();return true;
+}
+function wpTick(dt){
+  if(WP.cd>0)WP.cd-=dt;
+  if(P.dead>0&&WP.dest){WP.dest=null;P.tp=0} /* died while channelling */
+  WP.t+=dt;if(WP.t<.5)return;WP.t=0;
+  if(!started||P.dead>0||P.xfer||curWorld===ARENA||inTown()||(P.jz||0)>STEP)return;
+  const z=zoneIdxAt(P.x,P.y),m=WP.d[curWorld]||(WP.d[curWorld]={});
+  if(m[z])return;
+  const f=freeDest(P.x,P.y);m[z]=[f.x,f.y];
+  const n=(ZONES[z]&&ZONES[z].n)||'this realm';
+  say('Waypoint discovered: '+n+'. Open the world map (click the minimap) or type /wp to fast travel.','#8ff0c4',7000);
+  pop(P.x,P.y-50,'Waypoint: '+n,'#8ff0c4',15);ring(P.x,P.y,80,'#8ff0c4');ring(P.x,P.y,50,'#ffffff');spark(P.x,P.y,'#8ff0c4',22,200,.9,3,100);
+  saveSoon();
+}
+function wpGo(k){
+  if(!started||P.dead>0||P.xfer)return;
+  if(typeof k==='number')k='r'+k;
+  const q=wpList().find(w=>w.k===k),p=q?[q.x,q.y]:null,z=q?q.z:0;
+  if(!p||curWorld===ARENA){say('That waypoint is not discovered yet.','#8d9aa2');return}
+  if(P.tp>0){say('You are already teleporting.','#8d9aa2');return}
+  if(WP.cd>0){say('Fast travel is recharging ('+Math.ceil(WP.cd)+'s).','#8d9aa2');return}
+  if(dist(P.x,P.y,p[0],p[1])<250){say('You are already close to that waypoint. Just walk.','#8d9aa2');return}
+  const n=q.n||'the waypoint';
+  WP.dest={x:p[0],y:p[1],n:n};P.tp=TP_CHANNEL;P.tpx=P.x;P.tpy=P.y;P.target=null;P.task=null;P.mine=0;P.mv=null;P.arRun=null;P.fol=null;
+  say('Fast travel to '+n+' in '+TP_CHANNEL+'s\u2026 stay still.','#8ff0c4');
+}
+/* called by finishTp when the channel was a fast travel (no scroll is used) */
+function wpFinish(){
+  const d=WP.dest;WP.dest=null;if(!d)return;
+  WP.cd=WP_CD;achCount('ft');
+  spark(P.x,P.y,'#ffffff',30,260,.9,3.4,120);ring(P.x,P.y,90,'#ffffff');ring(P.x,P.y,60,'#8ff0c4');
+  const f=freeDest(d.x,d.y);P.x=f.x;P.y=f.y;P.target=null;P.mv=null;P.task=null;P.mine=0;P.arRun=null;stopMine();
+  if(auto){auto=false;$('bAuto').classList.remove('on');say('Auto-hunt turned off after teleporting.','#8d9aa2')}
+  spark(P.x,P.y,'#ffffff',30,260,1,3.4,120);spark(P.x,P.y,'#8ff0c4',24,180,1,3,90);ring(P.x,P.y,100,'#ffffff');ring(P.x,P.y,70,'#8ff0c4');shake=Math.max(shake,.2);pop(P.x,P.y-40,d.n,'#8ff0c4',16);
+  save();
+}
+/* chat: /wp (list), /wp N (travel to number N of the list), /wp add (price), /wp add yes (buy here), /wp del N (delete bought waypoint number N of the list) */
+function wpCmd(a,b){
+  const L=wpList(),sub=(a||'').toString().toLowerCase();
+  if(sub==='add'){
+    const why=wpxWhy();if(why){say(why,'#ff9a7a');return}
+    const c=wpxCost(P.x,P.y),left=WPX_MAX-(WP.x[curWorld]||[]).length;
+    if((b||'').toString().toLowerCase()==='yes'){wpxBuy();return}
+    say('A waypoint where you stand costs '+c.toLocaleString()+' coins ('+left+' of '+WPX_MAX+' free slots). Type /wp add yes to buy it.',WPX_COL,8000);return}
+  if(sub==='del'||sub==='delete'){
+    const q=L[(b|0)-1];if(!q||!q.extra){say('Pick a bought (gold) waypoint: /wp del N, with N from the /wp list.','#ff9a7a');return}
+    wpxDel(+q.k.slice(1));return}
+  if(!L.length){say('No waypoints in this world yet. Walk into a realm to discover its waypoint, or type /wp add to buy one where you stand.','#8d9aa2');return}
+  if(sub!==''&&/^\d+$/.test(sub)){const q=L[(sub|0)-1];if(!q){say('No waypoint number '+sub+'. Type /wp for the list.','#8d9aa2');return}wpGo(q.k);return}
+  say('Waypoints in '+W[curWorld].n+': '+L.map((q,i)=>(i+1)+') '+q.n+(q.extra?' [bought]':' (Lv '+q.lv+'+)')).join(' \u00b7 ')+'   \u2014 /wp N travels, /wp add buys one here, /wp del N deletes a bought one.',WPX_COL,10000);
+}
 /* ---------- update ---------- */
 /* v5_464 ONE WALKING PRIMITIVE FOR EVERY AUTOMATIC MOVE (click / world-map move, follow the leader, auto-hunt chase, auto-mine, run back after a death, ...).
    moveToward records the real target of the frame in MVQ (kind = which command asked), and while P.mvDet is set it walks to that sidestep point instead. The solid-structure block
@@ -6233,7 +6535,7 @@ function updatePlayer(dt){
       P.mine+=dt;
       if(P.mine>=1.6){
         const n=1+(rnd()<.4?1:0)+(P.lvl>20?1:0)+Math.floor(P.lvl/60);
-        P.ore+=n;lootIcon('o','&#9670;',n,'#7fe0ee');o.cd=30;P.task=null;P.mine=0;if(MP)netSend({t:'mine',i:ores.indexOf(o)});
+        P.ore+=n;achCount('om',n);lootIcon('o','&#9670;',n,'#7fe0ee');o.cd=30;P.task=null;P.mine=0;if(MP)netSend({t:'mine',i:ores.indexOf(o)});
         pop(o.x,o.y-20,'+'+n+' ore','#7fe0ee',14);say('Mined '+n+' darksteel ore.','#7fe0ee');qCount('mine',1);
       }
     }else P.mine=0;
@@ -8293,6 +8595,8 @@ function wmDraw(){
   if(!arena)ZONES.forEach((z,i)=>{const r0=i?Math.min(RIM,ZONES[i-1].d):TOWN,r1=Math.min(RIM,z.d);if(r1-r0<=0)return;label(z.n,c,c-(r0+r1)/2*k,'600 13px sans-serif','#f1ead6')});
   label(W[curWorld].hub,c,c+TOWN*k+15,'700 12px sans-serif','#9bf2cf');
   if(arena)label('Arena Grounds',c,c-RIM*k*.55,'700 14px sans-serif','#f1ead6');
+  /* v5_469 discovered waypoints: diamonds */
+  for(const q of wpList()){const x=wx(q.x),y=wy(q.y);g.fillStyle=q.extra?WPX_COL:'#8ff0c4';g.strokeStyle='#0d1115';g.lineWidth=2;g.beginPath();g.moveTo(x,y-10);g.lineTo(x+7.5,y);g.lineTo(x,y+10);g.lineTo(x-7.5,y);g.closePath();g.stroke();g.fill()}
   /* the picked spot and you */
   if(WM.sel){const x=wx(WM.sel.x),y=wy(WM.sel.y);g.strokeStyle='#8ff0c4';g.lineWidth=2;g.beginPath();g.arc(x,y,9,0,6.2832);g.stroke();g.beginPath();g.moveTo(x-14,y);g.lineTo(x+14,y);g.moveTo(x,y-14);g.lineTo(x,y+14);g.stroke()}
   if(P.mv){const x=wx(P.mv.x),y=wy(P.mv.y);g.strokeStyle='rgba(232,224,202,.8)';g.lineWidth=1.5;g.setLineDash([4,4]);g.beginPath();g.moveTo(wx(P.x),wy(P.y));g.lineTo(x,y);g.stroke();g.setLineDash([]);g.beginPath();g.arc(x,y,5,0,6.2832);g.stroke()}
@@ -8313,14 +8617,32 @@ function wmOpen(){
   const L=$('wmLeg');L.innerHTML='';
   const row=(col,t)=>{const s=document.createElement('span'),i=document.createElement('i');i.style.background=col;s.appendChild(i);s.appendChild(document.createTextNode(t));s.title=t;L.appendChild(s)};
   row('#6b6a58',W[curWorld].hub+' (safe)');
+  if(curWorld!==ARENA)row('#8ff0c4','Waypoint (fast travel): '+(wpList().length?'click a diamond':'walk into a realm to find one'));
+  if(curWorld!==ARENA)row(WPX_COL,'Bought waypoint ('+(WP.x[curWorld]||[]).length+'/'+WPX_MAX+')');
   if(curWorld!==ARENA)ZONES.forEach(z=>row(z.fill,z.n+' \u00b7 Lv '+z.lv+'+'));
   wmMenuClose();$('wmap').hidden=false;wmDraw();clearInterval(WM.tm);WM.tm=setInterval(wmDraw,250);
+}
+/* v5_470 'Add waypoint here' (buys a waypoint where you stand) */
+function wmAddMenu(e){
+  const m=$('wmMenu');m.innerHTML='';WM.sel=null;wmDraw();
+  const hd=document.createElement('div');hd.className='pmh';hd.textContent='\u25C6 Add waypoint here';m.appendChild(hd);
+  const why=wpxWhy();
+  if(why){const t=document.createElement('div');t.style.cssText='font:500 12px var(--body);color:#ff9a7a;max-width:230px;white-space:normal;padding:2px 4px';t.textContent=why;m.appendChild(t)}
+  else{const c=wpxCost(P.x,P.y),L=(WP.x[curWorld]||[]).length;
+    const t=document.createElement('div');t.style.cssText='font:500 12px var(--body);color:var(--paper);padding:2px 4px';t.textContent='Cost: '+c.toLocaleString()+' coins \u00b7 slot '+(L+1)+' of '+WPX_MAX;m.appendChild(t);
+    const b=document.createElement('button');b.type='button';b.textContent='\u{1FA99} Buy waypoint';b.disabled=P.coins<c;if(P.coins<c)b.title='Not enough coins';
+    b.addEventListener('click',ev=>{ev.stopPropagation();if(wpxBuy()){wmMenuClose();wmOpen()}});m.appendChild(b)}
+  m.style.display='flex';
+  const wr=$('wmWrap').getBoundingClientRect(),w=m.offsetWidth,hh=m.offsetHeight;
+  m.style.left=Math.max(0,Math.min(wr.width-w,e.clientX-wr.left+8))+'px';m.style.top=Math.max(0,Math.min(wr.height-hh,e.clientY-wr.top+8))+'px';
 }
 function wmClose(){$('wmap').hidden=true;clearInterval(WM.tm);wmMenuClose()}
 $('mmw').addEventListener('click',e=>{e.stopPropagation();wmOpen()});
 $('mmw').addEventListener('pointerdown',e=>e.stopPropagation());$('mmw').addEventListener('contextmenu',e=>e.preventDefault());
 $('mmw').title='Click for the world map';
 $('wmClose').addEventListener('click',wmClose);
+{const ab=document.createElement('button');ab.type='button';ab.className='btn';ab.id='wmAdd';ab.textContent='\u25C6 Add waypoint here';ab.title='Buy a waypoint where you stand (price depends on the distance from the hub)';
+  $('wmClose').parentNode.insertBefore(ab,$('wmClose'));ab.addEventListener('click',e=>{e.stopPropagation();wmAddMenu(e)})}
 $('wmap').addEventListener('pointerdown',e=>{if(e.target===$('wmap'))wmClose()});
 addEventListener('keydown',e=>{if(e.key==='Escape'&&!$('wmap').hidden)wmClose()});
 $('wmCv').addEventListener('click',e=>{
@@ -8328,10 +8650,14 @@ $('wmCv').addEventListener('click',e=>{
   let x=C+(px-c)/k,y=C+(py-c)/k;const d=dist(x,y,C,C);
   if(d>RIM){wmMenuClose();wmDraw();return}
   if(d>RIM-60){x=C+(x-C)/d*(RIM-60);y=C+(y-C)/d*(RIM-60)}
+  let wq=null;{let bd=18;for(const q of wpList()){const dd=Math.hypot(c+(q.x-C)*k-px,c+(q.y-C)*k-py);if(dd<bd){bd=dd;wq=q}}} /* v5_469 clicked a waypoint diamond */
+  if(wq){x=wq.x;y=wq.y}
   WM.sel={x,y};wmDraw();
   const m=$('wmMenu');m.innerHTML='';
-  const hd=document.createElement('div');hd.className='pmh';hd.textContent=wmZoneAt(dist(x,y,C,C));m.appendChild(hd);
+  const hd=document.createElement('div');hd.className='pmh';hd.textContent=wq?'\u25C6 '+(wq.extra?'':'Waypoint \u00b7 ')+wq.n:wmZoneAt(dist(x,y,C,C));m.appendChild(hd);
   const b=document.createElement('button');b.type='button';b.textContent='\u{1F3C3} Move';b.addEventListener('click',ev=>{ev.stopPropagation();wmMove(x,y)});m.appendChild(b);
+  if(wq){const f=document.createElement('button');f.type='button';f.textContent=WP.cd>0?'\u2728 Fast travel ('+Math.ceil(WP.cd)+'s)':'\u2728 Fast travel';f.addEventListener('click',ev=>{ev.stopPropagation();wmClose();wpGo(wq.k)});m.appendChild(f)}
+  if(wq&&wq.extra){const d=document.createElement('button');d.type='button';d.textContent='\u{1F5D1} Delete waypoint';d.addEventListener('click',ev=>{ev.stopPropagation();if(d.dataset.sure!=='1'){d.dataset.sure='1';d.textContent='Delete? Tap again (no refund)';return}wpxDel(+wq.k.slice(1));wmMenuClose();wmOpen()});m.appendChild(d)}
   m.style.display='flex';
   const wr=$('wmWrap').getBoundingClientRect(),w=m.offsetWidth,hh=m.offsetHeight;
   m.style.left=Math.max(0,Math.min(wr.width-w,e.clientX-wr.left+8))+'px';m.style.top=Math.max(0,Math.min(wr.height-hh,e.clientY-wr.top+8))+'px';
@@ -8960,7 +9286,7 @@ function netMsg(m){
     case 'pdm':{const q=NET.peers.get(m.v|0);if(q){const c=m.c;q.hp=Math.max(0,q.hp-(m.d|0));pop(q.x,q.y-q.r-30,String(m.d|0)+(c?'!':''),c?'#ffd36b':'#ff9a8a',c?17:13)}break}
     case 'ph':{const q=NET.peers.get(m.v|0);if(q){q.hurt=.2;spark(q.x,q.y,'#ffb0a0',5,150,.3,2.4);pop(q.x,q.y-q.r-30,String(m.d|0)+(m.c?'!':''),'#c8d6e5',m.c?15:12)}break}
     case 'pk':{
-      P.pvpKills++;
+      P.pvpKills++;achCount('pk');
       if(m.b){const g=Math.max(1,(m.lv|0))*PVP_BOUNTY;P.coins+=g;lootIcon('c','&#9679;',g,'#ffc43d');pop(P.x,P.y-30,'+'+g,'#ffc43d',13);bagLog('+'+g.toLocaleString()+' coins (PvP bounty)','#ffc43d');save()}
       say('You defeated '+String(m.n)+(m.b?'.':' (no bounty: killed again too soon).')+' PvP kills: '+(m.k||P.pvpKills),'#ff9a8a',8000);
       if(P.target&&P.target.isPl)P.target=null;break}
@@ -9565,6 +9891,9 @@ function cpSend(){
   if(tc){inp.value='';if(tc[1].toLowerCase()==='trade')tradeRequest((tc[2]||'').trim().replace(/^"(.*)"$/,'$1'));else mkOpen();return}
   const pc=t.match(/^\/(invite|accept|decline|leave|kick|leader|promote|disband|party|p)(?:\s+(.*))?$/i);
   if(pc){inp.value='';partyCmd(pc[1].toLowerCase(),(pc[2]||'').trim().replace(/^"(.*)"$/,'$1'));return}
+  const wpc=t.match(/^\/(?:wp|waypoints?|travel)(?:\s+(\d+|add|del|delete)(?:\s+(\w+))?)?\s*$/i); /* v5_469, v5_470 add / del */
+  if(wpc){inp.value='';wpCmd(wpc[1],wpc[2]);return}
+  if(/^\/(?:ach|achievements?|titles?)\s*$/i.test(t)){inp.value='';achOpen();return} /* v5_471 */
   const emc=t.match(/^\/(?:emote\s+|e\s+)?([a-z]+)\s*$/i);
   if(emc&&emoteCmd(emc[1].toLowerCase())){inp.value='';return}
   if(t[0]==='/'){if(online)netSend({t:'chat',m:t});else runCmd(t)}
@@ -9974,6 +10303,7 @@ function stepGame(dt){
     updatePlayer(dt);if(MP){updateMonstersMP(dt);updatePeers(dt)}else updateMonsters(dt);updateMisc(dt);
     hudT+=dt;if(hudT>.08){hud();hudT=0}
     qTick(dt); /* v5_385 scout steps */
+    wpTick(dt);achTick(dt); /* v5_469 waypoint discovery + fast-travel cooldown */
     saveT+=dt;if(saveT>8){save();saveT=0}
     if(window.SND)SND.tick(dt,true,combatNow(dt));
   }else if(window.SND)SND.tick(dt,false,false);
