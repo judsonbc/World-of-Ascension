@@ -1,3 +1,6 @@
+v5_484  ACHIEVEMENT BADGE ON THE MENU BUTTON (web/index.html: <span class="bd" id="gearN"> in #bGear; 04_achievements.js: achBadge(), called every second from achTick and from achRender; rebuilt web/game.js; client only)
+  - An orange number on the Menu button shows how many achievements can be claimed right now (the same badge style as the Online button). It is hidden at 0, shows 99+ above 99, and updates by itself after Claim / Claim all.
+
 v5_483  BOSS EGG DROP 2-10 (03_pets.js: EGG_DROP_MIN=2, EGG_DROP_MAX=10, any whole number in between, no longer multiplied by EGG_MULT; quest and achievement eggs unchanged; client only; rebuilt web/game.js)
 
 v5_482  HATCH 20% + COMBINE x4 (03_pets.js: EGG_SPECIAL_CHANCE 25 -> 20, PET_UP x4 = 20 / 16 / 12 / 8 / 4 / 2; client only; rebuilt web/game.js)
