@@ -59,7 +59,7 @@ const SCENERY_N=1950*5; /* scatter props per world (1500*MAP_K before v5_257); M
 const RING_MONS=[300,400,500,600,700,800,900,1000,300]; /* monsters per ring 1-9; must equal ringMons in game.go */
 const MAP_K=5,WORLD=6400*MAP_K,C=WORLD/2,TOWN=400,MAXLV=1000,FORGE_MAX=100;
 let RIM=3080*MAP_K; /* current map radius: the Colosseum swaps in ARENA_R */
-const GAME_VERSION='v5_475'; /* v5_444 filled in by tools/build_client.js from the file VERSION (the same number as in the zip name) */
+const GAME_VERSION='v5_484'; /* v5_444 filled in by tools/build_client.js from the file VERSION (the same number as in the zip name) */
 (function(){try{const mk=()=>{const e=document.createElement('div');e.id='verTag';e.textContent=GAME_VERSION;e.style.cssText='position:fixed;right:8px;bottom:3px;z-index:101;font:600 10px/1 Figtree,Arial,sans-serif;letter-spacing:.04em;color:#ffc43d;opacity:.55;pointer-events:none;text-shadow:0 1px 2px #000;user-select:none';document.body.appendChild(e)};if(document.body)mk();else document.addEventListener('DOMContentLoaded',mk)}catch(e){}})();
 const NW=16,ARENA=0,ARENA_R=2250; /* World 0 (Arena) is the PvP arena, worlds 1-15 are the hunting worlds; keep equal to arenaWi / arenaR in game.go */
 const WORLDS=[
@@ -5366,7 +5366,10 @@ function achUi(){
 }
 function achOpen(){if(!started)return;const el=achUi();$('menu').hidden=true;el.hidden=false;achRender()}
 function achClose(){if(ACH_UI)ACH_UI.hidden=true}
+/* v5_484 orange number on the Menu button = achievements ready to claim (same badge as the Online button; hidden at 0) */
+function achBadge(){const b=$('gearN');if(!b)return;let n=0;for(const a of ACH_LIST)if(achReady(a))n++;const t=n>99?'99+':String(n);if(b.textContent!==t)b.textContent=t;const d=n?'':'none';if(b.style.display!==d)b.style.display=d;b.title=n?n+' achievement'+(n>1?'s':'')+' ready to claim':''}
 function achRender(){
+  achBadge();
   if(!ACH_UI||ACH_UI.hidden)return;
   const L=$('achList'),done=ACH_LIST.filter(a=>ACH.d[a.id]).length,rdy=ACH_LIST.filter(achReady).length,cur=ACH.t&&achById(ACH.t);
   $('achSum').textContent=done+' / '+ACH_LIST.length+' claimed'+(rdy?' \u00b7 '+rdy+' ready':'');
@@ -5395,7 +5398,7 @@ let achT=0,achSeen={};
 function achTick(dt){
   achT+=dt;if(achT<1)return;achT=0;
   if(!started)return;
-  achChip();
+  achChip();achBadge();
   for(const a of ACH_LIST)if(achReady(a)&&!achSeen[a.id]){achSeen[a.id]=1;say('Achievement complete: '+a.n+'! Open Menu > Achievements (or type /ach) to claim it.','#d2b4ff',7000)}
   achRender();
 }
