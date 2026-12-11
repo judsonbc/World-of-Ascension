@@ -561,25 +561,24 @@ html.phone #lvUp{padding:10px 24px}html.phone #lvUp b{font-size:24px}html.phone 
 #tr{position:absolute;right:calc(10*var(--u));top:calc(8*var(--u));display:flex;gap:calc(10*var(--u))}
 #trx{display:flex;gap:calc(10*var(--u))}html.phone #trx{gap:calc(18*var(--u))}#tr.col #trx{display:none}#bTrT{opacity:.85}
 #tr .ic{width:calc(34*var(--u));height:calc(34*var(--u));border-radius:calc(6*var(--u));font-size:calc(17*var(--u))}
-#menu .mrow{grid-column:1/-1;display:flex;align-items:center;justify-content:space-between;gap:calc(8*var(--u));margin-top:calc(2*var(--u))}#menu .mrow.ck{justify-content:flex-start;font-size:inherit}#menu .mrow select{flex:1 1 auto;min-width:0;max-width:62%;font-size:inherit;background:#10161a;color:var(--paper);border:1px solid #2c3a40;border-radius:calc(4*var(--u));padding:calc(1*var(--u)) calc(3*var(--u))}#menu button.mrow{justify-content:center}
-#menu{position:absolute;right:calc(10*var(--u));top:calc(50*var(--u));width:calc(230*var(--u));padding:calc(10*var(--u)) calc(12*var(--u));display:grid;grid-template-columns:auto 1fr;gap:calc(3*var(--u)) calc(10*var(--u));font-size:calc(11*var(--u));color:var(--mist);z-index:4}
-#menu b{color:var(--paper)}
+#sysWin .mrow{grid-column:1/-1;display:flex;align-items:center;justify-content:space-between;gap:calc(8*var(--u));margin-top:calc(2*var(--u))}#sysWin .mrow.ck{justify-content:flex-start;font-size:inherit}#sysWin .mrow select{flex:1 1 auto;min-width:0;max-width:62%;font-size:inherit;background:#10161a;color:var(--paper);border:1px solid #2c3a40;border-radius:calc(4*var(--u));padding:calc(1*var(--u)) calc(3*var(--u))}#sysWin button.mrow{justify-content:center}
+#sysWin{position:absolute;right:calc(10*var(--u));top:calc(50*var(--u));width:calc(230*var(--u));padding:calc(10*var(--u)) calc(12*var(--u));display:grid;grid-template-columns:auto 1fr;gap:calc(3*var(--u)) calc(10*var(--u));font-size:calc(11*var(--u));color:var(--mist);z-index:4}
+#sysWin b{color:var(--paper)}
 /* v5_122: all menu buttons live in one compact wrapper (2 per row on PC) and the menu scrolls if the window is very short, so Log out is always reachable */
-#menu{max-height:calc(100vh - 58*var(--u));max-height:calc(100dvh - 58*var(--u));overflow-y:auto;overscroll-behavior:contain}
-#menu .mbtns{grid-column:1/-1;display:flex;flex-wrap:wrap;gap:calc(4*var(--u));margin-top:calc(4*var(--u));position:sticky;bottom:0;z-index:1;padding:calc(4*var(--u)) 0 0;background:#0f1519;border-top:1px solid var(--line)}
-#bAch{position:relative}#bAch .bd{position:absolute;right:-4px;top:-6px;min-width:17px;height:17px;border-radius:9px;background:#ff7a1a;color:#fff;font:700 11px/17px var(--body);text-align:center;padding:0 4px;box-sizing:border-box;pointer-events:none;box-shadow:0 0 0 1.5px #0f1519} /* v5_486 ready-to-claim number on the Achievements button */
-#menu .mbtns .btn{flex:1 1 calc(50% - 4px);margin:0!important;padding:5px 8px;min-height:0;font-size:12px;line-height:1.2;border-radius:6px;letter-spacing:0;white-space:nowrap;justify-content:center}
-#menu[hidden]{display:none}
+#sysWin{max-height:calc(100vh - 58*var(--u));max-height:calc(100dvh - 58*var(--u));overflow-y:auto;overscroll-behavior:contain}
+#sysWin .mbtns{grid-column:1/-1;display:flex;flex-wrap:wrap;gap:calc(4*var(--u));margin-top:calc(4*var(--u));position:sticky;bottom:0;z-index:1;padding:calc(4*var(--u)) 0 0;background:#0f1519;border-top:1px solid var(--line)}
+#sysWin .mbtns .btn{flex:1 1 calc(50% - 4px);margin:0!important;padding:5px 8px;min-height:0;font-size:12px;line-height:1.2;border-radius:6px;letter-spacing:0;white-space:nowrap;justify-content:center}
+#sysWin[hidden]{display:none}
 /* v5_141 the HUD layer has pointer-events:none and only buttons / .hit opt back in, so on PC the Resolution pulldown and the Fight back / Auto-use potions check boxes (and their labels) never received clicks; the menu panel now takes pointer events itself (the phone layout already did) */
-#menu{pointer-events:auto}
-#menu .vol{grid-column:1/-1;display:grid;grid-template-columns:calc(62*var(--u)) 1fr calc(30*var(--u));align-items:center;gap:calc(8*var(--u))}
-#menu .vol input{width:100%;margin:0;height:calc(20*var(--u));accent-color:var(--gold);cursor:pointer;background:transparent;pointer-events:auto}
-#menu .vol span{text-align:right;font-variant-numeric:tabular-nums}
-#menu .msec{grid-column:1/-1;border:1px solid var(--line);border-radius:calc(6*var(--u));padding:0 calc(8*var(--u))}#menu .msec[open]{padding-bottom:calc(6*var(--u))}
-#menu .msec>summary{cursor:pointer;list-style:none;font-weight:700;color:var(--paper);padding:calc(5*var(--u)) 0;display:flex;justify-content:space-between;align-items:center;-webkit-tap-highlight-color:transparent}
-#menu .msec>summary::-webkit-details-marker{display:none}#menu .msec>summary::after{content:'\25B8';opacity:.7}#menu .msec[open]>summary::after{content:'\25BE'}
-#menu .msec>*:not(summary){margin-top:calc(3*var(--u))}#menu .msec .hk{display:grid;grid-template-columns:auto 1fr;gap:calc(3*var(--u)) calc(10*var(--u))}#menu .msec .hk span{text-align:right}
-#menu .vsep{grid-column:1/-1;height:1px;background:var(--line);margin:calc(3*var(--u)) 0}
+#sysWin{pointer-events:auto}
+#sysWin .vol{grid-column:1/-1;display:grid;grid-template-columns:calc(62*var(--u)) 1fr calc(30*var(--u));align-items:center;gap:calc(8*var(--u))}
+#sysWin .vol input{width:100%;margin:0;height:calc(20*var(--u));accent-color:var(--gold);cursor:pointer;background:transparent;pointer-events:auto}
+#sysWin .vol span{text-align:right;font-variant-numeric:tabular-nums}
+#sysWin .msec{grid-column:1/-1;border:1px solid var(--line);border-radius:calc(6*var(--u));padding:0 calc(8*var(--u))}#sysWin .msec[open]{padding-bottom:calc(6*var(--u))}
+#sysWin .msec>summary{cursor:pointer;list-style:none;font-weight:700;color:var(--paper);padding:calc(5*var(--u)) 0;display:flex;justify-content:space-between;align-items:center;-webkit-tap-highlight-color:transparent}
+#sysWin .msec>summary::-webkit-details-marker{display:none}#sysWin .msec>summary::after{content:'\25B8';opacity:.7}#sysWin .msec[open]>summary::after{content:'\25BE'}
+#sysWin .msec>*:not(summary){margin-top:calc(3*var(--u))}#sysWin .msec .hk{display:grid;grid-template-columns:auto 1fr;gap:calc(3*var(--u)) calc(10*var(--u))}#sysWin .msec .hk span{text-align:right}
+#sysWin .vsep{grid-column:1/-1;height:1px;background:var(--line);margin:calc(3*var(--u)) 0}
 #zn{position:absolute;right:calc(10*var(--u));top:calc(62*var(--u));display:flex;align-items:center;gap:calc(8*var(--u));max-width:calc(360*var(--u))}
 #zn em{font:700 calc(11*var(--u)) var(--body);font-style:normal;padding:calc(3*var(--u)) calc(9*var(--u));border-radius:calc(99*var(--u));border:calc(1*var(--u)) solid var(--cinnabar);color:#ffd9d3;background:rgba(80,10,6,.55);white-space:nowrap}
 #zn em.pvp{background:rgba(150,20,10,.85);color:#fff;border-color:#ff6a5a;animation:pvpPulse 1s ease-in-out infinite}
@@ -674,8 +673,163 @@ html.phone #frwin .fadd input{font-size:16px;min-height:32px}
 #finv .no{border:1px solid rgba(255,75,56,.7);color:#ff9a8a}
 html.phone #finv{top:calc(98*var(--u));font-size:max(12px,calc(12*var(--u)))}
 html.phone #finv button{min-height:36px;padding:6px 12px;font-size:13px}
+/* v5_493 clan invite pop-up (v5_506: the old clan window is gone; Clan List is #clanLS) */
+#clinv[hidden]{display:none}
+/* v5_506 CLAN LIST window (replaces the old clan window): every clan on the server */
+#clanLS{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);width:calc(452*var(--u));max-width:96%;height:calc(460*var(--u));max-height:94%;display:flex;flex-direction:column;overflow:hidden;pointer-events:auto;z-index:8;color:var(--paper);font-size:calc(12*var(--u));background:linear-gradient(180deg,rgba(18,30,46,.96) 0%,rgba(11,16,22,.97) 42%,rgba(9,12,16,.97) 100%);border:1px solid rgba(255,196,61,.38);border-radius:calc(8*var(--u));box-shadow:0 calc(14*var(--u)) calc(40*var(--u)) rgba(0,0,0,.6),inset 0 0 0 1px rgba(255,255,255,.04);backdrop-filter:none;-webkit-backdrop-filter:none}
+#clanLS[hidden]{display:none}
+#clanLS .cu-head{display:flex;align-items:center;gap:calc(8*var(--u));padding:calc(7*var(--u)) calc(8*var(--u)) calc(7*var(--u)) calc(6*var(--u));cursor:move;touch-action:none;background:linear-gradient(90deg,rgba(38,198,244,.16),rgba(38,198,244,0) 70%);border-bottom:1px solid rgba(232,224,202,.12)}
+#clanLS .cu-head h3{margin:0;flex:0 1 auto;font:400 calc(16*var(--u)) var(--display);letter-spacing:.06em;color:#eef1f4}
+#clanLS .cu-head .cu-x{margin-left:auto}
+#clanLS .cu-back{width:calc(30*var(--u));height:calc(26*var(--u));min-width:28px;min-height:24px;padding:0;display:grid;place-items:center;border:1px solid rgba(232,224,202,.22);border-radius:calc(6*var(--u));background:rgba(255,255,255,.05);color:var(--paper)}
+#clanLS .cu-back svg{width:62%;height:62%}
+#clanLS .cu-back:hover{border-color:var(--gold);color:var(--gold)}
+#clanLS .ls-body{flex:1 1 auto;min-height:0;display:flex;flex-direction:column;padding:calc(12*var(--u))}
+#clanLS .ls-tool{display:flex;align-items:center;gap:calc(10*var(--u));margin-bottom:calc(8*var(--u))}
+#clanLS .ls-cnt{flex:1;white-space:nowrap;color:var(--mist)}
+#clanLS .ls-cnt b{color:#f3f6f8;font-size:calc(15*var(--u))}
+#clanLS .ls-find{width:calc(130*var(--u));font:calc(12*var(--u)) var(--body);color:var(--paper);background:rgba(0,0,0,.35);border:1px solid rgba(232,224,202,.18);border-radius:calc(5*var(--u));padding:calc(5*var(--u)) calc(8*var(--u));min-width:0;-webkit-user-select:text;user-select:text}
+#clanLS .ls-find:focus{outline:0;border-color:var(--gold)}
+#clanLS .ls-lh,#clanLS .ls-row{display:grid;grid-template-columns:calc(30*var(--u)) minmax(0,1fr) calc(76*var(--u)) calc(52*var(--u)) calc(48*var(--u)) calc(40*var(--u)) calc(60*var(--u));align-items:center;gap:calc(6*var(--u))}
+#clanLS .ls-lh{padding:calc(4*var(--u)) calc(8*var(--u));border-bottom:1px solid rgba(232,224,202,.16);color:var(--mist);font:600 calc(10.5*var(--u)) var(--body)}
+#clanLS .ls-lh span:nth-child(n+4),#clanLS .ls-row .ls-n{text-align:right}
+#clanLS .ls-j{padding:calc(2*var(--u)) calc(6*var(--u));border-radius:calc(5*var(--u));border:1px solid var(--jade);background:rgba(52,230,164,.06);color:var(--jade);font:700 calc(10.5*var(--u)) var(--body);justify-self:end}#clanLS .ls-j:hover{background:rgba(52,230,164,.18)}#clanLS .ls-j.wait{border-color:rgba(255,196,61,.7);background:rgba(255,196,61,.08);color:var(--gold)}#clanLS .ls-j.wait:hover{background:rgba(255,196,61,.2)}
+#clanLS .ls-list{flex:1 1 auto;min-height:0;overflow-y:auto}
+#clanLS .ls-list::-webkit-scrollbar{width:6px}
+#clanLS .ls-list::-webkit-scrollbar-thumb{background:rgba(255,196,61,.5);border-radius:3px}
+#clanLS .ls-row{padding:calc(6*var(--u)) calc(8*var(--u));border-bottom:1px solid rgba(232,224,202,.07);font-variant-numeric:tabular-nums}
+#clanLS .ls-row:nth-child(odd){background:rgba(255,255,255,.025)}
+#clanLS .ls-row:hover{background:rgba(255,196,61,.07)}
+#clanLS .ls-row.me{background:rgba(255,196,61,.12);box-shadow:inset 2px 0 0 var(--gold)}
+#clanLS .ls-rk{color:var(--mist);font-weight:700}
+#clanLS .ls-nm,#clanLS .ls-ld{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#clanLS .ls-nm{color:#f3f6f8;font-weight:600}
+#clanLS .ls-ld{color:var(--mist)}
+#clanLS .ls-n em{font-style:normal;color:#34e6a4}
+/* v5_511 PS column: none = dim dash, you meet it = green, you are below it = red */
+#clanLS .ls-ps{color:var(--mist);white-space:nowrap}#clanLS .ls-ps.ok{color:#34e6a4}#clanLS .ls-ps.no{color:#ff6a4a}
+#clanLS .ls-new{flex:0 0 auto;display:flex;gap:calc(8*var(--u));align-items:center;margin-top:calc(10*var(--u));padding-top:calc(10*var(--u));border-top:1px solid rgba(232,224,202,.14)}#clanLS .ls-new[hidden]{display:none}
+#clanLS .ls-new input{flex:1;min-width:0;font:calc(12*var(--u)) var(--body);color:var(--paper);background:rgba(0,0,0,.35);border:1px solid rgba(232,224,202,.18);border-radius:calc(5*var(--u));padding:calc(5*var(--u)) calc(8*var(--u));-webkit-user-select:text;user-select:text}#clanLS .ls-new input:focus{outline:0;border-color:var(--gold)}
+#clanLS .ls-new button{padding:calc(4*var(--u)) calc(12*var(--u));border-radius:calc(5*var(--u));border:1px solid var(--jade);background:rgba(52,230,164,.06);color:var(--jade);font:700 calc(11.5*var(--u)) var(--body);white-space:nowrap}#clanLS .ls-new button:hover{background:rgba(52,230,164,.16)}
+html.phone #clanLS .ls-new input{font-size:16px}
+#clanLS .ls-empty{padding:calc(16*var(--u)) calc(8*var(--u));color:var(--mist);text-align:center}
+#clanLS :focus-visible{outline:2px solid var(--gold);outline-offset:1px}
+html.phone #clanLS{width:min(96%,calc(452*var(--u)));max-height:98%}
+html.phone #clanLS button{min-height:32px}
+html.phone #clanLS .ls-find{font-size:16px}
+@media (max-width:520px){#clanLS .ls-lh,#clanLS .ls-row{grid-template-columns:calc(24*var(--u)) minmax(0,1fr) calc(48*var(--u)) calc(44*var(--u)) calc(34*var(--u)) calc(58*var(--u))}#clanLS .ls-lh span:nth-child(3),#clanLS .ls-row .ls-ld{display:none}}
+/* v5_495 CLAN INFO window (UI only, no functions): three tabs Clan Info / Clan Members / Clan Management. Opened from the Info button in the clan window. */
+#clanUI{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);width:calc(400*var(--u));max-width:96%;height:calc(520*var(--u));max-height:94%;display:flex;flex-direction:column;overflow:hidden;pointer-events:auto;z-index:8;color:var(--paper);font-size:calc(12*var(--u));background:linear-gradient(180deg,rgba(18,30,46,.96) 0%,rgba(11,16,22,.97) 42%,rgba(9,12,16,.97) 100%);border:1px solid rgba(255,196,61,.38);border-radius:calc(8*var(--u));box-shadow:0 calc(14*var(--u)) calc(40*var(--u)) rgba(0,0,0,.6),inset 0 0 0 1px rgba(255,255,255,.04);backdrop-filter:none;-webkit-backdrop-filter:none}
+#clanUI .cu-head{display:flex;align-items:center;gap:calc(8*var(--u));padding:calc(7*var(--u)) calc(8*var(--u)) calc(7*var(--u)) calc(6*var(--u));cursor:move;touch-action:none;background:linear-gradient(90deg,rgba(38,198,244,.16),rgba(38,198,244,0) 70%);border-bottom:1px solid rgba(232,224,202,.12)}
+#clanUI .cu-head h3{margin:0;flex:0 1 auto;font:400 calc(16*var(--u)) var(--display);letter-spacing:.06em;color:#eef1f4}
+#clanUI .cu-head .cu-x{margin-left:auto}
+#clanUI .cu-back{width:calc(30*var(--u));height:calc(26*var(--u));min-width:28px;min-height:24px;padding:0;display:grid;place-items:center;border:1px solid rgba(232,224,202,.22);border-radius:calc(6*var(--u));background:rgba(255,255,255,.05);color:var(--paper)}
+#clanUI .cu-back svg{width:62%;height:62%}
+#clanUI .cu-back:hover{border-color:var(--gold);color:var(--gold)}
+#clanUI .cu-bang{display:inline-grid;place-items:center;min-width:calc(15*var(--u));height:calc(15*var(--u));padding:0 1px;border-radius:50%;background:#ff7a1a;color:#fff;font:800 calc(10*var(--u))/1 var(--body);font-style:normal;box-shadow:0 0 0 1.5px #0f1519;pointer-events:none}
+#clanUI .cu-tabs{display:flex;border-bottom:1px solid rgba(232,224,202,.12);background:rgba(0,0,0,.18)}
+#clanUI .cu-tab{flex:1 1 0;position:relative;display:flex;align-items:center;justify-content:center;gap:calc(5*var(--u));padding:calc(9*var(--u)) calc(4*var(--u));border:0;border-left:1px solid rgba(232,224,202,.1);background:transparent;color:var(--mist);font:600 calc(12.5*var(--u)) var(--body);white-space:nowrap}
+#clanUI .cu-tab:first-child{border-left:0}
+#clanUI .cu-tab:hover{color:var(--paper)}
+#clanUI .cu-tab.on{color:#f3f6f8;background:linear-gradient(180deg,rgba(255,196,61,0),rgba(255,196,61,.1))}
+#clanUI .cu-tab.on::after{content:"";position:absolute;left:14%;right:14%;bottom:-1px;height:2px;border-radius:2px;background:var(--gold);box-shadow:0 0 calc(8*var(--u)) rgba(255,196,61,.7)}
+#clanUI .cu-pg{display:none;min-height:0;overflow-y:auto;padding:calc(12*var(--u))}
+#clanUI .cu-pg.on{display:block}
+#clanUI .cu-pg::-webkit-scrollbar,#clanUI .cu-list::-webkit-scrollbar,#clanUI .cu-intro p::-webkit-scrollbar{width:6px}
+#clanUI .cu-pg::-webkit-scrollbar-thumb,#clanUI .cu-list::-webkit-scrollbar-thumb{background:rgba(255,196,61,.5);border-radius:3px}
+/* Clan Info */
+#clanUI .cu-top{display:grid;grid-template-columns:calc(118*var(--u)) 1fr;gap:calc(14*var(--u));align-items:start}
+#clanUI .cu-emb{display:flex;flex-direction:column;align-items:center;gap:calc(2*var(--u));padding:calc(10*var(--u)) 0 calc(6*var(--u));border-radius:calc(6*var(--u));background:radial-gradient(ellipse at 50% 22%,rgba(38,198,244,.22),rgba(38,198,244,0) 70%),linear-gradient(180deg,rgba(40,60,86,.45),rgba(14,20,28,.2));border:1px solid rgba(232,224,202,.1)}
+#clanUI .cu-crest{width:calc(92*var(--u));height:calc(92*var(--u));filter:drop-shadow(0 0 calc(8*var(--u)) rgba(210,90,150,.45))}
+#clanUI .cu-slots{display:flex;flex-direction:column;align-items:center;position:relative}
+#clanUI .cu-slots::before{content:"";position:absolute;top:0;bottom:0;left:50%;width:1px;background:linear-gradient(180deg,rgba(111,138,166,0),rgba(111,138,166,.7),rgba(111,138,166,0))}
+#clanUI .cu-slot{position:relative;width:calc(40*var(--u));height:calc(40*var(--u));margin:calc(-2*var(--u)) 0}
+#clanUI .cu-realm{font:700 calc(12.5*var(--u)) var(--body);color:#ffe45c}
+#clanUI .cu-realm b{color:var(--gold)}
+#clanUI .cu-nmrow{display:flex;align-items:center;gap:calc(8*var(--u));margin:calc(2*var(--u)) 0 calc(8*var(--u))}
+#clanUI .cu-nmrow h2{margin:0;flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font:400 calc(23*var(--u))/1.15 var(--display);letter-spacing:.04em;color:#fff}
+#clanUI .cu-i{flex:0 0 auto;width:calc(22*var(--u));height:calc(22*var(--u));min-width:22px;min-height:22px;padding:0;border-radius:50%;border:1.5px solid #9aa7b0;background:transparent;color:#cfd8de;font:700 calc(12*var(--u))/1 var(--display)}
+#clanUI .cu-i:hover{border-color:var(--gold);color:var(--gold)}
+#clanUI .cu-lvrow{display:flex;align-items:center;gap:calc(9*var(--u))}
+#clanUI .cu-lvl{font:700 calc(18*var(--u))/1 var(--body);color:#ffc43d;white-space:nowrap}
+#clanUI .cu-bar{flex:1;height:calc(10*var(--u));border-radius:calc(2*var(--u));background:rgba(0,0,0,.55);border:1px solid rgba(232,224,202,.12);overflow:hidden}
+#clanUI .cu-bar i{display:block;height:100%;background:linear-gradient(90deg,#0e7f75,#20c7a6)}
+#clanUI .cu-xp{margin-top:calc(3*var(--u));text-align:right;font:600 calc(11*var(--u)) var(--body);color:#5be08a;font-variant-numeric:tabular-nums}
+#clanUI .cu-kv{display:grid;grid-template-columns:auto 1fr;gap:calc(9*var(--u)) calc(10*var(--u));margin:calc(14*var(--u)) 0 0}
+#clanUI .cu-kv dt{color:var(--mist);font-size:calc(13*var(--u))}
+#clanUI .cu-kv dd{margin:0;text-align:right;color:#f3f6f8;font:600 calc(13.5*var(--u)) var(--body);font-variant-numeric:tabular-nums;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#clanUI .cu-sw{color:#c4cdd3;margin-right:calc(3*var(--u))}
+#clanUI .cu-intro{margin-top:calc(14*var(--u));border:1px solid rgba(232,224,202,.16);border-radius:calc(4*var(--u));background:rgba(0,0,0,.3);min-height:calc(110*var(--u))}
+#clanUI .cu-ih{display:flex;align-items:center;justify-content:space-between;padding:calc(7*var(--u)) calc(8*var(--u)) calc(5*var(--u)) calc(10*var(--u));border-bottom:1px solid rgba(232,224,202,.12);font:400 calc(14*var(--u)) var(--display);letter-spacing:.03em;color:#e9edf0}
+#clanUI .cu-i2{width:calc(24*var(--u));height:calc(24*var(--u));min-width:24px;min-height:24px;padding:3px;border:0;background:transparent;color:var(--mist)}
+#clanUI .cu-i2:hover{color:var(--gold)}
+#clanUI .cu-i2 svg{width:100%;height:100%}
+#clanUI .cu-intro p{margin:0;padding:calc(8*var(--u)) calc(10*var(--u)) 0;max-height:calc(110*var(--u));overflow-y:auto;color:#cfd6db;line-height:1.55;font-size:calc(12.5*var(--u))}
+#clanUI .cu-ld{padding:calc(4*var(--u)) 0;max-height:calc(150*var(--u));overflow-y:auto}#clanUI .cu-ld .cu-row{grid-template-columns:calc(70*var(--u)) minmax(0,1fr) calc(32*var(--u))}#clanUI .cu-ld .cu-empty{padding:calc(12*var(--u))}
+#clanUI .cu-add{display:flex;gap:calc(8*var(--u));align-items:center}#clanUI .cu-add .cu-find{flex:1;width:auto}#clanUI .cu-bang[hidden]{display:none}#clanUI .cu-req .cu-rk{min-width:calc(66*var(--u))}
+#clanUI .cu-intro .cu-rule{padding:0;margin:calc(8*var(--u)) calc(10*var(--u));height:0;border-top:1px dashed rgba(232,224,202,.3)}
+/* Clan Members */
+#clanUI #cuMembers.on{display:flex;flex-direction:column;overflow:hidden}
+#clanUI .cu-tool{display:flex;align-items:center;gap:calc(10*var(--u));margin-bottom:calc(8*var(--u))}
+#clanUI .cu-cnt{flex:1;white-space:nowrap;color:var(--mist)}
+#clanUI .cu-cnt b{color:#f3f6f8;font-size:calc(15*var(--u))}
+#clanUI .cu-cnt em{font-style:normal;color:#34e6a4}
+#clanUI .cu-find,#clanUI .cu-fld input,#clanUI .cu-bx textarea{font:calc(12*var(--u)) var(--body);color:var(--paper);background:rgba(0,0,0,.35);border:1px solid rgba(232,224,202,.18);border-radius:calc(5*var(--u));padding:calc(5*var(--u)) calc(8*var(--u));min-width:0;-webkit-user-select:text;user-select:text}
+#clanUI .cu-find{width:calc(130*var(--u))}
+#clanUI .cu-find:focus,#clanUI .cu-fld input:focus,#clanUI .cu-bx textarea:focus{outline:0;border-color:var(--gold)}
+#clanUI .cu-sort{display:flex;gap:calc(5*var(--u));margin-bottom:calc(8*var(--u));flex-wrap:wrap}
+#clanUI .cu-sort button,#clanUI .cu-seg button{padding:calc(3*var(--u)) calc(9*var(--u));border-radius:calc(11*var(--u));border:1px solid rgba(232,224,202,.2);background:rgba(255,255,255,.04);color:var(--mist);font:600 calc(11*var(--u)) var(--body)}
+#clanUI .cu-sort button.on,#clanUI .cu-seg button.on{color:var(--gold);border-color:var(--gold);background:rgba(255,196,61,.12)}
+#clanUI .cu-lh,#clanUI .cu-row{display:grid;grid-template-columns:calc(70*var(--u)) minmax(0,1fr) calc(32*var(--u)) calc(88*var(--u));align-items:center;gap:calc(6*var(--u))}
+#clanUI .cu-lh{padding:calc(4*var(--u)) calc(8*var(--u));border-bottom:1px solid rgba(232,224,202,.16);color:var(--mist);font:600 calc(10.5*var(--u)) var(--body)}
+#clanUI .cu-lh span:nth-child(3),#clanUI .cu-row .cu-lv{text-align:right}#clanUI .cu-empty{padding:calc(16*var(--u)) calc(8*var(--u));color:var(--mist);text-align:center;font-size:calc(12*var(--u))}
+#clanUI .cu-list{flex:1 1 auto;min-height:0;max-height:calc(300*var(--u));overflow-y:auto}
+#clanUI .cu-row{padding:calc(6*var(--u)) calc(8*var(--u));border-bottom:1px solid rgba(232,224,202,.07);font-variant-numeric:tabular-nums}
+#clanUI .cu-row:nth-child(odd){background:rgba(255,255,255,.025)}
+#clanUI .cu-row:hover{background:rgba(255,196,61,.07)}
+#clanUI .cu-rk{font:700 calc(10.5*var(--u)) var(--body);white-space:nowrap}
+#clanUI .cu-rk.l{color:var(--gold)}#clanUI .cu-rk.o{color:var(--jade)}#clanUI .cu-rk.m{color:var(--paper)}#clanUI .cu-rk.n{color:var(--mist)}
+#clanUI .cu-nm{display:flex;align-items:center;gap:calc(6*var(--u));min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:#f3f6f8;font-weight:600}
+#clanUI .cu-nm i{flex:0 0 auto;width:calc(7*var(--u));height:calc(7*var(--u));border-radius:50%;background:#5b656c}
+#clanUI .cu-row.on .cu-nm i{background:#34e6a4;box-shadow:0 0 calc(5*var(--u)) #34e6a4}
+#clanUI .cu-row.off .cu-nm{color:#b4bfc6}
+#clanUI .cu-ls{color:var(--mist);font-size:calc(10.5*var(--u));white-space:nowrap}
+#clanUI .cu-row.on .cu-ls{color:#34e6a4}
+/* Clan Management */
+#clanUI .cu-mg{display:flex;flex-direction:column;gap:calc(9*var(--u))}
+#clanUI .cu-bx{padding:calc(9*var(--u)) calc(10*var(--u));border:1px solid rgba(232,224,202,.14);border-radius:calc(5*var(--u));background:rgba(0,0,0,.26);display:flex;flex-direction:column;gap:calc(7*var(--u))}
+#clanUI .cu-bx h4{margin:0;display:flex;align-items:center;gap:calc(6*var(--u));font:400 calc(13.5*var(--u)) var(--display);letter-spacing:.03em;color:#e9edf0}
+#clanUI .cu-bx textarea{resize:none;width:100%;box-sizing:border-box;line-height:1.45}
+#clanUI .cu-act{display:flex;align-items:center;justify-content:space-between;gap:calc(8*var(--u));flex-wrap:wrap}
+#clanUI .cu-hint{color:var(--mist);font-size:calc(11*var(--u))}
+#clanUI .cu-btn{padding:calc(4*var(--u)) calc(12*var(--u));border-radius:calc(5*var(--u));border:1px solid var(--jade);background:rgba(52,230,164,.06);color:var(--jade);font:700 calc(11.5*var(--u)) var(--body);white-space:nowrap}
+#clanUI .cu-btn:hover{background:rgba(52,230,164,.16)}
+#clanUI .cu-btn.no{border-color:rgba(255,75,56,.7);background:rgba(255,75,56,.06);color:#ff9a8a}
+#clanUI .cu-btn.no:hover{background:rgba(255,75,56,.16)}
+/* v5_509 Join approval: Auto / Manual toggle */
+#clanUI .cu-seg{display:flex;gap:calc(8*var(--u))}#clanUI .cu-seg .cu-btn{flex:1}#clanUI .cu-btn.on{background:rgba(52,230,164,.26);box-shadow:inset 0 0 0 1px var(--jade);color:#eafff6}#clanUI .cu-btn:disabled{cursor:default;opacity:.7}#clanUI .cu-btn:disabled:not(.on){opacity:.45}#clanUI .cu-btn:disabled:hover{background:rgba(52,230,164,.06)}#clanUI .cu-btn.on:disabled:hover{background:rgba(52,230,164,.26)}
+#clanUI .cu-seg{display:flex;gap:calc(5*var(--u))}
+#clanUI .cu-fld{display:flex;align-items:center;justify-content:space-between;gap:calc(8*var(--u));color:var(--mist);font-size:calc(12*var(--u))}
+#clanUI .cu-fld input{width:calc(110*var(--u));text-align:right}
+#clanUI .cu-req{display:flex;align-items:center;gap:calc(8*var(--u))}
+#clanUI .cu-req .cu-nm{flex:1}
+#clanUI .cu-req .cu-lv{color:var(--mist);font-size:calc(11*var(--u));white-space:nowrap}
+#clanUI .cu-danger .cu-act{justify-content:flex-start}
+#clanUI :focus-visible{outline:2px solid var(--gold);outline-offset:1px}
+html.phone #clanUI{width:min(96%,calc(400*var(--u)));max-height:98%}
+html.phone #clanUI button{min-height:32px}
+html.phone #clanUI .cu-find,html.phone #clanUI .cu-fld input,html.phone #clanUI .cu-bx textarea{font-size:16px}
+@media (max-width:520px){#clanUI .cu-top{grid-template-columns:calc(96*var(--u)) 1fr;gap:calc(10*var(--u))}#clanUI .cu-crest{width:calc(76*var(--u));height:calc(76*var(--u))}#clanUI .cu-lh,#clanUI .cu-row{grid-template-columns:calc(56*var(--u)) minmax(0,1fr) calc(26*var(--u)) calc(70*var(--u))}}
+#clinv{position:absolute;left:50%;top:calc(146*var(--u));transform:translateX(-50%);padding:calc(8*var(--u)) calc(12*var(--u));display:flex;align-items:center;gap:calc(10*var(--u));font-size:calc(12*var(--u));white-space:nowrap;pointer-events:auto;z-index:6}
+#clinv b{color:var(--gold)}
+#clinv button{font:700 calc(11*var(--u)) var(--body);padding:calc(4*var(--u)) calc(10*var(--u));border-radius:calc(6*var(--u));background:transparent}
+#clinv .yes{border:1px solid var(--jade);color:var(--jade)}
+#clinv .no{border:1px solid rgba(255,75,56,.7);color:#ff9a8a}
+html.phone #clinv{top:calc(140*var(--u));font-size:max(12px,calc(12*var(--u)))}
+html.phone #clinv button{min-height:36px;padding:6px 12px;font-size:13px}
 #online .pn .fadd2{flex:0 0 auto;padding:0 calc(5*var(--u));border-radius:calc(4*var(--u));border:calc(1*var(--u)) solid rgba(255,140,170,.6);color:#ff8fb0;font-weight:700;line-height:1.3}
 #online .pn.fr span:first-child{color:#ff8fb0}
+#online .pn .cadd{border-color:rgba(120,200,255,.6);color:#8fd0ff}
 #zn em.safe{border-color:var(--jade);color:#c9f7e3;background:rgba(6,60,40,.55)}
 #zn span{font:600 calc(12*var(--u)) var(--body);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:calc(190*var(--u))}
 #zn .ch{border-color:rgba(232,224,202,.4);color:var(--paper);background:rgba(10,14,18,.6)}
@@ -820,6 +974,8 @@ html.phone .sk.big:last-child{right:calc(181*var(--u))}
  html.phone #bbar #ls,html.phone #bbar #qb{display:contents}
  /* v5_421 one row: Friends Chat Quest Online Party Peace | thin chevron | HP Chicken MP Home (Mine / Hunt sit right after, in #ab). The chevron hides the left group. */
  html.phone #bbar #bFr{order:1}
+ #bCl{display:none!important} /* v5_503 hidden from the left strip; it stays in the page so the Menu grid Clan icon can press it */
+ html.phone #bbar #bCl{order:1}
  html.phone #bbar #bChat{order:2}
  html.phone #bbar #bQuest{order:3}
  html.phone #bbar #bParty{order:4}
@@ -864,28 +1020,28 @@ html.joysm #joy{width:104px;height:104px}
 html.joysm #joy i{width:41px;height:41px;margin:-20.5px 0 0 -20.5px}
 html.phone.joysm #joy{width:115px;height:115px}
 html.phone.joysm #joy i{width:47px;height:47px;margin:-23.5px 0 0 -23.5px}
-#menu #bLand{display:none}html.phone #menu #bLand{display:block}
+#sysWin #bLand{display:none}html.phone #sysWin #bLand{display:block}
 /* PERF: a blurred backdrop over a canvas that redraws every frame forces the GPU to re-blur each frame; on phones use a slightly more opaque panel instead */
 html.phone .panel{backdrop-filter:none;-webkit-backdrop-filter:none;background:rgba(13,17,20,.86)}
-#menu #bLand.on{border-color:var(--jade);color:var(--jade)}
+#sysWin #bLand.on{border-color:var(--jade);color:var(--jade)}
 /* v5_121: phone menu = compact settings panel (no 1.3x zoom, no keyboard-hint rows, 3 small buttons on one row), same in portrait and landscape.
    It scrolls with a finger if a very short screen still cannot fit it, and "Log out" is never pushed below the screen. */
-html.phone #menu{transform:none;top:calc(64*var(--u));right:calc(8px + env(safe-area-inset-right,0px));width:min(310px,calc(100vw - 16px - env(safe-area-inset-left,0px) - env(safe-area-inset-right,0px)));box-sizing:border-box;
+html.phone #sysWin{transform:none;top:calc(64*var(--u));right:calc(8px + env(safe-area-inset-right,0px));width:min(310px,calc(100vw - 16px - env(safe-area-inset-left,0px) - env(safe-area-inset-right,0px)));box-sizing:border-box;
   max-height:calc(100vh - 64*var(--u) - 8px - env(safe-area-inset-bottom,0px));max-height:calc(100dvh - 64*var(--u) - 8px - env(safe-area-inset-bottom,0px));
   overflow-x:hidden;overflow-y:auto;overscroll-behavior:contain;-webkit-overflow-scrolling:touch;touch-action:pan-y;pointer-events:auto;
   grid-template-columns:repeat(6,minmax(0,1fr));gap:2px 5px;font-size:11px;line-height:1.25;padding:6px 8px;z-index:9}
-html.phone #menu>b,html.phone #menu>b+span{display:none}html.phone #menu #mHot{display:none} /* v5_420 no Hotkeys section on a phone (no keyboard) */
-html.phone #menu .vsep{margin:1px 0}
-html.phone #menu .vol{grid-template-columns:62px 1fr 34px;gap:6px}
-html.phone #menu .vol input{height:22px}
-html.phone #menu .mrow{margin-top:1px;gap:6px}
-html.phone #menu .mrow select{font-size:11px;padding:1px 3px;min-height:22px}
-html.phone #menu .mrow.ck{line-height:1.2}
-html:not(.phone) #menu #tapMoveRow,html:not(.phone) #menu #joySmallRow{display:none}
-html.phone #menu .mrow.ck input{margin:0 4px 0 0;width:15px;height:15px;flex:0 0 auto}
-html.phone #menu .mbtns{gap:4px;margin-top:3px}
-html.phone #menu .mbtns .btn{flex:1 1 30%;min-height:26px;padding:3px 4px;font-size:11px;line-height:1.15;border-radius:6px;white-space:normal}
-html.phone #menu #bTut,html.phone #menu #bLogoutGame{flex-basis:45%}
+html.phone #sysWin>b,html.phone #sysWin>b+span{display:none}html.phone #sysWin #mHot{display:none} /* v5_420 no Hotkeys section on a phone (no keyboard) */
+html.phone #sysWin .vsep{margin:1px 0}
+html.phone #sysWin .vol{grid-template-columns:62px 1fr 34px;gap:6px}
+html.phone #sysWin .vol input{height:22px}
+html.phone #sysWin .mrow{margin-top:1px;gap:6px}
+html.phone #sysWin .mrow select{font-size:11px;padding:1px 3px;min-height:22px}
+html.phone #sysWin .mrow.ck{line-height:1.2}
+html:not(.phone) #sysWin #tapMoveRow,html:not(.phone) #sysWin #joySmallRow{display:none}
+html.phone #sysWin .mrow.ck input{margin:0 4px 0 0;width:15px;height:15px;flex:0 0 auto}
+html.phone #sysWin .mbtns{gap:4px;margin-top:3px}
+html.phone #sysWin .mbtns .btn{flex:1 1 30%;min-height:26px;padding:3px 4px;font-size:11px;line-height:1.15;border-radius:6px;white-space:normal}
+html.phone #sysWin #bTut,html.phone #sysWin #bLogoutGame{flex-basis:45%}
 html.phone .modal .card{zoom:1.3}
 html.phone .btn{padding:12px 20px;font-size:16px;min-height:44px}
 html.phone #bagGrid{gap:3px}
@@ -1140,7 +1296,7 @@ html.phone .wdcard .wdnote{display:none}
  html.phone .modal .wdcard{zoom:.8;width:min(600px,100%)}
  html.phone .wdcard #wdGrid{max-height:calc(100vh / .8 - 120px)}
  html.phone .wdcard .wdbody{gap:8px}
- html.phone #menu{width:min(340px,calc(100vw - 24px - env(safe-area-inset-left,0px) - env(safe-area-inset-right,0px)))}
+ html.phone #sysWin{width:min(340px,calc(100vw - 24px - env(safe-area-inset-left,0px) - env(safe-area-inset-right,0px)))}
 }
 
 /* v5_240 close X buttons + phone-portrait layouts for Forge / Warehouse / Bag / Look */
@@ -1167,7 +1323,7 @@ html.phone .wdcard .wdnote{display:none}
 #swSets .sgNone{color:var(--mist);white-space:normal;padding:calc(6*var(--u)) 0}
 #statsWin b.sgb{color:#ffc43d}
 #statsWin h4,#online h4{display:flex;justify-content:space-between;align-items:center;gap:8px}
-#menu .wxm{grid-column:1/-1;justify-self:end;position:sticky;top:0;z-index:3;margin:0 0 -4px;background:rgba(13,17,20,.92);border:1px solid var(--line);border-radius:6px}
+#sysWin .wxm{grid-column:1/-1;justify-self:end;position:sticky;top:0;z-index:3;margin:0 0 -4px;background:rgba(13,17,20,.92);border:1px solid var(--line);border-radius:6px}
 .fgtop,.fgdesc,.fgbot{display:contents}
 @media (orientation:landscape) and (max-height:520px){
  .modal .card{position:relative}
@@ -1359,6 +1515,39 @@ html.phone #nest .nesttabs .btn,html.phone #nest .nbtns .btn{font-size:12px;padd
  #nest.hatchtab .nit.n6i .nnm{font-size:10px}
  #nest.hatchtab .nit.n6i .ncn{font-size:12px}
 }
+/* v5_496 MENU = icon grid window (round icons + labels, like the Clan Info window's look); settings moved into the System window (#sysWin) */
+#menu{position:absolute;right:calc(10*var(--u));top:calc(50*var(--u));width:calc(330*var(--u));max-width:calc(100% - 16px);max-height:calc(100vh - 58*var(--u));max-height:calc(100dvh - 58*var(--u));overflow-y:auto;overscroll-behavior:contain;pointer-events:auto;z-index:70;color:var(--paper);font-size:calc(12*var(--u));background:linear-gradient(180deg,rgba(18,30,46,.96) 0%,rgba(11,16,22,.97) 42%,rgba(9,12,16,.97) 100%);border:1px solid rgba(255,196,61,.38);border-radius:calc(8*var(--u));box-shadow:0 calc(14*var(--u)) calc(40*var(--u)) rgba(0,0,0,.6),inset 0 0 0 1px rgba(255,255,255,.04);backdrop-filter:none;-webkit-backdrop-filter:none}
+#menu[hidden]{display:none}
+.mn-head{display:flex;align-items:center;gap:calc(8*var(--u));padding:calc(7*var(--u)) calc(8*var(--u)) calc(7*var(--u)) calc(10*var(--u));background:linear-gradient(90deg,rgba(38,198,244,.16),rgba(38,198,244,0) 70%);border-bottom:1px solid rgba(232,224,202,.12)}
+.mn-head h3{margin:0;font:400 calc(16*var(--u)) var(--display);letter-spacing:.06em;color:#eef1f4}
+.mn-head .mn-x{margin-left:auto}
+.mn-back{width:calc(30*var(--u));height:calc(26*var(--u));min-width:28px;min-height:24px;padding:0;display:grid;place-items:center;border:1px solid rgba(232,224,202,.22);border-radius:calc(6*var(--u));background:rgba(255,255,255,.05);color:var(--paper);cursor:pointer}
+.mn-back svg{width:62%;height:62%}.mn-back:hover{border-color:var(--gold);color:var(--gold)}
+.mn-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:calc(12*var(--u)) calc(4*var(--u));padding:calc(14*var(--u)) calc(8*var(--u)) calc(14*var(--u))}
+.mn-it{position:relative;display:flex;flex-direction:column;align-items:center;gap:calc(5*var(--u));padding:0;border:0;background:transparent;color:#dfe5ea;font:600 calc(12*var(--u)) var(--body);cursor:pointer;-webkit-tap-highlight-color:transparent}
+.mn-ic{position:relative;display:grid;place-items:center;width:calc(50*var(--u));height:calc(50*var(--u));border-radius:50%;font-style:normal;font-size:calc(23*var(--u));line-height:1;color:#e8eef2;background:radial-gradient(circle at 50% 32%,#3b4b5c,#1d2835 72%);border:calc(1.5*var(--u)) solid rgba(160,185,210,.38);box-shadow:inset 0 0 calc(8*var(--u)) rgba(0,0,0,.45),0 calc(2*var(--u)) calc(6*var(--u)) rgba(0,0,0,.4);transition:border-color .12s,box-shadow .12s,transform .12s}
+.mn-it:hover .mn-ic,.mn-it:focus-visible .mn-ic{border-color:var(--gold);box-shadow:inset 0 0 calc(8*var(--u)) rgba(0,0,0,.45),0 0 calc(10*var(--u)) rgba(255,196,61,.45)}
+.mn-it:hover span{color:#fff}.mn-it:active .mn-ic{transform:scale(.94)}
+.mn-bd{position:absolute;top:calc(-3*var(--u));right:calc(6*var(--u));display:grid;place-items:center;min-width:calc(17*var(--u));height:calc(17*var(--u));padding:0 3px;box-sizing:border-box;border-radius:calc(9*var(--u));background:#ff7a1a;color:#fff;font:800 calc(10*var(--u))/1 var(--body);font-style:normal;box-shadow:0 0 0 1.5px #0f1519;pointer-events:none}
+.mn-sub{position:absolute;z-index:5;top:0;left:0;margin-top:calc(7*var(--u));display:flex;align-items:center;justify-content:center;gap:calc(14*var(--u));padding:calc(6*var(--u)) calc(10*var(--u));border:1px solid rgba(255,196,61,.38);border-radius:calc(7*var(--u));background:linear-gradient(180deg,rgba(38,198,244,.14),rgba(0,0,0,.0)),#121c28;box-shadow:0 calc(8*var(--u)) calc(18*var(--u)) rgba(0,0,0,.55)} /* v5_505 the Clan pulldown hangs directly under the Clan icon (position set by clanSub() in 07_hud.js) */
+.mn-sub::before{content:"";position:absolute;top:calc(-5*var(--u));left:var(--cx,50%);width:calc(8*var(--u));height:calc(8*var(--u));margin-left:calc(-4*var(--u));transform:rotate(45deg);background:#17222f;border-left:1px solid rgba(255,196,61,.38);border-top:1px solid rgba(255,196,61,.38)}
+.mn-sub[hidden]{display:none}
+.mn-st{position:relative;padding:calc(5*var(--u)) calc(14*var(--u));border:0;background:transparent;color:#dfe5ea;font:600 calc(13*var(--u)) var(--body);cursor:pointer;white-space:nowrap}
+.mn-st+.mn-st::before{content:"\25C6";position:absolute;left:calc(-10*var(--u));top:50%;transform:translateY(-50%);font-size:calc(7*var(--u));color:#6f8aa6}
+.mn-st:hover,.mn-st:focus-visible{color:var(--gold)}
+.mn-st .mn-bd{top:calc(-4*var(--u));right:calc(-4*var(--u))}
+.mn-it.sel .mn-ic{border-color:#5fe3ff;box-shadow:inset 0 0 calc(8*var(--u)) rgba(0,0,0,.45),0 0 calc(12*var(--u)) rgba(38,198,244,.6)}
+.mn-bd[hidden]{display:none}
+#mnAch span{white-space:nowrap;font-size:.9em;letter-spacing:-.01em}
+/* System window: same frame */
+#sysWin{z-index:70;background:linear-gradient(180deg,rgba(18,30,46,.96) 0%,rgba(11,16,22,.97) 42%,rgba(9,12,16,.97) 100%);border:1px solid rgba(255,196,61,.38);box-shadow:0 calc(14*var(--u)) calc(40*var(--u)) rgba(0,0,0,.6),inset 0 0 0 1px rgba(255,255,255,.04);backdrop-filter:none;-webkit-backdrop-filter:none;padding-top:0;width:calc(300*var(--u))}
+#sysWin .sy-head{grid-column:1/-1;position:sticky;top:0;z-index:3;margin:0 calc(-12*var(--u)) calc(4*var(--u));padding-left:calc(6*var(--u));background-color:#101923}
+html.phone #menu{transform:none;top:calc(64*var(--u));right:calc(8px + env(safe-area-inset-right,0px));width:min(264px,calc(100vw - 16px - env(safe-area-inset-left,0px) - env(safe-area-inset-right,0px)));box-sizing:border-box;font-size:11px}
+html.phone .mn-head{padding:4px 6px 4px 10px}html.phone .mn-head h3{font-size:14px}
+html.phone .mn-grid{gap:7px 0;padding:9px 4px 9px}html.phone .mn-it{gap:3px;font-size:10px}html.phone .mn-ic{width:38px;height:38px;font-size:17px;border-width:1px}
+html.phone .mn-bd{min-width:14px;height:14px;font-size:9px;right:3px;top:-3px}
+html.phone #sysWin{width:min(300px,calc(100vw - 16px - env(safe-area-inset-left,0px) - env(safe-area-inset-right,0px)))}
+@media (orientation:landscape){html.phone #menu{top:calc(52*var(--u));max-height:calc(100dvh - 60px);width:min(300px,45vw)}html.phone .mn-grid{grid-template-columns:repeat(5,1fr);gap:6px 0}html.phone .mn-ic{width:34px;height:34px;font-size:15px}}
 </style>
 
 <div id="stage">
@@ -1426,6 +1615,7 @@ html.phone #nest .nesttabs .btn,html.phone #nest .nbtns .btn{font-size:12px;padd
       <button class="ic" id="bParty" type="button" title="Players online / here (tap + to invite to a party)"><span>&#128101;</span><span class="bd" id="partyN">1</span><span class="lb">Online</span></button>
       <button class="ic" id="bPty" type="button" title="Show / hide the party window"><span>&#9873;</span><span class="bd" id="ptyN" style="display:none">0</span><span class="lb">Party</span></button>
       <button class="ic" id="bFr" type="button" title="Friends: send and answer friend requests (or type /friend name)"><span>&#10084;</span><span class="bd" id="frN" style="display:none">0</span><span class="lb">Friends</span></button>
+      <button class="ic" id="bCl" type="button" title="Clan: found a clan, invite players, answer invites (or type /clan)"><span>&#127984;</span><span class="bd" id="clN" style="display:none">0</span><span class="lb">Clan</span></button>
       <button class="ic" id="bChat" type="button" title="Chat (Enter)"><span>&#128172;</span><span class="bd" id="chN" style="display:none">0</span><span class="lb">Chat</span></button>
       <button class="ic" id="bQuest" type="button" title="Quest log (J)"><span>&#128220;</span><span class="lb">Quest</span></button>
     </div>
@@ -1446,10 +1636,72 @@ html.phone #nest .nesttabs .btn,html.phone #nest .nbtns .btn{font-size:12px;padd
     <div id="online" class="panel off" hidden></div>
     <div id="party" class="panel" hidden></div>
     <div id="frwin" class="panel" hidden></div>
+    <div id="clanLS" class="panel" hidden role="dialog" aria-label="Clan list">
+      <div class="cu-head"><button class="cu-back" type="button" title="Close" aria-label="Close"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14.5 5 7.5 12l7 7" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg></button><h3>Clan List</h3><button class="wx2 cu-x" type="button" title="Close" aria-label="Close">&#10005;</button></div>
+      <div class="ls-body">
+        <div class="ls-tool"><span class="ls-cnt" id="lsCnt"><b>0</b> clans</span><input type="text" class="ls-find" id="lsFind" placeholder="Search clan" aria-label="Search clans" maxlength="40"></div>
+        <div class="ls-lh"><span>#</span><span>Clan</span><span>Leader</span><span title="PS (Power) a player needs to join">PS</span><span>Members</span><span>Online</span><span></span></div>
+        <div class="ls-list" id="lsList"></div>
+        <div class="ls-new" id="lsNew"><input type="text" id="lsName" placeholder="New clan name" aria-label="New clan name" maxlength="16"><button type="button" id="lsCreate" title="Found a clan with this name">Create clan</button></div>
+      </div>
+    </div>
+    <div id="clanUI" class="panel" hidden role="dialog" aria-label="Clan info">
+      <div class="cu-head"><button class="cu-back" type="button" title="Close" aria-label="Close"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14.5 5 7.5 12l7 7" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg></button><h3>Clan Info</h3><i class="cu-bang" id="cuBang1" hidden></i><button class="wx2 cu-x" type="button" title="Close" aria-label="Close">&#10005;</button></div>
+      <div class="cu-tabs" role="tablist">
+        <button class="cu-tab on" type="button" role="tab" aria-selected="true" data-cu="Info">Clan Info<i class="cu-bang" id="cuBang2" hidden></i></button>
+        <button class="cu-tab" type="button" role="tab" aria-selected="false" data-cu="Members">Clan Members</button>
+        <button class="cu-tab" type="button" role="tab" aria-selected="false" data-cu="Mgmt">Clan Management<i class="cu-bang" id="cuBang3" hidden></i></button>
+      </div>
+      <section class="cu-pg on" id="cuInfo" role="tabpanel">
+        <div class="cu-top">
+          <div class="cu-emb">
+            <svg class="cu-crest" viewBox="0 0 100 100" aria-hidden="true">
+              <defs><radialGradient id="cuG" cx=".5" cy=".4" r=".7"><stop offset="0" stop-color="#b53a78"/><stop offset="1" stop-color="#6a1840"/></radialGradient></defs>
+              <polygon points="50.0,1.0 65.7,12.1 84.6,15.4 87.9,34.3 99.0,50.0 87.9,65.7 84.6,84.6 65.7,87.9 50.0,99.0 34.3,87.9 15.4,84.6 12.1,65.7 1.0,50.0 12.1,34.3 15.4,15.4 34.3,12.1" fill="#f4efe2"/>
+              <polygon points="50.0,7.0 63.8,16.7 80.4,19.6 83.3,36.2 93.0,50.0 83.3,63.8 80.4,80.4 63.8,83.3 50.0,93.0 36.2,83.3 19.6,80.4 16.7,63.8 7.0,50.0 16.7,36.2 19.6,19.6 36.2,16.7" fill="#2a0f22"/>
+              <polygon points="50.0,12.0 61.9,21.4 76.9,23.1 78.6,38.1 88.0,50.0 78.6,61.9 76.9,76.9 61.9,78.6 50.0,88.0 38.1,78.6 23.1,76.9 21.4,61.9 12.0,50.0 21.4,38.1 23.1,23.1 38.1,21.4" fill="url(#cuG)"/>
+              <g fill="none" stroke="#e6a6c6" stroke-opacity=".35" stroke-width="1"><circle cx="50" cy="50" r="27"/><circle cx="50" cy="50" r="19"/><path d="M50 23v54M23 50h54M31 31l38 38M69 31 31 69"/></g>
+              <g fill="#fff4f8"><path d="M50 30c5 6 9 11 9 17a9 9 0 0 1-18 0c0-6 4-11 9-17z"/><path d="M33 45c7 1 12 5 14 11-6 2-12 0-16-4-1-3 0-5 2-7z" opacity=".92"/><path d="M67 45c-7 1-12 5-14 11 6 2 12 0 16-4 1-3 0-5-2-7z" opacity=".92"/><path d="M38 66h24l-4 5H42z"/></g>
+            </svg>
+            <div class="cu-slots" aria-hidden="true">
+              <svg viewBox="0 0 40 40" class="cu-slot"><rect x="8" y="8" width="24" height="24" transform="rotate(45 20 20)" fill="rgba(20,30,44,.8)" stroke="#6f8aa6" stroke-width="1.4"/><path d="M16 21v-3a4 4 0 0 1 8 0v3m-9 0h10v7H15z" fill="none" stroke="#9fb4c8" stroke-width="1.5" stroke-linejoin="round"/></svg>
+              <svg viewBox="0 0 40 40" class="cu-slot"><rect x="8" y="8" width="24" height="24" transform="rotate(45 20 20)" fill="rgba(20,30,44,.8)" stroke="#6f8aa6" stroke-width="1.4"/><path d="M16 21v-3a4 4 0 0 1 8 0v3m-9 0h10v7H15z" fill="none" stroke="#9fb4c8" stroke-width="1.5" stroke-linejoin="round"/></svg>
+            </div>
+          </div>
+          <div class="cu-det">
+            <div class="cu-realm" id="cuPos"></div>
+            <div class="cu-nmrow"><h2 id="cuName">No clan</h2></div>
+            <div class="cu-lvrow"><span class="cu-lvl" id="cuFill">0/50</span><div class="cu-bar"><i id="cuBar" style="width:0%"></i></div></div>
+            <div class="cu-xp" id="cuOnl">0 online</div>
+            <dl class="cu-kv">
+              <dt>Leader</dt><dd id="cuLead">&mdash;</dd>
+              <dt>Clan Members</dt><dd id="cuMem">&mdash;</dd>
+              <dt>Average Level</dt><dd id="cuAvg">&mdash;</dd>
+              <dt>Highest Level</dt><dd id="cuTop">&mdash;</dd>
+              <dt>Pending Invites</dt><dd id="cuInv">&mdash;</dd>
+            </dl>
+          </div>
+        </div>
+        <div class="cu-intro">
+          <div class="cu-ih"><span>Leadership</span></div>
+          <div class="cu-ld" id="cuLd"></div>
+        </div>
+      </section>
+      <section class="cu-pg" id="cuMembers" role="tabpanel">
+        <div class="cu-tool"><span class="cu-cnt" id="cuCnt"><b>0</b>/50 members</span><input type="text" class="cu-find" id="cuFind" placeholder="Search name" aria-label="Search members" maxlength="16"></div>
+        <div class="cu-sort" id="cuSort"><button type="button" class="on" data-s="pos">Position</button><button type="button" data-s="lv">Level</button><button type="button" data-s="seen">Last online</button></div>
+        <div class="cu-lh"><span>Position</span><span>Name</span><span>Lv</span><span>Last online</span></div>
+        <div class="cu-list" id="cuList"></div>
+      </section>
+      <section class="cu-pg" id="cuMgmt" role="tabpanel">
+        <div class="cu-mg" id="cuMg"></div>
+      </section>
+    </div>
     <div id="lvUp" hidden></div>
     <div id="pgear" class="panel" hidden></div>
     <div id="mgear" class="panel" hidden></div>
     <div id="finv" class="panel" hidden><span id="finvT"></span><button class="yes" id="finvY" type="button">Accept</button><button class="no" id="finvN" type="button">Decline</button></div>
+    <div id="clinv" class="panel" hidden><span id="clinvT"></span><button class="yes" id="clinvY" type="button">Accept</button><button class="no" id="clinvN" type="button">Decline</button></div>
     <div id="trInv" class="panel" hidden><span id="trInvT"></span><button class="yes" id="trInvY" type="button">Accept</button><button class="no" id="trInvN" type="button">Decline</button></div>
     <div id="pinv" class="panel" hidden><span id="pinvT"></span><button class="yes" id="pinvY" type="button">Accept</button><button class="no" id="pinvN" type="button">Decline</button></div>
 
@@ -1479,8 +1731,32 @@ html.phone #nest .nesttabs .btn,html.phone #nest .nbtns .btn{font-size:12px;padd
       <button class="ic" id="bTrT" type="button" title="Hide / show the buttons" aria-label="Hide / show the buttons" aria-expanded="true"><span>&#8250;</span></button>
       <button class="ic" id="bGear" type="button" title="Menu"><span>&#9881;</span><span class="bd" id="gearN" style="display:none">0</span><span class="lb">Menu</span></button>
     </div>
-    <div id="menu" class="panel" hidden>
-      <button class="wx2 wxm" id="menuX" type="button" title="Close" aria-label="Close">&#10005;</button>
+    <div id="menu" class="panel" hidden role="dialog" aria-label="Menu">
+      <div class="mn-head"><h3>Menu</h3><button class="wx2 mn-x" id="menuX" type="button" title="Close" aria-label="Close">&#10005;</button></div>
+      <div class="mn-grid">
+        <button class="mn-it" type="button" data-p="bForge"><i class="mn-ic">&#9874;</i><span>Forge</span></button>
+        <button class="mn-it" type="button" data-p="bWorld"><i class="mn-ic">&#127760;</i><span>World</span></button>
+        <button class="mn-it" type="button" data-p="bBook"><i class="mn-ic">&#128214;</i><span>Skills</span></button>
+        <button class="mn-it" type="button" data-p="bWare"><i class="mn-ic">&#128230;</i><span>Store</span></button>
+        <button class="mn-it" type="button" data-p="bBag"><i class="mn-ic">&#127890;</i><span>Bag</span></button>
+        <button class="mn-it" type="button" data-p="bMap"><i class="mn-ic">&#9906;</i><span>Map</span></button>
+        <button class="mn-it" type="button" data-p="bSkin"><i class="mn-ic">&#9786;</i><span>Look</span></button>
+        <button class="mn-it" type="button" data-p="bNest"><i class="mn-ic">&#129370;</i><span>Nest</span></button>
+        <button class="mn-it" type="button" data-p="bTrade"><i class="mn-ic">&#8644;</i><span>Trade</span></button>
+        <button class="mn-it" type="button" data-p="bMkt"><i class="mn-ic">&#9878;</i><span>Market</span></button>
+        <button class="mn-it" type="button" data-p="bFr" data-b="frN"><i class="mn-ic">&#10084;</i><span>Friends</span><em class="mn-bd" hidden>0</em></button>
+        <button class="mn-it" type="button" id="mnCl" data-b="clN" aria-haspopup="true" aria-expanded="false"><i class="mn-ic">&#127984;</i><span>Clan</span><em class="mn-bd" hidden>0</em></button>
+        <button class="mn-it" type="button" data-p="bQuest"><i class="mn-ic">&#128220;</i><span>Quest</span></button>
+        <button class="mn-it" type="button" id="mnAch" title="Achievements and titles (/ach)"><i class="mn-ic">&#127942;</i><span>Achievements</span><em class="mn-bd" id="achN" style="display:none">0</em></button>
+        <button class="mn-it" type="button" id="mnSys"><i class="mn-ic">&#9881;</i><span>System</span></button>
+      </div>
+      <div class="mn-sub" id="mnClSub" hidden role="menu" aria-label="Clan">
+        <button class="mn-st" type="button" id="mnClInfo" role="menuitem">Clan Info<em class="mn-bd" id="mnClB" hidden>0</em></button>
+        <button class="mn-st" type="button" id="mnClList" role="menuitem">Clan List</button>
+      </div>
+    </div>
+    <div id="sysWin" class="panel" hidden role="dialog" aria-label="System">
+      <div class="mn-head sy-head"><button class="mn-back" id="sysBack" type="button" title="Back to menu" aria-label="Back to menu"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14.5 5 7.5 12l7 7" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg></button><h3>System</h3><button class="wx2 mn-x" id="sysX" type="button" title="Close" aria-label="Close">&#10005;</button></div>
       <details class="msec" id="mHot" data-k="hot"><summary>Hotkeys</summary>
       <div class="hk">
         <b>Move</b><span>WASD / arrows · click or tap the ground</span>

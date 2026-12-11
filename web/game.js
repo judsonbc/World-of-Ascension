@@ -45,6 +45,9 @@ function setRaw(S){let t=0;for(const o of [S.s2,S.s4])for(const k in o)t+=o[k]*(
 for(const S of SETS)S.k=SET_REF/setRaw(S); /* budget scale of the set (about 0.5 .. 1.1) */
 const setScale=id=>SETS[id-1].k*SET_MUL(id); /* everything a set gives is multiplied by this (budget x world rank) */
 const setOk=id=>id>=1&&id<=SETS.length;
+/* v5_492 WORLD LOCK: a set piece can be bought, traded or dropped at any time, but it can only be WORN (and its set bonus only counts) once the world it comes from is unlocked (set N = world N). */
+const setUsable=id=>setOk(id|0)&&worldOpen(id|0);
+const setLockMsg=id=>'Sealed \u2014 unlock World '+id+' ('+W[id].n+') to wear this set piece.';
 /* the boss's world decides the set: 15 worlds, 15 sets (world N drops set N; v5_490, was 15 worlds over 10 sets) */
 const setForWorld=w=>clamp(w|0,1,SETS.length);
 const rollSetRarity=()=>rnd()<RAR[2].w/(RAR[2].w+RAR[3].w)?2:3; /* Epic or Legendary, in the proportion of their drop weights */
@@ -52,7 +55,7 @@ const setTierOf=lv=>clamp(Math.floor((lv|0)/10),0,10);
 const setPower=lv=>Math.max(1,setTierOf(lv))/10;
 const setTierName=lv=>{const t=setTierOf(lv);return t>0?SET_TIER_NAMES[t-1]:'Untempered'};
 /* worn pieces per set: get(slotKey) -> item {g, set, lv}; returns {setId: {n: pieces, lv: lowest forge level among them}} */
-function setWorn(get){const r={};for(const q of GEAR){const o=get(q.k);if(o&&o.g>0&&setOk(o.set|0)){const e=r[o.set]||(r[o.set]={n:0,lv:1e9});e.n++;const l=o.lv|0;if(l<e.lv)e.lv=l}}return r}
+function setWorn(get){const r={};for(const q of GEAR){const o=get(q.k);if(o&&o.g>0&&setUsable(o.set|0)){const e=r[o.set]||(r[o.set]={n:0,lv:1e9});e.n++;const l=o.lv|0;if(l<e.lv)e.lv=l}}return r}
 /* every active bonus of the worn sets, already scaled by each set's power and capped: {st:{stat:value}, pct:{atk,hp,def}, fx:{effect:value}, sets:{...}} */
 function setCalc(get){
   const w=setWorn(get),out={st:{},pct:{atk:0,hp:0,def:0},fx:{},sets:w,capMul:1};
@@ -76,7 +79,7 @@ function setCalc(get){
 const SET_NONE={st:{},pct:{atk:0,hp:0,def:0},fx:{},sets:{},capMul:1};
 let setMemo={sig:'',v:SET_NONE};
 function setNow(){
-  let sig='';for(let i=0;i<GEAR.length;i++){const o=P.gear[GEAR[i].k];if(o.g>0&&o.set>0)sig+=i+':'+o.set+':'+(o.lv|0)+';'}
+  let sig='';for(let i=0;i<GEAR.length;i++){const o=P.gear[GEAR[i].k];if(o.g>0&&o.set>0)sig+=i+':'+o.set+':'+(o.lv|0)+(setUsable(o.set)?'':'x')+';'}
   if(!sig)return SET_NONE;
   if(sig!==setMemo.sig)setMemo={sig,v:setCalc(k=>P.gear[k])};
   return setMemo.v}
@@ -200,7 +203,7 @@ const SCENERY_N=1950*5; /* scatter props per world (1500*MAP_K before v5_257); M
 const RING_MONS=[300,400,500,600,700,800,900,1000,300]; /* monsters per ring 1-9; must equal ringMons in game.go */
 const MAP_K=5,WORLD=6400*MAP_K,C=WORLD/2,TOWN=400,MAXLV=1000,FORGE_MAX=100;
 let RIM=3080*MAP_K; /* current map radius: the Colosseum swaps in ARENA_R */
-const GAME_VERSION='v5_490'; /* v5_444 filled in by tools/build_client.js from the file VERSION (the same number as in the zip name) */
+const GAME_VERSION='v5_512'; /* v5_444 filled in by tools/build_client.js from the file VERSION (the same number as in the zip name) */
 (function(){try{const mk=()=>{const e=document.createElement('div');e.id='verTag';e.textContent=GAME_VERSION;e.style.cssText='position:fixed;right:8px;bottom:3px;z-index:101;font:600 10px/1 Figtree,Arial,sans-serif;letter-spacing:.04em;color:#ffc43d;opacity:.55;pointer-events:none;text-shadow:0 1px 2px #000;user-select:none';document.body.appendChild(e)};if(document.body)mk();else document.addEventListener('DOMContentLoaded',mk)}catch(e){}})();
 const NW=16,ARENA=0,ARENA_R=2250; /* World 0 (Arena) is the PvP arena, worlds 1-15 are the hunting worlds; keep equal to arenaWi / arenaR in game.go */
 const WORLDS=[
@@ -1961,18 +1964,18 @@ const healP=h=>Math.max(0,Math.round(h*healMul()));
 const healS=h=>healP(h*SKILL_HEAL_MUL); /* v5_77: every self-heal SKILL heals SKILL_HEAL_MUL of its old amount (potions use healP directly) */
 const inHubAt=(x,y)=>dist(x,y,C,C)<TOWN;
 /* ---------- v5_158 PVP MODES (replace the old right-click flag) ----------
-   Peaceful: attack no player.   Lawful: only players in Hostile / Carnal mode, never friends or party.
-   Hostile: any player except friends and party.   Carnal: any player except party.   (Peaceful players CAN be attacked by Hostile / Carnal.)
+   Peaceful: attack no player.   Lawful: only players in Hostile / Carnal mode, never friends, clan mates or party.
+   Hostile: any player except friends, clan mates and party.   Carnal: any player except party.   (Peaceful players CAN be attacked by Hostile / Carnal.)
    The safe hub is still no-PvP. No cooldown, penalty, zone or clan rules yet. The server checks every hit with the same table (pvpCanHit in game.go).
    'ATK Players Only' (P key): monsters are ignored and auto-target / auto-skills / area skills only pick players your mode lets you attack. When it is OFF, auto-target and area skills ignore
    players; you can still click a player to target him and attack (area skills then include players while he is your target). In the Arena (no monsters) players are always auto-targeted. */
 const PVP_NAMES=['Peaceful','Lawful','Hostile','Carnal'],PVP_COL=['#6dde73','#7cc8ff','#ffa85c','#ff5a50'];
-const PVP_INFO=['You cannot attack players.','You may attack only Hostile and Carnal players (never friends or party).','You may attack anyone except your friends and party.','You may attack anyone except your party. Peaceful players are fair game too.'];
+const PVP_INFO=['You cannot attack players.','You may attack only Hostile and Carnal players (never friends, clan mates or party).','You may attack anyone except your friends, clan mates and party.','You may attack anyone except your party. Peaceful players are fair game too.'];
 const pvpOnly=()=>PVPMODE&&MP;
 function pvpRule(q){ /* may I (in my mode) attack this player? keep equal to pvpCanHit() in game.go */
   if(PVPLVL<=0||PARTY.ids.has(q.id))return false;
   if(PVPLVL>=3)return true;
-  if(frIs(q.name))return false;
+  if(frIs(q.name)||clIs(q.name))return false;
   if(PVPLVL===1)return (q.pm|0)>=2;
   return true;
 }
@@ -1980,6 +1983,7 @@ function pvpWhy(q){
   if(PVPLVL<=0)return 'You are in Peaceful mode — open the PvP panel and pick Lawful, Hostile or Carnal to attack players.';
   if(PARTY.ids.has(q.id))return q.name+' is in your party.';
   if(PVPLVL<3&&frIs(q.name))return q.name+' is your friend.';
+  if(PVPLVL<3&&clIs(q.name))return q.name+' is in your clan.';
   if(PVPLVL===1&&(q.pm|0)<2)return 'Lawful: you can only attack Hostile or Carnal players.';
   return 'You cannot attack '+q.name+'.';
 }
@@ -2455,6 +2459,7 @@ function sellMany(){const A=bagArr();let n=0,ore=0;
 const itemOf=(o,slot,u)=>{const it={slot,g:o.g,r:o.r,st:o.st,col:RAR[o.r].c,u};if(o.set>0)it.set=o.set;return it};
 const setScore=o=>gearScore(o)*(o.set>0?1.25:1);
 function equipStored(u){const A=bagArr(),i=A.findIndex(x=>x.u===u);if(i<0)return;const it=A[i],o=P.gear[it.slot];
+  if(it.set>0&&!setUsable(it.set)){say(setLockMsg(it.set),'#ffc43d',6000);return} /* v5_492 world lock */
   const q=GEAR.find(z=>z.k===it.slot),oldName=o.g>0?gearName(q,o):'';
   if(o.g>0)A[i]=itemOf(o,it.slot,it.u);else A.splice(i,1);
   o.g=it.g;o.r=it.r;o.st=it.st;if(it.set>0)o.set=it.set;else delete o.set;bagSel=o.g>0&&oldName?'s_'+it.u:null;bagConfirm=null;
@@ -2477,7 +2482,7 @@ function autoEquipBest(){
   const A=bagArr(),done=[];
   for(const q of GEAR){
     const o=P.gear[q.k];let bi=-1,bs=o.g>0?setScore(o):-1,bg=o.g>0?o.g:0;
-    for(let i=0;i<A.length;i++){const it=A[i];if(it.slot!==q.k)continue;const sc=setScore(it);
+    for(let i=0;i<A.length;i++){const it=A[i];if(it.slot!==q.k)continue;if(it.set>0&&!setUsable(it.set))continue;const sc=setScore(it);
       if(sc>bs+1e-9||(Math.abs(sc-bs)<=1e-9&&it.g>bg)){bi=i;bs=sc;bg=it.g}}
     if(bi<0)continue;
     const it=A[bi],had=o.g>0;
@@ -2566,7 +2571,7 @@ function renderBag(){
         w.appendChild(c);w.appendChild(x);
       }else{
         const e=document.createElement('button'),b=document.createElement('button');e.type=b.type='button';
-        e.className='btn';e.textContent='Equip';e.addEventListener('click',()=>equipStored(u));
+        e.className='btn';e.textContent=(sel.set>0&&!setUsable(sel.set))?'Equip (sealed)':'Equip';if(sel.set>0&&!setUsable(sel.set))e.style.opacity='.55';e.addEventListener('click',()=>equipStored(u));
         b.className='btn pri';b.textContent='Sell to ore';b.addEventListener('click',()=>{bagConfirm=u;renderBag()});
         w.appendChild(e);w.appendChild(b);
       }
@@ -5560,7 +5565,7 @@ function achTick(dt){
   achRender();
 }
 /* menu button */
-{const lo=$('bLogoutGame');if(lo){const b=document.createElement('button');b.className='btn';b.id='bAch';b.type='button';b.textContent='Achievements';{const n=document.createElement('span');n.className='bd';n.id='achN';n.style.display='none';n.textContent='0';b.appendChild(n)} /* v5_486 same orange number as on the Menu button */ b.title='Achievements and titles (/ach)';lo.parentNode.insertBefore(b,lo);b.addEventListener('click',achOpen)}}
+/* v5_498 the Achievements button in the System window is gone: Achievements opens from the Menu grid (and /ach) */
 /* ---------- input ---------- */
 const keys={};
 window.addEventListener('keydown',e=>{
@@ -8625,6 +8630,8 @@ vec3 skinColor(vec3 base){
 /* ---------- HUD ---------- */
 const el={hp:$('hp'),qi:$('qi'),xp:$('xp'),tg:$('tg'),tgHp:$('tgHp')};
 const power=()=>Math.round(atkVal()*6+defVal()*4+maxHp()*.25);
+/* v5_510 PS for the clan requirement = the HUD Power without the temporary ATK buff (the same number other players see when they inspect you). The server stores what the client reports, like max HP / DEF. */
+const psVal=()=>Math.round(Math.round(atkVal()/(1+(P.bfT>0?P.bf:0)))*6+defVal()*4+maxHp()*.25);
 const kfmt=n=>n>=1e6?(n/1e6).toFixed(1)+'M':n>=1e4?(n/1e3).toFixed(1)+'K':String(n);
 const pad2=n=>(n<10?'0':'')+n;
 /* v5_143 buff tooltip: hover (PC) or tap (phone) a buff icon to see its name, description and time left. The panel follows the live buff data, so the numbers
@@ -8841,9 +8848,31 @@ $('bBell').addEventListener('click',()=>{const l=$('log');l.hidden=!l.hidden;$('
 function syncMenuOpts(){$('autoPot').checked=!!P.autoPot;$('apHp').value=P.apHp||35;$('apHpV').textContent=(P.apHp||35)+'%';$('apQi').value=P.apQi||20;$('apQiV').textContent=(P.apQi||20)+'%';$('fightBack').checked=!!P.fightBack;$('tapMove').checked=P.tapMove!==false;$('joySmall').checked=!!P.joySmall;$('perfSel').value=PERF}
 /* v5_419 the menu's collapsible sections (Hotkeys, Display, Sounds, Auto-use): closed at first, the open / closed state is remembered */
 {let o={};try{o=JSON.parse(localStorage.getItem('woa_menu_open')||'{}')||{}}catch(e){}
-  document.querySelectorAll('#menu details.msec').forEach(d=>{d.open=!!o[d.dataset.k];d.addEventListener('toggle',()=>{o[d.dataset.k]=d.open?1:0;try{localStorage.setItem('woa_menu_open',JSON.stringify(o))}catch(e){}})})}
-$('bGear').addEventListener('click',()=>{const m=$('menu');m.hidden=!m.hidden;if(!m.hidden)syncMenuOpts()});
-$('bSaver').addEventListener('click',()=>{if(!started)return;$('menu').hidden=true;saverOn(true)});
+  document.querySelectorAll('#sysWin details.msec').forEach(d=>{d.open=!!o[d.dataset.k];d.addEventListener('toggle',()=>{o[d.dataset.k]=d.open?1:0;try{localStorage.setItem('woa_menu_open',JSON.stringify(o))}catch(e){}})})}
+/* v5_496 Menu = icon grid (every top-right / left-strip button again, they stay where they are); System opens the settings window (Hotkeys, Display, Sounds, Auto-use, How to play, Screen saver, View ...) */
+function menuBadges(){for(const it of $('menu').querySelectorAll('.mn-it[data-b]')){const o=$(it.dataset.b),e=it.querySelector('.mn-bd');if(!o||!e)continue;const n=o.textContent.trim(),on=o.style.display!=='none'&&n&&n!=='0';e.hidden=!on;e.textContent=n}
+  const cb=$('mnClB');if(cb){const k=typeof CL!=='undefined'?CL.inn.length:0;cb.hidden=!k;cb.textContent=String(k)}} /* v5_504 invites badge on Clan Info */
+function menuShow(v){const m=$('menu');m.hidden=!v;clanSub(false);if(v){$('sysWin').hidden=true;menuBadges()}}
+/* v5_504 the Clan icon in the Menu grid opens a pulldown with Clan Info (the clan info window) and Clan List (every clan on the server; v5_506) */
+function clanSub(v){const sb=$('mnClSub'),it=$('mnCl');if(!sb||!it)return;sb.hidden=!v;it.classList.toggle('sel',!!v);it.setAttribute('aria-expanded',v?'true':'false');if(v)clanSubPlace();else{const g=$('menu').querySelector('.mn-grid');if(g)g.style.paddingBottom=''}} /* v5_512 the menu grows only while the Clan pulldown is open */
+/* v5_505 the pulldown hangs right under the Clan icon (not at the bottom of the grid): top = bottom edge of the icon, centred on it and kept inside the Menu */
+function clanSubPlace(){const sb=$('mnClSub'),it=$('mnCl'),m=$('menu');if(!sb||!it||!m||sb.hidden)return;const g=m.querySelector('.mn-grid');if(g)g.style.paddingBottom='';const cx=it.offsetLeft+it.offsetWidth/2,w=sb.offsetWidth,l=Math.max(6,Math.min(cx-w/2,m.clientWidth-w-6));sb.style.top=(it.offsetTop+it.offsetHeight)+'px';sb.style.left=l+'px';sb.style.setProperty('--cx',(cx-l)+'px');
+  /* v5_512 make the Menu window itself taller so the Clan Info / Clan List buttons sit inside it instead of hanging over (and being cut off by) its bottom edge */
+  if(g){const need=sb.offsetTop+sb.offsetHeight+10,have=g.offsetTop+g.offsetHeight;if(need>have)g.style.paddingBottom=(parseFloat(getComputedStyle(g).paddingBottom)+need-have)+'px'}}
+window.addEventListener('resize',clanSubPlace);
+function sysShow(v){const w=$('sysWin');w.hidden=!v;if(v){$('menu').hidden=true;syncMenuOpts()}}
+$('bGear').addEventListener('click',()=>{if(!$('menu').hidden||!$('sysWin').hidden){$('menu').hidden=true;$('sysWin').hidden=true}else menuShow(true)});
+for(const it of $('menu').querySelectorAll('.mn-it[data-p]'))it.addEventListener('click',e=>{e.stopPropagation();const o=$(it.dataset.p);if(!o)return;if(started)$('menu').hidden=true;o.click()});
+$('mnCl').addEventListener('click',e=>{e.stopPropagation();clanSub($('mnClSub').hidden)});
+$('mnClInfo').addEventListener('click',e=>{e.stopPropagation();if(started)$('menu').hidden=true;clanSub(false);if(!(NET.on&&NET.joined)){say('Clans need the multiplayer server.','#8d9aa2');return}cuOpen(true)});
+$('mnClList').addEventListener('click',e=>{e.stopPropagation();if(started)$('menu').hidden=true;clanSub(false);if(!(NET.on&&NET.joined)){say('Clans need the multiplayer server.','#8d9aa2');return}lsOpen(true)}); /* v5_506 Clan List = the list of all clans */
+$('mnSys').addEventListener('click',e=>{e.stopPropagation();sysShow(true)});
+$('mnAch').addEventListener('click',e=>{e.stopPropagation();achOpen()}); /* v5_497 the Achievements icon in the Menu grid had no click handler */
+$('sysBack').addEventListener('click',e=>{e.stopPropagation();menuShow(true)});
+$('sysX').addEventListener('click',e=>{e.stopPropagation();$('sysWin').hidden=true});
+addEventListener('keydown',e=>{if(e.key==='Escape'){$('sysWin').hidden=true}});
+setInterval(()=>{if(!$('menu').hidden)menuBadges()},700);
+$('bSaver').addEventListener('click',()=>{if(!started)return;$('menu').hidden=true;$('sysWin').hidden=true;saverOn(true)});
 /* volume sliders (menu): music and sound effects are separate and remembered */
 (function(){
   const mv=$('volMusic'),sv=$('volSfx');if(!mv||!sv||!window.SND)return;
@@ -8922,6 +8951,7 @@ document.addEventListener('pointerdown',e=>{
   const inside=(win,btn)=>t.closest(win)||(btn&&t.closest(btn));
   if(!$('statsWin').hidden&&!inside('#statsWin','#bStats'))statsToggle(false);
   if(!$('menu').hidden&&!inside('#menu','#bGear'))$('menu').hidden=true;
+  if(!$('sysWin').hidden&&!inside('#sysWin','#bGear'))$('sysWin').hidden=true;
   /* full-screen pop-ups: the dimmed backdrop counts as outside */
   if(t.classList.contains('modal')&&t.id!=='title'&&!t.hidden){
     if(t.id==='bag')closeBag();else t.hidden=true;
@@ -8948,7 +8978,7 @@ window.addEventListener('resize',fitHud);fitHud();
     c.insertBefore(x,c.firstChild);
   }
   const sx=$('swX');if(sx)sx.addEventListener('click',e=>{e.stopPropagation();statsToggle(false)});
-  const mx=$('menuX');if(mx)mx.addEventListener('click',e=>{e.stopPropagation();$('menu').hidden=true});
+  const mx=$('menuX');if(mx)mx.addEventListener('click',e=>{e.stopPropagation();$('menu').hidden=true;$('sysWin').hidden=true});
 })();
 
 /* v5_245 top-right buttons collapse: the arrow hides every icon except Menu (remembered) */
@@ -8997,13 +9027,13 @@ function mkPeer(i){
 }
 function netInfo(force){
   if(!NET.joined)return;
-  const o={t:'i',cl:P.cls,sk:SKW(),lv:P.lvl,wl:P.wlv,al:P.alv,mh:maxHp(),df:defVal(),eq:eqPack(),pt:P.pet||''},k=JSON.stringify(o);
+  const o={t:'i',cl:P.cls,sk:SKW(),lv:P.lvl,wl:P.wlv,al:P.alv,mh:maxHp(),ps:psVal(),df:defVal(),eq:eqPack(),pt:P.pet||''},k=JSON.stringify(o);
   if(!force&&k===NET.infoKey)return;
   NET.infoKey=k;netSend(o);
 }
 function netJoin(){
   NET.joined=true;NET.infoKey='';
-  netSend({t:'join',token:AUTH.token,sid:SID,name:NET.name,w:curWorld,cl:P.cls,sk:SKW(),lv:P.lvl,wl:P.wlv,al:P.alv,mh:maxHp(),df:defVal()});
+  netSend({t:'join',token:AUTH.token,sid:SID,name:NET.name,w:curWorld,cl:P.cls,sk:SKW(),lv:P.lvl,wl:P.wlv,al:P.alv,mh:maxHp(),ps:psVal(),df:defVal()});
   netSend({t:'pvpm',on:PVPLVL}); /* v5_158 tell the server my PvP mode */
 }
 function setNetStatus(){
@@ -9361,7 +9391,8 @@ function tgActRender(t){
   const box=$('tgAct');
   if(!t){if(tgActKey){tgActKey='';box.classList.remove('on');box.innerHTML=''}return}
   const inP=PARTY.ids.has(t.id),isF=frIs(t.name),sent=FR.out.some(n=>n.toLowerCase()===t.name.toLowerCase());
-  const key=[t.id,inP,isF,sent,PARTY.m.length,PVPLVL,inTown()].join('|');
+  const canCl=!!CL.c&&!clIs(t.name)&&!CL.out.some(n=>n.toLowerCase()===t.name.toLowerCase());
+  const key=[t.id,inP,isF,sent,canCl,PARTY.m.length,PVPLVL,inTown()].join('|');
   if(key===tgActKey)return;
   tgActKey=key;box.innerHTML='';box.classList.add('on');
   const mk=(txt,cls,fn)=>{const b=document.createElement('button');b.type='button';b.className=cls;b.textContent=txt;b.addEventListener('click',e=>{e.stopPropagation();fn()});b.addEventListener('pointerdown',e=>e.stopPropagation());box.appendChild(b)};
@@ -9369,6 +9400,7 @@ function tgActRender(t){
   if(!inP)mk('\u2694 Attack','atk',()=>startPvp(t));
   if(!inP&&PARTY.m.length<4)mk('\uFF0B Party','',()=>partyCmd('invite',t.name));
   if(!isF&&!sent)mk('\u2665 Friend','',()=>frCmd('friend',t.name));
+  if(canCl)mk('\u{1F3F0} Clan','',()=>clCmd('invite '+t.name)); /* v5_493 */
   mk('\u21C4 Trade','',()=>tradeRequest(t.name)); /* v5_364 */
   mk('\u{1F4AC} Whisper','',()=>whisperTo(t.name));
   mk('\u2715','x',()=>{P.sel=null;P.target=null});
@@ -9412,6 +9444,51 @@ function renderFriends(){
   if(hadFocus)inp.focus();
 }
 $('bFr').addEventListener('click',()=>{if(!(NET.on&&NET.joined)){say('Friends need the multiplayer server.','#8d9aa2');return}frToggle()});
+/* ---------- v5_493 clan: a copy of the friends window (clans.go). Chat: /clan create name · /clan playername (invite) · /clan accept [name] · /clan decline [name] · /clan cancel name · /clan role name officer|member|new (leader only) · /clan leave · /clan (open the window) ---------- */
+const CL={c:'',r:0,f:[],inn:[],out:[],mj:false,mp:0,rq:[],my:[],open:false,timer:0,key:'',pend:'',invT:0}; /* v5_509 mj = manual approve, rq = join requests waiting [{n,lv}] (Leader / Officer only), my = clans you asked to join */
+/* v5_494 positions: 3 Leader, 2 Officer, 1 Member, 0 New Member. Only the Leader can change them (for now). */
+const CL_RK=['New Member','Member','Officer','Leader'],CL_RKS=['New Members','Members','Officers','Leader'];
+function clRole(name,role){netSend({t:'clan',m:'role',name:name,tx:role})}
+function clKick(name){if(confirm('Remove '+name+' from the clan '+CL.c+'?'))netSend({t:'clan',m:'kick',name:name})} /* v5_502 Leader only (the server checks) */
+function clSend(m,name){netSend(name===undefined||name===''?{t:'clan',m:m}:{t:'clan',m:m,name:name})}
+const clIs=n=>CL.f.some(x=>x.n.toLowerCase()===String(n).toLowerCase());
+function clCmd(arg){
+  if(!(NET.on&&NET.joined)){say('Clans need the multiplayer server.','#8d9aa2');return}
+  arg=(arg||'').trim();
+  if(!arg){cuOpen(true);return} /* v5_506 the old clan window is gone: no argument opens the Clan Info window */
+  const sub=arg.match(/^(create|add|invite|accept|decline|deny|cancel|leave|list|role|kick|mode|ps|minps|approve|reject)(?:\s+(.*))?$/i);
+  if(sub){
+    const a=sub[1].toLowerCase(),n=(sub[2]||'').trim().replace(/^"(.*)"$/,'$1');
+    if(a==='list'){lsOpen(true);return} /* v5_506 /clan list = the Clan List window */
+    if(a==='role'){const rm=n.match(/^(.*?\S)\s+(officer|member|new member|newmember|new)$/i);if(!rm){say('Usage: /clan role playername officer|member|new','#8d9aa2');return}clRole(rm[1].replace(/^"(.*)"$/,'$1'),rm[2].toLowerCase().replace(/\s+/g,''));return}
+    if(a==='kick'){if(!n){say('Usage: /clan kick playername','#8d9aa2');return}clKick(n);return}
+    if(a==='mode'){const mv=n.toLowerCase();if(mv!=='auto'&&mv!=='manual'){say('Usage: /clan mode auto|manual','#8d9aa2');return}netSend({t:'clan',m:'mode',tx:mv});return} /* v5_509 Leader only (the server checks) */
+    if(a==='ps'||a==='minps'){const pv=n.replace(/[,\s]/g,'').toLowerCase();if(!/^(\d{1,9}|off|none)$/.test(pv)){say('Usage: /clan ps number  (the PS a player needs to join, 0 = no requirement)','#8d9aa2');return}netSend({t:'clan',m:'minps',tx:pv});return} /* v5_510 Leader only (the server checks) */
+    if(a==='approve'||a==='reject'){if(!n){say('Usage: /clan '+a+' playername','#8d9aa2');return}clSend(a,n);return} /* v5_509 Leader / Officer */
+    if(a==='leave'){if(CL.c&&!confirm('Leave the clan '+CL.c+'?'))return;clSend('leave');return}
+    if(a==='create'){if(!n){say('Usage: /clan create clanname','#8d9aa2');return}clSend('create',n);return}
+    if(a==='add'||a==='invite'){if(!n){say('Usage: /clan playername','#8d9aa2');return}clSend('add',n);return}
+    clSend(a==='deny'?'decline':a,n);if(a==='accept'||a==='decline'||a==='deny')clinvHide();return}
+  clSend('add',arg.replace(/^"(.*)"$/,'$1'));
+}
+function clinvHide(){if(CL.invT){clearTimeout(CL.invT);CL.invT=0}$('clinv').hidden=true}
+function clinvShow(name,from){
+  clinvHide();CL.pend=String(name);
+  $('clinvT').innerHTML='<b></b> invited you to the clan <b></b>.';$('clinvT').children[0].textContent=String(from||'Someone');$('clinvT').children[1].textContent=CL.pend;
+  $('clinv').hidden=false;CL.invT=setTimeout(clinvHide,25000);
+}
+$('clinvY').addEventListener('click',()=>{clSend('accept',CL.pend);clinvHide()});
+$('clinvN').addEventListener('click',()=>{clSend('decline',CL.pend);clinvHide()});
+function setClan(m){
+  CL.c=String(m.c||'');CL.r=Math.max(0,Math.min(3,m.r|0));
+  CL.f=(m.f||[]).map(e=>({n:String(e[0]),on:!!e[1],lv:e[2]|0,w:e[3]|0,k:Math.max(0,Math.min(3,e[4]===undefined?1:e[4]|0)),s:+e[5]||0})); /* v5_499 s = last seen (unix) */
+  CL.inn=(m.in||[]).map(String);CL.out=(m.o||[]).map(String);
+  CL.mj=!!m.mj;CL.mp=Math.max(0,+m.mp||0);CL.rq=(m.rq||[]).map(e=>({n:String(e[0]),lv:e[1]|0,ps:+e[2]||0}));CL.my=(m.my||[]).map(String); /* v5_509 */
+  const bn=$('clN');bn.style.display=CL.inn.length?'':'none';bn.textContent=CL.inn.length;
+  if(!CL.inn.some(n=>n===CL.pend))clinvHide();
+  NET.olKey='';cuMembers();if(typeof lsRender==='function'&&LS&&!LS.box.hidden)lsRender(); /* v5_499 / v5_507 */
+}
+$('bCl').addEventListener('click',()=>{if(!(NET.on&&NET.joined)){say('Clans need the multiplayer server.','#8d9aa2');return}cuOpen(true)});
 function monAt(i){const m=mons[i];return m&&m.id===i?m:null}
 function netMsg(m){
   switch(m.t){
@@ -9515,6 +9592,9 @@ function netMsg(m){
     case 'trade':tradeNet(m);break; /* v5_364 */
     case 'mkt':mktNet(m);break; /* v5_364 */
     case 'freq':finvShow(m.n);break;
+    case 'cl':setClan(m);break; /* v5_493 */
+    case 'clall':lsSet(m);break; /* v5_506 every clan, for the Clan List window */
+    case 'creq':clinvShow(m.n,m.f);break;
     case 'cmd':runCmd(String(m.m));break;
     case 'chat':{
       const mine=m.id===NET.id,wt=(MP&&m.w!==curWorld)?(W[m.w]?W[m.w].n:'?'):'',tag=wt?' ['+wt+']':'';
@@ -9730,6 +9810,7 @@ function renderOnline(){
     const a=document.createElement('span'),b=document.createElement('span');a.textContent=(q.pvp?'\u2694 ':'')+q.name;b.textContent='Lv '+q.lvl;r.appendChild(a);r.appendChild(b);
     if(frIs(q.name))r.classList.add('fr');
     else{const hv=document.createElement('span');hv.className='fadd2';hv.textContent='\u2665';hv.title=FR.out.some(n=>n.toLowerCase()===q.name.toLowerCase())?'Friend request already sent to '+q.name:'Send '+q.name+' a friend request';hv.addEventListener('click',e=>{e.stopPropagation();frCmd('friend',q.name)});r.appendChild(hv)}
+    if(CL.c&&!clIs(q.name)&&!CL.out.some(n=>n.toLowerCase()===q.name.toLowerCase())){const cv=document.createElement('span');cv.className='fadd2 cadd';cv.textContent='\u{1F3F0}';cv.title='Invite '+q.name+' to your clan';cv.addEventListener('click',e=>{e.stopPropagation();clCmd('invite '+q.name)});r.appendChild(cv)} /* v5_493 */
     if(!inP&&PARTY.m.length<4){const v=document.createElement('span');v.className='inv';v.textContent='+';v.title='Invite '+q.name+' to your party';v.addEventListener('click',e=>{e.stopPropagation();partyCmd('invite',q.name)});r.appendChild(v)}
     ol.appendChild(r);
   }
@@ -9746,6 +9827,7 @@ const CMDHELP=[
  'View:  /minimap 500-'+3080*MAP_K+' | max | min (radar range, default 2000; max = full map radius)',
  'Party:  /invite name  \u00b7 /accept  \u00b7 /decline  \u00b7 /leave  \u00b7 /p message or the Party chat tab  \u00b7 leader: /kick name  \u00b7 /leader name  \u00b7 /disband',
  'Friends:  /friend name (send a request)  \u00b7 /friend accept [name]  \u00b7 /friend decline [name]  \u00b7 /unfriend name  \u00b7 /friends (open the window)',
+ 'Clan:  /clan create name  \u00b7 /clan playername (invite)  \u00b7 /clan accept [name]  \u00b7 /clan decline [name]  \u00b7 leader: /clan role name officer|member|new  \u00b7 leader: /clan ps number (PS needed to join)  \u00b7 /clan leave  \u00b7 /clan (open the window)',
  'Private:  /w name message  \u00b7 /r message (reply)  \u00b7 or tap a name in the Here list',
  'Quest:  J or tap the quest line under your HP bar = quest log  \u00b7 /quest (log)  \u00b7 /questreset (start the quests over; worlds that need a quest are sealed again)  \u00b7 admin: /questskip [fill] \u00b7 /questdone [n|all]',
  'Fun:  /fireworks  \u00b7 /roll [sides]  \u00b7 /flip',
@@ -10111,6 +10193,8 @@ function cpSend(){
   if(/^\/(w|pm|msg|tell|whisper)(\s|$)/i.test(t)&&!online){say('Private messages need the multiplayer server.','#8d9aa2');inp.value='';return}
   const fc=t.match(/^\/(friend|friends|unfriend|addfriend)(?:\s+(.*))?$/i);
   if(fc){inp.value='';frCmd(fc[1].toLowerCase()==='addfriend'?'friend':fc[1].toLowerCase(),fc[2]);return}
+  const cc=t.match(/^\/clan(?:\s+(.*))?$/i); /* v5_493 */
+  if(cc){inp.value='';clCmd(cc[1]);return}
   const tc=t.match(/^\/(trade|market|mk)(?:\s+(.*))?$/i); /* v5_364 */
   if(tc){inp.value='';if(tc[1].toLowerCase()==='trade')tradeRequest((tc[2]||'').trim().replace(/^"(.*)"$/,'$1'));else mkOpen();return}
   const pc=t.match(/^\/(invite|accept|decline|leave|kick|leader|promote|disband|party|p)(?:\s+(.*))?$/i);
@@ -10269,6 +10353,262 @@ async function keepAwake(){
 document.addEventListener('visibilitychange',()=>{if(!document.hidden&&AWAKE.want)keepAwake()});
 window.addEventListener('pointerdown',()=>{if(started&&AWAKE.want&&!AWAKE.lock&&(!AWAKE.vid||AWAKE.vid.paused))keepAwake()},{passive:true});
 
+/* ---------- v5_495 CLAN INFO window: Tabs (Clan Info / Clan Members / Clan Management), open, close, drag. v5_499-v5_501: the Clan Members, Clan Info and Clan Management tabs show the real clan (CL.f from the server); the other two tabs are still static placeholders. ---------- */
+const CU={box:$('clanUI'),sort:'pos',q:'',timer:0};
+function cuTab(name){
+  for(const t of CU.box.querySelectorAll('.cu-tab')){const on=t.dataset.cu===name;t.classList.toggle('on',on);t.setAttribute('aria-selected',on?'true':'false')}
+  for(const p of CU.box.querySelectorAll('.cu-pg'))p.classList.toggle('on',p.id==='cu'+name);
+}
+function cuOpen(v){
+  const show=v===undefined?CU.box.hidden:!!v;
+  CU.box.hidden=!show;
+  if(CU.timer){clearInterval(CU.timer);CU.timer=0}
+  if(show){cuTab('Info');if(NET.on&&NET.joined){clSend('list');CU.timer=setInterval(()=>{if(NET.joined&&!CU.box.hidden)clSend('list')},10000)}cuMembers()} /* v5_499 fresh member list while the window is open */
+}
+for(const t of CU.box.querySelectorAll('.cu-tab'))t.addEventListener('click',()=>cuTab(t.dataset.cu));
+CU.box.querySelector('.cu-back').addEventListener('click',()=>cuOpen(false));
+CU.box.querySelector('.cu-x').addEventListener('click',()=>cuOpen(false));
+for(const i of CU.box.querySelectorAll('input,textarea')){i.addEventListener('keydown',e=>{e.stopPropagation();if(e.key==='Escape')i.blur()});i.addEventListener('keyup',e=>e.stopPropagation())}
+addEventListener('keydown',e=>{if(e.key==='Escape'&&!CU.box.hidden)cuOpen(false)});
+makeDrag(CU.box,'.cu-head');
+
+/* v5_499 CLAN MEMBERS tab = the real members. Data: CL.f from the server ({n name, on online, lv level, w world, k position}) + s (unix time they last left, saved by the server). */
+function cuAgo(s){
+  if(!s)return 'Unknown';
+  const d=Math.max(0,Math.floor(Date.now()/1000-s));
+  if(d<60)return 'Just now';
+  if(d<3600){const m=Math.floor(d/60);return m+(m===1?' minute ago':' minutes ago')}
+  if(d<86400){const h=Math.floor(d/3600);return h+(h===1?' hour ago':' hours ago')}
+  const n=Math.floor(d/86400);if(n<30)return n+(n===1?' day ago':' days ago');
+  const mo=Math.floor(n/30);if(mo<12)return mo+(mo===1?' month ago':' months ago');
+  return Math.floor(n/365)+' y ago';
+}
+function cuMembers(){
+  const list=$('cuList'),cnt=$('cuCnt');if(!list||!cnt)return;
+  cuInfo();cuMgmt(); /* v5_500 */
+  const all=CL.f,on=all.filter(f=>f.on).length;
+  cnt.innerHTML='';
+  const b=document.createElement('b');b.textContent=String(all.length);cnt.appendChild(b);cnt.appendChild(document.createTextNode('/50 members'));
+  if(all.length){cnt.appendChild(document.createTextNode(' \u00b7 '));const e=document.createElement('em');e.textContent=on+' online';cnt.appendChild(e)}
+  const q=CU.q.trim().toLowerCase();
+  let rows=all.filter(f=>!q||f.n.toLowerCase().includes(q));
+  const byName=(a,c)=>a.n.toLowerCase()<c.n.toLowerCase()?-1:a.n.toLowerCase()>c.n.toLowerCase()?1:0;
+  if(CU.sort==='lv')rows.sort((a,c)=>(c.lv-a.lv)||(c.k-a.k)||byName(a,c));
+  else if(CU.sort==='seen')rows.sort((a,c)=>(c.on-a.on)||((c.s||0)-(a.s||0))||byName(a,c));
+  else rows.sort((a,c)=>(c.k-a.k)||(c.on-a.on)||byName(a,c));
+  list.innerHTML='';
+  if(!rows.length){
+    const e=document.createElement('div');e.className='cu-empty';
+    e.textContent=!(NET.on&&NET.joined)?'Clans need the multiplayer server.':!CL.c?'You are not in a clan.':'No member matches that name.';
+    list.appendChild(e);return;
+  }
+  const cls=['n','m','o','l'];
+  for(const f of rows){
+    const r=document.createElement('div');r.className='cu-row '+(f.on?'on':'off');
+    const rk=document.createElement('span');rk.className='cu-rk '+cls[f.k];rk.textContent=CL_RK[f.k];
+    const nm=document.createElement('span');nm.className='cu-nm';nm.appendChild(document.createElement('i'));nm.appendChild(document.createTextNode(f.n));nm.title=f.n+(f.on&&f.w!==curWorld&&W[f.w]?' \u00b7 World '+f.w:'');
+    const lv=document.createElement('span');lv.className='cu-lv';lv.textContent=f.lv>0?String(f.lv):'\u2014';
+    const ls=document.createElement('span');ls.className='cu-ls';ls.textContent=f.on?'Online':cuAgo(f.s);
+    r.append(rk,nm,lv,ls);list.appendChild(r);
+  }
+}
+for(const bt of $('cuSort').querySelectorAll('button'))bt.addEventListener('click',()=>{CU.sort=bt.dataset.s;for(const o of $('cuSort').querySelectorAll('button'))o.classList.toggle('on',o===bt);cuMembers()});
+$('cuFind').addEventListener('input',e=>{CU.q=e.target.value;cuMembers()});
+setInterval(()=>{if(!CU.box.hidden)cuMembers()},30000); /* keeps "5 minutes ago" fresh */
+
+/* v5_500 CLAN INFO tab = real data from CL (the same list the Members tab uses). Only what the game really knows: name, your position, leader, member count, online, level average / top, invites sent, leaders + officers. There is no clan level, XP, power score or introduction in the game, so none is shown. */
+function cuInfo(){
+  if(!$('cuName'))return;
+  const all=CL.f,inC=!!CL.c,T=(id,v)=>{$(id).textContent=v},D='\u2014';
+  const on=all.filter(f=>f.on).length,lvs=all.map(f=>f.lv).filter(v=>v>0);
+  const lead=all.find(f=>f.k===3);
+  T('cuPos',inC?'\u2605 Your position: '+CL_RK[CL.r]:'');
+  T('cuName',inC?CL.c:'No clan');
+  T('cuFill',inC?all.length+'/50':D);
+  $('cuBar').style.width=inC?Math.min(100,all.length*2)+'%':'0%';
+  T('cuOnl',inC?on+' online':'');
+  T('cuLead',inC&&lead?lead.n:D);
+  T('cuMem',inC?all.length+'/50':D);
+  T('cuAvg',lvs.length?String(Math.round(lvs.reduce((a,v)=>a+v,0)/lvs.length)):D);
+  T('cuTop',lvs.length?String(Math.max(...lvs)):D);
+  T('cuInv',inC?String(CL.out.length):D);
+  const ld=$('cuLd');ld.innerHTML='';
+  const staff=all.filter(f=>f.k>=2).sort((a,c)=>(c.k-a.k)||(a.n.toLowerCase()<c.n.toLowerCase()?-1:1));
+  if(!staff.length){
+    const e=document.createElement('div');e.className='cu-empty';
+    e.textContent=!(NET.on&&NET.joined)?'Clans need the multiplayer server.':inC?'No leader or officer to show.':'You are not in a clan. Found one or accept an invite in the Clan window.';
+    ld.appendChild(e);return;
+  }
+  const cls=['n','m','o','l'];
+  for(const f of staff){
+    const r=document.createElement('div');r.className='cu-row '+(f.on?'on':'off');
+    const rk=document.createElement('span');rk.className='cu-rk '+cls[f.k];rk.textContent=CL_RK[f.k];
+    const nm=document.createElement('span');nm.className='cu-nm';nm.appendChild(document.createElement('i'));nm.appendChild(document.createTextNode(f.n));
+    const lv=document.createElement('span');lv.className='cu-lv';lv.textContent=f.lv>0?String(f.lv):'\u2014';
+    r.append(rk,nm,lv);ld.appendChild(r);
+  }
+}
+
+/* v5_501 CLAN MANAGEMENT tab = the real clan actions the server supports: found a clan, answer invites, invite a player, set positions (Leader only), take back sent invites, leave. It rebuilds only when the data it shows changes, so typing is never interrupted. No notice / emblem / recruiting / join requests / disband: the server has none of them. Badges (!) = invites waiting for you. */
+const CUM={key:''};
+function cuEl(tag,cls,txt){const e=document.createElement(tag);if(cls)e.className=cls;if(txt!==undefined)e.textContent=txt;return e}
+function cuBtn(txt,cls,title,fn){const b=cuEl('button','cu-btn'+(cls?' '+cls:''),txt);b.type='button';if(title){b.title=title;b.setAttribute('aria-label',title)}b.addEventListener('click',fn);return b}
+function cuBox(title){const b=cuEl('div','cu-bx');b.appendChild(cuEl('h4','',title));return b}
+function cuAdd(box,ph,btn,title,fn){
+  const row=cuEl('div','cu-add'),i=cuEl('input','cu-find');i.type='text';i.maxLength=16;i.placeholder=ph;i.setAttribute('aria-label',ph);
+  const go=cuBtn(btn,'',title,()=>{const v=i.value.trim();if(v){fn(v);i.value=''}});
+  i.addEventListener('keydown',e=>{e.stopPropagation();if(e.key==='Enter')go.click();else if(e.key==='Escape')i.blur()});i.addEventListener('keyup',e=>e.stopPropagation());
+  row.append(i,go);box.appendChild(row);return i;
+}
+function cuMgmt(){
+  const mg=$('cuMg');if(!mg)return;
+  const n=CL.inn.length+(CL.c&&CL.r>=2?CL.rq.length:0); /* v5_509 join requests waiting also light the badge for Leader / Officers */
+  for(const id of ['cuBang1','cuBang2','cuBang3']){const b=$(id);if(b){b.hidden=!n;b.textContent=n?String(n):''}}
+  const key=JSON.stringify([NET.on&&NET.joined,CL.c,CL.r,CL.f.map(f=>[f.n,f.k]),CL.inn,CL.out,CL.mj,CL.mp,CL.rq,CL.my]);
+  if(key===CUM.key)return;
+  let draft='',focus=false;const old=mg.querySelector('input');if(old){draft=old.value;focus=document.activeElement===old}
+  CUM.key=key;mg.innerHTML='';
+  if(!(NET.on&&NET.joined)){const b=cuBox('Clan');b.appendChild(cuEl('span','cu-hint','Clans need the multiplayer server.'));mg.appendChild(b);return}
+  if(CL.inn.length){
+    const b=cuBox('Invites for you');
+    for(const c of CL.inn){const r=cuEl('div','cu-req');r.appendChild(cuEl('span','cu-nm',c));
+      r.appendChild(cuBtn('Accept','','Join the clan '+c,()=>clSend('accept',c)));r.appendChild(cuBtn('\u2715','no','Decline',()=>clSend('decline',c)));b.appendChild(r)}
+    mg.appendChild(b);
+  }
+  let inp=null;
+  if(!CL.c){
+    const b=cuBox('Found a clan');
+    inp=cuAdd(b,'Clan name','Create','Found a clan with this name',v=>clSend('create',v));
+    b.appendChild(cuEl('span','cu-hint','3-16 letters or digits. You become its Leader. Or wait for an invite above.'));
+    mg.appendChild(b);
+    if(CL.my.length){ /* v5_509 clans you asked to join from the Clan List */
+      const q=cuBox('Your join requests');
+      for(const c of CL.my){const r=cuEl('div','cu-req');r.appendChild(cuEl('span','cu-nm',c));r.appendChild(cuEl('span','cu-lv','waiting'));
+        r.appendChild(cuBtn('Cancel','no','Take the request back',()=>clSend('cancelreq',c)));q.appendChild(r)}
+      q.appendChild(cuEl('span','cu-hint','A Leader or Officer of that clan has to approve you.'));
+      mg.appendChild(q);
+    }
+  }else{
+    const lead=CL.r===3,full=CL.f.length>=50;
+    const b=cuBox('Invite a player');
+    inp=cuAdd(b,'Player name','Invite','Invite this player to your clan',v=>clSend('add',v));
+    b.appendChild(cuEl('span','cu-hint',CL.f.length+'/50 members \u00b7 '+CL.out.length+'/30 invites waiting'+(full?' \u00b7 clan is full':'')));
+    mg.appendChild(b);
+    { /* v5_509 JOIN APPROVAL: Auto = anybody can join from the Clan List, Manual = a Leader / Officer approves each request. Only the Leader can change it. */
+      const ap=cuBox('Join approval');
+      const row=cuEl('div','cu-seg');
+      for(const [man,txt,tip] of [[false,'Auto approve','Anybody can join from the Clan List at once'],[true,'Manual approve','Join requests wait for a Leader or Officer']]){
+        const bt=cuBtn(txt,CL.mj===man?'on':'',tip,()=>{if(CL.mj!==man)netSend({t:'clan',m:'mode',tx:man?'manual':'auto'})});
+        bt.setAttribute('aria-pressed',CL.mj===man?'true':'false');if(!lead)bt.disabled=true;row.appendChild(bt);
+      }
+      ap.appendChild(row);
+      ap.appendChild(cuEl('span','cu-hint',(CL.mj?'Players who press Request in the Clan List wait for a Leader or Officer to approve them.':'Anybody can join from the Clan List and starts as a New Member. Invites always work.')+(lead?' Switching to Auto admits everybody who is waiting.':' Only the Leader can change this.')));
+      mg.appendChild(ap);
+      { /* v5_510 PS REQUIREMENT: the PS (Power) a player needs to join from the Clan List. Leader sets it; invites ignore it. */
+        const pb=cuBox('PS requirement');
+        pb.appendChild(cuEl('span','cu-hint',CL.mp>0?'Players need at least \u26A1 '+CL.mp.toLocaleString()+' PS to join from the Clan List.':'No PS requirement: players of any PS can join from the Clan List.'));
+        if(lead){
+          cuAdd(pb,'PS needed (0 = none)','Set','Set the PS a player needs to join the clan',v=>netSend({t:'clan',m:'minps',tx:v}));
+          if(CL.mp>0)pb.appendChild(cuBtn('Remove requirement','no','Let players of any PS join',()=>netSend({t:'clan',m:'minps',tx:'0'})));
+          pb.appendChild(cuEl('span','cu-hint','PS = the Power on your HUD (ATK x6 + DEF x4 + max HP x0.25, without temporary buffs). Invites and requests already waiting ignore it.'));
+        }else pb.appendChild(cuEl('span','cu-hint','Only the Leader can change this.'));
+        mg.appendChild(pb);
+      }
+      if(CL.r>=2&&(CL.rq.length||CL.mj)){
+        const rb=cuBox('Join requests'+(CL.rq.length?' ('+CL.rq.length+')':''));
+        for(const q of CL.rq){const r=cuEl('div','cu-req');r.appendChild(cuEl('span','cu-nm',q.n));r.appendChild(cuEl('span','cu-lv',(q.lv>0?'Lv '+q.lv:'')+(q.ps>0?' \u00b7 \u26A1 '+q.ps.toLocaleString():'')));
+          r.appendChild(cuBtn('Approve','','Let '+q.n+' join the clan',()=>clSend('approve',q.n)));r.appendChild(cuBtn('\u2715','no','Decline '+q.n,()=>clSend('reject',q.n)));rb.appendChild(r)}
+        if(!CL.rq.length)rb.appendChild(cuEl('span','cu-hint','No join requests waiting.'));
+        mg.appendChild(rb);
+      }
+    }
+    const p=cuBox('Positions');
+    const staff=CL.f.slice().sort((a,c)=>(c.k-a.k)||(a.n.toLowerCase()<c.n.toLowerCase()?-1:1));
+    const cls=['n','m','o','l'];
+    for(const f of staff){
+      const r=cuEl('div','cu-req');
+      r.appendChild(cuEl('span','cu-rk '+cls[f.k],CL_RK[f.k]));r.appendChild(cuEl('span','cu-nm',f.n));
+      if(lead&&f.k<3){
+        if(f.k>0)r.appendChild(cuBtn('\u25BC','','Demote '+f.n+' to '+CL_RK[f.k-1],()=>clRole(f.n,f.k===2?'member':'new')));
+        if(f.k<2)r.appendChild(cuBtn('\u25B2','','Promote '+f.n+' to '+CL_RK[f.k+1],()=>clRole(f.n,f.k===0?'member':'officer')));
+        r.appendChild(cuBtn('Kick','no','Remove '+f.n+' from the clan',()=>clKick(f.n))); /* v5_502 */
+      }
+      p.appendChild(r);
+    }
+    p.appendChild(cuEl('span','cu-hint',lead?'You are the Leader: promote or demote with the arrows, or kick a member.':'Only the Leader can change positions. Yours: '+CL_RK[CL.r]+'.'));
+    mg.appendChild(p);
+    if(CL.out.length){
+      const o=cuBox('Invites your clan sent');
+      for(const c of CL.out){const r=cuEl('div','cu-req');r.appendChild(cuEl('span','cu-nm',c));r.appendChild(cuEl('span','cu-lv','waiting'));
+        r.appendChild(cuBtn('Cancel','no','Take the invite back',()=>clSend('cancel',c)));o.appendChild(r)}
+      mg.appendChild(o);
+    }
+    const d=cuBox('Leave clan');
+    const act=cuEl('div','cu-act');
+    act.appendChild(cuEl('span','cu-hint',lead&&CL.f.length>1?'Leadership passes to the highest-ranked member.':CL.f.length<=1?'You are the last member: the clan is deleted.':'You can be invited back.'));
+    act.appendChild(cuBtn('Leave clan','no','Leave the clan '+CL.c,()=>{if(confirm('Leave the clan '+CL.c+'?'))clSend('leave')}));
+    d.appendChild(act);d.classList.add('cu-danger');mg.appendChild(d);
+  }
+  if(inp&&draft){inp.value=draft;if(focus)inp.focus()}
+}
+
+/* ---------- v5_506 CLAN LIST window: every clan on the server (replaces the old clan window). Data: {t:'clall',me,c:[[name,leader,members,online],...]} from clans.go (clanAllMsg). ---------- */
+const LS={box:$('clanLS'),all:[],me:'',q:'',timer:0,got:false};
+function lsOpen(v){
+  const show=v===undefined?LS.box.hidden:!!v;
+  LS.box.hidden=!show;
+  if(LS.timer){clearInterval(LS.timer);LS.timer=0}
+  if(show){LS.got=false;lsRender();if(NET.on&&NET.joined){clSend('all');LS.timer=setInterval(()=>{if(NET.joined&&!LS.box.hidden)clSend('all')},10000)}}
+}
+function lsSet(m){ /* v5_507 rows have a Join button while you are not in a clan */
+  LS.me=String(m.me||'');
+  LS.all=(m.c||[]).map(e=>({n:String(e[0]),l:String(e[1]||''),m:e[2]|0,o:e[3]|0,mj:(e[4]|0)===1,ask:(e[5]|0)===1,mp:Math.max(0,+e[6]||0)})); /* v5_509 mj = manual approve, ask = you already asked to join */
+  LS.got=true;lsRender();
+}
+/* v5_511 short PS for the narrow column: 9,999 and below in full, then 12.5K / 3.4M / 1.2B */
+function lsPS(n){const f=(v,s)=>(v>=100?Math.round(v):Math.round(v*10)/10)+s;return n>=999.5e6?f(n/1e9,'B'):n>=999500?f(n/1e6,'M'):n>=1e4?f(n/1e3,'K'):n.toLocaleString()}
+function lsRender(){
+  const list=$('lsList'),cnt=$('lsCnt');if(!list||!cnt)return;
+  $('lsNew').hidden=!!CL.c; /* v5_508 create box only while you have no clan */
+  const q=LS.q.trim().toLowerCase();
+  cnt.innerHTML='';const b=document.createElement('b');b.textContent=String(LS.all.length);cnt.append(b,document.createTextNode(LS.all.length===1?' clan':' clans'));
+  list.innerHTML='';
+  /* rank = place in the full list (biggest clan first), kept while searching */
+  const rows=LS.all.map((c,i)=>({c,i:i+1})).filter(r=>!q||r.c.n.toLowerCase().includes(q)||r.c.l.toLowerCase().includes(q));
+  if(!rows.length){
+    const e=document.createElement('div');e.className='ls-empty';
+    e.textContent=!(NET.on&&NET.joined)?'Clans need the multiplayer server.':!LS.got?'Loading...':LS.all.length?'No clan matches that name.':'No clans yet. Found the first one in Clan Info > Clan Management.';
+    list.appendChild(e);return;
+  }
+  for(const {c,i} of rows){
+    const r=document.createElement('div');r.className='ls-row'+(LS.me&&c.n===LS.me?' me':'');
+    const rk=document.createElement('span');rk.className='ls-rk';rk.textContent=String(i);
+    const nm=document.createElement('span');nm.className='ls-nm';nm.textContent=c.n+(c.mj?' \u{1F512}':'');nm.title=c.n+(LS.me&&c.n===LS.me?' (your clan)':'')+(c.mj?' \u00b7 Manual approve: a Leader or Officer approves new members':' \u00b7 Auto approve: anybody can join')+(c.mp?' \u00b7 needs at least '+c.mp.toLocaleString()+' PS (yours: '+psVal().toLocaleString()+')':'');
+    const ld=document.createElement('span');ld.className='ls-ld';ld.textContent=c.l||'\u2014';ld.title=c.l;
+    const ps=document.createElement('span');ps.className='ls-n ls-ps'; /* v5_511 PS needed to join: dash = none, green = you meet it, red = you are below it */
+    if(c.mp>0){ps.textContent=lsPS(c.mp);ps.classList.add(psVal()>=c.mp?'ok':'no');ps.title='Needs at least '+c.mp.toLocaleString()+' PS to join (yours: '+psVal().toLocaleString()+')'}
+    else{ps.textContent='\u2014';ps.title='No PS requirement'}
+    const mm=document.createElement('span');mm.className='ls-n';mm.textContent=c.m+'/50';
+    const on=document.createElement('span');on.className='ls-n';const em=document.createElement('em');em.textContent=String(c.o);on.appendChild(em);
+    const jn=document.createElement('span');jn.className='ls-n';
+    if(!CL.c&&c.ask){ /* v5_509 request already sent: click to take it back */
+      const jb=document.createElement('button');jb.type='button';jb.className='ls-j wait';jb.textContent='Asked';jb.title='Waiting for approval. Click to cancel the request to join '+c.n;jb.addEventListener('click',()=>clSend('cancelreq',c.n));jn.appendChild(jb)}
+    else if(!CL.c&&c.m<50&&c.mp>psVal()){const jb=document.createElement('button');jb.type='button';jb.className='ls-j wait';jb.textContent='PS';jb.disabled=true;jb.title='Your PS is '+psVal().toLocaleString()+'. The clan '+c.n+' needs at least '+c.mp.toLocaleString()+'.';jn.appendChild(jb)} /* v5_510 */
+    else if(!CL.c&&c.m<50){const jb=document.createElement('button');jb.type='button';jb.className='ls-j';jb.textContent=c.mj?'Request':'Join';jb.title=c.mj?'Ask to join the clan '+c.n+' (a Leader or Officer must approve)':'Join the clan '+c.n;jb.addEventListener('click',()=>{if(confirm(c.mj?'Ask to join the clan '+c.n+'? A Leader or Officer must approve you.':'Join the clan '+c.n+'?'))clSend('join',c.n)});jn.appendChild(jb)}
+    else if(c.m>=50&&c.n!==LS.me)jn.textContent='Full';
+    r.append(rk,nm,ld,ps,mm,on,jn);list.appendChild(r);
+  }
+}
+LS.box.querySelector('.cu-back').addEventListener('click',()=>lsOpen(false));
+LS.box.querySelector('.cu-x').addEventListener('click',()=>lsOpen(false));
+{const f=$('lsFind');f.addEventListener('keydown',e=>{e.stopPropagation();if(e.key==='Escape')f.blur()});f.addEventListener('keyup',e=>e.stopPropagation());f.addEventListener('input',()=>{LS.q=f.value;lsRender()})}
+addEventListener('keydown',e=>{if(e.key==='Escape'&&!LS.box.hidden)lsOpen(false)});
+{ /* v5_508 found a new clan from the Clan List */
+  const f=$('lsName'),go=()=>{const v=f.value.trim().replace(/\s+/g,' ');if(!v)return;if(!(NET.on&&NET.joined)){say('Clans need the multiplayer server.','#8d9aa2');return}clSend('create',v);f.value='';setTimeout(()=>{if(NET.joined&&!LS.box.hidden)clSend('all')},700)};
+  $('lsCreate').addEventListener('click',go);
+  f.addEventListener('keydown',e=>{e.stopPropagation();if(e.key==='Enter')go();else if(e.key==='Escape')f.blur()});f.addEventListener('keyup',e=>e.stopPropagation());
+}
+makeDrag(LS.box,'.cu-head');
 /* v5_364 TRADING (server: trade.go).
    Tradable: spare gear in the bag, coins, ore, pet eggs, pets. Not tradable: equipped gear, potions, the warehouse, premium gold, anything flagged bound (it.bd).
    The server never opens the character save, so the things that are "in flight" sit in the server's escrow and arrive through the DELIVERY BOX:

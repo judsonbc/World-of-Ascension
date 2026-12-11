@@ -236,7 +236,7 @@ function enter(i){
 }
 function start(){
   if(!G(()=>W().started,false))return;
-  const m=$('menu');if(m)m.hidden=true;
+  const m=$('menu');if(m)m.hidden=true;const sw=$('sysWin');if(sw)sw.hidden=true;
   enter(0);raf();
 }
 function next(){
