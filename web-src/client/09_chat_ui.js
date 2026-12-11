@@ -9,6 +9,7 @@ const CMDHELP=[
  'View:  /minimap 500-'+3080*MAP_K+' | max | min (radar range, default 2000; max = full map radius)',
  'Party:  /invite name  \u00b7 /accept  \u00b7 /decline  \u00b7 /leave  \u00b7 /p message or the Party chat tab  \u00b7 leader: /kick name  \u00b7 /leader name  \u00b7 /disband',
  'Friends:  /friend name (send a request)  \u00b7 /friend accept [name]  \u00b7 /friend decline [name]  \u00b7 /unfriend name  \u00b7 /friends (open the window)',
+ 'Clan:  /clan create name  \u00b7 /clan playername (invite)  \u00b7 /clan accept [name]  \u00b7 /clan decline [name]  \u00b7 leader: /clan role name officer|member|new  \u00b7 leader: /clan ps number (PS needed to join)  \u00b7 /clan leave  \u00b7 /clan (open the window)',
  'Private:  /w name message  \u00b7 /r message (reply)  \u00b7 or tap a name in the Here list',
  'Quest:  J or tap the quest line under your HP bar = quest log  \u00b7 /quest (log)  \u00b7 /questreset (start the quests over; worlds that need a quest are sealed again)  \u00b7 admin: /questskip [fill] \u00b7 /questdone [n|all]',
  'Fun:  /fireworks  \u00b7 /roll [sides]  \u00b7 /flip',
@@ -374,6 +375,8 @@ function cpSend(){
   if(/^\/(w|pm|msg|tell|whisper)(\s|$)/i.test(t)&&!online){say('Private messages need the multiplayer server.','#8d9aa2');inp.value='';return}
   const fc=t.match(/^\/(friend|friends|unfriend|addfriend)(?:\s+(.*))?$/i);
   if(fc){inp.value='';frCmd(fc[1].toLowerCase()==='addfriend'?'friend':fc[1].toLowerCase(),fc[2]);return}
+  const cc=t.match(/^\/clan(?:\s+(.*))?$/i); /* v5_493 */
+  if(cc){inp.value='';clCmd(cc[1]);return}
   const tc=t.match(/^\/(trade|market|mk)(?:\s+(.*))?$/i); /* v5_364 */
   if(tc){inp.value='';if(tc[1].toLowerCase()==='trade')tradeRequest((tc[2]||'').trim().replace(/^"(.*)"$/,'$1'));else mkOpen();return}
   const pc=t.match(/^\/(invite|accept|decline|leave|kick|leader|promote|disband|party|p)(?:\s+(.*))?$/i);

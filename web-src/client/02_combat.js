@@ -789,18 +789,18 @@ const healP=h=>Math.max(0,Math.round(h*healMul()));
 const healS=h=>healP(h*SKILL_HEAL_MUL); /* v5_77: every self-heal SKILL heals SKILL_HEAL_MUL of its old amount (potions use healP directly) */
 const inHubAt=(x,y)=>dist(x,y,C,C)<TOWN;
 /* ---------- v5_158 PVP MODES (replace the old right-click flag) ----------
-   Peaceful: attack no player.   Lawful: only players in Hostile / Carnal mode, never friends or party.
-   Hostile: any player except friends and party.   Carnal: any player except party.   (Peaceful players CAN be attacked by Hostile / Carnal.)
+   Peaceful: attack no player.   Lawful: only players in Hostile / Carnal mode, never friends, clan mates or party.
+   Hostile: any player except friends, clan mates and party.   Carnal: any player except party.   (Peaceful players CAN be attacked by Hostile / Carnal.)
    The safe hub is still no-PvP. No cooldown, penalty, zone or clan rules yet. The server checks every hit with the same table (pvpCanHit in game.go).
    'ATK Players Only' (P key): monsters are ignored and auto-target / auto-skills / area skills only pick players your mode lets you attack. When it is OFF, auto-target and area skills ignore
    players; you can still click a player to target him and attack (area skills then include players while he is your target). In the Arena (no monsters) players are always auto-targeted. */
 const PVP_NAMES=['Peaceful','Lawful','Hostile','Carnal'],PVP_COL=['#6dde73','#7cc8ff','#ffa85c','#ff5a50'];
-const PVP_INFO=['You cannot attack players.','You may attack only Hostile and Carnal players (never friends or party).','You may attack anyone except your friends and party.','You may attack anyone except your party. Peaceful players are fair game too.'];
+const PVP_INFO=['You cannot attack players.','You may attack only Hostile and Carnal players (never friends, clan mates or party).','You may attack anyone except your friends, clan mates and party.','You may attack anyone except your party. Peaceful players are fair game too.'];
 const pvpOnly=()=>PVPMODE&&MP;
 function pvpRule(q){ /* may I (in my mode) attack this player? keep equal to pvpCanHit() in game.go */
   if(PVPLVL<=0||PARTY.ids.has(q.id))return false;
   if(PVPLVL>=3)return true;
-  if(frIs(q.name))return false;
+  if(frIs(q.name)||clIs(q.name))return false;
   if(PVPLVL===1)return (q.pm|0)>=2;
   return true;
 }
@@ -808,6 +808,7 @@ function pvpWhy(q){
   if(PVPLVL<=0)return 'You are in Peaceful mode — open the PvP panel and pick Lawful, Hostile or Carnal to attack players.';
   if(PARTY.ids.has(q.id))return q.name+' is in your party.';
   if(PVPLVL<3&&frIs(q.name))return q.name+' is your friend.';
+  if(PVPLVL<3&&clIs(q.name))return q.name+' is in your clan.';
   if(PVPLVL===1&&(q.pm|0)<2)return 'Lawful: you can only attack Hostile or Carnal players.';
   return 'You cannot attack '+q.name+'.';
 }

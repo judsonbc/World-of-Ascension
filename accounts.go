@@ -60,6 +60,8 @@ type User struct {
 	// (kicked, or woke up from sleep) and must not overwrite newer progress: it is kept in Stale (last 3) instead and the client is told to reload.
 	Ver     int64             `json:"ver,omitempty"`
 	Stale   []json.RawMessage `json:"stale,omitempty"`
+	Seen    int64             `json:"seen,omitempty"` // v5_499 unix time this account last left the game (clan Members tab: Last online)
+	Lv      int               `json:"lv,omitempty"`   // v5_499 level it had then (clan Members tab shows it for offline members)
 	Owner   string            `json:"-"` // page id (X-Sid) that last loaded this account = the live session; in memory only
 }
 
@@ -774,4 +776,27 @@ func (a *Accounts) sidIsOwner(email, sid string) bool {
 	defer a.mu.Unlock()
 	u := a.users[email]
 	return u == nil || sid == "" || u.Owner == "" || u.Owner == sid
+}
+
+// v5_499 noteSeen remembers when an account left the game and at what level (shown to clan mates as Last online / Lv).
+func (a *Accounts) noteSeen(email string, lv int) {
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	if u := a.users[email]; u != nil {
+		u.Seen = time.Now().Unix()
+		if lv > 0 {
+			u.Lv = lv
+		}
+		a.dirty = true
+	}
+}
+
+// seenOf returns the saved last-seen time and level of an account (0, 0 when never recorded).
+func (a *Accounts) seenOf(email string) (int64, int) {
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	if u := a.users[email]; u != nil {
+		return u.Seen, u.Lv
+	}
+	return 0, 0
 }

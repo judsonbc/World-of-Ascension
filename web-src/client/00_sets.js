@@ -43,6 +43,9 @@ function setRaw(S){let t=0;for(const o of [S.s2,S.s4])for(const k in o)t+=o[k]*(
 for(const S of SETS)S.k=SET_REF/setRaw(S); /* budget scale of the set (about 0.5 .. 1.1) */
 const setScale=id=>SETS[id-1].k*SET_MUL(id); /* everything a set gives is multiplied by this (budget x world rank) */
 const setOk=id=>id>=1&&id<=SETS.length;
+/* v5_492 WORLD LOCK: a set piece can be bought, traded or dropped at any time, but it can only be WORN (and its set bonus only counts) once the world it comes from is unlocked (set N = world N). */
+const setUsable=id=>setOk(id|0)&&worldOpen(id|0);
+const setLockMsg=id=>'Sealed \u2014 unlock World '+id+' ('+W[id].n+') to wear this set piece.';
 /* the boss's world decides the set: 15 worlds, 15 sets (world N drops set N; v5_490, was 15 worlds over 10 sets) */
 const setForWorld=w=>clamp(w|0,1,SETS.length);
 const rollSetRarity=()=>rnd()<RAR[2].w/(RAR[2].w+RAR[3].w)?2:3; /* Epic or Legendary, in the proportion of their drop weights */
@@ -50,7 +53,7 @@ const setTierOf=lv=>clamp(Math.floor((lv|0)/10),0,10);
 const setPower=lv=>Math.max(1,setTierOf(lv))/10;
 const setTierName=lv=>{const t=setTierOf(lv);return t>0?SET_TIER_NAMES[t-1]:'Untempered'};
 /* worn pieces per set: get(slotKey) -> item {g, set, lv}; returns {setId: {n: pieces, lv: lowest forge level among them}} */
-function setWorn(get){const r={};for(const q of GEAR){const o=get(q.k);if(o&&o.g>0&&setOk(o.set|0)){const e=r[o.set]||(r[o.set]={n:0,lv:1e9});e.n++;const l=o.lv|0;if(l<e.lv)e.lv=l}}return r}
+function setWorn(get){const r={};for(const q of GEAR){const o=get(q.k);if(o&&o.g>0&&setUsable(o.set|0)){const e=r[o.set]||(r[o.set]={n:0,lv:1e9});e.n++;const l=o.lv|0;if(l<e.lv)e.lv=l}}return r}
 /* every active bonus of the worn sets, already scaled by each set's power and capped: {st:{stat:value}, pct:{atk,hp,def}, fx:{effect:value}, sets:{...}} */
 function setCalc(get){
   const w=setWorn(get),out={st:{},pct:{atk:0,hp:0,def:0},fx:{},sets:w,capMul:1};
@@ -74,7 +77,7 @@ function setCalc(get){
 const SET_NONE={st:{},pct:{atk:0,hp:0,def:0},fx:{},sets:{},capMul:1};
 let setMemo={sig:'',v:SET_NONE};
 function setNow(){
-  let sig='';for(let i=0;i<GEAR.length;i++){const o=P.gear[GEAR[i].k];if(o.g>0&&o.set>0)sig+=i+':'+o.set+':'+(o.lv|0)+';'}
+  let sig='';for(let i=0;i<GEAR.length;i++){const o=P.gear[GEAR[i].k];if(o.g>0&&o.set>0)sig+=i+':'+o.set+':'+(o.lv|0)+(setUsable(o.set)?'':'x')+';'}
   if(!sig)return SET_NONE;
   if(sig!==setMemo.sig)setMemo={sig,v:setCalc(k=>P.gear[k])};
   return setMemo.v}

@@ -1,3 +1,102 @@
+v5_512  MENU WINDOW GROWS FOR THE CLAN PULLDOWN (web-src/client/07_hud.js; rebuilt web/game.js; client only, no server rebuild needed)
+  - Menu > Clan opens the small Clan Info / Clan List pulldown under the Clan icon. In the 5-column (landscape / phone) layout Clan is on the last row, so the pulldown hung below the Menu window and was cut off by its bottom edge. The Menu window now gets exactly enough extra space at the bottom while the pulldown is open, so both buttons sit inside it; it shrinks back when the pulldown closes (or after picking Clan Info / Clan List). Checked in a headless browser with the real menu markup + CSS: landscape 844x390 and 740x320, portrait phone and desktop.
+
+v5_511  CLAN LIST SHOWS THE PS REQUIREMENT IN ITS OWN COLUMN (web/index.html, web-src/client/09_clan_ui.js; rebuilt web/game.js; client only, no server rebuild needed)
+  - The Clan List has a new "PS" column between Leader and Members: the PS a player needs to join that clan. A dash = no requirement. The number is green when your PS meets it and red when it is above yours; hover for the full number and your own PS. Big numbers are shortened (12.5K, 3.4M, 1.2B).
+  - The small lightning bolt after the clan name (v5_510) is gone, the column replaces it. The window is a little wider (452 instead of 400) and the column also shows on phones (the Leader column is still hidden there).
+
+v5_510  CLAN PS REQUIREMENT (clans.go, game.go, web-src/client/07_hud.js, 08_network_social.js, 09_clan_ui.js, 09_chat_ui.js; rebuilt web/game.js; server + client, needs build.bat)
+  - A clan can ask for a minimum PLAYER PS (the joining player's own Power: ATK x6 + DEF x4 + max HP x0.25, the number on the HUD) to join from the Clan List. Clan Info > Clan Management has a new "PS requirement" box: the Leader types a number and presses Set (Remove requirement turns it off); Officers and Members see the current value. Chat: /clan ps number (0 or off = no requirement). Leader only.
+  - Applies to both Auto and Manual clans: a player below the requirement cannot join and cannot even send a request (the server says what the clan asks for and what the player has). Exactly the required PS is enough.
+  - Clan List: a clan with a requirement shows a lightning bolt and the number after its name; a player who is too weak sees a greyed "PS" button instead of Join / Request (tooltip: your PS vs. the clan's).
+  - Invites ignore the requirement (the Leader / Officer chose that player). Join requests already waiting stay and are still decided by the Leader / Officer; the request row now also shows the applicant's PS while they are online. Switching a clan to Auto with a requirement admits only waiting players who are online and meet it.
+  - PS is the HUD Power WITHOUT the temporary ATK buff (same as the Power other players see when they inspect you), so a short buff cannot get a player in. The client reports it as "ps" in its join / info messages and the server stores it (0..999,999,999), like max HP / DEF: it is a plausibility-level check, not server-side gear validation.
+  - clans.json: new optional field "ps" per clan (older clans have none = no requirement). Server messages: "cl" has "mp" (your clan's requirement) and each join request is [name, level, ps]; "clall" rows have a 7th value (the requirement). New client message {"t":"clan","m":"minps","tx":"5000"}.
+
+v5_509  CLAN JOIN APPROVAL: AUTO / MANUAL (clans.go, web/index.html, web-src/client/08_network_social.js, 09_clan_ui.js; rebuilt web/game.js; server + client)
+  - Clan Info > Clan Management has a new "Join approval" box with two buttons: Auto approve and Manual approve. Only the Leader can change it; everybody else sees the current setting greyed out.
+  - AUTO (the default, and what every clan made before this version keeps): anybody can press Join in the Clan List and is in at once, as before. MANUAL: the button says Request instead. The player waits until a Leader or Officer approves; a lock after the clan name in the Clan List shows which clans are on Manual.
+  - Leader and Officers get a "Join requests" box in Clan Management (name, level, Approve and decline buttons). The orange badge on the Clan Info tabs also counts waiting requests, and they get a chat line when somebody asks. Approved players join as New Members; the applicant is told either way.
+  - Players without a clan see "Your join requests" in Clan Management, and an Asked button in the Clan List that cancels the request. Limits: 30 waiting requests per clan, 5 open requests per player. Joining any clan (invite or approval) clears the player's other requests.
+  - Switching a clan from Manual to Auto admits everybody who is waiting (as far as there is room). Invites from clan members always work, in both modes.
+  - Chat: /clan mode auto|manual (Leader), /clan approve playername, /clan reject playername (Leader / Officer).
+  - SERVER: new clan messages {t:'clan',m:'mode',tx:'auto'|'manual'}, {m:'approve'|'reject',name}, {m:'cancelreq',name}. {t:'cl'} gained mj, rq, my; {t:'clall'} rows gained manual and youAsked. clans.json gets two optional fields per clan (mj, q): old files load unchanged. Go server must be rebuilt.
+
+v5_508  CREATE A CLAN FROM THE CLAN LIST (web/index.html, web-src/client/09_clan_ui.js; rebuilt web/game.js; client only)
+  - The Clan List window has a "New clan name" box and a Create clan button at the bottom while you are not in a clan. Enter works too. The server rules are unchanged (3-16 letters / digits, name not taken, you become the Leader); the answer shows in chat and the list refreshes. The box hides once you are in a clan.
+
+v5_507  JOIN A CLAN FROM THE CLAN LIST (clans.go, web/index.html, web-src/client/09_clan_ui.js, 08_network_social.js; rebuilt web/game.js; server + client)
+  - Every clan row in the Clan List window has a Join button while you are not in a clan (asks to confirm). You join as a New Member and the clan is told. Full clans (50/50) show Full instead. No invite is needed: any clan can be joined from the list.
+  - SERVER: new clan message {t:'clan',m:'join',name}. Refused if you are already in a clan, the clan is full or it no longer exists. Invites you had are cleared when you join. Go server must be rebuilt.
+
+v5_506  CLAN LIST WINDOW REPLACES THE OLD CLAN WINDOW (clans.go, web/index.html, web-src/client/07_hud.js, 08_network_social.js, 09_clan_ui.js; rebuilt web/game.js; server + client)
+  - The old clan window (member list, invite box, Leave clan) is removed. Menu > Clan > Clan List now opens a new Clan List window: every clan on the server, biggest first, with rank, clan name, leader, members x/50 and how many are online. Search box filters by clan or leader name; your own clan is highlighted. Refreshes every 10 s while open. Close with the back arrow, X or Esc; drag by the title bar.
+  - Members, invites, invite box, Leave clan and the rest still live in the Clan Info window (Clan Members and Clan Management tabs). /clan, the Online list castle button and the target bar still work; /clan (no name) now opens Clan Info, /clan list opens Clan List.
+  - SERVER: new clan message {t:'clan',m:'all'} -> {t:'clall',me,c:[[clan,leader,members,online],...]} (max 200 clans). Go server must be rebuilt.
+
+v5_505  CLAN PULLDOWN HANGS UNDER THE CLAN ICON (web/index.html CSS, web-src/client/07_hud.js; rebuilt web/game.js; client only)
+  - The Clan Info / Clan List pulldown used to open at the bottom of the Menu grid. It now opens directly below the Clan icon (small arrow pointing up at it), centred on the icon and kept inside the Menu, and follows the icon if the window is resized.
+
+v5_504  CLAN PULLDOWN IN THE MENU (web/index.html, web-src/client/07_hud.js; rebuilt web/game.js; client only)
+  - Tapping the Clan icon in the Menu grid no longer jumps straight into the old clan window. The icon lights up and a pulldown bar opens under the grid with two entries: Clan Info (opens the Clan Info window: Info / Members / Management tabs; orange badge = clan invites waiting) and Clan List (opens the clan window with the member list, invites and invite box). Tap Clan again, or close the Menu, to fold it away.
+  - Still reachable as before: /clan, Online list castle button, target bar.
+
+v5_503  CLAN BUTTON REMOVED FROM THE LEFT STRIP (web/index.html CSS only; web/game.js unchanged apart from the version)
+  - The Clan button no longer shows in the left strip. Clan still opens from the Menu grid (Clan icon, with its invite badge), with /clan, from the Online list and the target bar. The button element stays hidden in the page because the Menu icon presses it.
+
+v5_502  KICK BUTTON IN CLAN MANAGEMENT (clans.go, web-src/client/08_network_social.js, 09_clan_ui.js; rebuilt web/game.js; server + client)
+  - Positions list in Clan Management: the Leader gets a red Kick button on every member (asks to confirm). The member is removed from the clan, told so if online, and the rest of the clan is told; their clan list updates at once. The kicked player can be offline.
+  - SERVER: new clan message {t:'clan', m:'kick', name}. Leader only; the Leader cannot kick themselves (use Leave clan). Everyone else gets a message instead of a button.
+  - Chat: /clan kick playername.
+  - Officers still have no extra powers. The kicked player can be invited again.
+
+v5_501  CLAN MANAGEMENT TAB SHOWS THE REAL CLAN (web/index.html, web-src/client/09_clan_ui.js; rebuilt web/game.js; client only)
+  - The Clan Management tab now works with the real server: Invites for you (Accept / Decline), Found a clan (name + Create, when you have no clan), Invite a player (members x/50, invites waiting x/30), Positions (every member with a Leader / Officer / Member / New Member label and promote / demote arrows for the Leader only), Invites your clan sent (Cancel), Leave clan (asks to confirm; tells you what happens to the leadership).
+  - The orange (!) badges on the window title and tabs are now real: they show the number of clan invites waiting for you and hide when there are none.
+  - Removed (the server has none of it): Clan notice, Emblem, Recruiting (join method / minimum level / minimum power), Join requests, Disband clan (a clan is deleted when its last member leaves).
+  - The tab rebuilds only when its data changes, so a name you are typing is not lost.
+
+v5_500  CLAN INFO TAB SHOWS THE REAL CLAN (web/index.html, web-src/client/09_clan_ui.js, 08_network_social.js; rebuilt web/game.js; client only)
+  - The Clan Info tab now reads the same live clan data as the Members tab: clan name, your position, Leader, Clan Members x/50 (+ fill bar), online count, Average Level, Highest Level, Pending Invites (invites your clan sent) and a Leadership list (Leader + Officers with level). Refreshes with the member list (every 10 s while open, and on server changes).
+  - Not in a clan: 'No clan', dashes, and a hint to found / join one.
+  - Removed (the game has no such data): realm title, clan level + XP bar, Power Score, Clan Introduction and its edit button, the 'i' button. Average / Highest Level ignore offline members whose level is not known yet.
+  - The Clan Management tab is still a static placeholder.
+
+v5_499  CLAN MEMBERS TAB SHOWS THE REAL MEMBERS (accounts.go, clans.go, web/index.html, web-src/client/09_clan_ui.js, 08_network_social.js; rebuilt web/game.js)
+  - The Clan Members tab in the Clan Info window now lists your actual clan: position, name, online dot, level and last online. Count ('x/50 members, y online'), the Search box and the sort chips (Position / Level / Last online) all work. Not in a clan: 'You are not in a clan.'
+  - The list refreshes every 10 s while the window is open and right when the server sends a change.
+  - The Power column and Power chip are gone: the game has no power score to show.
+  - SERVER: when a player leaves the game, the account now saves the time and the level (User.Seen / User.Lv, in the accounts file). The clan list sends the time as a 6th number per member. Offline members show that saved level and 'x hours ago'. Members who have not logged out since this update show 'Unknown' and a dash for level until they next leave.
+  - The Clan Info and Clan Management tabs are still static placeholders.
+
+v5_498: Removed the Achievements button (with its number) from the System window. Achievements still opens from the Menu grid and with /ach. web-src/client/04_achievements.js; rebuilt web/game.js; client only.
+
+v5_497: FIX: the Achievements icon in the Menu grid did nothing (it had no click handler). It now closes the Menu and opens the Achievements window. Also the Achievements button in the System window had the same element id (achN) as the Menu badge; it is now achN2 and both badges update. web-src/client/07_hud.js, 04_achievements.js; rebuilt web/game.js; client only.
+
+v5_496c: Menu and System windows are drawn above every other window and HUD element (z-index 70). web/index.html CSS only.
+v5_496b: phone mode: Menu grid smaller (38px icons, 10px labels, narrower window; 34px icons and 5 per row in landscape); System window narrower. web/index.html CSS only.
+v5_496  MENU AS AN ICON GRID + SYSTEM WINDOW (client only: web/index.html markup + CSS, web-src/client/07_hud.js, web/tutorial.js; rebuilt web/game.js)
+  - The Menu button (top right) now opens an icon-grid window in the look of the Clan Info window: round icons with a label under each, 4 per row. Forge, World, Skills, Store, Bag, Map, Look, Nest, Trade, Market, Friends, Clan, Quest and System. Friends / Clan show the same orange number badge.
+  - The buttons in the top-right strip and the left strip are unchanged; the grid buttons just press them.
+  - System opens the old settings window with the same Clan-Info frame (back arrow, X): Hotkeys, Display, Sounds, Auto-use, View, Landscape, Screen saver, How to play, Achievements, Log out. Nothing in it changed.
+
+v5_495  CLAN INFO WINDOW, UI ONLY (new web-src/client/09_clan_ui.js; web/index.html: #clanUI markup + CSS; 08_network_social.js: one 'Info' button in the clan window title; rebuilt web/game.js; client only)
+  - New window with three tabs, laid out like the reference screenshot: Clan Info (emblem, clan title, name, level + XP bar, Leader, Clan Members x/50, Power Score, Clan Introduction box), Clan Members (count, search box, sort chips, table: position / name / level / power / last online) and Clan Management (notice, emblem, recruiting, join requests, positions note, leave / disband).
+  - UI ONLY: every name, number and button inside is a static placeholder. Nothing reads clan data and nothing is sent to the server. The only things that work are opening, closing (back arrow, X, Esc), switching tabs and dragging by the title bar.
+  - Open it with the gold 'Info' button in the title of the existing clan window (Clan button in the left strip). The existing clan window and clans.go are unchanged.
+  - Phone: fits the screen and uses 16px inputs; below 520px wide the Last online column is hidden.
+
+v5_493  CLANS (clans.go new; game.go, main.go, datadir.go, ghbackup.go, pack.bat, web-src/client/02_combat.js, 08_network_social.js, 09_chat_ui.js, web/index.html; rebuilt web/game.js)
+  - A straight copy of the friends system, nothing more. Clan = a name + up to 50 members; a player is in one clan at a time. Saved per account in data/clans.json (also in the GitHub backup).
+  - Same flow as friends: Clan button in the left strip (badge = invites waiting), window with member list (online first, level, world), whisper / party-invite buttons, invites for you (Accept / Decline), invites your clan sent (Cancel), invite pop-up, castle button in the Online list and in the target bar.
+  - Chat: /clan create name · /clan playername (invite) · /clan accept [name] · /clan decline [name] · /clan cancel name · /clan leave · /clan (open the window). Limits: 50 members, 30 pending invites per clan and per player.
+  - Clan mates are protected in PvP exactly like friends (Lawful / Hostile modes cannot hit them; Carnal can, as with friends).
+  - No ranks, no kick, no clan chat: not part of the friends system, so not added. A clan is deleted when its last member leaves.
+
+v5_492  GEAR SET WORLD LOCK (web-src/client/00_sets.js, 03_items_forge_bag.js; rebuilt web/game.js; client only)
+  - A set piece can be bought, traded or dropped at any time, but it can only be WORN if the world it comes from is unlocked (set N = world N, same lock as the World Gate: worldOpen(N)).
+  - Equip and Auto-equip best refuse / skip a sealed set piece (message names the world); the bag shows 'Equip (sealed)'. setWorn() ignores pieces of sealed worlds, so no set bonus counts for them (covers old saves and /questreset).
+
 v5_490  15 GEAR SETS, ONE PER WORLD (web-src/client/00_sets.js, 07_hud.js, 01_core.js + 09_chat_ui.js comments; new tools/check_sets.js; rebuilt web/game.js; client only)
   - 15 sets now (was 10): five new ones named after the next realms: Primordial Lord, Eon Walker, Chaos Sage, Karma Emperor, Samsara Breaker. Set N = world N: setForWorld(w) = w (was 15 worlds over 10 sets). Bosses of world N drop set N pieces (15% of gear drops, Epic / Legendary, as before).
   - A HIGHER WORLD'S SET IS ALWAYS STRONGER: every set is scaled to one power budget (SET_REF, weighted stats / effects, SET_W / SETFX_W), then multiplied by SET_MUL(N) = 1 + 0.05 x (N-1): world 1 = x1.00 ... world 15 = x1.70. At the same forge tier set N+1 > set N.
@@ -2872,3 +2971,7 @@ v5_421: (client only) phone landscape bottom row now reads Friends, Chat, Quest,
 v5_421b: (client only) phone landscape: the bottom row now ends right next to the Mine button (about 11u gap, like Mine-Hunt; the skill cluster is scaled 1.1 on phones, so Mine starts 511u from the right edge). Phone portrait: the left social column and the potion column use the same gap (14u) so their rows line up. web/index.html only.
 v5_427: (client only) World 5 story chain rewritten as Eternity's Embrace Chapter 5 "The Last Stand": new hub quests The Gathering of the Last Armies (Lv 201, Standard-Bearer), The Courage to Stand (226, Line Captain), Hold the Line (250, Line Captain), The Wounded and the Fallen (275, Field Healer), The Last Stand (300, High Commander), each with 3 tasks and the hub dialogue; the four older World 5 quests (Hold or Retreat, Victory Watches, Break the Line, Among the Fallen) sit between quest 1 and 2 under the Standard-Bearer. Chapter title: Last Defender. Monsters / bosses obey the v5_401 level rule (quest 5 uses no boss: the World 5 Emperor is Lv 298). web-src/client/03_quests_story.js; web/game.js rebuilt.
 v5_427b: World 5 quests 2-5 (Hold or Retreat ... Among the Fallen) now have hub dialogue and hand-in conversations that link quest 1 to The Courage to Stand.
+
+v5_494: (server + client, needs build.bat) CLAN POSITIONS. Four positions: Leader, Officer, Member, New Member. 1) The founder is the Leader; everybody who accepts an invite starts as a New Member. 2) Only the Leader can change positions for now (Officers have no extra powers yet): clan window has ▲ / ▼ buttons next to each member, or /clan role playername officer|member|new. The Leader cannot change their own position. 3) The clan window lists members grouped by position (Leader, Officers, Members, New Members) and shows your own position. 4) If the Leader leaves, the highest-ranked member (longest in the clan among equals) becomes Leader and the clan is told. 5) clans.json: new optional field "r" (email -> position). Clans saved before this version get their first member as Leader and everyone else as Member on the first start; nothing is lost. 6) Server message "cl" now carries your position ("r") and a position per member row. Needs a server rebuild; the client file web/game.js was rebuilt from web-src.
+
+v5_497: (client only) the Achievements button moved from the System window into the Menu icon grid (after Quest) as a round icon (trophy) like the others; the orange ready-to-claim number sits on it. The old rectangular button in the System window is gone. Files: web/index.html (#mnAch, #achN), web/game.js (click handler; the old button code removed). web-src was not in the zip, so the change is made directly in web/game.js: copy it into web-src/client/ (the part that holds achievements, v5_471) before the next build, or it will be overwritten.

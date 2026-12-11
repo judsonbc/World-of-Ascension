@@ -1,6 +1,8 @@
 /* ---------- HUD ---------- */
 const el={hp:$('hp'),qi:$('qi'),xp:$('xp'),tg:$('tg'),tgHp:$('tgHp')};
 const power=()=>Math.round(atkVal()*6+defVal()*4+maxHp()*.25);
+/* v5_510 PS for the clan requirement = the HUD Power without the temporary ATK buff (the same number other players see when they inspect you). The server stores what the client reports, like max HP / DEF. */
+const psVal=()=>Math.round(Math.round(atkVal()/(1+(P.bfT>0?P.bf:0)))*6+defVal()*4+maxHp()*.25);
 const kfmt=n=>n>=1e6?(n/1e6).toFixed(1)+'M':n>=1e4?(n/1e3).toFixed(1)+'K':String(n);
 const pad2=n=>(n<10?'0':'')+n;
 /* v5_143 buff tooltip: hover (PC) or tap (phone) a buff icon to see its name, description and time left. The panel follows the live buff data, so the numbers
@@ -217,9 +219,31 @@ $('bBell').addEventListener('click',()=>{const l=$('log');l.hidden=!l.hidden;$('
 function syncMenuOpts(){$('autoPot').checked=!!P.autoPot;$('apHp').value=P.apHp||35;$('apHpV').textContent=(P.apHp||35)+'%';$('apQi').value=P.apQi||20;$('apQiV').textContent=(P.apQi||20)+'%';$('fightBack').checked=!!P.fightBack;$('tapMove').checked=P.tapMove!==false;$('joySmall').checked=!!P.joySmall;$('perfSel').value=PERF}
 /* v5_419 the menu's collapsible sections (Hotkeys, Display, Sounds, Auto-use): closed at first, the open / closed state is remembered */
 {let o={};try{o=JSON.parse(localStorage.getItem('woa_menu_open')||'{}')||{}}catch(e){}
-  document.querySelectorAll('#menu details.msec').forEach(d=>{d.open=!!o[d.dataset.k];d.addEventListener('toggle',()=>{o[d.dataset.k]=d.open?1:0;try{localStorage.setItem('woa_menu_open',JSON.stringify(o))}catch(e){}})})}
-$('bGear').addEventListener('click',()=>{const m=$('menu');m.hidden=!m.hidden;if(!m.hidden)syncMenuOpts()});
-$('bSaver').addEventListener('click',()=>{if(!started)return;$('menu').hidden=true;saverOn(true)});
+  document.querySelectorAll('#sysWin details.msec').forEach(d=>{d.open=!!o[d.dataset.k];d.addEventListener('toggle',()=>{o[d.dataset.k]=d.open?1:0;try{localStorage.setItem('woa_menu_open',JSON.stringify(o))}catch(e){}})})}
+/* v5_496 Menu = icon grid (every top-right / left-strip button again, they stay where they are); System opens the settings window (Hotkeys, Display, Sounds, Auto-use, How to play, Screen saver, View ...) */
+function menuBadges(){for(const it of $('menu').querySelectorAll('.mn-it[data-b]')){const o=$(it.dataset.b),e=it.querySelector('.mn-bd');if(!o||!e)continue;const n=o.textContent.trim(),on=o.style.display!=='none'&&n&&n!=='0';e.hidden=!on;e.textContent=n}
+  const cb=$('mnClB');if(cb){const k=typeof CL!=='undefined'?CL.inn.length:0;cb.hidden=!k;cb.textContent=String(k)}} /* v5_504 invites badge on Clan Info */
+function menuShow(v){const m=$('menu');m.hidden=!v;clanSub(false);if(v){$('sysWin').hidden=true;menuBadges()}}
+/* v5_504 the Clan icon in the Menu grid opens a pulldown with Clan Info (the clan info window) and Clan List (every clan on the server; v5_506) */
+function clanSub(v){const sb=$('mnClSub'),it=$('mnCl');if(!sb||!it)return;sb.hidden=!v;it.classList.toggle('sel',!!v);it.setAttribute('aria-expanded',v?'true':'false');if(v)clanSubPlace();else{const g=$('menu').querySelector('.mn-grid');if(g)g.style.paddingBottom=''}} /* v5_512 the menu grows only while the Clan pulldown is open */
+/* v5_505 the pulldown hangs right under the Clan icon (not at the bottom of the grid): top = bottom edge of the icon, centred on it and kept inside the Menu */
+function clanSubPlace(){const sb=$('mnClSub'),it=$('mnCl'),m=$('menu');if(!sb||!it||!m||sb.hidden)return;const g=m.querySelector('.mn-grid');if(g)g.style.paddingBottom='';const cx=it.offsetLeft+it.offsetWidth/2,w=sb.offsetWidth,l=Math.max(6,Math.min(cx-w/2,m.clientWidth-w-6));sb.style.top=(it.offsetTop+it.offsetHeight)+'px';sb.style.left=l+'px';sb.style.setProperty('--cx',(cx-l)+'px');
+  /* v5_512 make the Menu window itself taller so the Clan Info / Clan List buttons sit inside it instead of hanging over (and being cut off by) its bottom edge */
+  if(g){const need=sb.offsetTop+sb.offsetHeight+10,have=g.offsetTop+g.offsetHeight;if(need>have)g.style.paddingBottom=(parseFloat(getComputedStyle(g).paddingBottom)+need-have)+'px'}}
+window.addEventListener('resize',clanSubPlace);
+function sysShow(v){const w=$('sysWin');w.hidden=!v;if(v){$('menu').hidden=true;syncMenuOpts()}}
+$('bGear').addEventListener('click',()=>{if(!$('menu').hidden||!$('sysWin').hidden){$('menu').hidden=true;$('sysWin').hidden=true}else menuShow(true)});
+for(const it of $('menu').querySelectorAll('.mn-it[data-p]'))it.addEventListener('click',e=>{e.stopPropagation();const o=$(it.dataset.p);if(!o)return;if(started)$('menu').hidden=true;o.click()});
+$('mnCl').addEventListener('click',e=>{e.stopPropagation();clanSub($('mnClSub').hidden)});
+$('mnClInfo').addEventListener('click',e=>{e.stopPropagation();if(started)$('menu').hidden=true;clanSub(false);if(!(NET.on&&NET.joined)){say('Clans need the multiplayer server.','#8d9aa2');return}cuOpen(true)});
+$('mnClList').addEventListener('click',e=>{e.stopPropagation();if(started)$('menu').hidden=true;clanSub(false);if(!(NET.on&&NET.joined)){say('Clans need the multiplayer server.','#8d9aa2');return}lsOpen(true)}); /* v5_506 Clan List = the list of all clans */
+$('mnSys').addEventListener('click',e=>{e.stopPropagation();sysShow(true)});
+$('mnAch').addEventListener('click',e=>{e.stopPropagation();achOpen()}); /* v5_497 the Achievements icon in the Menu grid had no click handler */
+$('sysBack').addEventListener('click',e=>{e.stopPropagation();menuShow(true)});
+$('sysX').addEventListener('click',e=>{e.stopPropagation();$('sysWin').hidden=true});
+addEventListener('keydown',e=>{if(e.key==='Escape'){$('sysWin').hidden=true}});
+setInterval(()=>{if(!$('menu').hidden)menuBadges()},700);
+$('bSaver').addEventListener('click',()=>{if(!started)return;$('menu').hidden=true;$('sysWin').hidden=true;saverOn(true)});
 /* volume sliders (menu): music and sound effects are separate and remembered */
 (function(){
   const mv=$('volMusic'),sv=$('volSfx');if(!mv||!sv||!window.SND)return;
@@ -298,6 +322,7 @@ document.addEventListener('pointerdown',e=>{
   const inside=(win,btn)=>t.closest(win)||(btn&&t.closest(btn));
   if(!$('statsWin').hidden&&!inside('#statsWin','#bStats'))statsToggle(false);
   if(!$('menu').hidden&&!inside('#menu','#bGear'))$('menu').hidden=true;
+  if(!$('sysWin').hidden&&!inside('#sysWin','#bGear'))$('sysWin').hidden=true;
   /* full-screen pop-ups: the dimmed backdrop counts as outside */
   if(t.classList.contains('modal')&&t.id!=='title'&&!t.hidden){
     if(t.id==='bag')closeBag();else t.hidden=true;
@@ -324,7 +349,7 @@ window.addEventListener('resize',fitHud);fitHud();
     c.insertBefore(x,c.firstChild);
   }
   const sx=$('swX');if(sx)sx.addEventListener('click',e=>{e.stopPropagation();statsToggle(false)});
-  const mx=$('menuX');if(mx)mx.addEventListener('click',e=>{e.stopPropagation();$('menu').hidden=true});
+  const mx=$('menuX');if(mx)mx.addEventListener('click',e=>{e.stopPropagation();$('menu').hidden=true;$('sysWin').hidden=true});
 })();
 
 /* v5_245 top-right buttons collapse: the arrow hides every icon except Menu (remembered) */

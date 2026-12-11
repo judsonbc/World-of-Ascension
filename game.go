@@ -308,6 +308,7 @@ type Player struct {
 	cls      int // class index reported by the client (info message), clamped 0..4
 	pet      string // v5_201 summoned pet key 's:c' reported by the client (cosmetic, relayed so other players see it); "" = none
 	mh, def  int
+	ps       int // v5_510 PS (Power) reported by the client, see clans.go MinPS
 	eq       json.RawMessage // equipped gear as sent by the client (validated JSON, size-capped)
 	tokens   float64
 	lastChat time.Time
@@ -327,6 +328,7 @@ type Player struct {
 	kills     int
 
 	lastFr time.Time // last friend action (see friends.go)
+	lastCl time.Time // last clan action (see clans.go)
 
 	tauntAt float64 // v5_159 hub clock of the last taunt
 	pbuffAt float64 // v5_159 hub clock of the last shared party buff
@@ -1075,6 +1077,7 @@ func (h *Hub) onLeave(p *Player) {
 	h.tradeLeave(p) // v5_364 an open trade ends, what was handed in goes back to its owner's box
 	delete(h.players, p.id)
 	h.friendOffline(p)
+	h.clanOffline(p)
 	close(p.out)
 	if p.joined {
 		why := "reason unknown"
@@ -1130,6 +1133,7 @@ type inMsg struct {
 	Wl   int     `json:"wl"`
 	Al   int     `json:"al"`
 	Mh   int     `json:"mh"`
+	Ps   int     `json:"ps"` // v5_510 the player's own PS (Power: ATK*6 + DEF*4 + max HP*0.25, no temporary buffs) as the client works it out; used for the clan PS requirement
 	Df   int     `json:"df"`
 	Cl   int     `json:"cl"` // class index (0 Cultivator .. 4 Spirit Summoner), used for the PvP hit range check
 	Eq   json.RawMessage `json:"eq"`
@@ -1197,6 +1201,7 @@ func (h *Hub) applyInfo(p *Player, in *inMsg) bool {
 	changed := sk != p.sk || lv != p.lv || wl != p.wl || al != p.al || mh != p.mh
 	p.sk, p.lv, p.wl, p.al, p.mh, p.def = sk, lv, wl, al, mh, df
 	p.cls = clampI(in.Cl, 0, 4)
+	p.ps = clampI(in.Ps, 0, clanPSMax) // v5_510
 	if pt := cleanPet(in.Pt); pt != p.pet {
 		p.pet = pt
 		changed = true
@@ -1254,6 +1259,7 @@ func (h *Hub) onMsg(p *Player, raw []byte) {
 			h.deliverOffline(p)
 		}
 		h.friendOnline(p)
+		h.clanOnline(p)
 		return
 	}
 	r := p.realm
@@ -1435,6 +1441,8 @@ func (h *Hub) onMsg(p *Player, raw []byte) {
 		h.onParty(p, &in)
 	case "friend":
 		h.onFriend(p, &in)
+	case "clan": // v5_493
+		h.onClan(p, &in)
 	case "trade": // v5_364
 		h.onTrade(p, &in)
 	case "mkt": // v5_364
@@ -1740,8 +1748,8 @@ func leashHome(boss bool) float64 {
 // pvpCanHit is the PvP mode rule table (v5_158). a = attacker, b = victim. Keep equal to pvpRule() in web/game.js.
 //
 //	Peaceful (0): attacks nobody.
-//	Lawful   (1): only players in Hostile / Carnal mode; never friends or party.
-//	Hostile  (2): anyone except friends and party.
+//	Lawful   (1): only players in Hostile / Carnal mode; never friends, clan mates or party.
+//	Hostile  (2): anyone except friends, clan mates and party.
 //	Carnal   (3): anyone except party.
 //
 // A Peaceful victim can be attacked by Hostile / Carnal players. No cooldowns, penalties, zones or clans yet (the safe hub is still no-PvP, checked by the caller).
@@ -1752,7 +1760,7 @@ func pvpCanHit(a, b *Player) bool {
 	if a.pvpLvl >= 3 {
 		return true
 	}
-	if areFriends(a, b) {
+	if areFriends(a, b) || areClanmates(a, b) {
 		return false
 	}
 	if a.pvpLvl == 1 {

@@ -16,6 +16,7 @@ var (
 	secretFile  = "data/secret.key"
 	couponsFile = "data/coupons.json"
 	friendsFile = "data/friends.json"
+	clansFile   = "data/clans.json" // v5_493 clans.go
 	offlineFile = "data/whispers.json"
 	marketFile  = "data/market.json" // v5_364 market listings + delivery boxes (trade.go)
 )
@@ -37,6 +38,7 @@ func initDataDir(dir string) {
 	secretFile = filepath.Join(dir, "secret.key")
 	couponsFile = filepath.Join(dir, "coupons.json")
 	friendsFile = filepath.Join(dir, "friends.json")
+	clansFile = filepath.Join(dir, "clans.json")
 	offlineFile = filepath.Join(dir, "whispers.json")
 	marketFile = filepath.Join(dir, "market.json")
 	// one-time move of the old layout: files that sit next to the program (or next to the exe) are COPIED into the data folder

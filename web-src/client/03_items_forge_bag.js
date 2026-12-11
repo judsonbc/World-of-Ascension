@@ -364,6 +364,7 @@ function sellMany(){const A=bagArr();let n=0,ore=0;
 const itemOf=(o,slot,u)=>{const it={slot,g:o.g,r:o.r,st:o.st,col:RAR[o.r].c,u};if(o.set>0)it.set=o.set;return it};
 const setScore=o=>gearScore(o)*(o.set>0?1.25:1);
 function equipStored(u){const A=bagArr(),i=A.findIndex(x=>x.u===u);if(i<0)return;const it=A[i],o=P.gear[it.slot];
+  if(it.set>0&&!setUsable(it.set)){say(setLockMsg(it.set),'#ffc43d',6000);return} /* v5_492 world lock */
   const q=GEAR.find(z=>z.k===it.slot),oldName=o.g>0?gearName(q,o):'';
   if(o.g>0)A[i]=itemOf(o,it.slot,it.u);else A.splice(i,1);
   o.g=it.g;o.r=it.r;o.st=it.st;if(it.set>0)o.set=it.set;else delete o.set;bagSel=o.g>0&&oldName?'s_'+it.u:null;bagConfirm=null;
@@ -386,7 +387,7 @@ function autoEquipBest(){
   const A=bagArr(),done=[];
   for(const q of GEAR){
     const o=P.gear[q.k];let bi=-1,bs=o.g>0?setScore(o):-1,bg=o.g>0?o.g:0;
-    for(let i=0;i<A.length;i++){const it=A[i];if(it.slot!==q.k)continue;const sc=setScore(it);
+    for(let i=0;i<A.length;i++){const it=A[i];if(it.slot!==q.k)continue;if(it.set>0&&!setUsable(it.set))continue;const sc=setScore(it);
       if(sc>bs+1e-9||(Math.abs(sc-bs)<=1e-9&&it.g>bg)){bi=i;bs=sc;bg=it.g}}
     if(bi<0)continue;
     const it=A[bi],had=o.g>0;
@@ -475,7 +476,7 @@ function renderBag(){
         w.appendChild(c);w.appendChild(x);
       }else{
         const e=document.createElement('button'),b=document.createElement('button');e.type=b.type='button';
-        e.className='btn';e.textContent='Equip';e.addEventListener('click',()=>equipStored(u));
+        e.className='btn';e.textContent=(sel.set>0&&!setUsable(sel.set))?'Equip (sealed)':'Equip';if(sel.set>0&&!setUsable(sel.set))e.style.opacity='.55';e.addEventListener('click',()=>equipStored(u));
         b.className='btn pri';b.textContent='Sell to ore';b.addEventListener('click',()=>{bagConfirm=u;renderBag()});
         w.appendChild(e);w.appendChild(b);
       }

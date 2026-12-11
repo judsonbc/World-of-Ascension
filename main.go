@@ -122,6 +122,7 @@ func main() {
 	}
 	offl = loadOffline()
 	frs = loadFriends()
+	cls = loadClans() // v5_493
 	mkt = loadMarket() // v5_364
 	hub := newHub()
 	theHub = hub

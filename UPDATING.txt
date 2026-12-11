@@ -3,7 +3,7 @@ UPDATING THE GAME WITHOUT LOSING PLAYERS (v5_250)
 Where player progress lives
   Levels, gear, pets, friends, whispers and coupons are saved by the SERVER in one data folder:
     users.json (+ users.json.bak)   accounts and character saves      secret.key   login secret (keep it, or everybody is logged out)
-    friends.json  whispers.json  coupons.json
+    friends.json  clans.json  whispers.json  coupons.json
   run-lan.bat starts the server with  -data "%USERPROFILE%\WorldOfAscension_data"  so this folder is OUTSIDE the game folder.
   On a Linux / hosted server use for example   ./WorldOfEly -data /var/lib/worldofascension   (or the ALOTUS_DATA environment variable).
   The game zip never contains this folder.

@@ -184,4 +184,4 @@ function achTick(dt){
   achRender();
 }
 /* menu button */
-{const lo=$('bLogoutGame');if(lo){const b=document.createElement('button');b.className='btn';b.id='bAch';b.type='button';b.textContent='Achievements';{const n=document.createElement('span');n.className='bd';n.id='achN';n.style.display='none';n.textContent='0';b.appendChild(n)} /* v5_486 same orange number as on the Menu button */ b.title='Achievements and titles (/ach)';lo.parentNode.insertBefore(b,lo);b.addEventListener('click',achOpen)}}
+/* v5_498 the Achievements button in the System window is gone: Achievements opens from the Menu grid (and /ach) */

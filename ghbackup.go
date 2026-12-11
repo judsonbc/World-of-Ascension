@@ -32,7 +32,7 @@ import (
 	"time"
 )
 
-var ghFiles = []string{"users.json", "friends.json", "coupons.json", "whispers.json"}
+var ghFiles = []string{"users.json", "friends.json", "clans.json", "coupons.json", "whispers.json"}
 
 var (
 	ghMu     sync.Mutex
@@ -205,7 +205,7 @@ func ghRestoreMissing() {
 			log.Printf("GitHub restore of %s failed: status %d %s", n, code, ghShort(body))
 			continue
 		}
-		if n == "users.json" || n == "friends.json" || n == "coupons.json" || n == "whispers.json" {
+		if n == "users.json" || n == "friends.json" || n == "clans.json" || n == "coupons.json" || n == "whispers.json" {
 			var probe interface{}
 			if json.Unmarshal(body, &probe) != nil {
 				log.Printf("GitHub restore of %s skipped: the file in the repository is not valid JSON", n)
