@@ -212,6 +212,7 @@ const JUMP_T=.7,JUMP_H=88,JUMP_CD=.25,STEP=12,JUMP_V0=4*JUMP_H/JUMP_T,JUMP_G=8*J
 const JUMP2_H=118,JUMP2_V0=Math.sqrt(2*JUMP_G*JUMP2_H),DJ_ROLL_T=.5;
 function doJump(){
   if(!started||P.dead>0||P.xfer)return;
+  if(P.mnt)return; /* v5_528 no jumping (or double jump) while riding any pet */
   if(!P.air){ /* first jump: from the ground or from a top */
     if(P.jcd>0)return;
     P.air=true;P.vz=JUMP_V0;P.jn=1;P.dju=-1;
@@ -1264,13 +1265,16 @@ function drawBubble(x,y,Q){
   b.lines.forEach((l,i)=>ctx.fillText(l,bx+w/2,by+ph+12+i*lh));
   ctx.restore();
 }
-function drawPlayer(){const pb=P.pet&&P.pf&&P.pf.y<=P.y;if(pb)petDraw2D();drawPlayerE(P,SK());if(!pb)petDraw2D();if(P.bub)drawBubble(P.x-cam.x,P.y-cam.y-56,P)}
+function drawPlayer(){if((P.mk||0)>.02&&P.pet){const lf=MOUNT_LIFT2D*P.mk;petDraw2D();ctx.save();ctx.translate(0,-lf);drawPlayerE(P,SK());ctx.restore();if(P.bub)drawBubble(P.x-cam.x,P.y-cam.y-56-lf,P);return} /* v5_513 riding: wolf first, rider lifted */
+  const pb=P.pet&&P.pf&&P.pf.y<=P.y;if(pb)petDraw2D();drawPlayerE(P,SK());if(!pb)petDraw2D();if(P.bub)drawBubble(P.x-cam.x,P.y-cam.y-56,P)}
 function drawRemote(q){
   const x=q.x-cam.x,y=q.y-cam.y;
   if(x<-90||y<-130||x>VW+90||y>VH+90)return;
-  const pb=q.pet&&q.pf&&q.pf.y<=q.y;if(pb)peerPetDraw2D(q);
-  drawPlayerE(q,skinOf(q.sk));if(q.pet&&!pb)peerPetDraw2D(q); /* v5_201 other players' pets */
-  const ty=y-54;
+  const lf=MOUNT_LIFT2D*(q.mk||0),rid=(q.mk||0)>.02&&!!q.pet;let pb=false;
+  if(rid){peerPetDraw2D(q);ctx.save();ctx.translate(0,-lf);drawPlayerE(q,skinOf(q.sk));ctx.restore()} /* v5_515 riding: pet first, rider lifted */
+  else{pb=q.pet&&q.pf&&q.pf.y<=q.y;if(pb)peerPetDraw2D(q);
+  drawPlayerE(q,skinOf(q.sk));if(q.pet&&!pb)peerPetDraw2D(q)} /* v5_201 other players' pets */
+  const ty=y-54-lf;
   if(q.dead<=0)bar(x,ty,34,q.hp/q.mh,q.pvp?'#ff6a5a':'#34e6a4');
   ctx.fillStyle=q.pvp?'#ff8a7a':PARTY.ids.has(q.id)?'#8ff0b0':'#bfe3ff';ctx.font='600 11px Figtree,system-ui,sans-serif';ctx.textAlign='center';
   ctx.fillText((q.pvp?'\u2694 ':'')+'Lv'+q.lvl+' '+q.name,x,ty-4);

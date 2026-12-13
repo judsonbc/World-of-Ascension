@@ -472,14 +472,14 @@ function render3D(){
       const cl=gh3(tx+ox+C,tz+oz+C)+30-(ty+st*D);if(cl>lift)lift=cl;
       T3.lift=lift>(T3.lift||0)?lift:(T3.lift||0)+(lift-(T3.lift||0))*.06;
       T3.cam.position.set(tx+ox+(Math.random()-.5)*sh,ty+st*D+T3.lift,tz+oz)}T3.cam.lookAt(tx,gy+24+(T3.cz||0),tz);if(camView.tilt<CAM_TILT_MIN)T3.cam.rotateX(CAM_TILT_MIN-camView.tilt);T3.cam.updateMatrixWorld();T3.pm.multiplyMatrices(T3.cam.projectionMatrix,T3.cam.matrixWorldInverse);T3.frus.setFromProjectionMatrix(T3.pm);
-    const pl=T3.pl;pl.position.set(tx,gy+(P.jz||0),tz);pl.rotation.y=smoothYaw(pl,Math.PI/2-P.face);pl.rotation.x=deadTilt(T3.rig,P.dead);if(T3.rig.skin!==SKW())AL3D.setSkin(T3.rig,SKW());P.ft=armorFireTier(P);AL3D.animPlayer(T3.rig,P,time,realmIdx());jumpRings(T3.rig,P.jz||0);AL3D.hubUpdate(T3.hub,time);npc3(time);petRender3();
+    const pl=T3.pl,mr=mountRide(P.mk||0,P.mbk,P.mfly);pl.position.set(tx,gy+(P.jz||0)+mr.y,tz);pl.rotation.y=smoothYaw(pl,Math.PI/2-P.face);if(mr.f){pl.position.x+=Math.sin(pl.rotation.y)*mr.f;pl.position.z+=Math.cos(pl.rotation.y)*mr.f}   /* v5_516 seated on the pet's back */pl.rotation.x=deadTilt(T3.rig,P.dead);{const ln=flyLeanStep(pl,!!P.mfly&&(P.mk||0)>.5&&P.dead<=0&&!!(T3.rig.an&&T3.rig.an.moving));pl.rotation.order=ln>0?'YXZ':'XYZ';if(ln>0)pl.rotation.x=ln}   /* v5_531 lean forward while flying */if(T3.rig.skin!==SKW())AL3D.setSkin(T3.rig,SKW());P.ft=armorFireTier(P);AL3D.animPlayer(T3.rig,P,time,realmIdx());jumpRings(T3.rig,P.jz||0);AL3D.hubUpdate(T3.hub,time);npc3(time);petRender3();
     let rpl=NONE;
     if(MP&&NET.peers.size){const prg=LOW?800:1200,PMAX=LOW?PQ.peers:14;let nw=0;rpl=[];
       for(const q of NET.peers.values()){const had=T3.rp.has(q),e=prg+(had?150:0);if(Math.abs(q.x-P.x)>e||Math.abs(q.y-P.y)>e)continue;
         if(!had){if(nw>=1)continue;nw++}rpl.push(q)}
       if(rpl.length>PMAX){rpl.sort((a,b)=>Math.hypot(a.x-P.x,a.y-P.y)-Math.hypot(b.x-P.x,b.y-P.y));rpl.length=PMAX}}
     sync3(T3.rp,rpl,q=>{const R=AL3D.makePlayer(q.sk),g=R.root;g.userData.rig=R;g.userData.mat={dispose(){try{Object.values(R.m).forEach(x=>x.dispose&&x.dispose())}catch(e){}}};return g},
-      (g,q)=>{const R=g.userData.rig;if(R.skin!==q.sk)AL3D.setSkin(R,q.sk);const gy=gh3(q.x,q.y)+(q.jz||0);g.position.set(q.x-C,gy,q.y-C);g.rotation.y=smoothYaw(g,Math.PI/2-q.face);g.rotation.x=deadTilt(R,q.dead);
+      (g,q)=>{const R=g.userData.rig;if(R.skin!==q.sk)AL3D.setSkin(R,q.sk);const mr=mountRide(q.mk||0,q.mbk,q.mfly),gy=gh3(q.x,q.y)+(q.jz||0)+mr.y;g.position.set(q.x-C,gy,q.y-C);g.rotation.y=smoothYaw(g,Math.PI/2-q.face);if(mr.f){g.position.x+=Math.sin(g.rotation.y)*mr.f;g.position.z+=Math.cos(g.rotation.y)*mr.f}g.rotation.x=deadTilt(R,q.dead);{const ln=flyLeanStep(g,!!q.mfly&&(q.mk||0)>.5&&!(q.dead>0)&&!!(R.an&&R.an.moving));g.rotation.order=ln>0?'YXZ':'XYZ';if(ln>0)g.rotation.x=ln}
       /* v5_331 other players: off screen = hidden (zero draw calls; the VRM meshes are not frustum culled), well off screen = not animated at all (as monsters do); the rest are posed at a stride that grows with distance, a slow device and a slow frame */
       T3.sph.center.set(q.x-C,gy+45,q.y-C);T3.sph.radius=110;const inV=T3.frus.intersectsSphere(T3.sph);if(g.visible!==inV)g.visible=inV;
       if(!inV){T3.sph.radius=260;if(!T3.frus.intersectsSphere(T3.sph))return}

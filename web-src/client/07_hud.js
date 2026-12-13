@@ -108,7 +108,7 @@ function hud(){
      ha.firstElementChild.style.transform='rotate('+an+'rad) translateX('+R+'px)';
      const lb=ha.lastElementChild;lb.style.transform='translate('+(Math.cos(an)*(R+28))+'px,'+(Math.sin(an)*(R+28))+'px) translate(-50%,-50%)';
      lb.textContent='Hub '+(d>=1000?(d/1000).toFixed(1)+'k':Math.round(d))}}
-  jumpEl.classList.toggle('cd',P.air?(P.jn|0)>=2:P.jcd>0); /* v5_459 stays lit in the air while the second jump is still free */
+  jumpEl.classList.toggle('cd',!!P.mnt||(P.air?(P.jn|0)>=2:P.jcd>0)); /* v5_528 dimmed while riding: jump is off */ /* v5_459 stays lit in the air while the second jump is still free */
   dodgeEl.classList.toggle('cd',P.dcd>0);{const t=P.dcd>0?P.dcd.toFixed(1)+'s':'DODGE';if(dodgeEl.lastElementChild.textContent!==t)dodgeEl.lastElementChild.textContent=t}
 }
 function toggleMap(){const w=$('mmw');w.classList.toggle('off');$('bMap').classList.toggle('on',!w.classList.contains('off'))}

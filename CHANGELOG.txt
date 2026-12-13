@@ -1,3 +1,116 @@
+v5_540  FAIRY: PINK GRADIENT AND SLIMMER (web/pets3d.js; client only)
+  - The new fairy is recoloured pink: dress, leaf skirt, hair, wings and trim are pink (skin tones are kept) and a vertex-colour gradient runs from deep rose at the feet to pale pink at the head.
+  - The body is slimmer (width x0.78, depth x0.85 of the model; the wings keep their full span). The wand star position was adjusted to match.
+  - Data is now 170 KB as text (textures a little bigger: pink colours compress less). Rebuild with tools/fairy_pipeline/ (tex.py has PINK=True; pack_fairy.py has F = slimming factors).
+
+v5_539  NEW FAIRY PET: THE LOW-POLYGON FAIRY MODEL, SHRUNK (web/pets3d.js; client only)
+  - The Fairy pet (species 2) is now the "low polygon fairy" 3D model: a green leaf-dress fairy with dragonfly wings, a ponytail and a wand with a glowing star. It replaces the old pink fairy built from primitive shapes. Every class (F..S) and the fly-with-your-fairy mount keep working as before (same size slot, class effects, rider lift, fight / attack animation).
+  - The source is 56 MB (13 MB Collada with 16.7k triangles, 121 bones and 159 animation channels + three 4096 px textures). In the game it costs about 158 KB of text inside pets3d.js: ONE skinned mesh with 3,771 triangles (body 2,400, hair + leaf skirt 899, wand 160, wing membranes 312) and 2,676 vertices, 50 bones (fingers, face and the skirt / hair chains merged), and three small WebP textures (body 384 px 13 KB, hair / leaves / wings 384 px with alpha 35 KB, wand 64 px 1 KB). The source animation clips are not used.
+  - Animation is code, like the phoenix: the wings beat with lag along their ribs (wider while fighting), the right arm holds the wand forward and swings it at every attack with the star flaring, the left arm hangs, the head looks around, the ponytail and leaf skirt sway and stream back when it moves, the legs trail under the hovering body, a few sparkles drift up.
+  - Wing membranes are see-through (their own material); hair and leaves are cut-out; normals are averaged over texture seams so the shading has no lines.
+  - New tools/fairy_pipeline/ (rebuild the data from the Collada file, with a software renderer to check poses) and tools/test_fairy3d.js (smoke test of the embedded data and the animation, no browser needed). Tune HOVER / wing amp (amp) / arm angles in mkFairy.
+
+v5_538  PHOENIX ON THE GROUND: FEET FLAT, WINGS AT REST (web/pets3d.js; client only)
+  - Not flying (inside the hub, not ridden): the legs stand straight down and the feet lie flat on the ground with the toes pointing forward (before, the model's trailing flight legs hung at an angle); the phoenix stands on the ground (STAND) instead of hovering. Walking swings the leg and bends the knee, the foot keeps flat.
+  - The wings rest folded back along the body (WR table) and do not flap. They blend to the old wing beat, trailing legs and hover when it takes off / is ridden, and back when it lands.
+  - Tune GL (leg angles), STAND (body height on the ground) and WR (wing fold: sweep back, droop per bone) in mkPhoenix.
+
+v5_537  PHOENIX FLIES OUTSIDE THE HUB (web/pets3d.js, web/game.js, web-src/client/03_pets.js; client only)
+  - Like the dragon, the summoned Phoenix takes off outside the hub (hover, wings beating lower and wider, legs still, body rising with each downstroke) and lands again inside the hub; ridden or not, other players see it too. It no longer needs a rider to fly. No dust is kicked up behind a flying ridden Phoenix.
+  - Takeoff / landing take about a second (rate 3 in anim of mkPhoenix, flyK). Height = RIDE_LIFT.
+
+v5_536  PHOENIX MOUNT FLIES LIKE THE DRAGON (web/pets3d.js; client only)
+  - While ridden, the phoenix body moves with the wing beat: it rises on each downstroke (RIDE_BOB 2.4 units), rocks a little (RIDE_PITCH .04 rad), leans forward when moving and the tail follows the beat, as the dragon does. The old small unsynced bob is faded out while ridden. Unridden phoenix is unchanged.
+
+v5_535  PHOENIX MOUNT: WINGS FLAP FURTHER DOWN (web/pets3d.js; client only)
+  - While ridden, the wing beat is centred lower (RIDE_DOWN .45 rad) and wider (RIDE_AMP +90%), so the wings sweep clearly below the body on each downstroke. Unridden phoenix is unchanged. Tune RIDE_DOWN / RIDE_AMP in mkPhoenix.
+
+v5_534  PHOENIX MOUNT: FEET STILL, FLIES HIGHER (web/pets3d.js, web/game.js, web-src/client/03_pets.js; client only, rebuild the exe)
+  - While you ride the Phoenix its legs no longer step: the gait fades to nothing as the mount eases in (it only moves while it walks free beside you).
+  - The ridden Phoenix hovers RIDE_LIFT = 18 model units higher (about 30 units in the world, like the dragon's flight) and the rider is lifted with it; it lands again when you dismount. Other players see the same. Tune RIDE_LIFT in mkPhoenix (pets3d.js).
+
+v5_533  CHICKEN MOUNT STARTS AT +10% (web-src/client/03_pets.js; client only, rebuild the exe)
+  - The Chicken's riding bonus base is +10% (F +10%, E +20%, D +30%, C +40%, B +50%, A +60%, S +70%); the other pets keep +30% base (F +30% ... S +90%). Same +10% per class step. Tune MOUNT_SPD_BASE_S (03_pets.js).
+
+v5_532  MOUNT SPEED GROWS WITH PET CLASS (web-src/client/01_core.js, 03_pets.js; client only, rebuild the exe)
+  - Riding speed bonus = 30% + 10% per class step: F +30%, E +40%, D +50% (as before), C +60%, B +70%, A +80%, S +90%. Applies to every pet (Fairy flight included). moveSpd() uses mountSpd(); the Bag text and the mount message show the bonus of the summoned pet's class. Tune MOUNT_SPD_BASE / MOUNT_SPD_STEP (03_pets.js).
+
+v5_531  FLIGHT POSE: LEAN FORWARD, NO SWIMMING (web/anim3d.js, web-src/client/03_pets.js, 06_render3d.js; client only, rebuild the exe)
+  - Moving while flying with a fairy no longer plays Swim_Fwd_Loop. FLY_MOVE is now Jump_Loop (a held air pose) and the whole body pitches forward FLY_LEAN (0.5 rad = about 29 degrees) around the feet while you move, eased in and out; other players see it too. Standing still keeps Swim_Idle_Loop (FLY_IDLE).
+  - Fixed: the move / idle choice used the fairy's speed; since v5_529 the fairy follows on its own, so it now uses your own movement.
+  - Tune FLY_LEAN (03_pets.js) and FLY_MOVE / FLY_IDLE (anim3d.js).
+
+v5_530  FAIRY FLIGHT A LITTLE HIGHER (web-src/client/03_pets.js; client only, rebuild the exe)
+  - FAIRY_LIFT 40 -> 56: the flying rider is 16 units higher off the ground. Tune FAIRY_LIFT.
+
+v5_529  MOUNTED FAIRY JUST FOLLOWS YOU (web-src/client/03_pets.js; client only, rebuild the exe)
+  - Riding a Fairy no longer puts the fairy anywhere (not beside you, not above your shoulder). You still fly (lifted FAIRY_LIFT, airborne pose, +speed) but the fairy keeps its normal size and follows you exactly like an unmounted pet (petRoamStep). Other players see the same. FAIRY_UP / FAIRY_SIDE / FAIRY_BACK / fairyBuddy removed. The no-jump-while-riding rule of v5_528 stays.
+
+v5_528  FAIRY FLIES BESIDE YOU + NO JUMP WHILE RIDING (web-src/client/03_pets.js, 05_render2d.js, 07_hud.js; client only, rebuild the exe)
+  - The Fairy no longer hovers above your shoulder. It flies alongside you, level with your chest (FAIRY_UP 44 -> 10, FAIRY_SIDE 26 -> 34 so its wings clear your body, FAIRY_BACK 12 -> 0 so it is abreast of you, not behind). Other players see it the same way.
+  - You cannot jump (or double jump) while riding any pet: doJump() returns while P.mnt, so Space and the Jump button do nothing. The Jump button is dimmed while you ride. Dismount to jump again.
+
+v5_527  FAIRY MOUNT = FLIGHT (web-src/client/03_pets.js, 06_render3d.js, web/anim3d.js; client only, rebuild the exe)
+  - Riding a Fairy no longer seats you on it. You lift FAIRY_LIFT (40) units off the ground and fly in an airborne pose (Swim_Idle_Loop while still, Swim_Fwd_Loop while moving: FLY_IDLE / FLY_MOVE in anim3d.js), the fairy keeps its own size and hovers by your shoulder (FAIRY_UP / FAIRY_SIDE / FAIRY_BACK), pink pixie dust trails behind you. Same +50% speed, same Mount button / X key, attacking or casting brings you down.
+  - Other players see your flight too (q.mfly). Other pets still seat the rider. The 2D fallback view is unchanged.
+
+v5_526  X = MOUNT HOTKEY (web-src/client/04_input_wardrobe.js, web/index.html; client only, rebuild the exe)
+  - X now mounts / dismounts your summoned pet (same as the Bag's Mount button, same rules and messages).
+  - X used to be the Home Scroll. Every letter is taken, so the scroll moved to H: H = Warehouse inside a hub, Home Scroll outside it. The Home button still works. Hotkey help and the button tooltip updated.
+
+v5_525  DRAGON PET FLIES OUTSIDE THE HUB (web/game.js, web/pets3d.js; client only, rebuild the exe: web/ is embedded)
+  - A summoned Dragon (ridden or just following you) is in flight mode whenever it is outside the safe hub: take-off, wings beating, hovering. Inside the hub it lands and walks. Checked every frame (petFlies()).
+  - A rider sits on the raised back (rig.lift() in pets3d.js). Other players' dragons are drawn flying outside the hub too (inHubAt of that player). No ground dust behind a flying mount. Other pets unchanged.
+  - Not done: the 2D fallback view has no flight.
+  - The edit is in the source part web-src/client/03_pets.js (build.bat regenerates web/game.js from it) and in web/game.js.
+
+v5_523  NEW PHOENIX PET = "Ride_FengHuang" (web/pets3d.js; client only, no server rebuild needed)
+  - The Phoenix pet is now the model from phoenix-on-fire-update.zip: green / gold peacock-like bird with huge orange tail plumes and rainbow wings. One skinned mesh, 61 bones, moved by code (the FBX animation clips are not used):
+    wings beat (raised V, flare wider on every attack) with the tips lagging behind, tail / streamers / crest / chest plumes sway, legs step when it moves, head strikes + beak opens on each attack, a few embers drift up.
+  - SIZE: the source is 26 MB (3.2 MB FBX incl. 16 s of animation + 7 textures of 2048 px). In the game: 3,468 vertices / 4,064 triangles (as in the source, it was already low poly), 88 bones -> 61, textures
+    shrunk to two WebP atlases with alpha (body 256 px = 37 KB, wings + tail 384 px = 70 KB; the glow maps are baked in), geometry 83 KB. ~190 KB of data (250 KB as text); pets3d.js is 434 KB (was 184 KB with the dragon + the old procedural phoenix).
+  - Mountable like the other pets (bk = 19 back height). tools/phoenix_pipeline/ rebuilds the data from the FBX (README.txt there).
+  - Tune in mkPhoenix: LIFT / FA (wing raise / beat), HOVER, k (size .7), the plume sway lines, S in pack_phx.py (model scale).
+
+v5_521  EVERY PET CAN BE RIDDEN (web/pets3d.js, web-src/client/03_pets.js, 06_render3d.js; rebuilt web/game.js; client only)
+  - Chicken, Dragon, Fairy, Phoenix, Tiger and Wolf, any class, get the Mount button in the Bag (MOUNT_MIN_CLS = 0 in 03_pets.js; set it to 2 for 'Class D or better' like v5_514). Same rules: +50% move speed only, you get off when you attack / cast / dodge / die / dismiss or swap the pet, other players see you ride.
+  - Each pet model now reports its back height (bk in pets3d.js, rig.back); the ridden pet is scaled so its back is about 34 high (x0.7..x1.6) and the rider sits on its real back height, so a chicken, a long dragon and a tall phoenix all carry the rider properly.
+
+v5_520  PET HALO REMOVED (web/pets3d.js; client only)
+  - The glowing ring floating above the body of Class B, A and S pets (all species) is gone. The ground ring, orbiting sparks, rune ticks, rising motes and the flame column are unchanged.
+
+v5_519  DRAGON MOUTH SHUT UNLESS BREATHING FIRE (web/pets3d.js; client only)
+  - The Dragon Sakura mesh is modelled with its jaw hanging open, so it looked open even with no fire. The jaw bone is now raised JAW_SHUT (0.62 rad) so the mouth is closed at all times; it opens (and breathes fire) only during a pet attack.
+
+v5_518  DRAGON BREATHES FIRE ONLY WHEN ATTACKING (web/pets3d.js; client only)
+  - Removed the idle breath cycle (chomps, jaw opening, fire every 10 s). The dragon's mouth is now closed all the time, also while it lands, and it opens + breathes fire only during a pet attack.
+
+v5_517  NEW DRAGON PET = "Dragon Sakura" (web/pets3d.js, web-src/client/03_pets.js; rebuilt web/game.js; client only, no server rebuild needed)
+  - The Dragon pet is now the Dragon Sakura model from your Blender file: white scales, pink wings, dark horns / claws / spines. One skinned mesh with 29 bones, animated by code: it walks (diagonal gait), folds its wings when landed,
+    takes off and hovers with wing beats and tucked legs while the pet fights, waves its tail and neck, snaps its jaw on each attack and breathes fire (the old fire / jaw / take-off logic is kept). A few sakura petals drift around it.
+  - SIZE: the source (dragon_sakura_blender.zip) is 110 MB (4.9 MB .blend that unpacks to 68 MB, plus ~100 MB of 4K textures). The game copy is ~98 KB of data (130 KB as text inside pets3d.js):
+    53,700 triangles -> 6,500 (quadric decimation), all texture colours baked into vertex colours (no texture files), 70 bones -> 29. pets3d.js grew by 114 KB; the old procedural dragon code (27 KB) was removed.
+  - The 2D dragon icon / colour is pink-white now. tools/dragon_pipeline/ has the scripts that rebuild the data from the .blend (see README.txt there).
+  - Tune the look in mkDragon: FLY_H, TAKEOFF / LANDING, wing poses fz / fy (folded) and gz / gy (flying), FIRE_LEN, mouth position (fireG), model scale S in pack.py.
+
+v5_516  RIDING LOOKS LIKE SITTING ON THE PET'S BACK (web/anim3d.js, web-src/client/03_pets.js, 05_render2d.js, 06_render3d.js; rebuilt web/game.js; client only)
+  - The rider now plays the Sitting_Idle_Loop clip while riding (no running / jumping legs inside the pet) and is lowered onto the pet's back: seat height measured from the clip (MOUNT_SEAT), nudged forward (MOUNT_FWD). Other players see the same.
+  - A ridden pet is drawn at one size whatever its class (back height MOUNT_BACK = 34), so a Class S Tiger is not a giant under a small rider. Tune MOUNT_BACK / MOUNT_SEAT / MOUNT_FWD / MOUNT_BACKF in 03_pets.js.
+  - Mounting and dismounting are eased (P.mk / q.mk), the pet walks out from under you instead of jumping, a dodge makes you slide off, and a running mount kicks up a little dust.
+
+v5_515  OTHER PLAYERS SEE YOU RIDE (web-src/client/03_pets.js, 05_render2d.js, 06_render3d.js, 08_network_social.js; rebuilt web/game.js; client only, no server rebuild needed)
+  - The pet-position message ('pp', relayed to nearby players as before) now carries m=1 while you ride. Players near you see your Tiger / Wolf under you (bigger, walking with you) and you sitting higher, in 2D and 3D; their name tag and HP bar move up with you.
+  - Only a Tiger / Wolf of Class D or better counts on the receiving side too. Players on an older client simply keep seeing your pet beside you.
+
+v5_514  TIGER AND WOLF ARE RIDEABLE FROM CLASS D (web-src/client/03_pets.js; rebuilt web/game.js; client only, no server rebuild needed)
+  - Both the Tiger and the Wolf can now be ridden (Bag > select the summoned pet > Mount), but only at Class D or better (MOUNT_MIN_CLS = 2 in 03_pets.js). Before (v5_513) only the Wolf could, at any class. Same rules as before: +50% move speed and nothing else, you get off when you attack / cast / die / dismiss or swap the pet.
+  - The pet's info text in the bag says whether it can be ridden.
+
+v5_513  RIDEABLE WOLF (web-src/client/01_core.js, 03_pets.js, 05_render2d.js, 06_render3d.js; rebuilt web/game.js; client only, no server rebuild needed)
+  - A summoned Wolf pet (any class) can be ridden: Bag > select the summoned Wolf > Mount / Dismount. Riding gives ONLY move speed (MOUNT_SPD = x1.5 in 01_core.js), no stat. The Wolf's normal pet stats stay as they are.
+  - While riding the wolf carries you (it does not bite) and is drawn under you, bigger, in 2D and 3D, with the rider lifted. You get off by yourself when you attack, cast a skill, die, dismiss or swap the pet. Not saved: after a reload you are on foot.
+  - Other players do not see you riding yet (the mount is not sent to the server; they still see your wolf beside you).
+
 v5_512  MENU WINDOW GROWS FOR THE CLAN PULLDOWN (web-src/client/07_hud.js; rebuilt web/game.js; client only, no server rebuild needed)
   - Menu > Clan opens the small Clan Info / Clan List pulldown under the Clan icon. In the 5-column (landscape / phone) layout Clan is on the last row, so the pulldown hung below the Menu window and was cut off by its bottom edge. The Menu window now gets exactly enough extra space at the bottom while the pulldown is open, so both buttons sit inside it; it shrinks back when the pulldown closes (or after picking Clan Info / Clan List). Checked in a headless browser with the real menu markup + CSS: landscape 844x390 and 740x320, portrait phone and desktop.
 
