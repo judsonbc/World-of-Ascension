@@ -203,7 +203,7 @@ const SCENERY_N=1950*5; /* scatter props per world (1500*MAP_K before v5_257); M
 const RING_MONS=[300,400,500,600,700,800,900,1000,300]; /* monsters per ring 1-9; must equal ringMons in game.go */
 const MAP_K=5,WORLD=6400*MAP_K,C=WORLD/2,TOWN=400,MAXLV=1000,FORGE_MAX=100;
 let RIM=3080*MAP_K; /* current map radius: the Colosseum swaps in ARENA_R */
-const GAME_VERSION='v5_512'; /* v5_444 filled in by tools/build_client.js from the file VERSION (the same number as in the zip name) */
+const GAME_VERSION='v5_540'; /* v5_444 filled in by tools/build_client.js from the file VERSION (the same number as in the zip name) */
 (function(){try{const mk=()=>{const e=document.createElement('div');e.id='verTag';e.textContent=GAME_VERSION;e.style.cssText='position:fixed;right:8px;bottom:3px;z-index:101;font:600 10px/1 Figtree,Arial,sans-serif;letter-spacing:.04em;color:#ffc43d;opacity:.55;pointer-events:none;text-shadow:0 1px 2px #000;user-select:none';document.body.appendChild(e)};if(document.body)mk();else document.addEventListener('DOMContentLoaded',mk)}catch(e){}})();
 const NW=16,ARENA=0,ARENA_R=2250; /* World 0 (Arena) is the PvP arena, worlds 1-15 are the hunting worlds; keep equal to arenaWi / arenaR in game.go */
 const WORLDS=[
@@ -540,7 +540,8 @@ function gearStat(key){let v=0;for(const q of GEAR){const o=P.gear[q.k],a=q.st[k
 const gearName=(q,o)=>RAR[o.r|0].n+' '+TIER[o.g-1]+' '+q.n+(o.set>0&&setOk(o.set|0)?' ('+SETS[o.set-1].n+')':''); /* v5_487 set pieces carry their set name */
 const critChance=()=>Math.min(.75,.15+P.lvl*.0001+gearStat('crit')/100+(CLB[P.cls].crit||0)+(P.ceT>0?.25:0));
 const atkCd=()=>.55/(1+Math.min(60,gearStat('aspd'))/100);
-const moveSpd=()=>200*(1+Math.min(25,gearStat('spd'))/100)*(P.spdMul||1)*(P.vlT>0?1.35:1)*(CLB[P.cls].spd||1)*(P.slowT>0?SLOW_HIT_MUL:1)*(P.sprT>0?SPRINT_MUL:1);
+const MOUNT_SPD=1.5; /* v5_532 unused now: the speed depends on the pet class, see mountSpd() in 03_pets.js */ /* v5_513 riding the Wolf pet: x1.5 move speed, nothing else (see 03_pets.js MOUNT) */
+const moveSpd=()=>200*(1+Math.min(25,gearStat('spd'))/100)*(P.spdMul||1)*(P.vlT>0?1.35:1)*(CLB[P.cls].spd||1)*(P.slowT>0?SLOW_HIT_MUL:1)*(P.sprT>0?SPRINT_MUL:1)*(P.mnt?mountSpd():1);
 /* v5_277 getting hit (monster or player) slows you 10% for SLOW_HIT_T s (refreshed, never stacks); the Sprint button gives +30% while you keep tapping it (each tap = SPRINT_T s) */
 const SLOW_HIT_MUL=.9,SLOW_HIT_T=2,SPRINT_MUL=1.3,SPRINT_T=3,SPRINT_SHOW_T=3; /* v5_279 the Sprint button appears after SPRINT_SHOW_T s of running (was 5); getting hit hides it and slows you 10% */
 const SPRINT_ICO='data:image/png;base64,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';
@@ -2776,8 +2777,8 @@ const EGG_DROP_CHANCE=1,EGG_DROP_MIN=2,EGG_DROP_MAX=10,EGG_ORE=10,EGG_MULT=10;  
 const EGG_SPECIAL_CHANCE=20;                                    /* % chance a hatched egg is a special pet (else a chicken); v5_482: 20 (was 5) */
 const PET_CLS=['F','E','D','C','B','A','S'],PET_CLS_COL=['#c4cdd2','#5aa9ff','#c07bff','#ff6a4a','#ffb02e','#4de3b0','#ff7ae0'],PET_CLS_SLOT=['cm','','pu','epic','leg','pa','ps'];
 const PET_UP=[20,16,12,8,4,2];                                    /* % chance to combine class i + class i into class i+1 (v5_482 x4: F>E 20, E>D 16, D>C 12, C>B 8, B>A 4, A>S 2; original 5 / 4 / 3 / 2 / 1 / .5) */
-const PET_SP=[{n:'Chicken',col:'#f3e6c4'},{n:'Dragon',col:'#5cd36a'},{n:'Fairy',col:'#ff9ad5'},{n:'Phoenix',col:'#ff7a2a'},{n:'Tiger',col:'#ffb347'},{n:'Wolf',col:'#aab7c4'}];
-P.eggs=0;P.pets={};P.pet=null;P.pf=null; /* P.pet = key of the summoned pet ('s:c') or null; P.pf = where it is (follows you) */
+const PET_SP=[{n:'Chicken',col:'#f3e6c4'},{n:'Dragon',col:'#f4b6cc'},{n:'Fairy',col:'#ff9ad5'},{n:'Phoenix',col:'#ff7a2a'},{n:'Tiger',col:'#ffb347'},{n:'Wolf',col:'#aab7c4'}];
+P.eggs=0;P.pets={};P.pet=null;P.pf=null;P.mnt=false; /* P.pet = key of the summoned pet ('s:c') or null; P.pf = where it is (follows you) */
 let petComb=null; /* combine mode: {a:'s:c' first pet, b:'s:c' second pet or null} */
 const petKey=(s,c)=>s+':'+c,petParse=k=>{const a=k.split(':');return{s:a[0]|0,c:a[1]|0}};
 const petsObj=()=>P.pets||(P.pets={});
@@ -2793,7 +2794,7 @@ function parsePets(o){const out={};if(o&&typeof o==='object')for(const k in o){c
 ICONS.egg=()=>svgW('<path d="M32 5C20 5 11 28 11 40c0 12 9 19 21 19s21-7 21-19C53 28 44 5 32 5z" fill="#f4ecd8" stroke="#8a7a56" stroke-width="2"/><circle cx="24" cy="38" r="4" fill="#ffc43d"/><circle cx="39" cy="30" r="3.5" fill="#7fb0e8"/><circle cx="36" cy="47" r="4" fill="#e88aa8"/><path d="M20 22q4-9 10-12" stroke="#fff" stroke-width="3" fill="none" opacity=".7" stroke-linecap="round"/>');
 ICONS.pet=[
  c=>svgW('<ellipse cx="30" cy="40" rx="18" ry="15" fill="#f6efd8" stroke="#8a7a56" stroke-width="2"/><circle cx="44" cy="25" r="10" fill="#f6efd8" stroke="#8a7a56" stroke-width="2"/><path d="M40 11q4-6 8 0q4-5 6 2z" fill="#e0412f" stroke="#7a1c14" stroke-width="1.5"/><path d="M53 26l8 3-8 3z" fill="#f0a030" stroke="#8a5a10" stroke-width="1.5"/><circle cx="46" cy="23" r="2" fill="#222"/><path d="M13 36q-6 2-6 10 8-2 10-6z" fill="#e9dfbf" stroke="#8a7a56" stroke-width="1.5"/><path d="M26 54v6M34 54v6" stroke="#f0a030" stroke-width="3"/>'),
- c=>svgW('<path d="M6 30l16-16 6 14-10 8z" fill="#3aa84d" stroke="#14451d" stroke-width="2"/><path d="M58 30L42 14l-6 14 10 8z" fill="#3aa84d" stroke="#14451d" stroke-width="2"/><ellipse cx="32" cy="38" rx="12" ry="14" fill="#5cd36a" stroke="#14451d" stroke-width="2"/><path d="M24 14l4 10M40 14l-4 10" stroke="#ffc43d" stroke-width="3" stroke-linecap="round"/><ellipse cx="32" cy="44" rx="7" ry="5" fill="#a8f0a0"/><circle cx="26" cy="34" r="2.5" fill="#ffe14a" stroke="#222"/><circle cx="38" cy="34" r="2.5" fill="#ffe14a" stroke="#222"/><circle cx="29" cy="44" r="1.2" fill="#14451d"/><circle cx="35" cy="44" r="1.2" fill="#14451d"/>'),
+ c=>svgW('<path d="M6 30l16-16 6 14-10 8z" fill="#f2a7c3" stroke="#6b2a44" stroke-width="2"/><path d="M58 30L42 14l-6 14 10 8z" fill="#f2a7c3" stroke="#6b2a44" stroke-width="2"/><ellipse cx="32" cy="38" rx="12" ry="14" fill="#fbe9f0" stroke="#6b2a44" stroke-width="2"/><path d="M24 14l4 10M40 14l-4 10" stroke="#ffc43d" stroke-width="3" stroke-linecap="round"/><ellipse cx="32" cy="44" rx="7" ry="5" fill="#ffffff"/><circle cx="26" cy="34" r="2.5" fill="#ffe14a" stroke="#222"/><circle cx="38" cy="34" r="2.5" fill="#ffe14a" stroke="#222"/><circle cx="29" cy="44" r="1.2" fill="#6b2a44"/><circle cx="35" cy="44" r="1.2" fill="#6b2a44"/>'),
  c=>svgW('<path d="M30 30L8 12q-2 18 12 26z" fill="#bfe8ff" stroke="#6aa8d8" stroke-width="1.5" opacity=".9"/><path d="M34 30l22-18q2 18-12 26z" fill="#bfe8ff" stroke="#6aa8d8" stroke-width="1.5" opacity=".9"/><circle cx="32" cy="18" r="8" fill="#ffd9c0" stroke="#8a5a40" stroke-width="1.5"/><path d="M23 16q4-12 18 0q-2-4-9-4t-9 4z" fill="#ff9ad5" stroke="#a04070" stroke-width="1.5"/><path d="M26 26h12l5 22H21z" fill="#ff9ad5" stroke="#a04070" stroke-width="2"/><path d="M28 48v10M36 48v10" stroke="#ffd9c0" stroke-width="3"/><path d="M50 40l2 5 5 1-4 4 1 5-5-3-5 3 1-5-4-4 5-1z" fill="#ffe14a" stroke="#a07a10" stroke-width="1"/>'),
  c=>svgW('<path d="M32 36L4 18q4 24 28 28z" fill="#ff7a2a" stroke="#7a2a08" stroke-width="2"/><path d="M32 36l28-18q-4 24-28 28z" fill="#ff7a2a" stroke="#7a2a08" stroke-width="2"/><path d="M32 40q-12 6-6 22 6-8 6-12 0 4 6 12 6-16-6-22z" fill="#ffd23a" stroke="#c0500a" stroke-width="1.5"/><ellipse cx="32" cy="32" rx="9" ry="12" fill="#ff9a3a" stroke="#7a2a08" stroke-width="2"/><circle cx="32" cy="16" r="8" fill="#ffb347" stroke="#7a2a08" stroke-width="2"/><path d="M26 10q2-8 6-8-1 4 2 6 2-4 6-4-2 6-4 8z" fill="#e0412f"/><path d="M30 18l-2 6 4-2 4 2-2-6z" fill="#ffe14a" stroke="#8a5a10" stroke-width="1"/><circle cx="29" cy="15" r="1.6" fill="#222"/><circle cx="35" cy="15" r="1.6" fill="#222"/>'),
  c=>svgW('<path d="M12 22L9 6l14 8zM52 22l3-16-14 8z" fill="#ffb347" stroke="#7a4a08" stroke-width="2"/><ellipse cx="32" cy="34" rx="22" ry="21" fill="#ffb347" stroke="#7a4a08" stroke-width="2"/><path d="M32 13v9M22 15l3 8M42 15l-3 8M10 32h8M54 32h-8M12 42l7-2M52 42l-7-2" stroke="#2a1a08" stroke-width="3" stroke-linecap="round"/><ellipse cx="32" cy="44" rx="11" ry="8" fill="#fff4dc"/><circle cx="23" cy="31" r="3" fill="#ffe14a" stroke="#222" stroke-width="1.5"/><circle cx="41" cy="31" r="3" fill="#ffe14a" stroke="#222" stroke-width="1.5"/><path d="M29 40h6l-3 4z" fill="#e0707a" stroke="#222" stroke-width="1"/><path d="M32 44v4M26 48q6 4 12 0" stroke="#222" stroke-width="1.5" fill="none"/>'),
@@ -2912,6 +2913,7 @@ function petBagActions(sel,info){
   else if(sel.pet){
     const on=P.pet===sel.pet.key;
     mk(on?'Dismiss':'Summon',on?'':'pri',()=>on?petDismiss():petSummon(sel.pet.key));
+    if(petMountable(sel.pet.s,sel.pet.c)&&on)mk(P.mnt?'Dismount':'Mount','pri',petMountToggle);
     if(sel.pet.s===0){mk('Fry (\u2192 Fried Chicken)','pri',()=>fryChicken(1));if(sel.pet.n>1)mk('Fry all ('+sel.pet.n+')','',()=>fryChicken(sel.pet.n))}
     if(petCanCombine(sel.pet))mk('Pet Nest','',()=>nestOpen('combine',sel.pet.key))
   }
@@ -2978,6 +2980,7 @@ function petMeleeStep(f,m,dt){ /* v5_284 SMOOTH MELEE: the pet keeps ONE slot on
 function petFight(dt){
   if(P.pf)P.pf.tgt=null; /* melee target is set again below every frame it still applies */
   const moving=petPlayerMoving(dt);
+  if(P.mnt)return; /* v5_513 riding: the pet carries you, it does not fight */
   if(!P.pet||!P.pf||P.dead>0||inTown())return;
   const p=petParse(P.pet),F=PET_FIGHT[p.s];if(!F)return;
   const f=P.pf;petCd-=dt;
@@ -3016,19 +3019,36 @@ function petInfoText(s,c){
   const gives=st.map(k=>'+'+(Math.round(PET_STAT_S[k]*g*10)/10)+(PET_FLAT[k]?(k==='eva'?'% ':' '):'% ')+lbl[k]).join(', ');
   const F=PET_FIGHT[s],pc=PET_ATK_PCT[s===0?0:c]*F.f*(P.cls===4?PET_SUMMONER_K:1)*PET_DMG_K;
   const how=F.kind==='spark'?'weak sparks and heals you '+F.heal[c]+'% HP every '+F.hiv+' s when hurt':{peck:'weak pecks',fire:'fire breath that also scorches 2 nearby enemies',burn:'hits that also burn',claw:'fast claw strikes: it runs up to the enemy',bite:'fast bites: it runs up to the enemy'}[F.kind];
-  return ' Gives you '+gives+'. It attacks for about '+(Math.round(pc*10)/10)+'% of your ATK every '+F.iv+' s ('+how+').';
+  const ride=petMountable(s,c)?' You can ride it (Mount button): +'+Math.round((mountSpdFor(s,c)-1)*100)+'% move speed, nothing else.':(' From Class '+PET_CLS[MOUNT_MIN_CLS]+' it can be ridden (+'+Math.round((mountSpdFor(s,c)-1)*100)+'% move speed).');
+  return ' Gives you '+gives+'. It attacks for about '+(Math.round(pc*10)/10)+'% of your ATK every '+F.iv+' s ('+how+').'+(petMountable(s,c)?' You can ride it (Mount button): +'+Math.round((mountSpdFor(s,c)-1)*100)+'% move speed, nothing else.':((s===4||s===5)?' From Class D it can be ridden (+'+Math.round((mountSpdFor(s,c)-1)*100)+'% move speed).':''));
 }
 
 /* ---------- summon: ONE pet follows beside you (any pet, common or special). Summoning another replaces it. Summoning does not use the pet up. ---------- */
-function petValidate(){if(P.pet&&!(petsObj()[P.pet]>0)){P.pet=null;P.pf=null}}
+/* v5_514 MOUNT: the summoned TIGER or WOLF of Class D or better can be ridden (v5_513 Wolf only, any class). Riding gives ONLY move speed (MOUNT_SPD in 01_core.js), no stat.
+   The pet carries you and does not fight while you ride. You get off by yourself when you attack, cast a skill, die, or dismiss / swap the pet. Not saved: you are on foot after a reload. */
+/* v5_532 THE HIGHER THE PET CLASS, THE FASTER YOU RIDE: bonus = MOUNT_SPD_BASE + MOUNT_SPD_STEP x class index (F 0 ... S 6): F +30% ... S +90% (the Chicken starts at +10%: F +10% ... S +70%). Used by moveSpd() in 01_core.js (MOUNT_SPD there is no longer used). */
+const MOUNT_SPD_BASE=.3,MOUNT_SPD_STEP=.1,MOUNT_SPD_BASE_S={0:.1},mountSpdFor=(sp,c)=>1+(MOUNT_SPD_BASE_S[sp]!==undefined?MOUNT_SPD_BASE_S[sp]:MOUNT_SPD_BASE)+MOUNT_SPD_STEP*(c|0),mountSpd=()=>{if(!P.pet)return 1;const p=petParse(P.pet);return mountSpdFor(p.s,p.c)};   /* v5_533 MOUNT_SPD_BASE_S = own base per species (0 Chicken = +10%); the class step is the same */
+const MOUNT_MIN_CLS=0,petMountable=(s,c)=>c>=MOUNT_MIN_CLS; /* v5_521 EVERY pet can be ridden. MOUNT_MIN_CLS = lowest class index (0 F, 1 E, 2 D ...): set 2 for 'Class D or better' like v5_514 */
+const petCanMount=()=>{if(!P.pet||P.dead>0)return false;const p=petParse(P.pet);return petMountable(p.s,p.c)};
+/* v5_525 DRAGON FLIES OUTSIDE THE HUB: a summoned Dragon (ridden or following you) is in flight mode whenever you are outside the safe hub; inside the hub it lands and walks. Checked every frame. */
+const petFliesPhx=()=>!!(P.pet&&P.dead<=0&&petParse(P.pet).s===3&&!inTown());   /* v5_537 the Phoenix also flies outside the hub (its model reads flyT through setFly) */
+const petFlies=()=>!!(P.pet&&P.dead<=0&&petParse(P.pet).s===1&&!inTown());
+function petUnmount(msg){if(!P.mnt)return;P.mnt=false;if(msg)say(msg,'#8d9aa2',3000);if(P.pf){P.pf.mode='r';P.pf.wx=undefined;P.pf.spd=0}}   /* the pet walks out from under you (no jump) */
+function petMountToggle(){
+  if(P.mnt){petUnmount('You got off your '+PET_SP[petParse(P.pet).s].n.toLowerCase()+'.');renderBag();return}
+  if(!petCanMount()){say(MOUNT_MIN_CLS>0?'Only a summoned pet of Class '+PET_CLS[MOUNT_MIN_CLS]+' or better can be ridden.':'Summon a pet first, then you can ride it.','#8d9aa2',3000);return}
+  P.mnt=true;P.mv=null;spark(P.x,P.y,'#aab7c4',12,120,.5,3);say(petParse(P.pet).s===2?'Your fairy lifts you into the air and you fly: +'+Math.round((mountSpd()-1)*100)+'% move speed. Attacking or casting brings you down.':'You are riding your '+PET_SP[petParse(P.pet).s].n+': +'+Math.round((mountSpd()-1)*100)+'% move speed. Attacking or casting makes you get off.'+(petParse(P.pet).s===1?' It flies outside the hub.':''),'#aab7c4',5000);renderBag();
+}
+function petValidate(){if(P.pet&&!(petsObj()[P.pet]>0)){P.pet=null;P.pf=null}if(P.mnt&&!petCanMount())P.mnt=false}
+let mntDust=0;
 function petLoad(k){return typeof k==='string'&&petsObj()[k]>0?k:null}
 function petSummon(k){
   if(!(petsObj()[k]>0))return;const p=petParse(k),old=P.pet;
-  P.pet=k;P.pf=null;P.hp=Math.min(P.hp,maxHp()); /* the pet's HP bonus changes max HP */
+  P.mnt=false;P.pet=k;P.pf=null;P.hp=Math.min(P.hp,maxHp()); /* the pet's HP bonus changes max HP */
   say((old&&old!==k?'You swapped your pet. ':'')+(p.s===0?'Chicken':PET_SP[p.s].n+' (Class '+PET_CLS[p.c]+')')+' is now by your side.',petCol(p.s,p.c),5000);
   bagLog('Summoned '+petName(p.s,p.c).replace(/ \[Class (.)\]/,' (Class $1)'),petCol(p.s,p.c));save();netInfo(true);renderBag();
 }
-function petDismiss(){if(!P.pet)return;const p=petParse(P.pet);P.pet=null;P.pf=null;P.hp=Math.min(P.hp,maxHp());say('Pet dismissed.','#8d9aa2',3000);bagLog('Dismissed pet','#8d9aa2');save();netInfo(true);renderBag()}
+function petDismiss(){if(!P.pet)return;const p=petParse(P.pet);P.mnt=false;P.pet=null;P.pf=null;P.hp=Math.min(P.hp,maxHp());say('Pet dismissed.','#8d9aa2',3000);bagLog('Dismissed pet','#8d9aa2');save();netInfo(true);renderBag()}
 /* sprite: the pet's icon on a canvas (class-coloured glow behind special pets). Used by the 2D view directly and by the 3D view as a billboard sprite. */
 const PET_SPR={};
 function petSprite(k){
@@ -3084,7 +3104,19 @@ function petRoamStep(f,px,py,dt,trail,face){
    petUpdate(dt) is called from updateMisc right after petFight; petStep (used by the 2D / 3D drawing) now only returns the hop height of that last step. */
 let petHop=0;
 function petUpdate(dt){
-  petValidate();if(!P.pet){petHop=0;return}
+  petValidate();if(!P.pet){petHop=0;P.mk=0;P.mfly=false;return}
+  mountEase(P,P.mnt,dt);
+  if(P.mnt)P.mfly=petParse(P.pet).s===2;else if((P.mk||0)<.02)P.mfly=false;   /* v5_527 */
+  if(P.mnt&&(P.dashT>0||P.dg>0))petUnmount('You slid off your '+PET_SP[petParse(P.pet).s].n.toLowerCase()+'.');
+  if(P.mnt&&(P.swing>0||P.cast>0))petUnmount('You got off your '+PET_SP[petParse(P.pet).s].n.toLowerCase()+' to fight.');
+  if(P.mnt&&!P.mfly){ /* v5_513 the wolf is under you: same spot, gait follows your own speed */
+    if(!P.pf)P.pf={x:P.x,y:P.y,mv:0};
+    const f=P.pf,ox=f.x,oy=f.y;f.x=P.x;f.y=P.y;f.tgt=null;f.mode='r';f.wx=undefined;
+    f.vx=f.x-ox;f.vy=f.y-oy;f.dt=dt;const sp=Math.hypot(f.vx,f.vy)/Math.max(dt,.001);
+    f.mv+=((sp>40&&sp<2000?1:0)-f.mv)*Math.min(1,dt*10);f.ph=(f.ph||0)+dt*(2.5+f.mv*7);f.spd=sp;
+    petHop=0;
+    mntDust-=dt;if(f.mv>.6&&mntDust<=0&&!P.air&&(P.jz||0)<2&&!petFlies()&&!petFliesPhx()){mntDust=.11;const a=P.face+Math.PI;spark(P.x+Math.cos(a)*16,P.y+Math.sin(a)*16,P.mfly?'#ffd6f5':'#cdbfa0',2,55,.4,2.2)}   /* dust behind a running mount */
+    return}
   if(!P.pf||Math.hypot(P.pf.x-P.x,P.pf.y-P.y)>PET_SNAP)P.pf={x:P.x+54,y:P.y,mv:0};
   petHop=(P.pf.tgt&&petTgtOk(P.pf.tgt))?petMeleeStep(P.pf,P.pf.tgt,dt) /* v5_281 Tiger / Wolf: go to the enemy */
     :petRoamStep(P.pf,P.x,P.y,dt,petMvT>0,P.face||0);
@@ -3095,7 +3127,23 @@ function petStep(is3){
   return petHop;
 }
 /* ---- 3D pet models (web/pets3d.js). Each view (world, bag, forge) owns its own rig; the model is rebuilt only when the summoned pet changes. ---- */
-const PET_WORLD_K=1.15;
+const PET_WORLD_K=1.15,MOUNT_LIFT2D=16;
+/* v5_516 SEATED ON THE BACK. A ridden pet is drawn at ONE size whatever its class (its back is MOUNT_BACK units high), the rider plays the sitting clip and is lowered
+   so the hips (MOUNT_SEAT = hip height of Sitting_Idle_Loop, measured from the clip) rest on the back, a little forward (MOUNT_FWD, the clip moves the hips back) so nobody floats or sinks.
+   k = 0..1 eased in / out (P.mk, q.mk) so mounting and dismounting glide. */
+const MOUNT_BACK=34,MOUNT_SEAT=17,MOUNT_FWD=8,MOUNT_BACKF=.88;   /* MOUNT_BACKF: default back height = this share of the pet's hh (a species can set bk in pets3d.js) */
+const MOUNT_SMIN=.7,MOUNT_SMAX=1.6;   /* v5_521 every species: the pet is scaled so its back is about MOUNT_BACK high, within [MOUNT_SMIN, MOUNT_SMAX] (a chicken cannot grow past x1.6, a huge pet shrinks to x.7 at most) */
+const mountFull=rig=>Math.min(MOUNT_SMAX,Math.max(MOUNT_SMIN,MOUNT_BACK/Math.max(6,rig.back)));
+const mountScale=(rig,k)=>PET_WORLD_K+(mountFull(rig)-PET_WORLD_K)*k;
+/* v5_527 FAIRY = FLIGHT, NOT A SEAT: riding a Fairy (species 2) does not put you on its back. The fairy just follows you like an unmounted pet and you fly FAIRY_LIFT units above the ground in an airborne pose (anim3d.js FLY_IDLE / FLY_MOVE), like Peter Pan with Tinker Bell.
+   P.mfly / q.mfly = 'this rider is flying with a fairy' (kept while the lift eases out). fl = that flag; k = 0..1 ease. Tune FAIRY_LIFT (rider height). The fairy itself is not positioned: it follows you like an unmounted pet. */
+const FAIRY_LIFT=56;   /* v5_530 was 40 */   /* v5_529 the fairy is NOT placed anywhere special: it follows you like an unmounted pet (petRoamStep); only the rider is lifted */
+/* v5_531 FLIGHT POSE: while you fly with a fairy and move, the whole body leans forward (FLY_LEAN radians, pitched around the feet) over the held air pose FLY_MOVE of anim3d.js; eased in / out.
+   o = the avatar's Object3D (own / peer), on = flying + moving. Returns the current lean; the caller sets rotation.order 'YXZ' and rotation.x while it is > 0. */
+const FLY_LEAN=.5;
+const flyLeanStep=(o,on)=>{const t=time,dt=Math.min(.1,Math.max(0,t-(o.lnT===undefined?t:o.lnT)));o.lnT=t;o.lean=(o.lean||0)+((on?FLY_LEAN:0)-(o.lean||0))*Math.min(1,dt*7);if(o.lean<.01&&!on)o.lean=0;return o.lean};
+const mountRide=(k,bk,fl)=>fl?{y:(FAIRY_LIFT+Math.sin(time*2.6)*3)*k,f:0}:{y:((bk||MOUNT_BACK)-MOUNT_SEAT+1)*k,f:MOUNT_FWD*k};   /* bk = back height of the ridden pet (P.mbk / q.mbk, set where the pet is drawn) */
+const mountEase=(o,on,dt)=>{o.mk=(o.mk||0)+((on?1:0)-(o.mk||0))*Math.min(1,dt*7);if(!on&&o.mk<.01)o.mk=0;return o.mk};
 function petRigFor(h,sc,key){
   if(window.PET3D&&window.THREE&&!petRigFor.ok){try{PET3D.init(THREE,LOW);petRigFor.ok=1}catch(e){petRigFor.ok=-1}}
   if(h.pk!==key){
@@ -3123,11 +3171,13 @@ function petRender3(){
     let want=f.mv>.3&&Math.hypot(f.vx||0,f.vy||0)>.05?Math.atan2(f.vx,f.vy):Math.PI/2-P.face;
     if(fighting&&petTgt&&!petTgt.dead&&time-petFightAt<2.5)want=Math.atan2(petTgt.x-f.x,petTgt.y-f.y);
     if(f.tgt&&!f.tgt.dead&&Math.hypot(f.tgt.x-f.x,f.tgt.y-f.y)<f.tgt.r+PET_HIT_REACH+50)want=Math.atan2(f.tgt.x-f.x,f.tgt.y-f.y);   /* v5_284 right beside its enemy: face it (before, it turned to your facing until its first hit) */   /* v5_222 turn to face the enemy it is attacking */
+    if(P.mnt&&!P.mfly)want=Math.PI/2-P.face;   /* v5_529 a fairy does not carry you: it follows you like an unmounted pet */
+    const mk=P.mk||0; /* v5_513 riding: the wolf faces where you face */
     if(f.yaw===undefined)f.yaw=want;
     let d=want-f.yaw;d=Math.atan2(Math.sin(d),Math.cos(d));f.yaw+=d*Math.min(1,(f.dt||.016)*(fighting?10:7));
-    rig.root.visible=true;rig.root.scale.setScalar(PET_WORLD_K);
-    rig.root.position.set(f.x-C,gh3(f.x,f.y),f.y-C);rig.root.rotation.y=f.yaw;
-    rig.anim(time,f.mv,fighting,petFightAt,petAtkN);return;   /* v5_221 fighting = in combat or the pet attacked in the last 4 s: the dragon flies, otherwise it lands. v5_222 every pet plays its fight animation */   /* v5_221 fighting = in combat or the pet attacked in the last 4 s: the dragon flies, otherwise it lands */
+    rig.root.visible=true;rig.root.scale.setScalar(mountScale(rig,P.mfly?0:mk));if(rig.setRide)rig.setRide(P.mfly?0:mk);if(rig.setFly)rig.setFly(petFliesPhx()?1:0);   /* v5_527 a flying fairy keeps its own size and hovers beside you */
+    rig.root.position.set(f.x-C,gh3(f.x,f.y)+(P.mfly?0:(P.jz||0)*mk),f.y-C);rig.root.rotation.y=f.yaw;
+    rig.anim(time,f.mv,petFlies()||(mk>.5&&!P.mfly?false:fighting),petFightAt,petAtkN);P.mbk=(rig.back+(rig.lift?rig.lift():0))*mountFull(rig);return;   /* v5_525 a dragon outside the hub always flies; a rider sits on its raised back */   /* v5_221 fighting = in combat or the pet attacked in the last 4 s: the dragon flies, otherwise it lands. v5_222 every pet plays its fight animation */   /* v5_221 fighting = in combat or the pet attacked in the last 4 s: the dragon flies, otherwise it lands */
   }
   /* fallback (pets3d.js missing or the model failed): billboard sprite of the icon */
   if(T.petKey!==P.pet||!T.petSp){
@@ -3142,7 +3192,7 @@ function petRender3(){
 function petDraw2D(){
   const hop=petStep(false);if(!P.pet||!P.pf)return;
   const e=petSprite(P.pet);if(!e.ok&&petParse(P.pet).s===0)return;
-  const f=P.pf,x=f.x-cam.x,y=f.y-cam.y,sz=petParse(P.pet).s===0?36:46;
+  const f=P.pf,x=f.x-cam.x,y=f.y-cam.y,sz0=petParse(P.pet).s===0?36:46,sz=sz0+(64-sz0)*(P.mfly?0:(P.mk||0));
   ctx.fillStyle='rgba(0,0,0,.28)';ctx.beginPath();ctx.ellipse(x,y+2,sz*.3,sz*.11,0,0,6.2832);ctx.fill();
   ctx.drawImage(e.cv,x-sz/2,y-sz*.9-hop,sz,sz);
 }
@@ -3150,9 +3200,18 @@ function petDraw2D(){
 /* ---------- OTHER PLAYERS' PETS (v5_201): each peer reports its summoned pet key (q.pet, from the server 'pt' field); it is drawn following that player. ---------- */
 /* follower position for a peer (same roaming as your own pet, see petRoamStep) */
 const peerPetLive=q=>!!(q.pr&&performance.now()-q.pr.t<1500);   /* v5_353 the owner's real pet position arrived in the last 1.5 s */
+/* v5_515 OTHER PLAYERS SEE YOU RIDE: the owner's 'pp' message carries m=1 while they ride; only a Tiger / Wolf of Class D or better counts (checked here too) */
+const peerMnt=q=>{if(!q.pet||!peerPetLive(q)||!q.pr.m)return false;const p=petParse(q.pet);return petMountable(p.s,p.c)};
 function peerPetStep(q,is3){
-  if(!q.pet)return 0;
+  if(!q.pet){q.mk=0;q.rideF=false;q.mfly=false;return 0}
   const now=performance.now(),dt=Math.min(.1,q.pfT?(now-q.pfT)/1000:.016);q.pfT=now;
+  q.rideF=peerMnt(q);mountEase(q,q.rideF,dt);
+  if(q.rideF)q.mfly=petParse(q.pet).s===2;else if((q.mk||0)<.02)q.mfly=false;   /* v5_527 */
+  if(peerMnt(q)&&!q.mfly){ /* the pet is under its rider: same spot, gait follows the rider's speed */
+    if(!q.pf)q.pf={x:q.x,y:q.y,mv:0};
+    const f=q.pf,ox=f.x,oy=f.y;f.x=q.x;f.y=q.y;f.vx=f.x-ox;f.vy=f.y-oy;f.dt=dt;
+    const sp=Math.hypot(f.vx,f.vy)/Math.max(dt,.001);f.mv=f.mv||0;f.mv+=((sp>40&&sp<2000?1:0)-f.mv)*Math.min(1,dt*10);f.ph=(f.ph||0)+dt*(2.5+f.mv*7);
+    return 0}
   if(peerPetLive(q)){ /* v5_353 PET SYNC: the pet is drawn where the OWNER's pet really is (their client sends it ~8 times a second, see the 'pp' fx message): it runs after enemies, trails them while they walk, rests where it rests. It glides to each new position. */
     const r=q.pr;if(!q.pf||Math.hypot(q.pf.x-r.x,q.pf.y-r.y)>PET_SNAP)q.pf={x:r.x,y:r.y,mv:0};
     const f=q.pf,ox=f.x,oy=f.y,dx=r.x-f.x,dy=r.y-f.y;
@@ -3174,14 +3233,17 @@ function peerPets3(list){
     const rig=petRigFor(h,T.sc,q.pet),f=q.pf;
     if(!rig||!f)continue;
     seen.add(q);
-    const want=f.mv>.3&&Math.hypot(f.vx||0,f.vy||0)>.05?Math.atan2(f.vx,f.vy):(peerPetLive(q)&&q.pr.w!==undefined?q.pr.w:Math.PI/2-q.face);   /* v5_353 standing: face where the owner's pet faces (its enemy) */
+    const mk=q.mk||0,rid=mk>.5&&!q.mfly;
+    const want=rid?Math.PI/2-q.face:f.mv>.3&&Math.hypot(f.vx||0,f.vy||0)>.05?Math.atan2(f.vx,f.vy):(peerPetLive(q)&&q.pr.w!==undefined?q.pr.w:Math.PI/2-q.face);   /* v5_353 standing: face where the owner's pet faces (its enemy) */
     if(f.yaw===undefined)f.yaw=want;
     let d=want-f.yaw;d=Math.atan2(Math.sin(d),Math.cos(d));f.yaw+=d*Math.min(1,(f.dt||.016)*7);
-    rig.root.visible=true;rig.root.scale.setScalar(PET_WORLD_K);
-    rig.root.position.set(f.x-C,gh3(f.x,f.y),f.y-C);rig.root.rotation.y=f.yaw;
+    const fly=petParse(q.pet).s===1&&!inHubAt(q.x,q.y);   /* v5_525 another player's dragon (ridden or not) flies outside the hub */
+    rig.root.visible=true;rig.root.scale.setScalar(mountScale(rig,q.mfly?0:mk));if(rig.setRide)rig.setRide(q.mfly?0:mk);if(rig.setFly)rig.setFly(petParse(q.pet).s===3&&!inHubAt(q.x,q.y)?1:0);q.mbk=(rig.back+(rig.lift?rig.lift():0))*mountFull(rig);
+    rig.root.position.set(f.x-C,gh3(f.x,f.y)+(q.mfly?0:(q.jz||0)*mk),f.y-C);rig.root.rotation.y=f.yaw;
+    if(rid)q.fightUntil=0;
     if(!peerPetLive(q)&&(q.swing>0||q.hurt>0))q.fightUntil=time+5;   /* v5_221 a peer is fighting while it swings / gets hurt (+5 s): its dragon flies */
     if(!peerPetLive(q)&&q.swing>.1&&time-(q.petAtkAt||-99)>1.2){q.petAtkAt=time;q.petAtkN=(q.petAtkN|0)+1}   /* v5_222 their pet strikes along with each of their swings (at most every 1.2 s) */
-    {const ps=ALOD&&(LOW||T.al)?(PQ.lock?PQ.am:2)+(T.al>1?1:0):1;if(ps<2||(T.fr+pn++)%ps===0||time<(q.fightUntil||0))rig.anim(time,f.mv,time<(q.fightUntil||0),q.petAtkAt,q.petAtkN)}   /* v5_331 a peer's pet moves every 2nd frame on a weak device (its pose is a function of time); never while it fights */
+    {const ps=ALOD&&(LOW||T.al)?(PQ.lock?PQ.am:2)+(T.al>1?1:0):1;if(ps<2||(T.fr+pn++)%ps===0||fly||time<(q.fightUntil||0))rig.anim(time,f.mv,fly||time<(q.fightUntil||0),q.petAtkAt,q.petAtkN)}   /* v5_331 a peer's pet moves every 2nd frame on a weak device (its pose is a function of time); never while it fights */
   }
   for(const [q,h] of map)if(!seen.has(q)){
     if(h.pr){T.sc.remove(h.pr.root);try{h.pr.dispose()}catch(e){}h.pr=null}
@@ -3192,7 +3254,7 @@ function peerPets3(list){
 function peerPetDraw2D(q){
   const hop=peerPetStep(q,false);if(!q.pet||!q.pf)return;
   const e=petSprite(q.pet);if(!e.ok&&petParse(q.pet).s===0)return;
-  const f=q.pf,x=f.x-cam.x,y=f.y-cam.y,sz=petParse(q.pet).s===0?36:46;
+  const f=q.pf,x=f.x-cam.x,y=f.y-cam.y,sz0=petParse(q.pet).s===0?36:46,sz=sz0+(64-sz0)*(q.mk||0);
   ctx.fillStyle='rgba(0,0,0,.28)';ctx.beginPath();ctx.ellipse(x,y+2,sz*.3,sz*.11,0,0,6.2832);ctx.fill();
   ctx.drawImage(e.cv,x-sz/2,y-sz*.9-hop,sz,sz);
 }
@@ -5576,11 +5638,11 @@ window.addEventListener('keydown',e=>{
   if(['arrowup','arrowdown','arrowleft','arrowright',' '].includes(k))e.preventDefault();
   keys[k]=true;
   if(e.repeat)return;
-  if(SLOTKEYS.includes(k))manualSkill(SLOTKEYS.indexOf(k));else if(k==='q')usePot('hp');else if(k==='z')usePot('qi');else if(k==='y')usePot('ck');else if(k==='x')useTp();else if(k==='b')toggleBag();else if(k==='n')openShop();else if(k==='j')qOpenDlg(null);else if(k==='m')toggleMap();else if(k==='k')toggleBook();else if(k==='i')togglePchat();else if(k==='v')toggle3D();else if(k==='p')togglePvpMode();else if(k==='l')cycleSkin(); /* v5_280 Look moved from C to L */ else if(k==='c'){if(P.runT>=SPRINT_SHOW_T||P.sprT>0)P.sprT=SPRINT_T} /* v5_280 C = Sprint (only while the button is showing) */
+  if(SLOTKEYS.includes(k))manualSkill(SLOTKEYS.indexOf(k));else if(k==='q')usePot('hp');else if(k==='z')usePot('qi');else if(k==='y')usePot('ck');else if(k==='x')petMountToggle(); /* v5_526 X = Mount / Dismount (the Home Scroll moved to H outside a hub) */else if(k==='b')toggleBag();else if(k==='n')openShop();else if(k==='j')qOpenDlg(null);else if(k==='m')toggleMap();else if(k==='k')toggleBook();else if(k==='i')togglePchat();else if(k==='v')toggle3D();else if(k==='p')togglePvpMode();else if(k==='l')cycleSkin(); /* v5_280 Look moved from C to L */ else if(k==='c'){if(P.runT>=SPRINT_SHOW_T||P.sprT>0)P.sprT=SPRINT_T} /* v5_280 C = Sprint (only while the button is showing) */
   else if(k===' ')doJump(); /* v5_169 Space = jump (attack nearest is F) */
   else if(k==='e')startMine();
   else if(k==='f'){const m=(P.sel&&!P.sel.dead&&!P.sel.isPl)?P.sel:nearest(320);if(m){P.target=m;P.task=null;P.mv=null;P.fatk=true}} /* F = attack nearest */
-  else if(k==='o')openForge();else if(k==='u'){$('nest').hidden?nestOpen():nestClose()}else if(k==='g')openWorlds();else if(k==='h')openWh();
+  else if(k==='o')openForge();else if(k==='u'){$('nest').hidden?nestOpen():nestClose()}else if(k==='g')openWorlds();else if(k==='h'){inTown()?openWh():useTp()} /* v5_526 H = Warehouse in a hub, Home Scroll outside it */
   else if(k==='escape'){nestClose();cpHide();$('forge').hidden=true;$('worlds').hidden=true;$('book').hidden=true;$('wardrobe').hidden=true;$('menu').hidden=true;statsToggle(false);if(!$('bag').hidden)closeBag();$('shop').hidden=true;closeWh()}
 });
 window.addEventListener('keyup',e=>{keys[e.key.toLowerCase()]=false});
@@ -6427,6 +6489,7 @@ const JUMP_T=.7,JUMP_H=88,JUMP_CD=.25,STEP=12,JUMP_V0=4*JUMP_H/JUMP_T,JUMP_G=8*J
 const JUMP2_H=118,JUMP2_V0=Math.sqrt(2*JUMP_G*JUMP2_H),DJ_ROLL_T=.5;
 function doJump(){
   if(!started||P.dead>0||P.xfer)return;
+  if(P.mnt)return; /* v5_528 no jumping (or double jump) while riding any pet */
   if(!P.air){ /* first jump: from the ground or from a top */
     if(P.jcd>0)return;
     P.air=true;P.vz=JUMP_V0;P.jn=1;P.dju=-1;
@@ -7479,13 +7542,16 @@ function drawBubble(x,y,Q){
   b.lines.forEach((l,i)=>ctx.fillText(l,bx+w/2,by+ph+12+i*lh));
   ctx.restore();
 }
-function drawPlayer(){const pb=P.pet&&P.pf&&P.pf.y<=P.y;if(pb)petDraw2D();drawPlayerE(P,SK());if(!pb)petDraw2D();if(P.bub)drawBubble(P.x-cam.x,P.y-cam.y-56,P)}
+function drawPlayer(){if((P.mk||0)>.02&&P.pet){const lf=MOUNT_LIFT2D*P.mk;petDraw2D();ctx.save();ctx.translate(0,-lf);drawPlayerE(P,SK());ctx.restore();if(P.bub)drawBubble(P.x-cam.x,P.y-cam.y-56-lf,P);return} /* v5_513 riding: wolf first, rider lifted */
+  const pb=P.pet&&P.pf&&P.pf.y<=P.y;if(pb)petDraw2D();drawPlayerE(P,SK());if(!pb)petDraw2D();if(P.bub)drawBubble(P.x-cam.x,P.y-cam.y-56,P)}
 function drawRemote(q){
   const x=q.x-cam.x,y=q.y-cam.y;
   if(x<-90||y<-130||x>VW+90||y>VH+90)return;
-  const pb=q.pet&&q.pf&&q.pf.y<=q.y;if(pb)peerPetDraw2D(q);
-  drawPlayerE(q,skinOf(q.sk));if(q.pet&&!pb)peerPetDraw2D(q); /* v5_201 other players' pets */
-  const ty=y-54;
+  const lf=MOUNT_LIFT2D*(q.mk||0),rid=(q.mk||0)>.02&&!!q.pet;let pb=false;
+  if(rid){peerPetDraw2D(q);ctx.save();ctx.translate(0,-lf);drawPlayerE(q,skinOf(q.sk));ctx.restore()} /* v5_515 riding: pet first, rider lifted */
+  else{pb=q.pet&&q.pf&&q.pf.y<=q.y;if(pb)peerPetDraw2D(q);
+  drawPlayerE(q,skinOf(q.sk));if(q.pet&&!pb)peerPetDraw2D(q)} /* v5_201 other players' pets */
+  const ty=y-54-lf;
   if(q.dead<=0)bar(x,ty,34,q.hp/q.mh,q.pvp?'#ff6a5a':'#34e6a4');
   ctx.fillStyle=q.pvp?'#ff8a7a':PARTY.ids.has(q.id)?'#8ff0b0':'#bfe3ff';ctx.font='600 11px Figtree,system-ui,sans-serif';ctx.textAlign='center';
   ctx.fillText((q.pvp?'\u2694 ':'')+'Lv'+q.lvl+' '+q.name,x,ty-4);
@@ -8239,14 +8305,14 @@ function render3D(){
       const cl=gh3(tx+ox+C,tz+oz+C)+30-(ty+st*D);if(cl>lift)lift=cl;
       T3.lift=lift>(T3.lift||0)?lift:(T3.lift||0)+(lift-(T3.lift||0))*.06;
       T3.cam.position.set(tx+ox+(Math.random()-.5)*sh,ty+st*D+T3.lift,tz+oz)}T3.cam.lookAt(tx,gy+24+(T3.cz||0),tz);if(camView.tilt<CAM_TILT_MIN)T3.cam.rotateX(CAM_TILT_MIN-camView.tilt);T3.cam.updateMatrixWorld();T3.pm.multiplyMatrices(T3.cam.projectionMatrix,T3.cam.matrixWorldInverse);T3.frus.setFromProjectionMatrix(T3.pm);
-    const pl=T3.pl;pl.position.set(tx,gy+(P.jz||0),tz);pl.rotation.y=smoothYaw(pl,Math.PI/2-P.face);pl.rotation.x=deadTilt(T3.rig,P.dead);if(T3.rig.skin!==SKW())AL3D.setSkin(T3.rig,SKW());P.ft=armorFireTier(P);AL3D.animPlayer(T3.rig,P,time,realmIdx());jumpRings(T3.rig,P.jz||0);AL3D.hubUpdate(T3.hub,time);npc3(time);petRender3();
+    const pl=T3.pl,mr=mountRide(P.mk||0,P.mbk,P.mfly);pl.position.set(tx,gy+(P.jz||0)+mr.y,tz);pl.rotation.y=smoothYaw(pl,Math.PI/2-P.face);if(mr.f){pl.position.x+=Math.sin(pl.rotation.y)*mr.f;pl.position.z+=Math.cos(pl.rotation.y)*mr.f}   /* v5_516 seated on the pet's back */pl.rotation.x=deadTilt(T3.rig,P.dead);{const ln=flyLeanStep(pl,!!P.mfly&&(P.mk||0)>.5&&P.dead<=0&&!!(T3.rig.an&&T3.rig.an.moving));pl.rotation.order=ln>0?'YXZ':'XYZ';if(ln>0)pl.rotation.x=ln}   /* v5_531 lean forward while flying */if(T3.rig.skin!==SKW())AL3D.setSkin(T3.rig,SKW());P.ft=armorFireTier(P);AL3D.animPlayer(T3.rig,P,time,realmIdx());jumpRings(T3.rig,P.jz||0);AL3D.hubUpdate(T3.hub,time);npc3(time);petRender3();
     let rpl=NONE;
     if(MP&&NET.peers.size){const prg=LOW?800:1200,PMAX=LOW?PQ.peers:14;let nw=0;rpl=[];
       for(const q of NET.peers.values()){const had=T3.rp.has(q),e=prg+(had?150:0);if(Math.abs(q.x-P.x)>e||Math.abs(q.y-P.y)>e)continue;
         if(!had){if(nw>=1)continue;nw++}rpl.push(q)}
       if(rpl.length>PMAX){rpl.sort((a,b)=>Math.hypot(a.x-P.x,a.y-P.y)-Math.hypot(b.x-P.x,b.y-P.y));rpl.length=PMAX}}
     sync3(T3.rp,rpl,q=>{const R=AL3D.makePlayer(q.sk),g=R.root;g.userData.rig=R;g.userData.mat={dispose(){try{Object.values(R.m).forEach(x=>x.dispose&&x.dispose())}catch(e){}}};return g},
-      (g,q)=>{const R=g.userData.rig;if(R.skin!==q.sk)AL3D.setSkin(R,q.sk);const gy=gh3(q.x,q.y)+(q.jz||0);g.position.set(q.x-C,gy,q.y-C);g.rotation.y=smoothYaw(g,Math.PI/2-q.face);g.rotation.x=deadTilt(R,q.dead);
+      (g,q)=>{const R=g.userData.rig;if(R.skin!==q.sk)AL3D.setSkin(R,q.sk);const mr=mountRide(q.mk||0,q.mbk,q.mfly),gy=gh3(q.x,q.y)+(q.jz||0)+mr.y;g.position.set(q.x-C,gy,q.y-C);g.rotation.y=smoothYaw(g,Math.PI/2-q.face);if(mr.f){g.position.x+=Math.sin(g.rotation.y)*mr.f;g.position.z+=Math.cos(g.rotation.y)*mr.f}g.rotation.x=deadTilt(R,q.dead);{const ln=flyLeanStep(g,!!q.mfly&&(q.mk||0)>.5&&!(q.dead>0)&&!!(R.an&&R.an.moving));g.rotation.order=ln>0?'YXZ':'XYZ';if(ln>0)g.rotation.x=ln}
       /* v5_331 other players: off screen = hidden (zero draw calls; the VRM meshes are not frustum culled), well off screen = not animated at all (as monsters do); the rest are posed at a stride that grows with distance, a slow device and a slow frame */
       T3.sph.center.set(q.x-C,gy+45,q.y-C);T3.sph.radius=110;const inV=T3.frus.intersectsSphere(T3.sph);if(g.visible!==inV)g.visible=inV;
       if(!inV){T3.sph.radius=260;if(!T3.frus.intersectsSphere(T3.sph))return}
@@ -8737,7 +8803,7 @@ function hud(){
      ha.firstElementChild.style.transform='rotate('+an+'rad) translateX('+R+'px)';
      const lb=ha.lastElementChild;lb.style.transform='translate('+(Math.cos(an)*(R+28))+'px,'+(Math.sin(an)*(R+28))+'px) translate(-50%,-50%)';
      lb.textContent='Hub '+(d>=1000?(d/1000).toFixed(1)+'k':Math.round(d))}}
-  jumpEl.classList.toggle('cd',P.air?(P.jn|0)>=2:P.jcd>0); /* v5_459 stays lit in the air while the second jump is still free */
+  jumpEl.classList.toggle('cd',!!P.mnt||(P.air?(P.jn|0)>=2:P.jcd>0)); /* v5_528 dimmed while riding: jump is off */ /* v5_459 stays lit in the air while the second jump is still free */
   dodgeEl.classList.toggle('cd',P.dcd>0);{const t=P.dcd>0?P.dcd.toFixed(1)+'s':'DODGE';if(dodgeEl.lastElementChild.textContent!==t)dodgeEl.lastElementChild.textContent=t}
 }
 function toggleMap(){const w=$('mmw');w.classList.toggle('off');$('bMap').classList.toggle('on',!w.classList.contains('off'))}
@@ -9111,7 +9177,7 @@ setInterval(()=>{
   const sendPos=()=>{
     if(!NET.joined)return;
     if(P.pet&&P.pf&&(ppTick^=1)){const f=P.pf,fg=!inTown()&&P.dead<=0&&(combatT>0||time-petFightAt<4);   /* v5_353 PET SYNC: where my pet really is (+ its attack counter / fight flag / facing in 'yw': NOT 'w', the server parses a top-level "w" as an int and drops the whole message on a fractional one), relayed to nearby players as a cosmetic fx message */
-      fxs({k:'pp',x:+f.x.toFixed(1),y:+f.y.toFixed(1),n:petAtkN&1023,f:fg?1:0,yw:f.yaw===undefined?undefined:+f.yaw.toFixed(2)})}
+      fxs({k:'pp',x:+f.x.toFixed(1),y:+f.y.toFixed(1),n:petAtkN&1023,f:fg?1:0,m:P.mnt?1:0,yw:f.yaw===undefined?undefined:+f.yaw.toFixed(2)})}   /* v5_515 m = I am riding this pet */
     netSend({t:'p',x:+P.x.toFixed(1),y:+P.y.toFixed(1),f:+P.face.toFixed(2),hp:Math.round(P.hp),
       fl:(P.dead>0?1:0)|(P.bfT>0?2:0)|(P.sh>0?4:0)|(document.hidden?16:0)});
   };
@@ -9730,7 +9796,7 @@ function playFx(m){
       const n=(+m.n|0)&1023,fresh=peerPetLive(q);
       if(fresh&&q.pr.n!==n){q.petAtkAt=time;q.petAtkN=(q.petAtkN|0)+1;q.fightUntil=time+4}   /* their pet struck: play its attack animation */
       if(+m.f)q.fightUntil=Math.max(q.fightUntil||0,time+1.2);
-      q.pr={x:clamp(px,-1e5,1e5),y:clamp(py,-1e5,1e5),n,w:(m.yw===undefined||!isFinite(+m.yw))?undefined:+m.yw,t:performance.now()};
+      q.pr={m:+m.m===1?1:0,x:clamp(px,-1e5,1e5),y:clamp(py,-1e5,1e5),n,w:(m.yw===undefined||!isFinite(+m.yw))?undefined:+m.yw,t:performance.now()};
       break}
     case 'tl':{ /* v5_352 another player's telegraph: the red area of the skill they just pressed (before its hit lands). Cosmetic only. */
       if(!TELE_ON)break;const A=Array.isArray(m.a)?m.a.slice(0,6):[];

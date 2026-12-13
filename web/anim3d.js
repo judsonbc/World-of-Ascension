@@ -222,7 +222,8 @@ function apply(R,P,v){
   /* ---- height above the ground: jumping (own player: P.air; others: from the height change) */
   const jz=P.jz||0;if(an.jz===undefined)an.jz=jz;
   an.vzs+=((jz-an.jz)/dt-an.vzs)*Math.min(1,dt*18);an.jz=jz;
-  const air=typeof P.air==='boolean'?P.air:(Math.abs(an.vzs)>70&&jz>8);
+  const rideNow=!!(P.mnt||P.rideF);   /* v5_516 riding a pet: seated on its back, no jump / run clips */
+  const air=!rideNow&&(typeof P.air==='boolean'?P.air:(Math.abs(an.vzs)>70&&jz>8));
   const sc=v.scale||31;
   /* ---- emote / one-shot requests from the game (P.emo = {n,id}, P.act = {n,id}) */
   if(P.emo&&P.emo.id!==an.emId){an.emId=P.emo.id;an.em=P.emo.n?startEmote(an,P.emo.n):null}
@@ -315,11 +316,14 @@ function attack(an,CF,time){
   /* v5_326 starts a little earlier (more wind-up to blend in over, the strike still lands about .13 s after the swing starts), slower rate = softer motion, eases back out over .22 s */
   startAct(an,[[m[0],t0,end,hv?1:1.12]],{fin:.1,fout:.22,lower:1});
 }
+/* v5_527 airborne clips for a rider flown by a fairy (any clip name of anims/ual.json: try Jump_Loop, NinjaJump_Idle_Loop, Swim_Idle_Loop, Swim_Fwd_Loop) */
+const FLY_IDLE='Swim_Idle_Loop',FLY_MOVE='Jump_Loop';   /* v5_531 moving: the held air pose (no swimming strokes); the body lean comes from FLY_LEAN in 03_pets.js. Other clips to try: NinjaJump_Idle_Loop, Slide_Loop, Sprint_Loop */
 /* everything that is not a dodge / death */
 function base2(an,P,mv,air,dt,CF,sc,time){
   const cl=an.moving;
   if(an.dead)return;
   if(an.getup>0){an.getup-=dt;if(cl||air||an.em){an.getup=0}else return}
+  if(P.mnt||P.rideF){an.em=null;an.fid=null;an.idleT=0;if(P.mfly){const mvg=!!cl;   /* v5_531 your own movement (the fairy follows on its own now) */setBase(an,mvg?'flyfwd':'flyidle',mvg?FLY_MOVE:FLY_IDLE,{fade:.35})}else setBase(an,'ride','Sitting_Idle_Loop',{fade:.3});return}   /* v5_527 riding a fairy = flying, not sitting */   /* v5_516 sits on the pet's back */
   if(air){
     an.em=null;an.airT+=dt;
     const dj=typeof P.dju==='number'&&P.dju>=0&&P.dju<1;   /* v5_459 double jump: the Roll move, driven by the roll progress, then back to the air loop */

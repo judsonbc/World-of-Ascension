@@ -1624,7 +1624,7 @@ html.phone #sysWin{width:min(300px,calc(100vw - 16px - env(safe-area-inset-left,
       <button class="ic" id="bPot" type="button" title="Health Potion (Q): heals 5% HP (5 s cooldown)"><span class="pi"><svg aria-hidden="true" viewBox="0 0 64 64"><defs><radialGradient id="fgHudHp" cx=".4" cy=".35" r=".8"><stop offset="0" stop-color="#ff5a5a"/><stop offset="1" stop-color="#7a0b12"/></radialGradient></defs><rect x="28" y="5" width="8" height="8" rx="2" fill="#8a5a2b"/><rect x="25" y="12" width="14" height="5" rx="2" fill="#d9a441"/><rect x="26" y="16" width="12" height="12" fill="#cfe3f0" fill-opacity=".55"/><ellipse cx="32" cy="43" rx="21" ry="17" fill="url(#fgHudHp)" stroke="#d9a441" stroke-width="2"/><ellipse cx="24" cy="36" rx="6" ry="3.5" fill="#fff" fill-opacity=".4" transform="rotate(-25 24 36)"/></svg></span><span class="cnt" id="potN">0</span><span class="cd" id="potCd" hidden></span><span class="lb">HP</span></button>
       <button class="ic" id="bCk" type="button" title="Fried Chicken (Y): instantly restores 50% HP (60 s cooldown). Fry a Chicken pet in your bag to make it."><span>&#127831;</span><span class="cnt" id="ckN">0</span><span class="cd" id="ckCd" hidden></span><span class="lb">Chicken</span></button>
       <button class="ic" id="bPotQ" type="button" title="Mana Potion (Z): restores 10% mana"><span class="pi"><svg aria-hidden="true" viewBox="0 0 64 64"><defs><radialGradient id="fgHudQi" cx=".4" cy=".35" r=".8"><stop offset="0" stop-color="#4aa0ff"/><stop offset="1" stop-color="#12348a"/></radialGradient></defs><rect x="28" y="5" width="8" height="8" rx="2" fill="#8a5a2b"/><rect x="25" y="12" width="14" height="5" rx="2" fill="#d9a441"/><rect x="26" y="16" width="12" height="12" fill="#cfe3f0" fill-opacity=".55"/><ellipse cx="32" cy="43" rx="21" ry="17" fill="url(#fgHudQi)" stroke="#d9a441" stroke-width="2"/><ellipse cx="24" cy="36" rx="6" ry="3.5" fill="#fff" fill-opacity=".4" transform="rotate(-25 24 36)"/></svg></span><span class="cnt" id="potQN">0</span><span class="cd" id="potQCd" hidden></span><span class="lb">MP</span></button>
-      <button class="ic" id="bTp" type="button" title="Home Scroll (X): teleport to your hub"><span style="color:#d2b4ff">&#10162;</span><span class="cnt" id="tpN">0</span><span class="cd" id="tpCd" hidden></span><span class="lb">Home</span></button>
+      <button class="ic" id="bTp" type="button" title="Home Scroll (H outside a hub): teleport to your hub"><span style="color:#d2b4ff">&#10162;</span><span class="cnt" id="tpN">0</span><span class="cd" id="tpCd" hidden></span><span class="lb">Home</span></button>
       <button class="ic" id="bOre" type="button" title="Darksteel ore: open the forge"><span>&#9670;</span><span class="cnt" id="oreN">0</span><span class="lb">Ore</span></button>
       <button class="ic" id="bPvp" type="button" title="PvP mode: Peaceful / Lawful / Hostile / Carnal (P toggles ATK Players Only)"><span>&#9760;</span><span class="lb" id="pvpLb">PvP</span></button>
     </div>
@@ -1766,7 +1766,8 @@ html.phone #sysWin{width:min(300px,calc(100vw - 16px - env(safe-area-inset-left,
         <b>Sprint</b><span>C (while the Sprint button shows)</span>
         <b>Skills</b><span>1-0 - = · R T</span>
         <b>Potions</b><span>Q hp · Y chicken · Z qi</span>
-        <b>Home Scroll</b><span>X</span>
+        <b>Mount / dismount</b><span>X (summon a pet first)</span>
+        <b>Home Scroll</b><span>H (outside a hub)</span>
         <b>Mine ore</b><span>E</span>
         <b>Forge</b><span>O</span>
         <b>World Gate</b><span>G</span>
