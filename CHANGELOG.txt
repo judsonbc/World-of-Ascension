@@ -1,3 +1,55 @@
+v5_550  NEW WOLF PET: A REAL 3D WOLF MODEL (web/pets3d.js, web/game.js, web-src/client/03_pets.js, tools/wolf_pipeline/, tools/test_wolf3d.js, VERSION; client only)
+  - The Wolf pet (species 5) is now the "medium poly wolf" model (a grey / russet / cream wolf with a dark-tipped tail), done the same way as the tiger, dragon, phoenix and fairy. It replaces the old wolf built from primitive shapes. Every class (F..S), the Mount button (the rider sits on its back, and copies its stride), the class effects and the bite animation keep working as before (same size slot).
+  - SOURCE vs GAME: the source is a 93 MB GLB (335,000 triangles of fur shells, 8K + 4K + 4K textures, 195 MB zipped) with NO skeleton and NO animation, posed mid-stride with the head turned. In the game it is ONE skinned mesh with 9,000 triangles, 4,502 vertices and 29 bones, the colours baked into vertex colours (no texture file at all, like the dragon): about 126 KB of data (168 KB as text inside pets3d.js). The GLB and the textures are not part of the game. The old procedural wolf code and its fur texture were removed, so pets3d.js grew by about 170 KB.
+  - HOW: the body is turned to face +Z and the head straightened; the fur shells are hollow, so the mesh is rebuilt as a clean solid from its silhouettes (120 views), then decimated (quadric) and coloured from the 8K texture. The 29 bones use the SAME names as the tiger (body, spine, spine1, spine2, neck, head, jaw, ears, clavicle / upper arm / forearm / hand, thigh / calf / hock / foot, 4 tail bones) and were placed by hand on the model; skin weights come from the distance to each bone.
+  - Animation is code, like the tiger: legs walk in diagonal pairs with less swing than the tiger (KL .72, the wolf's legs are long), body bounce / sway / lean / roll, the spine ripples, the head and neck bob, the tail sways along its bones, ears twitch. FIGHT: the head snaps down at each bite with the jaw opening, ears back, tail lashing, the front legs brace.
+  - The Wolf's 2D icon colour is a warm grey-brown now (PET_SP in 03_pets.js).
+  - New tools/wolf_pipeline/ (rebuilds the data from the GLB, README.txt there) and tools/test_wolf3d.js (smoke test, no browser needed). Tune the gait in anim of mkWolf (om = 9 steps speed, KL = leg swing).
+  - Not verified in a browser here (no network): the model was checked in a software render and with tools/test_wolf3d.js. If a leg or the tail looks wrong in game, tune KL / the tail lines in mkWolf, or the bone positions and sigmas in tools/wolf_pipeline/rig.py.
+
+v5_549  FAIRY: HOVERS ABOVE THE PLAYER'S SHOULDERS AT EVERY CLASS (web/pets3d.js, web/game.js, VERSION; client only)
+  - The fairy used to hover a fixed 5 model units above the ground, so the small low-class fairies (F, E, D) flew almost at ground level. Now the centre of the fairy's body is held at the same height for every class (FAIRY_HC in pets3d.js = 43.5 pet units, about 50 world units): just above a player's shoulders (shoulder joint about 38 to 45 units, head top about 52). Class F spans roughly 38 to 62 units high; class S is lifted about 9 units. The ground ring / class glow stay on the ground, the rising motes now reach up to the fairy. Tune FAIRY_HC.
+  - The fairy's own bobbing, wings and fight animation are unchanged.
+
+v5_548  RIDER: LEGS A LITTLE WIDER, LEANS FORWARD WHILE MOVING (web/vrm3d.js, web/anim3d.js, web/game.js, tools/test_ride_pose.js, VERSION; client only)
+  - Leg spread on a mount 12.5 -> 18 degrees per leg (RIDE_SPREAD in vrm3d.js).
+  - While the mount moves, the rider leans forward about 10 degrees (spine 4 / chest 3.4 / upper chest 2.3), eased in and out in about .2 s (RIDE_LEAN in vrm3d.js); sitting still = upright.
+  - Not for the fairy: riding a fairy is flight (no seat), so it keeps its own flying pose.
+
+v5_547  RIDER: LEGS APART, BODY MOVES WITH THE PET'S STRIDE (web/vrm3d.js, web/anim3d.js, web/pets3d.js, web-src/client/03_pets.js, web/game.js, tools/test_ride_pose.js, tools/test_tiger3d.js, VERSION; client only)
+  - Mounted player: both legs open 12.5 degrees outward (hip abduction on top of the Sitting_Idle clip; works whatever the thigh direction, eased in / out with the mount). Tune RIDE_SPREAD in vrm3d.js (10 to 15 deg asked).
+  - The rider moves with the pet's rhythm: the tiger (and the wolf) publish their body motion (rig.rm = bounce y, nose down p, roll r, yaw w, the same numbers that move their body bone). 03_pets.js (rideRm) turns it into world units for you and for other players' riders; animPlayer lifts the rider's body with the bounce (anim3d.js) and VRM3D.pose rocks the hips with it (x .9) while the spine takes 45% of it back, so the pelvis follows the pet and the head stays calmer (RIDE_HIPS / RIDE_SPINE in vrm3d.js). Standing still the pet gives no rhythm, so the rider just sits.
+  - Dragon, phoenix, fairy-flight and chicken riders get the leg spread only (no rhythm published yet).
+  - Tests: tools/test_ride_pose.js (leg angle 12.5 deg outward for left / right with the thigh forward, down or in between; half eased = half angle; hips / spine rocking), tools/test_tiger3d.js (rider rhythm).
+
+v5_546  TIGER: MORE BODY MOVEMENT, NOT SHRUNK WHEN RIDDEN (web/pets3d.js, web-src/client/03_pets.js, web/game.js, VERSION; client only)
+  - The tiger moves its body more while walking / running: bounce on every footfall 1.35 -> 2.4, side-to-side sway (new, .5), forward lean .045 -> .085, nose up / down rock .035 -> .07, roll .03 -> .065, hip / shoulder yaw (new, .04). The spine now ripples as a wave from shoulders to hips (spine / spine1 / spine2 twist + roll), the neck and head bob against it, the shoulders swing more (.2 -> .32) and the tail sways wider while moving. Standing still it only breathes, as before.
+  - The tiger is no longer scaled down when mounted: before, a class A / S tiger shrank to fit the seat (x1.0 / x.83 instead of its normal x1.15). Now its ridden size is never below its normal size; small classes still grow a little to reach the seat. The rider's seat height follows the real size (also for other players you see riding a tiger). Other pets are unchanged.
+  - Tune in anim of mkTiger (marked v5_546) and in mountFull (03_pets.js).
+
+v5_545  TIGER: BODY MOVES WHILE WALKING (web/pets3d.js, web/game.js, VERSION; client only)
+  - Like the dragon in flight, the tiger's whole body now moves while it walks: it bounces up on every footfall (1.35 units, was .9), leans slightly forward, rocks nose up / down once per stride and rolls a little from side to side, all eased in and out with its speed. Standing still it only breathes.
+  - Tune in anim of mkTiger (marked v5_545): 1.35 = bounce, .045 = lean, .035 = rock, .03 = roll.
+
+v5_544  NEW TIGER PET: A REAL 3D TIGER MODEL (web/pets3d.js, web/game.js, VERSION; client only)
+  - The Tiger pet (species 4) is now the tiger model from tiger.zip (a striped Bengal-style tiger), done the same way as the dragon, phoenix and fairy. It replaces the old tiger built from primitive shapes. Every class (F..S), the Mount button (the rider sits on its back), the class effects and the fight animation keep working as before (same size slot).
+  - Cost in the game: ONE skinned mesh with 3,400 triangles (the source has 4,650) and 5,172 vertices, 29 bones (from 38 source bones: fingers / toes / tongue / eye bones merged) and one 512 px WebP texture with a cut-out alpha (whiskers, neck ruff), about 145 KB + 42 KB of text inside pets3d.js. The 5 MB FBX and the three JPEG are not part of the game. The source animation clips (walk, run, attack, ...) are not used.
+  - Animation is code: the legs walk in diagonal pairs (shoulder, elbow, paw / hip, knee, hock, paw), the body bobs and the spine twists a little, the tail waves along its 4 bones, ears twitch, the head looks around. FIGHT: the front paw swipes at each attack (left / right alternating) with the mouth opening, head and neck lowered, ears back and the tail lashing harder while in combat.
+  - New tools/tiger_pipeline/ (read the FBX, find the upright frame from the skeleton, reduce bones, decimate, pack, and render test poses) and tools/test_tiger3d.js (smoke test, no browser needed). Tune the gait in anim of mkTiger (om = step speed, .5 = leg swing).
+
+v5_543  FAIRY: WINGS AND SKIRT NEVER DARK (web/pets3d.js, web/game.js, VERSION; client only)
+  - The wings and the leaf skirt / hair now use unlit materials (they show their texture colours in any light, day or night, from any side). Body, face and wand keep the lit look.
+  - The wing texture is re-encoded so the colour hidden under transparent pixels is kept (it used to be scrambled, which turned thin curls and edges dark).
+  - The version label (bottom right) now says v5_543 so you can see the new files are running.
+
+v5_542  FAIRY: NO DARK SIDES (web/pets3d.js; client only)
+  - Wings, dress and skirt looked black on the side turned away from the light. The fairy materials now carry much more self-light (emissive 0x555555 -> 0xa0a0a0, wing membranes 0x707070 -> 0xb4b4b4, diffuse slightly lower) so every side keeps its colours.
+
+v5_541  FAIRY: NO MORE BLACK, COLOURFUL WINGS AND DRESS (web/pets3d.js; client only)
+  - The black / very dark maroon parts are recoloured: the wing membranes are now a rainbow (green-gold at the tips, turquoise to blue towards the body) with the pink veins kept; the dress (bodice, ruffles, boots) is a rainbow of bright colours; the leaf skirt fades from pink to violet to blue and the second leaf pink to orange; the black hair tie is pink; the wand has no black.
+  - Pink parts, skin, face, eyes and hair are unchanged. The pink height gradient on the mesh is now only a light rose tint, so the new colours stay bright.
+  - Only the three embedded textures (FRY_TB / FRY_TW / FRY_TD) and one vertex-colour line changed; the model and animation are the same.
+
 v5_540  FAIRY: PINK GRADIENT AND SLIMMER (web/pets3d.js; client only)
   - The new fairy is recoloured pink: dress, leaf skirt, hair, wings and trim are pink (skin tones are kept) and a vertex-colour gradient runs from deep rose at the feet to pale pink at the head.
   - The body is slimmer (width x0.78, depth x0.85 of the model; the wings keep their full span). The wand star position was adjusted to match.

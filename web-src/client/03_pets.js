@@ -6,7 +6,7 @@ const EGG_DROP_CHANCE=1,EGG_DROP_MIN=2,EGG_DROP_MAX=10,EGG_ORE=10,EGG_MULT=10;  
 const EGG_SPECIAL_CHANCE=20;                                    /* % chance a hatched egg is a special pet (else a chicken); v5_482: 20 (was 5) */
 const PET_CLS=['F','E','D','C','B','A','S'],PET_CLS_COL=['#c4cdd2','#5aa9ff','#c07bff','#ff6a4a','#ffb02e','#4de3b0','#ff7ae0'],PET_CLS_SLOT=['cm','','pu','epic','leg','pa','ps'];
 const PET_UP=[20,16,12,8,4,2];                                    /* % chance to combine class i + class i into class i+1 (v5_482 x4: F>E 20, E>D 16, D>C 12, C>B 8, B>A 4, A>S 2; original 5 / 4 / 3 / 2 / 1 / .5) */
-const PET_SP=[{n:'Chicken',col:'#f3e6c4'},{n:'Dragon',col:'#f4b6cc'},{n:'Fairy',col:'#ff9ad5'},{n:'Phoenix',col:'#ff7a2a'},{n:'Tiger',col:'#ffb347'},{n:'Wolf',col:'#aab7c4'}];
+const PET_SP=[{n:'Chicken',col:'#f3e6c4'},{n:'Dragon',col:'#f4b6cc'},{n:'Fairy',col:'#ff9ad5'},{n:'Phoenix',col:'#ff7a2a'},{n:'Tiger',col:'#ffb347'},{n:'Wolf',col:'#b9a38a'}];
 P.eggs=0;P.pets={};P.pet=null;P.pf=null;P.mnt=false; /* P.pet = key of the summoned pet ('s:c') or null; P.pf = where it is (follows you) */
 let petComb=null; /* combine mode: {a:'s:c' first pet, b:'s:c' second pet or null} */
 const petKey=(s,c)=>s+':'+c,petParse=k=>{const a=k.split(':');return{s:a[0]|0,c:a[1]|0}};
@@ -362,7 +362,7 @@ const PET_WORLD_K=1.15,MOUNT_LIFT2D=16;
    k = 0..1 eased in / out (P.mk, q.mk) so mounting and dismounting glide. */
 const MOUNT_BACK=34,MOUNT_SEAT=17,MOUNT_FWD=8,MOUNT_BACKF=.88;   /* MOUNT_BACKF: default back height = this share of the pet's hh (a species can set bk in pets3d.js) */
 const MOUNT_SMIN=.7,MOUNT_SMAX=1.6;   /* v5_521 every species: the pet is scaled so its back is about MOUNT_BACK high, within [MOUNT_SMIN, MOUNT_SMAX] (a chicken cannot grow past x1.6, a huge pet shrinks to x.7 at most) */
-const mountFull=rig=>Math.min(MOUNT_SMAX,Math.max(MOUNT_SMIN,MOUNT_BACK/Math.max(6,rig.back)));
+const mountFull=rig=>{const v=Math.min(MOUNT_SMAX,Math.max(MOUNT_SMIN,MOUNT_BACK/Math.max(6,rig.back)));return rig.sp===4?Math.max(v,PET_WORLD_K):v};   /* v5_546 the TIGER is never scaled down when ridden: its ridden size is at least its normal size (PET_WORLD_K); small classes still grow to fit the seat. mbk / mountScale both use this, so the rider's seat follows the real size */
 const mountScale=(rig,k)=>PET_WORLD_K+(mountFull(rig)-PET_WORLD_K)*k;
 /* v5_527 FAIRY = FLIGHT, NOT A SEAT: riding a Fairy (species 2) does not put you on its back. The fairy just follows you like an unmounted pet and you fly FAIRY_LIFT units above the ground in an airborne pose (anim3d.js FLY_IDLE / FLY_MOVE), like Peter Pan with Tinker Bell.
    P.mfly / q.mfly = 'this rider is flying with a fairy' (kept while the lift eases out). fl = that flag; k = 0..1 ease. Tune FAIRY_LIFT (rider height). The fairy itself is not positioned: it follows you like an unmounted pet. */
@@ -372,6 +372,8 @@ const FAIRY_LIFT=56;   /* v5_530 was 40 */   /* v5_529 the fairy is NOT placed a
 const FLY_LEAN=.5;
 const flyLeanStep=(o,on)=>{const t=time,dt=Math.min(.1,Math.max(0,t-(o.lnT===undefined?t:o.lnT)));o.lnT=t;o.lean=(o.lean||0)+((on?FLY_LEAN:0)-(o.lean||0))*Math.min(1,dt*7);if(o.lean<.01&&!on)o.lean=0;return o.lean};
 const mountRide=(k,bk,fl)=>fl?{y:(FAIRY_LIFT+Math.sin(time*2.6)*3)*k,f:0}:{y:((bk||MOUNT_BACK)-MOUNT_SEAT+1)*k,f:MOUNT_FWD*k};   /* bk = back height of the ridden pet (P.mbk / q.mbk, set where the pet is drawn) */
+/* v5_547 THE RIDER MOVES WITH THE PET: rideRm copies the pet's body rhythm (rig.rm: bounce y, nose down p, roll r, yaw w) into o.rm (o = P or a peer q), scaled by the pet's world size and the mount ease mk; animPlayer / VRM3D.pose (anim3d.js, vrm3d.js) bob and rock the rider's hips with it */
+function rideRm(o,rig,mk){const r=rig.rm;if(!r||mk<.01){o.rm=null;return}const k=mountScale(rig,mk)*(rig.rmK||1),x=o.rmo||(o.rmo={y:0,p:0,r:0,w:0});x.y=r.y*k*mk;x.p=r.p*mk;x.r=r.r*mk;x.w=r.w*mk;o.rm=x}
 const mountEase=(o,on,dt)=>{o.mk=(o.mk||0)+((on?1:0)-(o.mk||0))*Math.min(1,dt*7);if(!on&&o.mk<.01)o.mk=0;return o.mk};
 function petRigFor(h,sc,key){
   if(window.PET3D&&window.THREE&&!petRigFor.ok){try{PET3D.init(THREE,LOW);petRigFor.ok=1}catch(e){petRigFor.ok=-1}}
@@ -406,7 +408,7 @@ function petRender3(){
     let d=want-f.yaw;d=Math.atan2(Math.sin(d),Math.cos(d));f.yaw+=d*Math.min(1,(f.dt||.016)*(fighting?10:7));
     rig.root.visible=true;rig.root.scale.setScalar(mountScale(rig,P.mfly?0:mk));if(rig.setRide)rig.setRide(P.mfly?0:mk);if(rig.setFly)rig.setFly(petFliesPhx()?1:0);   /* v5_527 a flying fairy keeps its own size and hovers beside you */
     rig.root.position.set(f.x-C,gh3(f.x,f.y)+(P.mfly?0:(P.jz||0)*mk),f.y-C);rig.root.rotation.y=f.yaw;
-    rig.anim(time,f.mv,petFlies()||(mk>.5&&!P.mfly?false:fighting),petFightAt,petAtkN);P.mbk=(rig.back+(rig.lift?rig.lift():0))*mountFull(rig);return;   /* v5_525 a dragon outside the hub always flies; a rider sits on its raised back */   /* v5_221 fighting = in combat or the pet attacked in the last 4 s: the dragon flies, otherwise it lands. v5_222 every pet plays its fight animation */   /* v5_221 fighting = in combat or the pet attacked in the last 4 s: the dragon flies, otherwise it lands */
+    rig.anim(time,f.mv,petFlies()||(mk>.5&&!P.mfly?false:fighting),petFightAt,petAtkN);P.mbk=(rig.back+(rig.lift?rig.lift():0))*mountFull(rig);rideRm(P,rig,P.mfly?0:mk);return;   /* v5_525 a dragon outside the hub always flies; a rider sits on its raised back */   /* v5_221 fighting = in combat or the pet attacked in the last 4 s: the dragon flies, otherwise it lands. v5_222 every pet plays its fight animation */   /* v5_221 fighting = in combat or the pet attacked in the last 4 s: the dragon flies, otherwise it lands */
   }
   /* fallback (pets3d.js missing or the model failed): billboard sprite of the icon */
   if(T.petKey!==P.pet||!T.petSp){
@@ -467,7 +469,7 @@ function peerPets3(list){
     if(f.yaw===undefined)f.yaw=want;
     let d=want-f.yaw;d=Math.atan2(Math.sin(d),Math.cos(d));f.yaw+=d*Math.min(1,(f.dt||.016)*7);
     const fly=petParse(q.pet).s===1&&!inHubAt(q.x,q.y);   /* v5_525 another player's dragon (ridden or not) flies outside the hub */
-    rig.root.visible=true;rig.root.scale.setScalar(mountScale(rig,q.mfly?0:mk));if(rig.setRide)rig.setRide(q.mfly?0:mk);if(rig.setFly)rig.setFly(petParse(q.pet).s===3&&!inHubAt(q.x,q.y)?1:0);q.mbk=(rig.back+(rig.lift?rig.lift():0))*mountFull(rig);
+    rig.root.visible=true;rig.root.scale.setScalar(mountScale(rig,q.mfly?0:mk));if(rig.setRide)rig.setRide(q.mfly?0:mk);if(rig.setFly)rig.setFly(petParse(q.pet).s===3&&!inHubAt(q.x,q.y)?1:0);q.mbk=(rig.back+(rig.lift?rig.lift():0))*mountFull(rig);rideRm(q,rig,q.mfly?0:mk);
     rig.root.position.set(f.x-C,gh3(f.x,f.y)+(q.mfly?0:(q.jz||0)*mk),f.y-C);rig.root.rotation.y=f.yaw;
     if(rid)q.fightUntil=0;
     if(!peerPetLive(q)&&(q.swing>0||q.hurt>0))q.fightUntil=time+5;   /* v5_221 a peer is fighting while it swings / gets hurt (+5 s): its dragon flies */
