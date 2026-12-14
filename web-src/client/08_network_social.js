@@ -105,7 +105,7 @@ setInterval(()=>{
   const sendPos=()=>{
     if(!NET.joined)return;
     if(P.pet&&P.pf&&(P.mnt||(P.mk||0)>.01||(ppTick^=1))){   /* v5_551 while riding (and while getting off) the pet message goes out on EVERY tick, so the rider never drops off other players' screens between two messages */const f=P.pf,fg=!inTown()&&P.dead<=0&&(combatT>0||time-petFightAt<4);   /* v5_353 PET SYNC: where my pet really is (+ its attack counter / fight flag / facing in 'yw': NOT 'w', the server parses a top-level "w" as an int and drops the whole message on a fractional one), relayed to nearby players as a cosmetic fx message */
-      fxs({k:'pp',x:+f.x.toFixed(1),y:+f.y.toFixed(1),n:petAtkN&1023,f:fg?1:0,m:P.mnt?1:0,yw:f.yaw===undefined?undefined:+f.yaw.toFixed(2)})}   /* v5_515 m = I am riding this pet */
+      fxs({k:'pp',x:+f.x.toFixed(1),y:+f.y.toFixed(1),n:petAtkN&1023,f:fg?1:0,rd:P.mnt?1:0,yw:f.yaw===undefined?undefined:+f.yaw.toFixed(2)})}   /* v5_515 rd = I am riding this pet (v5_552: was 'm', but the server reads a top-level "m" as the chat TEXT string, so every 'pp' message with a number there was dropped whole) */
     netSend({t:'p',x:+P.x.toFixed(1),y:+P.y.toFixed(1),f:+P.face.toFixed(2),hp:Math.round(P.hp),
       fl:(P.dead>0?1:0)|(P.bfT>0?2:0)|(P.sh>0?4:0)|(document.hidden?16:0)});
   };
@@ -724,7 +724,7 @@ function playFx(m){
       const n=(+m.n|0)&1023,fresh=peerPetLive(q);
       if(fresh&&q.pr.n!==n){q.petAtkAt=time;q.petAtkN=(q.petAtkN|0)+1;q.fightUntil=time+4}   /* their pet struck: play its attack animation */
       if(+m.f)q.fightUntil=Math.max(q.fightUntil||0,time+1.2);
-      q.pr={m:+m.m===1?1:0,x:clamp(px,-1e5,1e5),y:clamp(py,-1e5,1e5),n,w:(m.yw===undefined||!isFinite(+m.yw))?undefined:+m.yw,t:performance.now()};
+      q.pr={m:+m.rd===1?1:0,x:clamp(px,-1e5,1e5),y:clamp(py,-1e5,1e5),n,w:(m.yw===undefined||!isFinite(+m.yw))?undefined:+m.yw,t:performance.now()};
       break}
     case 'tl':{ /* v5_352 another player's telegraph: the red area of the skill they just pressed (before its hit lands). Cosmetic only. */
       if(!TELE_ON)break;const A=Array.isArray(m.a)?m.a.slice(0,6):[];

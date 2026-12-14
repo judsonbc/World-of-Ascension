@@ -1,3 +1,9 @@
+v5_552  REAL FIX: OTHER PLAYERS NOW SEE YOU RIDING YOUR PET (web-src/client/08_network_social.js, web/game.js, VERSION; client only, no server rebuild)
+  - Cause: since v5_515 the 'pp' pet message carried the riding flag as "m":1. The server reads a top-level "m" as the chat text (a string, inMsg.M in game.go), so every 'pp' message failed to parse and was thrown away whole: other players got no pet position and no riding flag at all (the same trap as the "w" field noted in v5_353). v5_551 could not help for that reason.
+  - Fix: the flag is now sent as "rd" (no server field of that name) and read as m.rd. Nothing else in the message clashes (x, y, f are numbers there; n, k, yw are unknown to the server).
+  - Every player needs this version: an old client still sends the dropped "m". Pets of other players should also follow them in their real position again (that sync was lost by the same bug).
+  - Not tested here with two real clients (no network): please check with a second account.
+
 v5_551  OTHER PLAYERS SEE YOU ON YOUR PET MORE RELIABLY (web-src/client/03_pets.js, web-src/client/08_network_social.js, web/game.js, VERSION; client only, no server rebuild)
   - How it works (unchanged): while you ride, your 'pp' pet message carries m=1 and the players near you draw you sitting on your pet (3D and 2D, any pet, any class, with the pet's stride). The server only relays that message, so it needs no change.
   - Weak point fixed: the pet message used to go out every 2nd tick (about 7 per second) and a viewer dropped the rider after only 1.5 s without one, so a few late or lost messages put the rider back beside the pet on other screens. Now (1) while you ride, and while you get on / off, it is sent on EVERY tick (about 15 per second, well inside the server limit), and (2) a viewer keeps you on the pet for 4 s without news (peerMnt in 03_pets.js). Getting off is still seen at once (m=0 is sent right away).
