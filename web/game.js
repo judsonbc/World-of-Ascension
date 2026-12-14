@@ -203,7 +203,7 @@ const SCENERY_N=1950*5; /* scatter props per world (1500*MAP_K before v5_257); M
 const RING_MONS=[300,400,500,600,700,800,900,1000,300]; /* monsters per ring 1-9; must equal ringMons in game.go */
 const MAP_K=5,WORLD=6400*MAP_K,C=WORLD/2,TOWN=400,MAXLV=1000,FORGE_MAX=100;
 let RIM=3080*MAP_K; /* current map radius: the Colosseum swaps in ARENA_R */
-const GAME_VERSION='v5_550'; /* v5_444 filled in by tools/build_client.js from the file VERSION (the same number as in the zip name) */
+const GAME_VERSION='v5_551'; /* v5_444 filled in by tools/build_client.js from the file VERSION (the same number as in the zip name) */
 (function(){try{const mk=()=>{const e=document.createElement('div');e.id='verTag';e.textContent=GAME_VERSION;e.style.cssText='position:fixed;right:8px;bottom:3px;z-index:101;font:600 10px/1 Figtree,Arial,sans-serif;letter-spacing:.04em;color:#ffc43d;opacity:.55;pointer-events:none;text-shadow:0 1px 2px #000;user-select:none';document.body.appendChild(e)};if(document.body)mk();else document.addEventListener('DOMContentLoaded',mk)}catch(e){}})();
 const NW=16,ARENA=0,ARENA_R=2250; /* World 0 (Arena) is the PvP arena, worlds 1-15 are the hunting worlds; keep equal to arenaWi / arenaR in game.go */
 const WORLDS=[
@@ -3203,7 +3203,7 @@ function petDraw2D(){
 /* follower position for a peer (same roaming as your own pet, see petRoamStep) */
 const peerPetLive=q=>!!(q.pr&&performance.now()-q.pr.t<1500);   /* v5_353 the owner's real pet position arrived in the last 1.5 s */
 /* v5_515 OTHER PLAYERS SEE YOU RIDE: the owner's 'pp' message carries m=1 while they ride; only a Tiger / Wolf of Class D or better counts (checked here too) */
-const peerMnt=q=>{if(!q.pet||!peerPetLive(q)||!q.pr.m)return false;const p=petParse(q.pet);return petMountable(p.s,p.c)};
+const peerMnt=q=>{if(!q.pet||!q.pr||!q.pr.m||performance.now()-q.pr.t>4000)return false;const p=petParse(q.pet);return petMountable(p.s,p.c)};   /* v5_551 a rider stays on for 4 s without news (was 1.5 s): a late / dropped 'pp' message no longer throws them off the pet */
 function peerPetStep(q,is3){
   if(!q.pet){q.mk=0;q.rideF=false;q.mfly=false;return 0}
   const now=performance.now(),dt=Math.min(.1,q.pfT?(now-q.pfT)/1000:.016);q.pfT=now;
@@ -9178,7 +9178,7 @@ setInterval(()=>{
   let ppTick=0;
   const sendPos=()=>{
     if(!NET.joined)return;
-    if(P.pet&&P.pf&&(ppTick^=1)){const f=P.pf,fg=!inTown()&&P.dead<=0&&(combatT>0||time-petFightAt<4);   /* v5_353 PET SYNC: where my pet really is (+ its attack counter / fight flag / facing in 'yw': NOT 'w', the server parses a top-level "w" as an int and drops the whole message on a fractional one), relayed to nearby players as a cosmetic fx message */
+    if(P.pet&&P.pf&&(P.mnt||(P.mk||0)>.01||(ppTick^=1))){   /* v5_551 while riding (and while getting off) the pet message goes out on EVERY tick, so the rider never drops off other players' screens between two messages */const f=P.pf,fg=!inTown()&&P.dead<=0&&(combatT>0||time-petFightAt<4);   /* v5_353 PET SYNC: where my pet really is (+ its attack counter / fight flag / facing in 'yw': NOT 'w', the server parses a top-level "w" as an int and drops the whole message on a fractional one), relayed to nearby players as a cosmetic fx message */
       fxs({k:'pp',x:+f.x.toFixed(1),y:+f.y.toFixed(1),n:petAtkN&1023,f:fg?1:0,m:P.mnt?1:0,yw:f.yaw===undefined?undefined:+f.yaw.toFixed(2)})}   /* v5_515 m = I am riding this pet */
     netSend({t:'p',x:+P.x.toFixed(1),y:+P.y.toFixed(1),f:+P.face.toFixed(2),hp:Math.round(P.hp),
       fl:(P.dead>0?1:0)|(P.bfT>0?2:0)|(P.sh>0?4:0)|(document.hidden?16:0)});

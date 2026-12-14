@@ -432,7 +432,7 @@ function petDraw2D(){
 /* follower position for a peer (same roaming as your own pet, see petRoamStep) */
 const peerPetLive=q=>!!(q.pr&&performance.now()-q.pr.t<1500);   /* v5_353 the owner's real pet position arrived in the last 1.5 s */
 /* v5_515 OTHER PLAYERS SEE YOU RIDE: the owner's 'pp' message carries m=1 while they ride; only a Tiger / Wolf of Class D or better counts (checked here too) */
-const peerMnt=q=>{if(!q.pet||!peerPetLive(q)||!q.pr.m)return false;const p=petParse(q.pet);return petMountable(p.s,p.c)};
+const peerMnt=q=>{if(!q.pet||!q.pr||!q.pr.m||performance.now()-q.pr.t>4000)return false;const p=petParse(q.pet);return petMountable(p.s,p.c)};   /* v5_551 a rider stays on for 4 s without news (was 1.5 s): a late / dropped 'pp' message no longer throws them off the pet */
 function peerPetStep(q,is3){
   if(!q.pet){q.mk=0;q.rideF=false;q.mfly=false;return 0}
   const now=performance.now(),dt=Math.min(.1,q.pfT?(now-q.pfT)/1000:.016);q.pfT=now;
