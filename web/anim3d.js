@@ -302,6 +302,8 @@ function apply(R,P,v){
   else{an.drT=-1;an.dr=Math.max(0,an.dr-dt/.15)}
   R.drawW=sm(an.dr);R.arrowGone=an.drT>=.16;
   write(R,v,out,sc);
+  /* v5_547 riding: R.rideP tells VRM3D.pose to spread the legs and rock the hips with the pet (P.rm = the pet's body rhythm); the body bounces with the pet's back */
+  if(rideNow&&!P.mfly&&!dead){const rp=R.rideP||(R.rideP={k:1,y:0,p:0,r:0,w:0,l:0}),rm=P.rm;rp.k=P.mk===undefined?1:clamp(P.mk,0,1);rp.y=rm?rm.y:0;rp.p=rm?rm.p:0;rp.r=rm?rm.r:0;rp.w=rm?rm.w:0;an.rl=(an.rl||0)+((an.moving?1:0)-(an.rl||0))*Math.min(1,dt*5);rp.l=an.rl;R.rideOn=true;an.lift+=rp.y}else R.rideOn=false;
   /* the old procedural bob / cast lift would double up with the clips */
   R.body.position.y=an.lift;
   return true;

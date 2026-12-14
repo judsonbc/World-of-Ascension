@@ -74,7 +74,7 @@ const WTPL={},WPRM={};   /* per weapon: the built template (a node tree that is 
 
 function init(THREE){
   T=THREE;if(window.ANIM3D)ANIM3D.init(THREE);
-  tmp={q1:new T.Quaternion(),q2:new T.Quaternion(),q3:new T.Quaternion(),eu:new T.Euler(),X:new T.Vector3(1,0,0),Y:new T.Vector3(0,1,0),Z:new T.Vector3(0,0,1),v:new T.Vector3()};
+  tmp={q1:new T.Quaternion(),q2:new T.Quaternion(),q3:new T.Quaternion(),eu:new T.Euler(),X:new T.Vector3(1,0,0),Y:new T.Vector3(0,1,0),Z:new T.Vector3(0,0,1),v:new T.Vector3(),q4:new T.Quaternion(),q5:new T.Quaternion(),q6:new T.Quaternion(),v2:new T.Vector3(),v3:new T.Vector3()};
 }
 
 /* ------------------------------------------------------------------ glTF binary parsing */
@@ -519,6 +519,25 @@ function procPose(R,v){
     t.q2.setFromAxisAngle(t.X,Math.max(0,a)*.9+Math.abs(a)*.15+.04+tk*1.9);setB(v,side+'LowerLeg',t.q2);   /* knee bends on the back swing */
   }
 }
+/* v5_547 RIDING POSE (after the Sitting_Idle clip): 1) the legs open RIDE_SPREAD to each side (hip abduction), 2) the hips rock with the pet's stride (R.rideP = pitch p, roll r, yaw w from the pet, k = mount ease) while the spine counter-rocks a little so the head stays calmer.
+   A world-space turn e of a bone b is q' = P^-1 * e * P * q (P = live world rotation of b's parent, "world" = the avatar root's frame: +Z forward, +X the character's left). */
+const RIDE_SPREAD=18*Math.PI/180,RIDE_HIPS=.9,RIDE_SPINE=.45,RIDE_LEAN=[.07,.06,.04];   /* v5_548 spread 12.5 -> 18 deg; RIDE_LEAN = forward lean (rad) of spine / chest / upperChest while the pet moves (about 10 deg in all) */   /* tune: leg spread (each leg, 10 to 15 deg), how much of the pet's rocking the hips copy, how much of it the spine takes back */
+function liveW(b,root,out){out.identity();for(let n=b;n&&n!==root;n=n.parent)out.premultiply(n.quaternion);return out}
+function worldTurn(v,b,e){const P=liveW(b.parent,v.root,tmp.q4),Pi=tmp.q5.copy(P).invert();b.quaternion.premultiply(P).premultiply(e).premultiply(Pi)}
+function ridePose(R,v){
+  const rp=R.rideP,k=rp.k,B=v.bones,t=tmp;if(!rp||!(k>.001)||!B.hips)return;
+  if(rp.p||rp.r||rp.w){
+    t.eu.set(rp.p*RIDE_HIPS,rp.w*RIDE_HIPS,rp.r*RIDE_HIPS);worldTurn(v,B.hips,t.q6.setFromEuler(t.eu));
+    if(B.spine){t.eu.set(-rp.p*RIDE_SPINE,-rp.w*RIDE_SPINE,-rp.r*RIDE_SPINE);worldTurn(v,B.spine,t.q6.setFromEuler(t.eu))}}
+  if(rp.l>.001){const L=rp.l*k;['spine','chest','upperChest'].forEach((n,i)=>{if(!B[n])return;t.eu.set(RIDE_LEAN[i]*L,0,0);worldTurn(v,B[n],t.q6.setFromEuler(t.eu))})}   /* v5_548 leans forward (nose down = +X turn) while moving */
+  for(const side of ['left','right']){
+    const ul=B[side+'UpperLeg'],ll=B[side+'LowerLeg'];if(!ul||!ll||!ul.parent)continue;
+    const Pw=liveW(ul.parent,v.root,t.q4),sx=t.v3.copy(ul.position).applyQuaternion(Pw).x;   /* which side of the hips this leg is on */
+    const tv=t.v2.copy(ll.position).applyQuaternion(t.q6.copy(Pw).multiply(ul.quaternion));      /* thigh direction in the avatar frame */
+    const nx=0,ny=tv.z,nz=-tv.y,nl=Math.hypot(ny,nz);if(nl<1e-5||Math.abs(sx)<1e-6)continue;     /* n = thigh x X: turning about it moves the thigh straight sideways */
+    t.v3.set(nx,ny/nl,nz/nl);worldTurn(v,ul,t.q6.setFromAxisAngle(t.v3,RIDE_SPREAD*k*(sx>0?1:-1)));
+  }
+}
 /* weapon shown / on the back + hurt / burning flash: cheap, runs every frame even when the pose of a distant avatar is skipped */
 function poseTail(R,P,v){
   if(v.wpn&&v.wOut!==!!R.wOut){v.wOut=!!R.wOut;for(const o of v.wpn){o.hand.visible=v.wOut;if(o.carry)o.carry.visible=!v.wOut;if(!o.carry)o.hand.visible=true}}   /* v5_318 drawn only while fighting (R.wOut is set in animPlayer), otherwise on the back */
@@ -531,6 +550,7 @@ function pose(R,P){
   if(clips&&!A.due(R,P)){if(R.an)R.body.position.y=R.an.lift||0;poseTail(R,P,v);return}   /* animPlayer wrote its procedural body bob again this frame; a posed frame replaces it with the clip's height (an.lift), so a skipped frame must too or the avatar flips between two heights every frame = shivering */
   let done=false;
   if(clips){try{done=A.apply(R,P,v)}catch(e){console.warn('ANIM3D: '+e.message);R.an=null}}   /* v5_322 Universal Animation Library moves set all 20 bones */
+  if(done&&R.rideOn&&R.rideP)ridePose(R,v);   /* v5_547 riding: legs apart, hips rock with the pet */
   if(!done)procPose(R,v);   /* v5_331 the procedural pose is only the fallback now: with clips it was computed for nothing, every bone was overwritten */
   const dw=v.wpn&&DRAW[v.key]&&v.wOut?(R.drawW||0):0;
   if(dw>.001)drawPose(v,dw,DRAW[v.key]);   /* v5_323 archer: draw the bow in an attack / skill (R.drawW comes from anim3d.js) */
@@ -539,5 +559,5 @@ function pose(R,P){
   poseTail(R,P,v);
 }
 
-window.VRM3D={init,sync,pose,setB,parseGLB,preloadAll,WSPEC,_draw:{drawPose,bowDraw,DRAW},_weapons:{load:loadWeapon,tpl:WTPL,mount:mountWeapons},isReady:k=>ST[k||'he']===2,_build:(k,b)=>build(b).then(g=>{TPL[k]=g;ST[k]=2;return g}),_instance:k=>instance(k)};
+window.VRM3D={init,sync,pose,setB,_ridePose:ridePose,parseGLB,preloadAll,WSPEC,_draw:{drawPose,bowDraw,DRAW},_weapons:{load:loadWeapon,tpl:WTPL,mount:mountWeapons},isReady:k=>ST[k||'he']===2,_build:(k,b)=>build(b).then(g=>{TPL[k]=g;ST[k]=2;return g}),_instance:k=>instance(k)};
 })();
