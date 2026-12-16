@@ -1,3 +1,35 @@
+v5_557  CLAN WAR (NEW clanwar.go; clans.go, game.go, web/index.html, web-src/client/09_clan_war.js (new), 09_clan_ui.js, 08_network_social.js, 02_combat.js, web/game.js, VERSION; SERVER CHANGE: rebuild the exe with build.bat and restart; no new data file)
+  - The Leader of a clan can declare war on another clan: Clan window > "Clan War" tab > Declare war (or /clan war ClanName). It costs 10,000,000 coins (paid at once, not refunded). A clan can be in up to 5 wars at the same time (as declarer or target); only the Leader can declare.
+  - 2 minutes after the declaration the war goes LIVE for 60 minutes (cwCountdown / cwDuration in clanwar.go). While it is live the members of the two clans can attack each other outside the hub in Lawful, Hostile and Carnal mode (not in Peaceful) even though they are not in the same clan; the server (pvpCanHit) and the client (pvpRule) agree. Every PvP kill that pays a bounty (the same victim only once per minute, so no farming) scores 1 point for the killer's clan; the clan members see each kill in the chat.
+  - End of the war: more points wins, a tie is a draw. Winner: +50 clan points +5 per point scored (max 40 counted), and every member who scored at least once gets 200,000 coins + 100,000 per point (max 10 points) and 20 ore + 5 per point; loser +10 clan points; a draw gives both +10 and no coins. The reward of an offline member waits in clans.json and is paid at the next login. Clan level = 1 + floor(sqrt(clan points / 25)).
+  - War ranking board (Clan War tab > Show ranking, top 30 clans by wins) with war titles from the wins (Challenger 1, Warband 3, Warlord 7, Conqueror 15, Warmonger 30), each clan's won / lost / drawn record and its last 8 results.
+  - Data: all inside clans.json (per clan: "wr" the wars it declared, "ww" "wl" "wd" record, "cp" clan points, "wh" last results, "rw" waiting rewards), so backups and pack.bat need no change. A clan that is deleted takes its wars with it.
+  - Messages: client -> server {t:'clan',m:'war',name} and {t:'clan',m:'wboard'}; server -> client 'cw' (state), 'cwb' (ranking), 'cwpay' / 'cwno' (declared / refused: the client already paid and gets the coins back on 'cwno'), 'cwrw' (reward).
+  - Limits: coins and ore live in the player's save in the browser (as everywhere in this game), so the 10,000,000 fee and the rewards are enforced by the client like the rest of the economy. Tune the numbers at the top of clanwar.go (cwCost, cwMax, cwCountdown, cwDuration, cwReward*). Players need this version for the war window and the Lawful-vs-enemy rule; an old client simply never sees the war.
+  - Tested here: the server lifecycle (go test: declare, go live, scoring, end, rewards, enemies check) and the build. Not tested with real clients (no network): please try it with two accounts in two clans.
+
+v5_556  JUMP WHILE RIDING = JUMP AND GET OFF (web-src/client/05_render2d.js, 07_hud.js, web/game.js, VERSION; client only)
+  - Pressing Jump (Space or the jump button) while you ride a pet now makes you jump and get off in the same move ('You jumped off your <pet>.'); the pet walks out from under you and you land beside it. Before (v5_528) the jump button was dimmed and did nothing while riding. The normal jump rules apply: not while already in the air or during the jump cool-down, and the air jump is still available afterwards. Other players see you get off through the normal riding flag.
+  - Works for every pet, including the Fairy (you stop flying and drop to the ground with the jump).
+  - Not checked in a browser here.
+
+v5_555  ALL PETS TURN SMOOTHLY (web-src/client/03_pets.js, web/game.js, VERSION; client only)
+  - Every pet (yours and other players') now eases its turn speed in and out (new petTurn): it starts a turn gently, swings round at a capped speed (4.5 rad/s walking, 8 while fighting) and settles without a jerk, also when its walking direction flips quickly or it switches enemy. Before, the heading chased the target with a plain exponential that snapped hard at the start of every turn.
+  - A ridden pet turns at the same rate as its rider (smoothYaw), so they stay aligned.
+  - To tune: GAIN / ACC / MAX in petTurn (03_pets.js); lower ACC and MAX = smoother and slower. Run build.bat with Node to rebuild web\game.js (this zip already contains it built).
+  - Not checked in a browser here (the new function was only simulated).
+
+v5_554  RIDERS ON DRAGON AND PHOENIX NOW COPY THE PET'S BODY BOUNCE TOO (web/pets3d.js, web/game.js, VERSION; client only)
+  - Dragon and Phoenix now give their rider the body rhythm (rig.rm), as Tiger and Wolf do since v5_547: the rider bounces up and down with the wing-beat lift and pitches with the body lean, scaled by the pet's size and the mount ease. Dragon: the same numbers as its body (lift on each downstroke, lean into the flight). Phoenix: the ridden wing-beat bob (RIDE_BOB) and pitch (RIDE_PITCH). The seat height is unchanged; only the movement on top of it is new.
+  - To tune: bobY / RM in anim of mkDragon, RM.y / RM.p in anim of mkPhoenix (web/pets3d.js); scale the numbers down for a calmer rider.
+  - Not checked in a browser here (the tiger / wolf tests pass; the numbers were printed for both pets).
+
+v5_553  CALMER BODY ON TIGER AND WOLF, RIDER FOLLOWS THE SAME CALMER RHYTHM (web/pets3d.js, tools/test_tiger3d.js, tools/test_wolf3d.js, web/game.js, VERSION; client only)
+  - Tiger and Wolf move their body less while walking / running: bounce 2.4 -> 1.4 (tiger) and 2.2 -> 1.3 (wolf), side sway .5 -> .3, forward lean .085 / .08 -> .05, nose rock .07 / .06 -> .04 / .035, roll .065 / .06 -> .04 / .035, yaw .04 -> .025, and the spine ripple about 40% smaller. Legs, head, tail and the fight animation are unchanged.
+  - A player riding a Tiger or Wolf (you and other players) copies exactly that calmer body rhythm (rig.rm = the same numbers as the body bone), so the rider rocks in step with the pet and no more than the pet does, like on the Phoenix and Dragon. Standing still: no movement, as before.
+  - To tune: BOB / SWAY / LEAN / ROCK / ROLL / YAW in anim of mkTiger and mkWolf (web/pets3d.js); the rider follows automatically.
+  - Not checked in a browser here: tools/test_tiger3d.js and test_wolf3d.js pass.
+
 v5_552  REAL FIX: OTHER PLAYERS NOW SEE YOU RIDING YOUR PET (web-src/client/08_network_social.js, web/game.js, VERSION; client only, no server rebuild)
   - Cause: since v5_515 the 'pp' pet message carried the riding flag as "m":1. The server reads a top-level "m" as the chat text (a string, inMsg.M in game.go), so every 'pp' message failed to parse and was thrown away whole: other players got no pet position and no riding flag at all (the same trap as the "w" field noted in v5_353). v5_551 could not help for that reason.
   - Fix: the flag is now sent as "rd" (no server field of that name) and read as m.rd. Nothing else in the message clashes (x, y, f are numbers there; n, k, yw are unknown to the server).

@@ -915,6 +915,7 @@ func (h *Hub) step(dt float64, tick int) {
 	tm := h.clock()
 	extra := tick%tickHz == 0
 	if extra {
+		h.clanWarTick() // v5_557 Clan War: wars go live / end
 		h.tradeTick(tm) // v5_364
 		_, online := h.counts()
 		statOnline.Store(int32(online)) // read by /api/status (directory.go)
@@ -1116,6 +1117,9 @@ func (h *Hub) onPlayerDown(p *Player) {
 	}
 	k.pkAt[p.id] = now
 	k.kills++
+	if bounty > 0 {
+		h.clanWarKill(k, p) // v5_557 Clan War: a PvP kill scores for the killer's clan when their clans are at war
+	}
 	k.send(jsonBytes(map[string]interface{}{"t": "pk", "n": p.name, "lv": p.lv, "b": bounty, "k": k.kills}))
 }
 
@@ -1756,6 +1760,9 @@ func leashHome(boss bool) float64 {
 func pvpCanHit(a, b *Player) bool {
 	if a.pvpLvl <= 0 || sameParty(a, b) {
 		return false
+	}
+	if areWarEnemies(a, b) { // v5_557 clans at war can attack each other in any mode but Peaceful
+		return true
 	}
 	if a.pvpLvl >= 3 {
 		return true

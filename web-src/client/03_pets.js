@@ -392,6 +392,17 @@ function petPreview(V,t){
   rig.root.position.set(26,0,12);rig.root.rotation.y=-.6+Math.sin(t*.5)*.08;rig.root.scale.setScalar(1.25*Math.min(1,90/rig.h));   /* v5_223 big classes shrink to fit the preview */
   rig.anim(t,0);return true;
 }
+/* v5_555 SMOOTH TURNING OF EVERY PET (own and other players'): the pet's heading no longer snaps exponentially toward where it wants to face; its turn SPEED is eased in and out (f.yv, rad/s) and capped (MAX), so it starts a turn gently, swings round and settles without a jerk, also when the walking direction flips or its enemy changes. While ridden it follows the rider's own turn (the same rate as smoothYaw in 06_render3d.js) so the pet and the rider stay aligned.
+   Tune GAIN (turn speed per radian left), ACC (how fast the turn speed builds up, lower = smoother) and MAX (rad/s) below. */
+function petTurn(f,want,fight,ridden){
+  const dt=Math.min(.1,Math.max(.001,f.dt||.016));
+  if(f.yaw===undefined||!isFinite(f.yaw)){f.yaw=want;f.yv=0;return}
+  let d=want-f.yaw;d=Math.atan2(Math.sin(d),Math.cos(d));
+  if(ridden){f.yaw+=d*(1-Math.exp(-dt*18));f.yv=0;return}
+  const GAIN=fight?7:5,ACC=fight?13:9,MAX=fight?8:4.5,tv=Math.max(-MAX,Math.min(MAX,d*GAIN));
+  f.yv=(f.yv||0)+(tv-(f.yv||0))*(1-Math.exp(-dt*ACC));
+  const st=f.yv*dt;f.yaw+=Math.abs(st)>Math.abs(d)&&st*d>0?d:st;   /* never past the target in one step */
+}
 function petRender3(){
   const hop=petStep(true),T=T3;
   if(!P.pet){if(T.petSp)T.petSp.visible=false;if(T.pr)T.pr.root.visible=false;return}
@@ -405,7 +416,7 @@ function petRender3(){
     if(P.mnt&&!P.mfly)want=Math.PI/2-P.face;   /* v5_529 a fairy does not carry you: it follows you like an unmounted pet */
     const mk=P.mk||0; /* v5_513 riding: the wolf faces where you face */
     if(f.yaw===undefined)f.yaw=want;
-    let d=want-f.yaw;d=Math.atan2(Math.sin(d),Math.cos(d));f.yaw+=d*Math.min(1,(f.dt||.016)*(fighting?10:7));
+    petTurn(f,want,fighting,P.mnt&&!P.mfly&&mk>.3);
     rig.root.visible=true;rig.root.scale.setScalar(mountScale(rig,P.mfly?0:mk));if(rig.setRide)rig.setRide(P.mfly?0:mk);if(rig.setFly)rig.setFly(petFliesPhx()?1:0);   /* v5_527 a flying fairy keeps its own size and hovers beside you */
     rig.root.position.set(f.x-C,gh3(f.x,f.y)+(P.mfly?0:(P.jz||0)*mk),f.y-C);rig.root.rotation.y=f.yaw;
     rig.anim(time,f.mv,petFlies()||(mk>.5&&!P.mfly?false:fighting),petFightAt,petAtkN);P.mbk=(rig.back+(rig.lift?rig.lift():0))*mountFull(rig);rideRm(P,rig,P.mfly?0:mk);return;   /* v5_525 a dragon outside the hub always flies; a rider sits on its raised back */   /* v5_221 fighting = in combat or the pet attacked in the last 4 s: the dragon flies, otherwise it lands. v5_222 every pet plays its fight animation */   /* v5_221 fighting = in combat or the pet attacked in the last 4 s: the dragon flies, otherwise it lands */
@@ -467,7 +478,7 @@ function peerPets3(list){
     const mk=q.mk||0,rid=mk>.5&&!q.mfly;
     const want=rid?Math.PI/2-q.face:f.mv>.3&&Math.hypot(f.vx||0,f.vy||0)>.05?Math.atan2(f.vx,f.vy):(peerPetLive(q)&&q.pr.w!==undefined?q.pr.w:Math.PI/2-q.face);   /* v5_353 standing: face where the owner's pet faces (its enemy) */
     if(f.yaw===undefined)f.yaw=want;
-    let d=want-f.yaw;d=Math.atan2(Math.sin(d),Math.cos(d));f.yaw+=d*Math.min(1,(f.dt||.016)*7);
+    petTurn(f,want,false,rid);
     const fly=petParse(q.pet).s===1&&!inHubAt(q.x,q.y);   /* v5_525 another player's dragon (ridden or not) flies outside the hub */
     rig.root.visible=true;rig.root.scale.setScalar(mountScale(rig,q.mfly?0:mk));if(rig.setRide)rig.setRide(q.mfly?0:mk);if(rig.setFly)rig.setFly(petParse(q.pet).s===3&&!inHubAt(q.x,q.y)?1:0);q.mbk=(rig.back+(rig.lift?rig.lift():0))*mountFull(rig);rideRm(q,rig,q.mfly?0:mk);
     rig.root.position.set(f.x-C,gh3(f.x,f.y)+(q.mfly?0:(q.jz||0)*mk),f.y-C);rig.root.rotation.y=f.yaw;

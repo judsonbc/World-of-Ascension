@@ -450,7 +450,7 @@ function clCmd(arg){
   if(!(NET.on&&NET.joined)){say('Clans need the multiplayer server.','#8d9aa2');return}
   arg=(arg||'').trim();
   if(!arg){cuOpen(true);return} /* v5_506 the old clan window is gone: no argument opens the Clan Info window */
-  const sub=arg.match(/^(create|add|invite|accept|decline|deny|cancel|leave|list|role|kick|mode|ps|minps|approve|reject)(?:\s+(.*))?$/i);
+  const sub=arg.match(/^(create|add|invite|accept|decline|deny|cancel|leave|list|role|kick|mode|ps|minps|approve|reject|war)(?:\s+(.*))?$/i);
   if(sub){
     const a=sub[1].toLowerCase(),n=(sub[2]||'').trim().replace(/^"(.*)"$/,'$1');
     if(a==='list'){lsOpen(true);return} /* v5_506 /clan list = the Clan List window */
@@ -459,6 +459,7 @@ function clCmd(arg){
     if(a==='mode'){const mv=n.toLowerCase();if(mv!=='auto'&&mv!=='manual'){say('Usage: /clan mode auto|manual','#8d9aa2');return}netSend({t:'clan',m:'mode',tx:mv});return} /* v5_509 Leader only (the server checks) */
     if(a==='ps'||a==='minps'){const pv=n.replace(/[,\s]/g,'').toLowerCase();if(!/^(\d{1,9}|off|none)$/.test(pv)){say('Usage: /clan ps number  (the PS a player needs to join, 0 = no requirement)','#8d9aa2');return}netSend({t:'clan',m:'minps',tx:pv});return} /* v5_510 Leader only (the server checks) */
     if(a==='approve'||a==='reject'){if(!n){say('Usage: /clan '+a+' playername','#8d9aa2');return}clSend(a,n);return} /* v5_509 Leader / Officer */
+    if(a==='war'){if(!n){cuOpen(true);cuTab('War');return}cwDeclare(n);return} /* v5_557 Leader only (the server checks) */
     if(a==='leave'){if(CL.c&&!confirm('Leave the clan '+CL.c+'?'))return;clSend('leave');return}
     if(a==='create'){if(!n){say('Usage: /clan create clanname','#8d9aa2');return}clSend('create',n);return}
     if(a==='add'||a==='invite'){if(!n){say('Usage: /clan playername','#8d9aa2');return}clSend('add',n);return}
@@ -587,6 +588,7 @@ function netMsg(m){
     case 'mkt':mktNet(m);break; /* v5_364 */
     case 'freq':finvShow(m.n);break;
     case 'cl':setClan(m);break; /* v5_493 */
+    case 'cw':case 'cwb':case 'cwpay':case 'cwno':case 'cwrw':cwNet(m);break; /* v5_557 Clan War */
     case 'clall':lsSet(m);break; /* v5_506 every clan, for the Clan List window */
     case 'creq':clinvShow(m.n,m.f);break;
     case 'cmd':runCmd(String(m.m));break;

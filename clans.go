@@ -26,6 +26,7 @@ package main
 // Feedback text goes through the normal {"t":"sys"} message.
 // Limits: 50 members per clan, 30 pending invites per clan, 30 pending invites per player. Declining an invite is silent. v5_509: 30 waiting join requests per clan, 5 open requests per player.
 // Clan mates are treated like friends by the PvP mode rules (pvpCanHit).
+// v5_557 Clan War: {"t":"clan","m":"war","name":"Clan"} and {"t":"clan","m":"wboard"}, see clanwar.go.
 
 import (
 	"encoding/json"
@@ -65,6 +66,13 @@ type clRec struct {
 	Roles   map[string]int `json:"r,omitempty"` // account email -> position (a member with no entry is a Member)
 	Manual  bool           `json:"mj,omitempty"` // v5_509 true = manual approve (a Leader / Officer approves join requests); false (also every clan saved before v5_509) = auto approve
 	Reqs    []string       `json:"q,omitempty"`  // v5_509 account emails that asked to join (manual approve only)
+	Wars    []*clWar       `json:"wr,omitempty"` // v5_557 Clan War: the wars THIS clan declared (clanwar.go)
+	Won     int            `json:"ww,omitempty"` // v5_557 war record
+	Lost    int            `json:"wl,omitempty"`
+	Drawn   int            `json:"wd,omitempty"`
+	CP      int            `json:"cp,omitempty"` // v5_557 clan points (from wars); the clan level comes from them (cwLevel)
+	Hist    []string       `json:"wh,omitempty"` // v5_557 the last war results
+	Rew     map[string]cwRew `json:"rw,omitempty"` // v5_557 war rewards waiting for a member (account email) to log in
 	MinPS   int            `json:"ps,omitempty"` // v5_510 PS (Power) a player needs to join this clan from the Clan List (0 = no requirement, also every older clan). Invites ignore it
 }
 
@@ -106,6 +114,7 @@ type Clans struct {
 	mu    sync.Mutex
 	m     map[string]*clRec // lower-case clan name -> clan
 	of    map[string]string // account email -> lower-case clan name
+	live  map[string]bool   // v5_557 clan pairs at war right now (cwPair), rebuilt every second
 	dirty bool
 }
 
@@ -440,6 +449,7 @@ func (h *Hub) clanPush(p *Player) {
 		return
 	}
 	p.send(h.clanListMsg(strings.ToLower(p.email)))
+	h.cwPush(p) // v5_557 Clan War state
 }
 
 func (h *Hub) clanPushEmail(email string) {
@@ -465,6 +475,7 @@ func (h *Hub) clanOnline(p *Player) {
 	}
 	me := strings.ToLower(p.email)
 	h.clanPush(p)
+	h.cwDeliver(p) // v5_557 war rewards that waited while you were offline
 	_, _, _, in := cls.snapshot(me)
 	if len(in) > 0 {
 		p.sysMsg("You have " + itoa(len(in)) + " clan invite(s). Open the Clan window to answer.")
@@ -508,6 +519,12 @@ func (h *Hub) onClan(p *Player, in *inMsg) {
 		h.clanPush(p)
 		return
 	}
+	if in.M == "wboard" { // v5_557 War Ranking board
+		if p.joined && !p.gone {
+			h.clanWarBoard(p)
+		}
+		return
+	}
 	if in.M == "all" { // v5_506 Clan List window
 		if p.joined && !p.gone {
 			p.send(h.clanAllMsg(strings.ToLower(p.email)))
@@ -543,6 +560,8 @@ func (h *Hub) onClan(p *Player, in *inMsg) {
 		h.clanUnreq(p, name)
 	case "minps": // v5_510
 		h.clanMinPS(p, in.Tx)
+	case "war": // v5_557 Clan War: the Leader declares war
+		h.clanWarDeclare(p, name)
 	}
 }
 

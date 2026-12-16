@@ -8,7 +8,7 @@ function cuOpen(v){
   const show=v===undefined?CU.box.hidden:!!v;
   CU.box.hidden=!show;
   if(CU.timer){clearInterval(CU.timer);CU.timer=0}
-  if(show){cuTab('Info');if(NET.on&&NET.joined){clSend('list');CU.timer=setInterval(()=>{if(NET.joined&&!CU.box.hidden)clSend('list')},10000)}cuMembers()} /* v5_499 fresh member list while the window is open */
+  if(show){cuTab('Info');CW.key='';if(NET.on&&NET.joined)clSend('wboard');if(NET.on&&NET.joined){clSend('list');CU.timer=setInterval(()=>{if(NET.joined&&!CU.box.hidden)clSend('list')},10000)}cuMembers()} /* v5_499 fresh member list while the window is open */
 }
 for(const t of CU.box.querySelectorAll('.cu-tab'))t.addEventListener('click',()=>cuTab(t.dataset.cu));
 CU.box.querySelector('.cu-back').addEventListener('click',()=>cuOpen(false));
@@ -30,7 +30,7 @@ function cuAgo(s){
 }
 function cuMembers(){
   const list=$('cuList'),cnt=$('cuCnt');if(!list||!cnt)return;
-  cuInfo();cuMgmt(); /* v5_500 */
+  cuInfo();cuMgmt();cwRender(); /* v5_500 / v5_557 */
   const all=CL.f,on=all.filter(f=>f.on).length;
   cnt.innerHTML='';
   const b=document.createElement('b');b.textContent=String(all.length);cnt.appendChild(b);cnt.appendChild(document.createTextNode('/50 members'));

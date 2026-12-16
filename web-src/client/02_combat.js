@@ -799,6 +799,7 @@ const PVP_INFO=['You cannot attack players.','You may attack only Hostile and Ca
 const pvpOnly=()=>PVPMODE&&MP;
 function pvpRule(q){ /* may I (in my mode) attack this player? keep equal to pvpCanHit() in game.go */
   if(PVPLVL<=0||PARTY.ids.has(q.id))return false;
+  if(CW.en.size&&CW.en.has(String(q.name).toLowerCase()))return true; /* v5_557 a clan at war with yours (live war): attackable in every mode but Peaceful, like pvpCanHit in game.go */
   if(PVPLVL>=3)return true;
   if(frIs(q.name)||clIs(q.name))return false;
   if(PVPLVL===1)return (q.pm|0)>=2;

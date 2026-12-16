@@ -212,7 +212,7 @@ const JUMP_T=.7,JUMP_H=88,JUMP_CD=.25,STEP=12,JUMP_V0=4*JUMP_H/JUMP_T,JUMP_G=8*J
 const JUMP2_H=118,JUMP2_V0=Math.sqrt(2*JUMP_G*JUMP2_H),DJ_ROLL_T=.5;
 function doJump(){
   if(!started||P.dead>0||P.xfer)return;
-  if(P.mnt)return; /* v5_528 no jumping (or double jump) while riding any pet */
+  if(P.mnt){if(P.air||P.jcd>0)return;petUnmount('You jumped off your '+PET_SP[petParse(P.pet).s].n.toLowerCase()+'.')}   /* v5_556 jump while riding = jump AND get off (v5_528 blocked jumping on a pet). The pet walks out from under you, then the normal first jump below runs (the second jump stays available in the air). */
   if(!P.air){ /* first jump: from the ground or from a top */
     if(P.jcd>0)return;
     P.air=true;P.vz=JUMP_V0;P.jn=1;P.dju=-1;
