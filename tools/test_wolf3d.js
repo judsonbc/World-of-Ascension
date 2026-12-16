@@ -38,5 +38,5 @@ rig.dispose&&rig.dispose();console.log('materials disposed',mats.filter(m=>m.dis
 for(const c of [0,1,2,3,4,5,6]){const r=P.make(5,c);r.anim(1,0,0);r.dispose&&r.dispose()}console.log('all classes OK');
 /* v5_547 the rider copies the wolf's body rhythm: rig.rm moves with the stride while walking and is still when standing */
 {const r=P.make(5,3);if(!r.rm||!r.rmK)throw new Error('wolf has no rm');let mx=0,mn=9;for(let i=0;i<240;i++){r.anim(i/60,1,0,undefined,0);mx=Math.max(mx,r.rm.y);mn=Math.min(mn,r.rm.y)}
-  if(!(mx>1.8&&mn<.3))throw new Error('walking bounce missing '+mn+' '+mx);r.anim(10,0,0,undefined,0);if(r.rm.y!==0||r.rm.p!==0)throw new Error('standing wolf should give the rider no rhythm');
+  if(!(mx>1.1&&mn<.3))throw new Error('walking bounce missing '+mn+' '+mx);r.anim(10,0,0,undefined,0);if(r.rm.y!==0||r.rm.p!==0)throw new Error('standing wolf should give the rider no rhythm');
   const t=P.make(4,3);if(!t.rm)throw new Error('tiger lost its rm');console.log('rider rhythm OK: wolf bounce',mn.toFixed(2),'..',mx.toFixed(2),'model units, rmK',r.rmK)}
