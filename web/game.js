@@ -203,7 +203,7 @@ const SCENERY_N=1950*5; /* scatter props per world (1500*MAP_K before v5_257); M
 const RING_MONS=[300,400,500,600,700,800,900,1000,300]; /* monsters per ring 1-9; must equal ringMons in game.go */
 const MAP_K=5,WORLD=6400*MAP_K,C=WORLD/2,TOWN=400,MAXLV=1000,FORGE_MAX=100;
 let RIM=3080*MAP_K; /* current map radius: the Colosseum swaps in ARENA_R */
-const GAME_VERSION='v5_552'; /* v5_444 filled in by tools/build_client.js from the file VERSION (the same number as in the zip name) */
+const GAME_VERSION='v5_557'; /* v5_444 filled in by tools/build_client.js from the file VERSION (the same number as in the zip name) */
 (function(){try{const mk=()=>{const e=document.createElement('div');e.id='verTag';e.textContent=GAME_VERSION;e.style.cssText='position:fixed;right:8px;bottom:3px;z-index:101;font:600 10px/1 Figtree,Arial,sans-serif;letter-spacing:.04em;color:#ffc43d;opacity:.55;pointer-events:none;text-shadow:0 1px 2px #000;user-select:none';document.body.appendChild(e)};if(document.body)mk();else document.addEventListener('DOMContentLoaded',mk)}catch(e){}})();
 const NW=16,ARENA=0,ARENA_R=2250; /* World 0 (Arena) is the PvP arena, worlds 1-15 are the hunting worlds; keep equal to arenaWi / arenaR in game.go */
 const WORLDS=[
@@ -1975,6 +1975,7 @@ const PVP_INFO=['You cannot attack players.','You may attack only Hostile and Ca
 const pvpOnly=()=>PVPMODE&&MP;
 function pvpRule(q){ /* may I (in my mode) attack this player? keep equal to pvpCanHit() in game.go */
   if(PVPLVL<=0||PARTY.ids.has(q.id))return false;
+  if(CW.en.size&&CW.en.has(String(q.name).toLowerCase()))return true; /* v5_557 a clan at war with yours (live war): attackable in every mode but Peaceful, like pvpCanHit in game.go */
   if(PVPLVL>=3)return true;
   if(frIs(q.name)||clIs(q.name))return false;
   if(PVPLVL===1)return (q.pm|0)>=2;
@@ -3163,6 +3164,17 @@ function petPreview(V,t){
   rig.root.position.set(26,0,12);rig.root.rotation.y=-.6+Math.sin(t*.5)*.08;rig.root.scale.setScalar(1.25*Math.min(1,90/rig.h));   /* v5_223 big classes shrink to fit the preview */
   rig.anim(t,0);return true;
 }
+/* v5_555 SMOOTH TURNING OF EVERY PET (own and other players'): the pet's heading no longer snaps exponentially toward where it wants to face; its turn SPEED is eased in and out (f.yv, rad/s) and capped (MAX), so it starts a turn gently, swings round and settles without a jerk, also when the walking direction flips or its enemy changes. While ridden it follows the rider's own turn (the same rate as smoothYaw in 06_render3d.js) so the pet and the rider stay aligned.
+   Tune GAIN (turn speed per radian left), ACC (how fast the turn speed builds up, lower = smoother) and MAX (rad/s) below. */
+function petTurn(f,want,fight,ridden){
+  const dt=Math.min(.1,Math.max(.001,f.dt||.016));
+  if(f.yaw===undefined||!isFinite(f.yaw)){f.yaw=want;f.yv=0;return}
+  let d=want-f.yaw;d=Math.atan2(Math.sin(d),Math.cos(d));
+  if(ridden){f.yaw+=d*(1-Math.exp(-dt*18));f.yv=0;return}
+  const GAIN=fight?7:5,ACC=fight?13:9,MAX=fight?8:4.5,tv=Math.max(-MAX,Math.min(MAX,d*GAIN));
+  f.yv=(f.yv||0)+(tv-(f.yv||0))*(1-Math.exp(-dt*ACC));
+  const st=f.yv*dt;f.yaw+=Math.abs(st)>Math.abs(d)&&st*d>0?d:st;   /* never past the target in one step */
+}
 function petRender3(){
   const hop=petStep(true),T=T3;
   if(!P.pet){if(T.petSp)T.petSp.visible=false;if(T.pr)T.pr.root.visible=false;return}
@@ -3176,7 +3188,7 @@ function petRender3(){
     if(P.mnt&&!P.mfly)want=Math.PI/2-P.face;   /* v5_529 a fairy does not carry you: it follows you like an unmounted pet */
     const mk=P.mk||0; /* v5_513 riding: the wolf faces where you face */
     if(f.yaw===undefined)f.yaw=want;
-    let d=want-f.yaw;d=Math.atan2(Math.sin(d),Math.cos(d));f.yaw+=d*Math.min(1,(f.dt||.016)*(fighting?10:7));
+    petTurn(f,want,fighting,P.mnt&&!P.mfly&&mk>.3);
     rig.root.visible=true;rig.root.scale.setScalar(mountScale(rig,P.mfly?0:mk));if(rig.setRide)rig.setRide(P.mfly?0:mk);if(rig.setFly)rig.setFly(petFliesPhx()?1:0);   /* v5_527 a flying fairy keeps its own size and hovers beside you */
     rig.root.position.set(f.x-C,gh3(f.x,f.y)+(P.mfly?0:(P.jz||0)*mk),f.y-C);rig.root.rotation.y=f.yaw;
     rig.anim(time,f.mv,petFlies()||(mk>.5&&!P.mfly?false:fighting),petFightAt,petAtkN);P.mbk=(rig.back+(rig.lift?rig.lift():0))*mountFull(rig);rideRm(P,rig,P.mfly?0:mk);return;   /* v5_525 a dragon outside the hub always flies; a rider sits on its raised back */   /* v5_221 fighting = in combat or the pet attacked in the last 4 s: the dragon flies, otherwise it lands. v5_222 every pet plays its fight animation */   /* v5_221 fighting = in combat or the pet attacked in the last 4 s: the dragon flies, otherwise it lands */
@@ -3238,7 +3250,7 @@ function peerPets3(list){
     const mk=q.mk||0,rid=mk>.5&&!q.mfly;
     const want=rid?Math.PI/2-q.face:f.mv>.3&&Math.hypot(f.vx||0,f.vy||0)>.05?Math.atan2(f.vx,f.vy):(peerPetLive(q)&&q.pr.w!==undefined?q.pr.w:Math.PI/2-q.face);   /* v5_353 standing: face where the owner's pet faces (its enemy) */
     if(f.yaw===undefined)f.yaw=want;
-    let d=want-f.yaw;d=Math.atan2(Math.sin(d),Math.cos(d));f.yaw+=d*Math.min(1,(f.dt||.016)*7);
+    petTurn(f,want,false,rid);
     const fly=petParse(q.pet).s===1&&!inHubAt(q.x,q.y);   /* v5_525 another player's dragon (ridden or not) flies outside the hub */
     rig.root.visible=true;rig.root.scale.setScalar(mountScale(rig,q.mfly?0:mk));if(rig.setRide)rig.setRide(q.mfly?0:mk);if(rig.setFly)rig.setFly(petParse(q.pet).s===3&&!inHubAt(q.x,q.y)?1:0);q.mbk=(rig.back+(rig.lift?rig.lift():0))*mountFull(rig);rideRm(q,rig,q.mfly?0:mk);
     rig.root.position.set(f.x-C,gh3(f.x,f.y)+(q.mfly?0:(q.jz||0)*mk),f.y-C);rig.root.rotation.y=f.yaw;
@@ -6491,7 +6503,7 @@ const JUMP_T=.7,JUMP_H=88,JUMP_CD=.25,STEP=12,JUMP_V0=4*JUMP_H/JUMP_T,JUMP_G=8*J
 const JUMP2_H=118,JUMP2_V0=Math.sqrt(2*JUMP_G*JUMP2_H),DJ_ROLL_T=.5;
 function doJump(){
   if(!started||P.dead>0||P.xfer)return;
-  if(P.mnt)return; /* v5_528 no jumping (or double jump) while riding any pet */
+  if(P.mnt){if(P.air||P.jcd>0)return;petUnmount('You jumped off your '+PET_SP[petParse(P.pet).s].n.toLowerCase()+'.')}   /* v5_556 jump while riding = jump AND get off (v5_528 blocked jumping on a pet). The pet walks out from under you, then the normal first jump below runs (the second jump stays available in the air). */
   if(!P.air){ /* first jump: from the ground or from a top */
     if(P.jcd>0)return;
     P.air=true;P.vz=JUMP_V0;P.jn=1;P.dju=-1;
@@ -8805,7 +8817,7 @@ function hud(){
      ha.firstElementChild.style.transform='rotate('+an+'rad) translateX('+R+'px)';
      const lb=ha.lastElementChild;lb.style.transform='translate('+(Math.cos(an)*(R+28))+'px,'+(Math.sin(an)*(R+28))+'px) translate(-50%,-50%)';
      lb.textContent='Hub '+(d>=1000?(d/1000).toFixed(1)+'k':Math.round(d))}}
-  jumpEl.classList.toggle('cd',!!P.mnt||(P.air?(P.jn|0)>=2:P.jcd>0)); /* v5_528 dimmed while riding: jump is off */ /* v5_459 stays lit in the air while the second jump is still free */
+  jumpEl.classList.toggle('cd',P.air?(P.jn|0)>=2:P.jcd>0); /* v5_528 dimmed while riding: jump is off */ /* v5_459 stays lit in the air while the second jump is still free */
   dodgeEl.classList.toggle('cd',P.dcd>0);{const t=P.dcd>0?P.dcd.toFixed(1)+'s':'DODGE';if(dodgeEl.lastElementChild.textContent!==t)dodgeEl.lastElementChild.textContent=t}
 }
 function toggleMap(){const w=$('mmw');w.classList.toggle('off');$('bMap').classList.toggle('on',!w.classList.contains('off'))}
@@ -9524,7 +9536,7 @@ function clCmd(arg){
   if(!(NET.on&&NET.joined)){say('Clans need the multiplayer server.','#8d9aa2');return}
   arg=(arg||'').trim();
   if(!arg){cuOpen(true);return} /* v5_506 the old clan window is gone: no argument opens the Clan Info window */
-  const sub=arg.match(/^(create|add|invite|accept|decline|deny|cancel|leave|list|role|kick|mode|ps|minps|approve|reject)(?:\s+(.*))?$/i);
+  const sub=arg.match(/^(create|add|invite|accept|decline|deny|cancel|leave|list|role|kick|mode|ps|minps|approve|reject|war)(?:\s+(.*))?$/i);
   if(sub){
     const a=sub[1].toLowerCase(),n=(sub[2]||'').trim().replace(/^"(.*)"$/,'$1');
     if(a==='list'){lsOpen(true);return} /* v5_506 /clan list = the Clan List window */
@@ -9533,6 +9545,7 @@ function clCmd(arg){
     if(a==='mode'){const mv=n.toLowerCase();if(mv!=='auto'&&mv!=='manual'){say('Usage: /clan mode auto|manual','#8d9aa2');return}netSend({t:'clan',m:'mode',tx:mv});return} /* v5_509 Leader only (the server checks) */
     if(a==='ps'||a==='minps'){const pv=n.replace(/[,\s]/g,'').toLowerCase();if(!/^(\d{1,9}|off|none)$/.test(pv)){say('Usage: /clan ps number  (the PS a player needs to join, 0 = no requirement)','#8d9aa2');return}netSend({t:'clan',m:'minps',tx:pv});return} /* v5_510 Leader only (the server checks) */
     if(a==='approve'||a==='reject'){if(!n){say('Usage: /clan '+a+' playername','#8d9aa2');return}clSend(a,n);return} /* v5_509 Leader / Officer */
+    if(a==='war'){if(!n){cuOpen(true);cuTab('War');return}cwDeclare(n);return} /* v5_557 Leader only (the server checks) */
     if(a==='leave'){if(CL.c&&!confirm('Leave the clan '+CL.c+'?'))return;clSend('leave');return}
     if(a==='create'){if(!n){say('Usage: /clan create clanname','#8d9aa2');return}clSend('create',n);return}
     if(a==='add'||a==='invite'){if(!n){say('Usage: /clan playername','#8d9aa2');return}clSend('add',n);return}
@@ -9661,6 +9674,7 @@ function netMsg(m){
     case 'mkt':mktNet(m);break; /* v5_364 */
     case 'freq':finvShow(m.n);break;
     case 'cl':setClan(m);break; /* v5_493 */
+    case 'cw':case 'cwb':case 'cwpay':case 'cwno':case 'cwrw':cwNet(m);break; /* v5_557 Clan War */
     case 'clall':lsSet(m);break; /* v5_506 every clan, for the Clan List window */
     case 'creq':clinvShow(m.n,m.f);break;
     case 'cmd':runCmd(String(m.m));break;
@@ -10431,7 +10445,7 @@ function cuOpen(v){
   const show=v===undefined?CU.box.hidden:!!v;
   CU.box.hidden=!show;
   if(CU.timer){clearInterval(CU.timer);CU.timer=0}
-  if(show){cuTab('Info');if(NET.on&&NET.joined){clSend('list');CU.timer=setInterval(()=>{if(NET.joined&&!CU.box.hidden)clSend('list')},10000)}cuMembers()} /* v5_499 fresh member list while the window is open */
+  if(show){cuTab('Info');CW.key='';if(NET.on&&NET.joined)clSend('wboard');if(NET.on&&NET.joined){clSend('list');CU.timer=setInterval(()=>{if(NET.joined&&!CU.box.hidden)clSend('list')},10000)}cuMembers()} /* v5_499 fresh member list while the window is open */
 }
 for(const t of CU.box.querySelectorAll('.cu-tab'))t.addEventListener('click',()=>cuTab(t.dataset.cu));
 CU.box.querySelector('.cu-back').addEventListener('click',()=>cuOpen(false));
@@ -10453,7 +10467,7 @@ function cuAgo(s){
 }
 function cuMembers(){
   const list=$('cuList'),cnt=$('cuCnt');if(!list||!cnt)return;
-  cuInfo();cuMgmt(); /* v5_500 */
+  cuInfo();cuMgmt();cwRender(); /* v5_500 / v5_557 */
   const all=CL.f,on=all.filter(f=>f.on).length;
   cnt.innerHTML='';
   const b=document.createElement('b');b.textContent=String(all.length);cnt.appendChild(b);cnt.appendChild(document.createTextNode('/50 members'));
@@ -10677,6 +10691,92 @@ addEventListener('keydown',e=>{if(e.key==='Escape'&&!LS.box.hidden)lsOpen(false)
   f.addEventListener('keydown',e=>{e.stopPropagation();if(e.key==='Enter')go();else if(e.key==='Escape')f.blur()});f.addEventListener('keyup',e=>e.stopPropagation());
 }
 makeDrag(LS.box,'.cu-head');
+/* ---------- v5_557 CLAN WAR window (the "War" tab of the Clan window). Server side: clanwar.go (read the header comment there). ----------
+   The Leader declares war on another clan for CW.cost coins (paid here FIRST, given back when the server refuses with {t:'cwno'}). A clan can be in 5 wars at once.
+   After a 2 minute countdown the war is live for 60 minutes: members of the two clans can attack each other outside the hub (pvpRule), every PvP kill that pays a bounty scores 1 point.
+   The clan with more points wins: clan points (clan level), coins + ore for every winning member who scored, wins / losses / draws and a title on the War Ranking board. */
+const CW={w:[],en:new Set(),cp:0,lv:1,st:[0,0,0],tt:'',cost:10000000,h:[],off:0,pend:null,board:null,key:''}; /* w = [{id,enemy,state 0 countdown / 1 live,s,e,my,their,mine}], en = enemy member names (lower case) while a war is live */
+const cwNow=()=>Date.now()/1000+CW.off;
+function cwFmt(sec){sec=Math.max(0,Math.floor(sec));const h=Math.floor(sec/3600),m=Math.floor(sec%3600/60),s=sec%60;return h>0?h+':'+String(m).padStart(2,'0')+':'+String(s).padStart(2,'0'):m+':'+String(s).padStart(2,'0')}
+function cwNet(m){
+  switch(m.t){
+    case 'cw':{
+      CW.off=(+m.now||Date.now()/1000)-Date.now()/1000;CW.cost=+m.cost||CW.cost;
+      CW.w=(m.w||[]).map(e=>({id:e[0],enemy:String(e[1]),state:e[2]|0,s:+e[3]||0,e:+e[4]||0,my:e[5]|0,their:e[6]|0,mine:!!e[7]}));
+      CW.en=new Set((m.en||[]).map(n=>String(n).toLowerCase()));
+      CW.cp=m.cp|0;CW.lv=m.lv|0||1;CW.st=(m.st||[0,0,0]).map(x=>x|0);CW.tt=String(m.tt||'');CW.h=(m.h||[]).map(String);
+      if(P.target&&P.target.isPl&&typeof pvpOk==='function'&&!pvpOk(P.target))P.target=null;
+      cwRender();break}
+    case 'cwb':CW.board=(m.b||[]).map(e=>({n:String(e[0]),tt:String(e[1]),w:e[2]|0,l:e[3]|0,d:e[4]|0,cp:e[5]|0,lv:e[6]|0,m:e[7]|0}));CW.key='';cwRender();break;
+    case 'cwpay':if(CW.pend){CW.pend=null}save();say('War declared on '+String(m.n)+' ('+(+m.c).toLocaleString()+' coins paid). Fighting starts soon!','#ff8a7a',9000);bagLog('-'+(+m.c).toLocaleString()+' coins (Clan War declared on '+String(m.n)+')','#ff8a7a');break;
+    case 'cwno':if(CW.pend){P.coins+=CW.pend.cost;CW.pend=null;save()}CW.key='';cwRender();break; /* the server said why with a normal message */
+    case 'cwrw':{const c=Math.max(0,+m.c||0),o=Math.max(0,+m.o||0);if(c||o){P.coins+=c;P.ore+=o;save();say('Clan War reward: +'+c.toLocaleString()+' coins, +'+o+' ore','#ffc43d',9000);bagLog('+'+c.toLocaleString()+' coins, +'+o+' ore (Clan War reward)','#ffc43d')}break}
+  }
+}
+function cwDeclare(name){
+  name=String(name).trim();if(!name)return;
+  if(!(NET.on&&NET.joined)){say('Clans need the multiplayer server.','#8d9aa2');return}
+  if(CL.r!==3){say('Only the clan Leader can declare war.','#8d9aa2');return}
+  if(CW.pend){say('Your last declaration is still being processed.','#8d9aa2');return}
+  if(CW.w.length>=5){say('Your clan is already in 5 wars.','#8d9aa2');return}
+  if(P.coins<CW.cost){say('A declaration of war costs '+CW.cost.toLocaleString()+' coins (you have '+P.coins.toLocaleString()+').','#ff9a8a',6000);return}
+  if(!confirm('Declare war on the clan "'+name+'"?\n\nIt costs '+CW.cost.toLocaleString()+' coins, paid now and not refunded. Fighting starts in 2 minutes and lasts 60 minutes. The clan with more PvP kills wins.'))return;
+  CW.pend={cost:CW.cost};P.coins-=CW.cost;netSend({t:'clan',m:'war',name:name});
+  setTimeout(()=>{if(CW.pend&&CW.pend.cost===CW.cost){CW.pend=null}},20000); /* no answer at all: the coins are not given back automatically (the server may have taken the declaration); ask an admin */
+}
+function cwRender(){
+  const pg=$('cuWr');if(!pg)return;
+  const lead=CL.r===3&&!!CL.c;
+  const key=JSON.stringify([NET.on&&NET.joined,CL.c,lead,CW.w,CW.cp,CW.lv,CW.st,CW.tt,CW.h,CW.board,CW.cost,!!CW.pend]);
+  if(key===CW.key)return;
+  let draft='',focus=false;const old=pg.querySelector('input');if(old){draft=old.value;focus=document.activeElement===old}
+  CW.key=key;pg.innerHTML='';
+  if(!(NET.on&&NET.joined)){const b=cuBox('Clan War');b.appendChild(cuEl('span','cu-hint','Clan War needs the multiplayer server.'));pg.appendChild(b);return}
+  let inp=null;
+  if(CL.c){
+    const sb=cuBox('Your clan at war');
+    const r1=cuEl('div','cu-req');r1.appendChild(cuEl('span','cu-nm',CL.c+(CW.tt?' · '+CW.tt:'')));r1.appendChild(cuEl('span','cu-lv','Clan Lv '+CW.lv));sb.appendChild(r1);
+    const r2=cuEl('div','cu-req');r2.appendChild(cuEl('span','cu-nm','Clan points'));r2.appendChild(cuEl('span','cu-lv',CW.cp.toLocaleString()));sb.appendChild(r2);
+    const r3=cuEl('div','cu-req');r3.appendChild(cuEl('span','cu-nm','Record (won / lost / drawn)'));r3.appendChild(cuEl('span','cu-lv',CW.st[0]+' / '+CW.st[1]+' / '+CW.st[2]));sb.appendChild(r3);
+    pg.appendChild(sb);
+    const wb=cuBox('Wars ('+CW.w.length+'/5)');
+    if(!CW.w.length)wb.appendChild(cuEl('span','cu-hint','No wars right now.'));
+    for(const w of CW.w){
+      const r=cuEl('div','cu-req');
+      r.appendChild(cuEl('span','cu-nm',(w.state?'⚔ ':'⏳ ')+w.enemy));
+      const sc=cuEl('span','cu-lv',w.state?w.my+' : '+w.their:'');r.appendChild(sc);
+      const t=cuEl('span','cu-lv cw-t');t.dataset.s=String(w.s);t.dataset.e=String(w.e);t.dataset.st=String(w.state);r.appendChild(t);
+      wb.appendChild(r);
+    }
+    wb.appendChild(cuEl('span','cu-hint','Countdown: starts in 2 minutes. Live: the two clans can attack each other outside the hub (even in Lawful mode, not Peaceful) and every PvP kill scores 1 point (the same player only once a minute). The war lasts 60 minutes.'));
+    pg.appendChild(wb);
+    if(lead){
+      const d=cuBox('Declare war');
+      inp=cuAdd(d,'Clan name','Declare','Declare war on this clan',v=>cwDeclare(v));
+      d.appendChild(cuEl('span','cu-hint','Costs '+CW.cost.toLocaleString()+' coins each (paid now, not refunded). Up to 5 wars at once. Only the Leader can declare. Exact clan name: see the Clan List.'));
+      d.appendChild(cuBtn('Open the Clan List','','See every clan',()=>lsOpen(true)));
+      pg.appendChild(d);
+    }else pg.appendChild(cuEl('span','cu-hint','Only the clan Leader can declare war.'));
+    const rw=cuBox('Rewards');
+    rw.appendChild(cuEl('span','cu-hint','Winner: +50 clan points (+5 per point scored), and every member who scored gets 200,000 coins + 100,000 per point (max 10) and 20 ore + 5 per point. Loser +10 clan points. A tie is a draw (+10 each, no coins). Clan Lv = 1 + sqrt(points / 25).'));
+    pg.appendChild(rw);
+    if(CW.h.length){const hb=cuBox('Last results');for(const x of CW.h.slice().reverse()){const r=cuEl('div','cu-req');r.appendChild(cuEl('span','cu-nm',x));hb.appendChild(r)}pg.appendChild(hb)}
+  }else pg.appendChild(cuEl('span','cu-hint','Join or found a clan to take part in Clan Wars.'));
+  const bd=cuBox('War ranking');
+  bd.appendChild(cuBtn(CW.board?'Refresh ranking':'Show ranking','','Top 30 clans by wins',()=>clSend('wboard')));
+  if(CW.board){
+    if(!CW.board.length)bd.appendChild(cuEl('span','cu-hint','No clan has fought a war yet.'));
+    CW.board.forEach((c,i)=>{const r=cuEl('div','cu-req');r.appendChild(cuEl('span','cu-rk',(i+1)+'.'));r.appendChild(cuEl('span','cu-nm',c.n+(c.tt?' · '+c.tt:'')));r.appendChild(cuEl('span','cu-lv',c.w+'-'+c.l+'-'+c.d+' · Lv '+c.lv));r.title=c.cp.toLocaleString()+' clan points · '+c.m+' members';bd.appendChild(r)});
+  }
+  pg.appendChild(bd);
+  cwTick();
+  if(inp&&draft){inp.value=draft;if(focus)inp.focus()}
+}
+function cwTick(){
+  const now=cwNow();
+  for(const t of document.querySelectorAll('#cuWr .cw-t')){const s=+t.dataset.s,e=+t.dataset.e,st=t.dataset.st==='1'||now>=s;t.textContent=now>=e?'ending…':st?'ends in '+cwFmt(e-now):'starts in '+cwFmt(s-now)}
+}
+setInterval(()=>{if(!CU.box.hidden)cwTick()},1000);
 /* v5_364 TRADING (server: trade.go).
    Tradable: spare gear in the bag, coins, ore, pet eggs, pets. Not tradable: equipped gear, potions, the warehouse, premium gold, anything flagged bound (it.bd).
    The server never opens the character save, so the things that are "in flight" sit in the server's escrow and arrive through the DELIVERY BOX:

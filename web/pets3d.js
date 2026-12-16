@@ -289,9 +289,9 @@ function mkDragon(B){
      Tune FLY_H, TAKEOFF / LANDING (seconds), CROUCH and the wing poses (folded = fz/fy, flying = gz/gy: [arm, forearm, finger bones] angles in radians). FLY_H=0 = always walking. */
   const FLY_H=20,TAKEOFF=1.1,LANDING=1.3,CROUCH=1.1;
   const JAW_SHUT=.62;   /* radians the jaw bone is raised from the modelled (open) pose to look closed; tested -.45 too open, -.85 sinks into the head */
-  let fp=-1,lastT=null,fdir=0;
+  let fp=-1,lastT=null,fdir=0;const RM={y:0,p:0,r:0,w:0};   /* v5_554 RM = the body rhythm the RIDER copies (rig.rm), like the tiger / wolf */
   const sm3=(a,b,v)=>{const u=Math.min(1,Math.max(0,(v-a)/(b-a)));return u*u*(3-2*u)},lerp=(a,b,u)=>a+(b-a)*u;
-  return{fr:24,hh:46+FLY_H,bk:21,hhNow:()=>46+FLY_H*sm3(.15,1,fp<0?0:fp),liftNow:()=>FLY_H*sm3(.15,1,fp<0?0:fp),k:.78,
+  return{fr:24,hh:46+FLY_H,bk:21,rm:RM,hhNow:()=>46+FLY_H*sm3(.15,1,fp<0?0:fp),liftNow:()=>FLY_H*sm3(.15,1,fp<0?0:fp),k:.78,
     dispose(){try{skel.dispose()}catch(e){}},
     anim(t,mv,fight,fa){
     const th=t*9.5,want=FLY_H>0&&fight?1:0,m=Math.min(1,mv*1.4);
@@ -326,8 +326,9 @@ function mkDragon(B){
     /* tail: a wave that runs down the five tail bones; wider and lifted while flying */
     for(let i=0;i<5;i++){const w=t*1.7-i*.6;tails[i].rotation.set(lerp(Math.sin(t*1.1-i*.5)*.015,-.03+Math.sin(th-1-i*.4)*.05,hw),lerp(Math.sin(w)*.09,Math.sin(w)*.12,hw),0)}
     const crouch=fdir>0?CROUCH*Math.sin(PI*Math.min(1,p/.18)):0;                            /* a small dip before the jump */
-    body.position.y=lerp(Math.abs(Math.sin(t*8))*.9*m+Math.sin(t*2)*.25,FLY_H-Math.cos(th)*2.2+Math.sin(t*1.1)*.8,hw)-crouch;   /* ground bob -> hover + lift on each downstroke */
-    body.rotation.x=(m*.1+Math.sin(th)*.03)*hw;                                             /* lean into the flight */
+    const bobY=lerp(Math.abs(Math.sin(t*8))*.9*m+Math.sin(t*2)*.25,-Math.cos(th)*2.2+Math.sin(t*1.1)*.8,hw);   /* ground bob -> lift on each downstroke (FLY_H is added below; the rider's seat height already holds FLY_H) */
+    body.position.y=bobY+FLY_H*hw-crouch;
+    body.rotation.x=(m*.1+Math.sin(th)*.03)*hw;RM.y=bobY;RM.p=body.rotation.x;   /* v5_554 the rider bounces and pitches with the dragon's body */                                             /* lean into the flight */
     for(const q of petals){const age=(t*q.sp+q.ph)%1,k=Math.min(1,age*6,(1-age)*6);q.q.position.set(q.ox+Math.sin(age*7+q.ph*9)*10,46-age*54,q.oz+Math.cos(age*5+q.ph*7)*8);q.q.scale.setScalar(2.6*k)}
   }};
 }
@@ -459,10 +460,11 @@ function mkPhoenix(B){
   const ember=fsp(0xffb040,.9,'soft'),em=[];for(let i=0;i<(LITE?5:9);i++)em.push(SP(B,ember,[0,0,0],3,3));   /* a few embers drift up around it */
   /* WINGS: arm chain w0 > w1 > w2 > w6 > w7 > w8 with the feather branch w3 > w4 > w5 (and w9 at the hip). Left bones are at +X and lift with +rotation.z, right ones with -rotation.z (sg).
      w0 carries the beat (LIFT +- FA radians, the V stays raised like the old phoenix); every bone further out adds a little curve and lags a bit behind, so the tips trail the root. */
+  const RM={y:0,p:0,r:0,w:0};   /* v5_554 RM = the body rhythm the RIDER copies (rig.rm) */
   let rideK=0,flyT=0,flyK=0,airK=0,lastT=null;   /* v5_534 rideK 0..1 while ridden (setRide); v5_537 flyT = 1 outside the hub (setFly), flyK = its eased value; airK = max of both = how far into the air the phoenix is */
   const STAND=4.3,GL=[-1.203,.365,-.402],WR={w0:[.8,-.4],w1:[.15,-.1],w2:[.1,0],w6:[.05,0],w7:[.05,0],w8:[.05,0],w3:[.1,0],w4:[.05,0],w5:[.05,0],w9:[0,0]},RIDE_BOB=2.4,RIDE_PITCH=.04,RIDE_DOWN=.45,RIDE_AMP=.9,RIDE_LIFT=18,LIFT=.72,FA=.36,HOVER=2.5,SD=[['l',1],['r',-1]],ARM=['w1','w2','w6','w7','w8'],BR=['w3','w4','w5'];
   const tails=[I.t0,I.t1,I.t2,I.t3,I.t4,I.t5],LG=[[I.th_l,I.ca_l,I.ft_l,0],[I.th_r,I.ca_r,I.ft_r,PI]];   /* [thigh, calf, foot, gait phase] */
-  return{fr:22,hh:42,bk:19,k:.7,setRide(k){rideK=k},setFly(v){flyT=v},liftNow:()=>RIDE_LIFT*airK+STAND*(1-airK)*rideK,hhNow:()=>42+RIDE_LIFT*airK+STAND*(1-airK),anim(t,mv,fight,fa){
+  return{fr:22,hh:42,bk:19,k:.7,rm:RM,setRide(k){rideK=k},setFly(v){flyT=v},liftNow:()=>RIDE_LIFT*airK+STAND*(1-airK)*rideK,hhNow:()=>42+RIDE_LIFT*airK+STAND*(1-airK),anim(t,mv,fight,fa){
     {const dA=lastT===null?0:Math.min(.1,Math.max(0,t-lastT));lastT=t;flyK+=(flyT-flyK)*Math.min(1,dA*3);if(Math.abs(flyT-flyK)<.003)flyK=flyT;airK=Math.max(rideK,flyK)}   /* v5_537 takes off / lands in about a second */
     const om=6+mv*3,f=Math.sin(t*om),a0=(LIFT-RIDE_DOWN*airK)+f*FA*(1+RIDE_AMP*airK)+fa.f*.1+fa.a*.3,m=Math.min(1,mv*1.4);   /* v5_535 ridden: the beat is centred lower and wider, so the wings sweep further down */   /* FIGHT: wings flare wider at every attack */
     for(const [s,sg] of SD){
@@ -489,6 +491,7 @@ function mkPhoenix(B){
     /* v5_538 ON THE GROUND the legs stand straight down and the feet lie flat (GL = thigh / calf / foot angles, foot turned 180 deg so the toes point forward); a step swings the leg forward and bends the knee to lift the foot, the foot pitch follows (-(da1+da2)) so the sole always stays flat. In the air (airK 1) the legs stay in the model's trailing flight pose. */
     {const g=1-airK;for(const L of LG){const a=w8+L[3],sw=Math.sin(a)*mg,lf=Math.max(0,Math.cos(a))*mg,d1=-sw*.28-lf*.45,d2=lf*.9;L[0].rotation.set(g*(GL[0]+d1),0,0);L[1].rotation.set(g*(GL[1]+d2),0,0);L[2].rotation.set(g*(GL[2]-d1-d2),PI*g,0)}}
     body.position.y=(STAND+Math.abs(Math.sin(w8))*.5*mg)*(1-airK)+(HOVER+RIDE_LIFT+mv*.6-Math.cos(t*om)*RIDE_BOB+Math.sin(t*1.1)*.8)*airK;   /* v5_538 stands on the ground (STAND = leg length, soles at y 0) <-> flies */   /* v5_536 ridden: like the dragon the body lifts on every downstroke (-cos of the wing beat) and drifts slowly */   /* v5_534 RIDE_LIFT: flies this high (model units) with a rider */body.rotation.x=-.04*mv*(1-airK)+fa.a*.08+airK*(mv*.1+Math.sin(t*om)*RIDE_PITCH);   /* v5_536 ridden: leans into the flight and rocks with the wings (as the dragon) */
+    RM.y=Math.abs(Math.sin(w8))*.5*mg*(1-airK)+(mv*.6-Math.cos(t*om)*RIDE_BOB+Math.sin(t*1.1)*.8)*airK;RM.p=-.04*mv*(1-airK)+airK*(mv*.1+Math.sin(t*om)*RIDE_PITCH);   /* v5_554 the rider bounces and pitches with the phoenix's body (same numbers as body.position.y / rotation.x) */
     em.forEach((q,i)=>{const k=((t*.45+i*.11)%1),a=i*1.9+t;q.position.set(Math.cos(a)*(6+k*10),8+k*28,Math.sin(a)*(6+k*10)-6);q.scale.setScalar((2.2*(1-k)+.1)*2.4)});
   }};
 }
@@ -541,11 +544,11 @@ function mkTiger(B){
       else{const th=sw*.5*m,ca=lift*.95,hl=-lift*.45;L.th.rotation.x=th;L.ca.rotation.x=ca;L.hl.rotation.x=hl;L.ft.rotation.x=-(th+ca+hl)*.5}}
     /* v5_546 BIGGER BODY MOVEMENT WHILE WALKING (v5_545 made stronger): the body bounces higher on every footfall (BOB), sways from side to side (SWAY), leans forward (LEAN), rocks nose up / down once per stride (ROCK), rolls (ROLL) and swings its hips / shoulders (YAW); the spine ripples in a wave from shoulders to hips and the head and neck bob against it. All eased in and out with m. */
     const wb=Math.sin(t*1.8),ws=Math.sin(ph+.8);
-    bo[0].position.set(bx0+Math.sin(ph)*.5*m,by0+Math.abs(sp)*2.4*m+wb*.15+Math.sin(t*1.1)*.25*m,bz0);   /* BOB 2.4, SWAY .5 */
-    bo[0].rotation.set(m*.085+sp*.07*m+wb*.01,Math.sin(ph)*.04*m,Math.sin(ph+.6)*.065*m);   /* LEAN .085, ROCK .07, YAW .04, ROLL .065 */
-    RM.y=Math.abs(sp)*2.4*m;RM.p=m*.085+sp*.07*m;RM.r=Math.sin(ph+.6)*.065*m;RM.w=Math.sin(ph)*.04*m;   /* v5_547 the same numbers that move the tiger's body bone */
-    I.spine.rotation.set(Math.sin(ph+.4)*.03*m,sp*.1*m,Math.sin(ph+1.0)*.03*m);
-    I.spine1.rotation.set(wb*.012+Math.sin(ph+1.0)*.04*m,-sp*.09*m,Math.sin(ph+1.6)*.035*m);
+    bo[0].position.set(bx0+Math.sin(ph)*.3*m,by0+Math.abs(sp)*1.4*m+wb*.15+Math.sin(t*1.1)*.25*m,bz0);   /* v5_553 calmer: BOB 1.4 (was 2.4), SWAY .3 (was .5) */
+    bo[0].rotation.set(m*.05+sp*.04*m+wb*.01,Math.sin(ph)*.025*m,Math.sin(ph+.6)*.04*m);   /* v5_553 LEAN .05, ROCK .04, YAW .025, ROLL .04 (were .085 / .07 / .04 / .065) */
+    RM.y=Math.abs(sp)*1.4*m;RM.p=m*.05+sp*.04*m;RM.r=Math.sin(ph+.6)*.04*m;RM.w=Math.sin(ph)*.025*m;   /* v5_547 the same numbers that move the tiger's body bone */
+    I.spine.rotation.set(Math.sin(ph+.4)*.02*m,sp*.06*m,Math.sin(ph+1.0)*.02*m);
+    I.spine1.rotation.set(wb*.012+Math.sin(ph+1.0)*.025*m,-sp*.055*m,Math.sin(ph+1.6)*.02*m);
     I.spine2.rotation.set(-A*.1+Math.sin(ph+1.6)*.05*m,sp*.07*m,Math.sin(ph+2.2)*.03*m);
     I.neck.rotation.set(F*.12+ws*.09*m,-sp*.1*m,Math.sin(ph+2.4)*.03*m);
     I.head.rotation.set(Math.sin(t*1.4)*.05+A*.3-F*.05-ws*.07*m,Math.sin(t*.9)*.15*(1-F*.7),0);
@@ -600,11 +603,11 @@ function mkWolf(B){
       else{const th=sw*.5*m*KL,ca=lift*.62*KL,hl=-lift*.28*KL;L.th.rotation.x=th;L.ca.rotation.x=ca;L.hl.rotation.x=hl;L.ft.rotation.x=-(th+ca+hl)*.5}}
     /* body: bounce on every footfall (BOB 2.2), sway (.5), forward lean (.08), nose up / down rock (.06), roll (.06), hip / shoulder yaw (.04); the spine ripples from shoulders to hips, the head and neck bob against it. Eased in and out with m. */
     const wb=Math.sin(t*1.8),ws=Math.sin(ph+.8);
-    bo[0].position.set(bx0+Math.sin(ph)*.5*m,by0+Math.abs(sp)*2.2*m+wb*.15+Math.sin(t*1.1)*.25*m,bz0);
-    bo[0].rotation.set(m*.08+sp*.06*m+wb*.01,Math.sin(ph)*.04*m,Math.sin(ph+.6)*.06*m);
-    RM.y=Math.abs(sp)*2.2*m;RM.p=m*.08+sp*.06*m;RM.r=Math.sin(ph+.6)*.06*m;RM.w=Math.sin(ph)*.04*m;
-    I.spine.rotation.set(Math.sin(ph+.4)*.03*m,sp*.1*m,Math.sin(ph+1.0)*.03*m);
-    I.spine1.rotation.set(wb*.012+Math.sin(ph+1.0)*.04*m,-sp*.09*m,Math.sin(ph+1.6)*.035*m);
+    bo[0].position.set(bx0+Math.sin(ph)*.3*m,by0+Math.abs(sp)*1.3*m+wb*.15+Math.sin(t*1.1)*.25*m,bz0);   /* v5_553 calmer: BOB 1.3 (was 2.2), SWAY .3 (was .5) */
+    bo[0].rotation.set(m*.05+sp*.035*m+wb*.01,Math.sin(ph)*.025*m,Math.sin(ph+.6)*.035*m);   /* v5_553 LEAN .05, ROCK .035, YAW .025, ROLL .035 */
+    RM.y=Math.abs(sp)*1.3*m;RM.p=m*.05+sp*.035*m;RM.r=Math.sin(ph+.6)*.035*m;RM.w=Math.sin(ph)*.025*m;
+    I.spine.rotation.set(Math.sin(ph+.4)*.02*m,sp*.06*m,Math.sin(ph+1.0)*.02*m);
+    I.spine1.rotation.set(wb*.012+Math.sin(ph+1.0)*.025*m,-sp*.055*m,Math.sin(ph+1.6)*.02*m);
     I.spine2.rotation.set(-A*.1+Math.sin(ph+1.6)*.05*m,sp*.07*m,Math.sin(ph+2.2)*.03*m);
     I.neck.rotation.set(F*.1+ws*.09*m,-sp*.1*m,Math.sin(ph+2.4)*.03*m);
     I.head.rotation.set(Math.sin(t*1.4)*.05+A*.42-F*.05-ws*.07*m,Math.sin(t*.9)*.18*(1-F*.7),0);   /* head snaps down in a bite */
