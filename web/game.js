@@ -203,7 +203,15 @@ const SCENERY_N=1950*5; /* scatter props per world (1500*MAP_K before v5_257); M
 const RING_MONS=[300,400,500,600,700,800,900,1000,300]; /* monsters per ring 1-9; must equal ringMons in game.go */
 const MAP_K=5,WORLD=6400*MAP_K,C=WORLD/2,TOWN=400,MAXLV=1000,FORGE_MAX=100;
 let RIM=3080*MAP_K; /* current map radius: the Colosseum swaps in ARENA_R */
-const GAME_VERSION='v5_557'; /* v5_444 filled in by tools/build_client.js from the file VERSION (the same number as in the zip name) */
+/* v5_575 RIFT STRIP MAP: a Rift run is a long strip (start pad, 5 monster groups, boss arena), not the round world. The server sends its shape in the 'world' message ("strip", see riftStripShape in riftstrip.go);
+   STRIP is null in every normal world. All numbers are offsets from the hub centre C ("north" = smaller y): w1 corridor half width, w2 arena half width, y0 start edge, y1 corridor end / arena start, y2 far wall, g group centres, by boss. */
+let STRIP=null;
+function stripSet(s){STRIP=s?{w1:+s.w1,w2:+s.w2,y0:+s.y0,y1:+s.y1,y2:+s.y2,g:(s.g||[]).map(Number),by:+s.by,gm:+s.gm||600}:null}
+function stripIn(x,y,m){m=m||0;const dx=Math.abs(x-C);return y<=C-STRIP.y0+m&&y>=C-STRIP.y2-m&&dx<=(y<C-STRIP.y1?STRIP.w2:STRIP.w1)+m}
+function stripClamp(x,y){let yy=clamp(y,C-STRIP.y2,C-STRIP.y0);const gy=stripGateY();if(gy!==null&&yy<gy)yy=gy; /* v5_577 the gate of the first group that is not cleared (stripGateY in 04_rift.js) */
+  const w=yy<C-STRIP.y1?STRIP.w2:STRIP.w1;return{x:clamp(x,C-w,C+w),y:yy}} /* keep equal to riftPlayerClamp in riftstrip.go */
+function stripPts(){const s=STRIP;return[[C-s.w1,C-s.y0],[C-s.w1,C-s.y1],[C-s.w2,C-s.y1],[C-s.w2,C-s.y2],[C+s.w2,C-s.y2],[C+s.w2,C-s.y1],[C+s.w1,C-s.y1],[C+s.w1,C-s.y0]]}
+const GAME_VERSION='v5_579'; /* v5_444 filled in by tools/build_client.js from the file VERSION (the same number as in the zip name) */
 (function(){try{const mk=()=>{const e=document.createElement('div');e.id='verTag';e.textContent=GAME_VERSION;e.style.cssText='position:fixed;right:8px;bottom:3px;z-index:101;font:600 10px/1 Figtree,Arial,sans-serif;letter-spacing:.04em;color:#ffc43d;opacity:.55;pointer-events:none;text-shadow:0 1px 2px #000;user-select:none';document.body.appendChild(e)};if(document.body)mk();else document.addEventListener('DOMContentLoaded',mk)}catch(e){}})();
 const NW=16,ARENA=0,ARENA_R=2250; /* World 0 (Arena) is the PvP arena, worlds 1-15 are the hunting worlds; keep equal to arenaWi / arenaR in game.go */
 const WORLDS=[
@@ -859,7 +867,7 @@ function monsterAt(x,y,boss,blv){
   const d=dist(x,y,C,C);
   let z=0;while(z<8&&d>=ZD[z])z++; /* v5_403 ring by the scaled ring distances (was the unscaled 600/900/..., which put every monster past 3000 units in the last ring); same as newMon in game.go */
   const t=TYPES[boss?(boss.ti!==undefined?boss.ti:BOSSES.indexOf(boss)):z];
-  const lvl=boss?(blv||boss.lvl):levelAt(d);
+  const lvl=blv||(boss?boss.lvl:levelAt(d)); /* v5_575 a level sent by the server wins (the Rift strip groups); normal worlds send none for normal monsters */
   const k=(boss?12:1)*(lvl>300?1+(lvl-300)*.02:1);
   return {x,y,hx:x,hy:y,t,lvl,boss:!!boss,name:boss?boss.n:t.n,col:boss?boss.c:t.c,
     r:boss?30:t.r,spd:boss?t.s*.8:t.s,
@@ -885,8 +893,9 @@ function announceBosses(list){
 }
 function spawnBossWave(){
   const alive=mons.filter(m=>m.boss&&!m.dead).length,n=Math.min(1+Math.floor(rnd()*BOSS_MAX),BOSS_MAX-alive),w=W[curWorld],out=[];
-  for(let k=0;k<n;k++){
-    const a=rnd()*Math.PI*2,d=700+rnd()*(RIM-340-700),bi=Math.floor(rnd()*BOSSES.length),lo=Math.max(w.lo,qBossMin(bi)),lv=lo+Math.floor(rnd()*(w.hi-lo+1));
+  const qn=qBossNeed(),qw=[];if(qn)for(let t=0;t<BOSSES.length;t++)if((qn.m&(1<<t))&&!mons.some(m=>m.boss&&!m.dead&&m.name===BOSSES[t].n&&m.lvl>=qn.lv))qw.push(t); /* v5_559 the bosses the quest needs come first, at the quest level */
+  for(let k=0;k<Math.max(n,qw.length);k++){
+    const a=rnd()*Math.PI*2,d=700+rnd()*(RIM-340-700),bi=k<qw.length?qw[k]:Math.floor(rnd()*BOSSES.length),lo=Math.max(w.lo,qBossMin(bi)),lv=lo+Math.floor(rnd()*(w.hi-lo+1));
     const m=monsterAt(C+Math.cos(a)*d,C+Math.sin(a)*d,BOSSES[bi],lv);
     m.life=BOSS_LIFE;mons.push(m);out.push(m);
   }
@@ -910,9 +919,9 @@ function groupMonsters(list){
 }
 function pullPack(m){for(const o of (m.grp||[]))if(o!==m&&!o.dead&&o.state==='idle')o.state='chase'}
 let worldGen=0;
-function buildWorld(i,spawn){
+function buildWorld(i,spawn,strip){
   worldGen++;P.sel=null;
-  setWorld(i);
+  setWorld(i);stripSet(strip); /* v5_575 a Rift run passes its strip shape, every other world clears it */
   mons.length=0;ores.length=0;items.length=0;projs.length=0;fx.length=0;tele.length=0;P.pend=null;texts.length=0;deco.length=0;parts.length=0;beams.length=0;delayed.length=0;
   const R2=rngSeed(20261101+i*7919);
   for(let k=0;k<9;k++){ /* fixed monster count per ring, even per AREA inside each ring (keep equal to ringMons in game.go) */
@@ -935,23 +944,33 @@ function buildWorld(i,spawn){
   }else if(i!==ARENA)bossWaveT=4+rnd()*16; /* solo: bosses arrive in random waves (see spawnBossWave) */
   for(let n=0;n<80*MAP_K;n++){
     const a=R2()*Math.PI*2,d=400+R2()*(RIM-500);
-    if(i!==ARENA)ores.push({x:C+Math.cos(a)*d,y:C+Math.sin(a)*d,cd:0});
+    if(i!==ARENA&&!STRIP)ores.push({x:C+Math.cos(a)*d,y:C+Math.sin(a)*d,cd:0}); /* v5_575 no ore veins in a Rift strip */
   }
   for(let n=0;n<(i===ARENA?0:SCENERY_N);n++){ /* v5_444 the new Arena has no scatter props at all */ /* v5_257 scenery density +30%: 1500 -> 1950 per map-k. Nothing else draws from R2() after this loop, so every old prop keeps its place and the extra 30% are appended */
     const a=R2()*Math.PI*2,d=Math.sqrt(R2())*RIM;
     if(d<TOWN+40)continue; /* v5_260 the Arena keeps exactly ARENA_PROPS (600) props: every 12th candidate until the cap (v5_259 kept 1 in 8, about 1,200) */
     const k=Math.floor(R2()*54),x=C+Math.cos(a)*d,y=C+Math.sin(a)*d,r=R2(); /* same 4 draws as before */
+    if(STRIP&&!stripIn(x,y,-60))continue; /* v5_575 a Rift strip keeps only the props that stand inside it (the strip gets its own props below) */
     const big=(Math.imul(n,2654435761)>>>0)%100<SCENERY_BIG;
     if(big&&d<TOWN+360)continue; /* v5_407 no BIG props (trees, boulders ...) within 360 of the hub's edge: a giant tree could stand right between the start camera and the hub. The 4 draws above are already made, so every other prop keeps its place. */
     deco.push({k,x,y,s:big?1.6+r*.6:.7+r*.4}); /* v5_258 two sizes: SMALL .7-1.1, BIG 1.6-2.2 (about double), picked by a hash of n so no extra random draw */
   }
-  genVillages(i,rngSeed(55555+i*104729));
+  if(STRIP){ /* v5_575 extra props for the strip (it is a small part of the round world, which would leave it bare): big ones only along the walls so the middle lane stays open */
+    const RS=rngSeed(777+i*31);
+    for(let n=0;n<1400;n++){
+      const y=C-STRIP.y0-RS()*(STRIP.y2-STRIP.y0),w=y<C-STRIP.y1?STRIP.w2:STRIP.w1,x=C+(RS()*2-1)*(w-70),k=Math.floor(RS()*54),r=RS();
+      if(Math.abs(y-(C-STRIP.by))<260&&Math.abs(x-C)<260)continue;
+      const big=Math.abs(x-C)>w-380&&r>.45;
+      deco.push({k,x,y,s:big?1.6+r*.6:.7+r*.4});
+    }
+    bld.length=0;
+  }else genVillages(i,rngSeed(55555+i*104729));
   buildDecoGrid();buildBldGrid();
 }
 buildWorld(1);
 
 /* ---------- helpers ---------- */
-var CP={log:[],cur:'all',th:new Map(),un:{world:0,sys:0,party:0},who:new Map(),raf:0,stick:true};
+var CP={log:[],cur:'all',th:new Map(),un:{world:0,sys:0,party:0,clan:0},who:new Map(),raf:0,stick:true};
 /* feed(): the floating text over the game. say(): feed + a line in the chat window's System tab. */
 function feed(t,col,ms){
   ms=ms||6000;
@@ -1053,7 +1072,7 @@ document.addEventListener('visibilitychange',()=>{if(document.hidden)saveNow()})
 window.addEventListener('pagehide',saveNow);window.addEventListener('beforeunload',saveNow);
 function save(){
   if(!AUTH.ok)return;
-  const str=JSON.stringify({v:2,pm:PVPLVL,ts:Date.now(),gv:GEAR_VER,sv:AUTH.ver===null?undefined:AUTH.ver,lvl:P.lvl,exp:P.exp,coins:P.coins,ore:P.ore,wlv:P.wlv,alv:P.alv,wv:2,wi:curWorld===ARENA?1:curWorld,eq:EQ,as:AUTOSK.map(x=>x?1:0),sk:SKIN,lkv:2,lk:LOOKS.map((v,i)=>i===P.cls?SKIN:v),gear:P.gear,bag:bagArr(),pots:P.pots,wh:whArr(),eg:P.eggs|0,pt:P.pets,sp:P.pet||'',fb:P.fightBack?1:0,tm:P.tapMove?1:0,js:P.joySmall?1:0,mk:1,sg:1,q:qSave(),wp:wpSave(),wx:wpxSave(),ac:achSave(),cl:P.cls,cs:CLS_STORE.map(x=>x?{e:x.e,a:x.a.map(y=>y?1:0)}:null),ap:P.autoPot?1:0,ah:P.apHp,aq:P.apQi});
+  const str=JSON.stringify({v:2,pm:PVPLVL,ts:Date.now(),gv:GEAR_VER,sv:AUTH.ver===null?undefined:AUTH.ver,lvl:P.lvl,exp:P.exp,coins:P.coins,ore:P.ore,wlv:P.wlv,alv:P.alv,wv:2,wi:curWorld===ARENA?1:curWorld,eq:EQ,as:AUTOSK.map(x=>x?1:0),sk:SKIN,lkv:2,lk:LOOKS.map((v,i)=>i===P.cls?SKIN:v),gear:P.gear,bag:bagArr(),pots:P.pots,wh:whArr(),eg:P.eggs|0,pt:P.pets,sp:P.pet||'',fb:P.fightBack?1:0,tm:P.tapMove?1:0,js:P.joySmall?1:0,mk:1,sg:1,q:qSave(),wp:wpSave(),wx:wpxSave(),tr:treSave(),ac:achSave(),dq:dqSave(),cl:P.cls,cs:CLS_STORE.map(x=>x?{e:x.e,a:x.a.map(y=>y?1:0)}:null),ap:P.autoPot?1:0,ah:P.apHp,aq:P.apQi});
   try{localStorage.setItem(saveKey(),str)}catch(e){}
   cloudPush(str);
   netInfo();
@@ -1069,7 +1088,7 @@ function load(){
     P.bag=parseGear(s.bag,200);P.wh=parseGear(s.wh,WH_CAP);P.eggs=clamp(s.eg|0,0,99999);P.pets=parsePets(s.pt);P.pet=petLoad(s.sp);P.pf=null;
     PVPLVL=clamp(s.pm|0,0,3);
     if(s.pots)P.pots={hp:clamp(s.pots.hp|0,0,9999),qi:clamp(s.pots.qi|0,0,9999),tp:clamp(s.pots.tp|0,0,9999),ck:clamp(s.pots.ck|0,0,9999)};P.autoPot=s.ap!==0;P.apHp=clamp((s.ah|0)||35,5,95);P.apQi=clamp((s.aq|0)||20,5,95);P.fightBack=s.fb!==0;P.tapMove=s.tm!==0;P.joySmall=s.js===1;applyJoySize();
-    wpLoad(s.wp);wpxLoad(s.wx);achLoad(s.ac); /* v5_469 waypoints, v5_470 bought waypoints */
+    wpLoad(s.wp);wpxLoad(s.wx);treLoad(s.tr);achLoad(s.ac);dqLoad(s.dq); /* v5_469 waypoints, v5_470 bought waypoints */
     qLoad(s); /* v5_384 quests: before the saved world is checked against the world locks */
     let wi=s.wi|0;if(s.wv!==2&&wi<=10)wi++; /* older saves: world numbers started at 0 for Ashen Reach */
     wi=clamp(wi,0,NW-1);if(wi===ARENA)wi=1;if(!worldOpen(wi))wi=1;if(wi!==curWorld)buildWorld(wi);
@@ -1888,7 +1907,7 @@ const AUTO_REALM_SPAN=1;let autoAnc=null; /* {w:world, z:zone index} while auto-
 function zoneIdxAt(x,y){const d=dist(x,y,C,C);for(let k=0;k<ZONES.length-1;k++)if(d<ZONES[k].d)return k;return ZONES.length-1}
 function autoAnchorNow(){autoAnc={w:curWorld,z:zoneIdxAt(P.x,P.y),x:P.x,y:P.y}} /* v5_335 x,y = the spot where the anchor was set: after a death the player RUNS back to it (P.arRun, see respawn) */
 function autoRealmLimits(){ /* [lowest, highest] allowed zone index, or null = no limit (auto-hunt off, or the Arena which has no zones) */
-  if(!auto||curWorld===ARENA||!ZONES.length)return null;
+  if(!auto||curWorld===ARENA||!ZONES.length||STRIP)return null; /* v5_577 a Rift strip has no zones: auto-hunt may follow the groups all along it */
   if(!autoAnc||autoAnc.w!==curWorld)autoAnchorNow();
   return [Math.max(0,autoAnc.z-AUTO_REALM_SPAN),Math.min(ZONES.length-1,autoAnc.z+AUTO_REALM_SPAN)];
 }
@@ -1905,9 +1924,10 @@ function autoRealmClamp(){
 function nearest(maxd){
   let best=null,bd=maxd;
   if(pvpOnly()){for(const q of foes()){const d=dist(q.x,q.y,P.x,P.y);if(d<bd){bd=d;best=q}}return best}
-  const L=autoRealmLimits();
+  const L=autoRealmLimits(),gy=STRIP?stripGateY():null;
   for(const m of mons){
     if(m.dead||m.pend)continue;
+    if(gy!==null&&m.y<gy)continue; /* v5_577 Rift: monsters behind the gate of the group that is not cleared yet cannot be reached */
     if(m===P.skipM&&P.skipT>0)continue; /* v5_315 the stuck-target watchdog skips a monster that took no damage for 5 s */
     if(L){const z=zoneIdxAt(m.x,m.y);if(z<L[0]||z>L[1])continue} /* v5_283 auto-hunt: only monsters inside the allowed zones */
     const d=dist(m.x,m.y,P.x,P.y);
@@ -1928,6 +1948,7 @@ function hurtPlayer(dmg,byPlayer,atkLv,mon,pvpCrit){
   if(byPlayer){P.pvHitT=performance.now()/1000;P.pvHitLv=atkLv||0} /* v5_74: remembered for healP */
   const D=byPlayer?pvpDom(atkLv):0; /* v5_70 gap dominance: a far higher level player ignores your dodge / reductions / shield */
   if(atkLv!==undefined&&rnd()<evaChance(atkLv)*(1-D)){spark(P.x,P.y,'#bfe6ff',6,120,.3,2.4);pop(P.x,P.y-24,'DODGE','#bfe6ff',14);SFX('dodge');combatPing();return}
+  treHit(); /* v5_568 a hit that lands cancels the treasure chest you are opening */
   let tCrit=false;
   if(byPlayer){ /* player crit (the server tells us it was one): Crit EVA can turn it into a normal hit, otherwise Crit DMG reduction trims the bonus */
     if(pvpCrit){tCrit=true;if(rnd()<cevVal()/100*(1-D)){dmg=Math.max(1,Math.round(dmg/CRIT_MUL));tCrit=false}else dmg=Math.max(1,Math.round(dmg*(1-(1-1/CRIT_MUL)*cdrVal()/100*(1-D))))}
@@ -1974,8 +1995,10 @@ const PVP_NAMES=['Peaceful','Lawful','Hostile','Carnal'],PVP_COL=['#6dde73','#7c
 const PVP_INFO=['You cannot attack players.','You may attack only Hostile and Carnal players (never friends, clan mates or party).','You may attack anyone except your friends, clan mates and party.','You may attack anyone except your party. Peaceful players are fair game too.'];
 const pvpOnly=()=>PVPMODE&&MP;
 function pvpRule(q){ /* may I (in my mode) attack this player? keep equal to pvpCanHit() in game.go */
-  if(PVPLVL<=0||PARTY.ids.has(q.id))return false;
-  if(CW.en.size&&CW.en.has(String(q.name).toLowerCase()))return true; /* v5_557 a clan at war with yours (live war): attackable in every mode but Peaceful, like pvpCanHit in game.go */
+  if(PARTY.ids.has(q.id))return false;
+  if(wbLocked(q.id))return true; /* v5_571 somebody opening a World Boss chest can be hit in every mode (pvpCanHit in game.go) */
+  if(cwEnemy(q))return true; /* v5_557 a clan at war with yours (live war): attackable in EVERY mode, Peaceful too (v5_558), like pvpCanHit in game.go */
+  if(PVPLVL<=0)return false;
   if(PVPLVL>=3)return true;
   if(frIs(q.name)||clIs(q.name))return false;
   if(PVPLVL===1)return (q.pm|0)>=2;
@@ -1999,7 +2022,7 @@ function setPvpLvl(n,quiet){
 function togglePvpMode(){ /* the 'ATK Players Only' switch (P key) */
   if(!started)return;
   if(!MP){say('PvP needs the multiplayer server.','#8d9aa2');return}
-  if(!PVPMODE&&PVPLVL<=0){say('ATK Players Only needs a PvP mode — in Peaceful you cannot attack players. Pick Lawful, Hostile or Carnal.','#8d9aa2',6000);return}
+  if(!PVPMODE&&PVPLVL<=0&&!CW.en.size){say('ATK Players Only needs a PvP mode — in Peaceful you cannot attack players. Pick Lawful, Hostile or Carnal.','#8d9aa2',6000);return}
   PVPMODE=!PVPMODE;pvpUI(true);
   if(PVPMODE){
     if(P.target&&!P.target.isPl)P.target=null;
@@ -2043,7 +2066,7 @@ function togglePvpPanel(){
 }
 const pvpOk=q=>MP&&P.dead<=0&&!q.dead&&!inTown()&&!inHubAt(q.x,q.y)&&pvpRule(q);
 function foes(){ /* players I may hit right now: needs ATK Players Only, the Arena, or a player I explicitly targeted */
-  const a=[];if(!MP||P.dead>0||inTown()||PVPLVL<=0)return a;
+  const a=[];if(!MP||P.dead>0||inTown()||(PVPLVL<=0&&!CW.en.size))return a;
   if(!(PVPMODE||curWorld===ARENA||(P.target&&P.target.isPl)))return a;
   for(const q of NET.peers.values())if(pvpOk(q))a.push(q);return a}
 function hitPeer(q,dmg,crit){
@@ -2089,7 +2112,8 @@ function peerAt(wx,wy,ex){
 }
 function respawn(){
   P.dashT=0;P.dg=0;
-  P.x=C;P.y=C+110;P.hp=maxHp();P.qi=maxQi();P.dead=0;P.bfT=0;P.sh=0;
+  {const q=(typeof RF!=='undefined'&&RF.on)?rfCp():{x:C,y:C+110};P.x=q.x;P.y=q.y} /* v5_575 in a Rift strip you get up at the start pad / the last cleared group */
+  P.hp=maxHp();P.qi=maxQi();P.dead=0;P.bfT=0;P.sh=0;
   P.fol=null; /* v5_338 a death ends 'follow the leader' */
   /* v5_335 auto-hunt still on after a death: run from the hub back to where auto-hunt was started instead of being teleported by autoRealmClamp (05_render2d.js) */
   P.arRun=(auto&&autoAnc&&autoAnc.w===curWorld&&curWorld!==ARENA&&autoAnc.x!==undefined)?{x:autoAnc.x,y:autoAnc.y,t:0}:null;
@@ -2244,8 +2268,8 @@ function enterWorld(i){
   $('worlds').hidden=true;
   setTimeout(()=>arriveWorld(i),120); /* lets the screen paint before the (blocking) world build */
 }
-function arriveWorld(i,spawn){
-  buildWorld(i,spawn);
+function arriveWorld(i,spawn,strip){
+  buildWorld(i,spawn,strip);
   P.x=C;P.y=C+110;P.hp=maxHp();P.qi=maxQi();P.target=null;P.mv=null;P.task=null;P.mine=0;P.pvpT=0;stopMine();
   $('worlds').hidden=true;
   xferHide();ring(P.x,P.y,110,'#ffffff');ring(P.x,P.y,70,W[i].acc||'#34e6a4');spark(P.x,P.y,'#ffffff',26,240,.8,3.2,100); /* v5_341 arrival flash */
@@ -2325,7 +2349,7 @@ function doDodge(dx,dy){
   P.dvx=dx/l;P.dvy=dy/l;
   /* v5_304 DODGE TYPE, relative to where the character faces right now: 1 forward (+-45 deg) = roll and run, 2 left / right = turn to that side and roll, 3 back (more than 135 deg) = back dive AND ROLL (v5_308), the character keeps facing the front */
   {let da=Math.atan2(P.dvy,P.dvx)-P.face;da=Math.atan2(Math.sin(da),Math.cos(da));const ad=Math.abs(da);P.dg=ad<.7854?1:ad>2.356?3:2;P.dgU=0}
-  P.dashT=DASH_T;P.dcd=DASH_CD;P.inv=Math.max(P.inv>0?P.inv:0,DODGE_INV);P.skLock=Math.max(P.skLock||0,DODGE_INV);P.atkCd=Math.max(P.atkCd||0,DODGE_INV);
+  dqCount('dodge');P.dashT=DASH_T;P.dcd=DASH_CD;P.inv=Math.max(P.inv>0?P.inv:0,DODGE_INV);P.skLock=Math.max(P.skLock||0,DODGE_INV);P.atkCd=Math.max(P.atkCd||0,DODGE_INV);
   if(P.dg!==3)P.face=Math.atan2(P.dvy,P.dvx);P.mv=null;P.task=null;P.mine=0;
   fxs({k:'dg',d:P.dg,f:+P.face.toFixed(2),x:Math.round(P.x),y:Math.round(P.y)}); /* other players play the same dodge animation */
   ring(P.x,P.y,48,'#bfe9ff');ring(P.x,P.y,80,'#ffffff');
@@ -2413,7 +2437,7 @@ function usePot(k,auto){
   if(k==='ck'){if(P.hp>=maxHp()){say('HP is already full.','#8d9aa2');return}const h=healP(Math.round(maxHp()*CK_PCT));P.hp=Math.min(maxHp(),P.hp+h);pop(P.x,P.y-30,'+'+h,'#f0b25a',17);spark(P.x,P.y,'#f0b25a',16,90,.9,2.8,60);ring(P.x,P.y,60,'#f0b25a')}
   else if(k==='hp'){if(P.hp>=maxHp())return;const h=healP(Math.round(maxHp()*HP_POT_PCT));P.hp=Math.min(maxHp(),P.hp+h);pop(P.x,P.y-30,'+'+h,'#ff8a80',15);spark(P.x,P.y,'#ff9a8a',10,70,.8,2.6,50)}
   else{if(P.qi>=maxQi())return;const q=Math.round(maxQi()*MP_POT_PCT);P.qi=Math.min(maxQi(),P.qi+q);pop(P.x,P.y-30,'+'+q+' MP','#8fd0ff',14);spark(P.x,P.y,'#8fd0ff',10,70,.8,2.6,50)}
-  P.pots[k]--;pot[k]=k==='ck'?CK_CD:POT_CD;SFX('potion');P.act={n:'drink',id:(P.act?P.act.id:0)+1};fxs({k:'ac',e:'drink'});save();if(!$('bag').hidden)renderBag();
+  P.pots[k]--;dqCount('pot');pot[k]=k==='ck'?CK_CD:POT_CD;SFX('potion');P.act={n:'drink',id:(P.act?P.act.id:0)+1};fxs({k:'ac',e:'drink'});save();if(!$('bag').hidden)renderBag();
 }
 function autoPot(){if(!P.autoPot||!started||P.dead>0)return;if(P.hp<maxHp()*(P.apHp||35)/100)usePot('hp',true);if(P.qi<maxQi()*(P.apQi||20)/100)usePot('qi',true)}
 function bagRow(label,val,col){const d=document.createElement('div');d.className='row';const b=document.createElement('b');b.textContent=label;if(col)b.style.color=col;const v=document.createElement('span');v.textContent=val;d.appendChild(b);d.appendChild(v);return d}
@@ -3526,7 +3550,7 @@ Q(1,{tag:'Hollow Seal',name:'The Hollow Seal',giver:'Gatewarden Ren',smith:'Forg
  steps:[
   {k:'collect',mons:[6],n:15,p:.3,item:'Road Token',to:'ren',done:[['Hero','“The roads are clear. Here are the Road Tokens.”'],['Gatewarden Ren','“The roads are ours again. Now the seal itself: its three fragments are held by the lords of this land. Forgemaster Hua will forge them into a key.”']],say:'With their king fallen, the {mons} of {zones} have claimed the high roads of his land. Prove you can hold them: bring me <b>{n} {items}</b>.'},
   {k:'frags',bosses:[0,1,2],noun:'fragments',items:['Mist Fang','Rho’s Seal','Gor’s Stone Heart'],to:'hua',cost:qc(1,1,1),make:'Hollow Key',verb:'Forge',done:[['Hero','“I have the three fragments.”'],['Forgemaster Hua','“Mist Fang, Rho’s Seal and Gor’s Stone Heart. Give me a moment at the anvil... There. The Hollow Key. It will carry you as far as the Emperor, and no further.”']],say:'Now the seal itself. Its three fragments are held by the three lords of this land: {bosses}. Hunt them (watch the minimap), even Rho, whose fragment is not the Key-Stone you already took, and take the fragments to {smith} at the Lotus Forge.'},
-  {k:'boss',boss:3,item:'Emperor’s Sigil',to:'ren',done:[['Hero','“The Hollow Emperor has fallen. I have his sigil.”'],['Gatewarden Ren','“Then the seal is broken, hero. The way to {next} is open. Walk through the gate whenever you are ready.”']],say:'The key is forged. Cross to the far rim and slay <b>{boss}</b>. A party of up to four is wise.'}]});
+  {k:'boss',boss:3,item:'Emperor’s Sigil',to:'ren',done:[['Hero','“The Hollow Emperor has fallen. I have his sigil.”'],['Gatewarden Ren','“Then the seal is broken, hero. The way to {next} is open. Walk through the gate whenever you are ready.”']],say:'The key is forged. Cross to the far rim and slay <b>{boss}</b>. A Rift party of up to five is wise.'}]});
 Q(2,{tag:'Warlord’s Tithe',name:'The Warlord’s Tithe',giver:'Marshal Kessa',smith:'Armorer Brann',title:'Tithebreaker',fin:'Claim the road',
  intro:'The warlords of this land keep the road to {next} shut and charge a tithe in blood. Break their hold and I will open it.',
  outro:'The tithe is paid in full and the warlords are broken. The road to {next} lies open.',
@@ -3667,6 +3691,9 @@ function qLive(s){
   return [Math.min(n,s.n),s.n];
 }
 const qMons=(d,s)=>s.mons.map(i=>W[d.w].m[i]),qZones=(d,s)=>(s.zones||s.mons).map(i=>W[d.w].z[i]),qBosses=(d,s)=>s.bosses.map(i=>W[d.w].b[i][0]);
+/* v5_561 QUEST BOSS LEVEL RANGE: a quest boss must be between qBossLo(d) and the world's top level, never only the top level. It is the quest's level, but at least 20 levels below the world's top (World 3: Lv 130-150, not 150+; World 4: 180-200). The player's own level to start the quest (minLv) is unchanged. */
+const qBossLo=d=>Math.max(W[d.w].lo,Math.min(d.minLv,W[d.w].hi-20));
+const qBossTxt=d=>qBossLo(d)>=W[d.w].hi?'Lv '+W[d.w].hi:'Lv '+qBossLo(d)+'-'+W[d.w].hi;
 const qNm=(d,k)=>k==='ren'?d.giver:d.smith;
 function qStepDone(s,a){switch(s.k){case 'collect':case 'mine':case 'egg':case 'hatch':return a.tk>=s.n;case 'hunt':return a.tk>=s.n&&(a.tk2|0)>=s.m;case 'frags':case 'scout':return qBits(a.fr)>=qNeed(s);case 'boss':return !!a.sg;case 'pet':case 'forge':case 'gear':{if(a.dv)return true;const l=qLive(s);return l[0]>=l[1]}default:return true}}
 const qTitle=()=>{let t='';for(let w=1;w<=QLAST+1;w++){const d=QDEF[w],sd=SDEF[w];if(d&&qDone(w))t=d.title;else if(sd&&qChainDone(w))t=sd.title}return t}; /* v5_392 chapter titles count too */
@@ -3720,8 +3747,8 @@ function qGot(txt){say(txt,'#9fe8c8',5000);pop(P.x,P.y-46,txt,'#9fe8c8',12);bagL
 function qKill(m){
   const a=qAny();if(!a||curWorld!==a.w)return;
   const d=qDef(a),s=qStep(a);if(!s)return;
-  if(m.boss&&(s.k==='frags'?qBosses(d,s).includes(m.name):s.k==='boss'&&m.name===W[d.w].b[s.boss][0])&&m.lvl<d.minLv){ /* v5_401 a quest boss must be at least the quest's level (random-wave bosses come in every level of the world) */
-    if(!(s.k==='frags'&&(a.fr&(1<<qBosses(d,s).indexOf(m.name))))&&!(s.k==='boss'&&a.sg))say(m.name+' (Lv '+m.lvl+') is too weak for this quest. Find one of Lv '+d.minLv+' or higher.','#ff9a6a',6000);
+  if(m.boss&&(s.k==='frags'?qBosses(d,s).includes(m.name):s.k==='boss'&&m.name===W[d.w].b[s.boss][0])&&m.lvl<qBossLo(d)){ /* v5_401 / v5_561 a quest boss must be at least the quest's level (random-wave bosses come in every level of the world) */
+    if(!(s.k==='frags'&&(a.fr&(1<<qBosses(d,s).indexOf(m.name))))&&!(s.k==='boss'&&a.sg))say(m.name+' (Lv '+m.lvl+') is too weak for this quest. Find one of '+qBossTxt(d)+'.','#ff9a6a',6000);
     return;
   }
   if(s.k==='collect'&&!m.boss&&a.tk<s.n&&qMons(d,s).includes(m.name)){
@@ -3744,12 +3771,22 @@ function qKill(m){
   }else return;
   saveSoon();qHud();if(QUI&&!QUI.el.hidden)qRender();
 }
+/* v5_559 QUEST BOSS WAIT: the boss types (bit mask, types 0-3) the current quest step still needs in this world and their level (the quest level, at most the world's top level): {m,lv} or null. Solo waves (spawnBossWave) and the server (net message 'qb') bring them first and soon. */
+function qBossNeed(){
+  const a=qAny();if(!a||a.w!==curWorld)return null;
+  const d=qDef(a),s=qStep(a);if(!s)return null;
+  let m=0;
+  if(s.k==='boss'){if(!a.sg)m|=1<<s.boss}
+  else if(s.k==='frags')s.bosses.forEach((b,i)=>{if(!(a.fr&(1<<i)))m|=1<<b});
+  return m?{m,lv:Math.min(qBossLo(d),W[curWorld].hi)}:null}
+let qbKey='';
+function qbSend(force){const n=(MP&&NET.on&&NET.joined)?qBossNeed():null,k=n?n.m+':'+n.lv:'0';if(!force&&k===qbKey)return;qbKey=k;if(MP&&NET.on&&NET.joined)netSend({t:'qb',on:n?n.m:0,lv:n?n.lv:0})}
 /* v5_402 a random boss wave never brings a quest boss below the quest's level: the lowest level a boss of type bi may spawn at while this world's quest hunts it (0 = no limit) */
 function qBossMin(bi){
   const a=qAny();if(!a||a.w!==curWorld)return 0;
   const d=qDef(a),s=qStep(a);if(!s)return 0;
   const hit=s.k==='boss'?(s.boss===bi&&!a.sg):s.k==='frags'?(s.bosses.includes(bi)&&!(a.fr&(1<<s.bosses.indexOf(bi)))):false;
-  return hit?Math.min(d.minLv,W[curWorld].hi):0;
+  return hit?Math.min(qBossLo(d),W[curWorld].hi):0;
 }
 /* v5_394 counters of the new kinds: qCount('mine'|'egg'|'hatch', n) from the mining code, giveEgg and hatchEggs. Mining and egg catching count in the quest's world only. */
 function qCount(kind,n){
@@ -3809,6 +3846,7 @@ function qMark(n){ /* '!' = a quest to take, '?' = something to hand in / forge 
 }
 function qHud(){
   const hud=$('hud');if(!hud)return;
+  try{qbSend()}catch(e){}
   let el=$('qTrack');
   if(!el){el=document.createElement('div');el.id='qTrack';el.className='tx';el.title='Quest log (J)';
     el.style.cssText='position:absolute;left:calc(10*var(--u));top:calc(118*var(--u));width:calc(214*var(--u));font:600 calc(10.5*var(--u)) var(--body,sans-serif);color:#ffc43d;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;pointer-events:auto;cursor:pointer;text-shadow:0 1px 2px #000';
@@ -3886,8 +3924,8 @@ function qRows(d,s,a,i){
     out.push([(s.item?qPlu(s.item)+' · ':'Slay · ')+mons+' ('+zn+')',past,past?'done':cur?a.tk+'/'+s.n:'0/'+s.n])
   }else if(s.k==='frags'){
     if(s.bosses.length>qNeed(s))out.push(['Any '+qNeed(s)+' of '+s.bosses.length+' '+(s.noun||'trophies'),past,past?'done':cur?qBits(a.fr)+'/'+qNeed(s):''])
-    s.bosses.forEach((b,j)=>out.push([s.items[j]+' · '+W[d.w].b[b][0]+' (Lv '+d.minLv+'+)',past||(cur&&!!(a.fr&(1<<j))),past?'used':(cur&&(a.fr&(1<<j)))?'held':'—']))
-  }else if(s.k==='boss')out.push([s.item+' · '+W[d.w].b[s.boss][0]+' (Lv '+d.minLv+'+)',past||(cur&&!!a.sg),past?'done':(cur&&a.sg)?'held':'—']);
+    s.bosses.forEach((b,j)=>out.push([s.items[j]+' · '+W[d.w].b[b][0]+' ('+qBossTxt(d)+')',past||(cur&&!!(a.fr&(1<<j))),past?'used':(cur&&(a.fr&(1<<j)))?'held':'—']))
+  }else if(s.k==='boss')out.push([s.item+' · '+W[d.w].b[s.boss][0]+' ('+qBossTxt(d)+')',past||(cur&&!!a.sg),past?'done':(cur&&a.sg)?'held':'—']);
   else if(s.k==='scout')s.zones.forEach((z,j)=>out.push(['Scout '+W[d.w].z[z],past||(cur&&!!(a.fr&(1<<j))),past?'done':(cur&&(a.fr&(1<<j)))?'seen':'—']));
   else if(s.k==='hunt'){const dn=past||(cur&&qStepDone(s,a));out.push(['Kill '+qList(qMons(d,s)),past||(cur&&a.tk>=s.n),past?'done':cur?a.tk+'/'+s.n:'0/'+s.n]);out.push(['Collect '+qPlu(s.item),past||(cur&&(a.tk2|0)>=s.m),past?'done':cur?(a.tk2|0)+'/'+s.m:'0/'+s.m])}
   else if(s.k==='mine'||s.k==='egg'||s.k==='hatch')out.push([({mine:'Mine ore veins',egg:'Catch Pet Eggs (boss drops)',hatch:s.sp?'Hatch special pets':'Hatch eggs in the Pet Nest'})[s.k],past,past?'done':cur?a.tk+'/'+s.n:'0/'+s.n]);
@@ -5480,6 +5518,8 @@ const ACH_LIST=[
   {id:'w3',n:'World Explorer',d:'Discover every realm waypoint in all '+(NW-1)+' worlds',g:(NW-1)*ZD.length,v:achWpAll,t:'Explorer of All Worlds',r:[200000,30]},
   {id:'x1',n:'Pathfinder',d:'Buy a waypoint',g:1,v:()=>ACH.wx,t:'Pathfinder',r:[1000,5]},
   {id:'x2',n:'Waymaker',d:'Buy 15 waypoints',g:15,v:()=>ACH.wx,t:'Waymaker',r:[20000,10]},
+  {id:'t1',n:'Roofwalker',d:'Open 5 hidden treasure caches',g:5,v:()=>treTotal(),t:'Roofwalker',r:[3000,5]},
+  {id:'t2',n:'Treasure Hunter',d:'Open 50 hidden treasure caches',g:50,v:()=>treTotal(),t:'Treasure Hunter',r:[40000,10]},
   {id:'f1',n:'Swiftstep',d:'Fast travel 25 times',g:25,v:()=>ACH.ft,t:'Swiftstep',r:[2000,5]},
   {id:'f2',n:'Windwalker',d:'Fast travel 250 times',g:250,v:()=>ACH.ft,t:'Windwalker',r:[20000,10]},
   {id:'c1',n:'Coin Collector',d:'Earn 100,000 coins from monsters',g:1e5,v:()=>ACH.ce,t:'Coin Collector',r:[5000,5]},
@@ -5544,10 +5584,11 @@ function achLoad(o){
   if(typeof o.t==='string'&&ACH.d[o.t])ACH.t=o.t;
 }
 /* events from the rest of the game */
-function achKill(m){ACH.k++;if(m&&m.boss)ACH.b++}
+function achKill(m){ACH.k++;dqCount('kill');if(m&&m.boss){ACH.b++;dqCount('boss')}}
 function achCoins(n){ACH.ce+=n}
 function achCombineFail(c){if(c>=0&&c<6)ACH.cfc[c]++} /* a failed pet combine of two Class c pets (0 = F) */
-function achCount(k,n){ACH[k]=(ACH[k]||0)+(n===undefined?1:n)}
+const DQ_ACH={fs:'forge',eh:'hatch',ft:'ft',om:'mine'}; /* v5_568 achievement counters that also feed daily / weekly quests (a mined vein counts once, whatever the ore amount) */
+function achCount(k,n){ACH[k]=(ACH[k]||0)+(n===undefined?1:n);if(DQ_ACH[k])dqCount(DQ_ACH[k],k==='om'?1:n)}
 /* claim: pays the reward and unlocks the title */
 function achClaim(id,quiet){
   const a=achById(id);if(!a||!achReady(a))return false;
@@ -5604,8 +5645,11 @@ function achUi(){
 function achOpen(){if(!started)return;const el=achUi();$('menu').hidden=true;el.hidden=false;achRender()}
 function achClose(){if(ACH_UI)ACH_UI.hidden=true}
 /* v5_484 orange number on the Menu button = achievements ready to claim (same badge as the Online button; hidden at 0) */
-function achBadge(){let n=0;for(const a of ACH_LIST)if(achReady(a))n++;const t=n>99?'99+':String(n),d=n?'':'none',tt=n?n+' achievement'+(n>1?'s':'')+' ready to claim':'';
-  for(const id of ['gearN','achN']){const b=$(id);if(!b)continue;if(b.textContent!==t)b.textContent=t;if(b.style.display!==d)b.style.display=d;b.title=tt}}
+function achBadge(){let n=0;for(const a of ACH_LIST)if(achReady(a))n++;
+  const q=dqReady(); /* v5_568 the Menu button badge also counts daily rewards ready; the Achievements item counts achievements only */
+  for(const [id,c,tt] of [['achN',n,n+' achievement'+(n>1?'s':'')+' ready to claim'],['gearN',n+q,(n+q)+' reward'+(n+q>1?'s':'')+' ready to claim']]){
+    const b=$(id);if(!b)continue;const t=c>99?'99+':String(c),d=c?'':'none';
+    if(b.textContent!==t)b.textContent=t;if(b.style.display!==d)b.style.display=d;b.title=c?tt:''}}
 function achRender(){
   achBadge();
   if(!ACH_UI||ACH_UI.hidden)return;
@@ -5642,6 +5686,284 @@ function achTick(dt){
 }
 /* menu button */
 /* v5_498 the Achievements button in the System window is gone: Achievements opens from the Menu grid (and /ach) */
+/* ---------- v5_568 DAILY / WEEKLY QUESTS, LOGIN STREAK AND LOGIN CALENDAR ----------
+   Window: Menu > Daily (or chat /daily). Three tabs:
+     Daily     3 quests that renew every day at local midnight (same 3 for every player, picked from the date), plus a bonus for finishing all 3.
+     Weekly    3 bigger quests that renew every Monday, plus a bonus chest (gear piece, eggs, Home Scrolls) for finishing all 3.
+     Calendar  this month with a stamp on every day you claimed the login reward. One claim per day. Claiming the day after the last claim keeps the STREAK going, a missed day starts it again at 1.
+   STREAK BONUS: +5% on every quest reward and login reward per streak day after the first, up to +50% (streak 11+). Streak milestones (7 / 14 / 30 / 60 / 100 days) pay extra eggs and Home Scrolls once.
+   Login rewards grow with the number of days claimed this month; the 7th, 14th, 21st and 28th claim also hold a gear piece (Rare or better) and Pet Eggs.
+   Progress comes from small hooks (dqCount): kills / bosses (achKill), forge successes, hatches, fast travels, mined veins (achCount), potions (usePot), dodges (doDodge), treasure caches (treOpen).
+   The saved block is 'dq' (older clients ignore it). The clock is the device clock, but it can never go backwards (DQ.ts keeps the latest time seen), so setting it back gains nothing.
+   Tune everything in DQ_DAILY / DQ_WEEKLY (quest pools) and dqQuestReward / dqLoginReward (rewards). */
+const DQ={d:'',q:[],w:'',wq:[],ad:0,aw:0,s:0,b:0,l:'',ts:0,c:{},ms:0}; /* d day key, q daily quests, w week key (Monday), wq weekly quests, ad / aw 'all done' bonus claimed, s streak, b best streak, l last login-claim day, ts latest time seen, c {'YYYY-MM':[days claimed]}, ms last streak milestone paid */
+const DQ_DAILY=[ /* k = counter, n = text with {n}, lo..hi goal (multiples of st), w = reward weight */
+  {k:'kill',n:'Defeat {n} monsters',lo:40,hi:100,st:10,w:1},
+  {k:'boss',n:'Defeat {n} boss(es)',lo:1,hi:2,st:1,w:1.6},
+  {k:'mine',n:'Mine {n} ore veins',lo:6,hi:14,st:2,w:1},
+  {k:'forge',n:'Succeed at {n} forge strikes',lo:2,hi:5,st:1,w:1.1},
+  {k:'pot',n:'Use {n} potions',lo:4,hi:8,st:1,w:.8},
+  {k:'dodge',n:'Dodge-roll {n} times',lo:15,hi:40,st:5,w:.8}];
+const DQ_WEEKLY=[
+  {k:'kill',n:'Defeat {n} monsters',lo:500,hi:900,st:50,w:1},
+  {k:'boss',n:'Defeat {n} bosses',lo:4,hi:8,st:1,w:1.2},
+  {k:'mine',n:'Mine {n} ore veins',lo:50,hi:90,st:5,w:1},
+  {k:'forge',n:'Succeed at {n} forge strikes',lo:15,hi:30,st:5,w:1},
+  {k:'pot',n:'Use {n} potions',lo:25,hi:50,st:5,w:.9},
+  {k:'chest',n:'Open {n} treasure cache(s) on the rooftops',lo:1,hi:3,st:1,w:1.6},
+  {k:'hatch',n:'Hatch {n} Pet Eggs',lo:3,hi:6,st:1,w:1.1},
+  {k:'ft',n:'Fast travel {n} times',lo:5,hi:10,st:1,w:.8},
+  {k:'dodge',n:'Dodge-roll {n} times',lo:150,hi:300,st:25,w:.8}];
+const DQ_MS=[7,14,30,60,100]; /* streak milestones */
+const DQ_CAL_MS=[7,14,21,28]; /* login claims in a month that hold a gear piece */
+function dqNow(){const n=Date.now();if(n>DQ.ts)DQ.ts=n;return DQ.ts} /* never goes back */
+const dqPad=n=>(n<10?'0':'')+n;
+function dqDayKey(ms){const d=new Date(ms);return d.getFullYear()+'-'+dqPad(d.getMonth()+1)+'-'+dqPad(d.getDate())}
+function dqWeekKey(ms){const d=new Date(ms);d.setHours(12,0,0,0);d.setDate(d.getDate()-((d.getDay()+6)%7));return dqDayKey(d.getTime())} /* the Monday of that week */
+const dqMonthKey=k=>k.slice(0,7);
+function dqDayNum(k){const p=k.split('-');return Math.round(Date.UTC(+p[0],+p[1]-1,+p[2])/864e5)} /* days since 1970, from a key */
+function dqHash(s){let h=2166136261;for(let i=0;i<s.length;i++){h^=s.charCodeAt(i);h=Math.imul(h,16777619)}return h>>>0}
+function dqRoll(pool,seed,n){
+  const R=rngSeed(dqHash(seed)),P2=pool.slice(),out=[];R();R();
+  while(out.length<n&&P2.length){
+    const d=P2.splice(Math.floor(R()*P2.length),1)[0],steps=Math.floor((d.hi-d.lo)/d.st),g=d.lo+Math.floor(R()*(steps+1))*d.st;
+    out.push({k:d.k,g:g,p:0,c:0,w:d.w,t:d.n.replace('{n}',g.toLocaleString()).replace('(es)',g===1?'':'es').replace('(s)',g===1?'':'s')});
+  }
+  return out;
+}
+const dqStreakBonus=()=>Math.min(.5,.05*Math.max(0,DQ.s-1)); /* +5% per streak day after the first, up to +50% */
+/* ---- rollover (called every second and at load) ---- */
+function dqRefresh(){
+  const now=dqNow(),dk=dqDayKey(now),wk=dqWeekKey(now);let ch=false;
+  if(DQ.d!==dk){DQ.d=dk;DQ.q=dqRoll(DQ_DAILY,'daily'+dk,3);DQ.ad=0;ch=true}
+  if(DQ.w!==wk){DQ.w=wk;DQ.wq=dqRoll(DQ_WEEKLY,'weekly'+wk,3);DQ.aw=0;ch=true}
+  /* the streak lapses when yesterday was not claimed (checked live so the window shows the truth) */
+  if(DQ.s>0&&DQ.l&&dqDayNum(dk)-dqDayNum(DQ.l)>1){DQ.s=0;DQ.ms=0;ch=true}
+  if(ch&&started)dqBadge();
+  return ch;
+}
+/* ---- progress ---- */
+function dqCount(k,n){
+  if(!started||!DQ.q.length)return;
+  n=n===undefined?1:n;let any=false;
+  for(const L of [DQ.q,DQ.wq])for(const q of L)if(q.k===k&&q.p<q.g){q.p=Math.min(q.g,q.p+n);any=true;if(q.p>=q.g)say('Quest complete: '+q.t+'. Menu > Daily to claim it.','#8ff0c4',6000)}
+  if(any)dqBadge();
+}
+/* ---- rewards ---- */
+function dqGear(floor){
+  const g=Math.max(1,curWorld===ARENA?1:curWorld),q=GEAR[Math.floor(rnd()*GEAR.length)];
+  let r=rollRarity();if(r<floor)r=floor;
+  const it=rollGear(q,g,.3+rnd()*.5,r,0);takeGear(it);return gearName(q,it);
+}
+function dqPay(r){ /* r = {c coins, o ore, p potions each, tp scrolls, e eggs, g gear floor or -1}; returns the text */
+  const o=[];
+  if(r.c){P.coins=Math.min(2e9,P.coins+r.c);o.push(r.c.toLocaleString()+' coins');lootIcon('c','&#9679;',r.c,'#ffc43d')}
+  if(r.o){P.ore=Math.min(2e9,P.ore+r.o);o.push(r.o.toLocaleString()+' ore');lootIcon('o','&#9670;',r.o,'#7fe0ee')}
+  if(r.p){addPot('hp',r.p);addPot('qi',r.p);o.push(r.p+' Health + '+r.p+' Mana Potions')}
+  if(r.tp){addPot('tp',r.tp);o.push(r.tp+' Home Scroll'+(r.tp>1?'s':''))}
+  if(r.e){P.eggs=(P.eggs|0)+r.e;o.push(r.e+' Pet Egg'+(r.e>1?'s':''))}
+  if(r.g>=0)o.push(dqGear(r.g));
+  return o.join(', ');
+}
+function dqMul(){return 1+dqStreakBonus()}
+function dqQuestReward(q,weekly){
+  const m=dqMul()*(weekly?6:1)*q.w,L=Math.max(1,P.lvl);
+  return {c:Math.round((300+L*60)*m),o:Math.round((8+L/8)*m),p:Math.max(1,Math.round((weekly?10:2)*dqMul())),tp:weekly?1:0,e:0,g:-1};
+}
+function dqAllReward(weekly){
+  const m=dqMul(),L=Math.max(1,P.lvl);
+  return weekly?{c:Math.round((300+L*60)*14*m),o:Math.round((8+L/8)*14*m),p:Math.round(15*m),tp:3,e:3*EGG_MULT,g:1}:{c:Math.round((300+L*60)*3*m),o:Math.round((8+L/8)*3*m),p:Math.round(4*m),tp:1,e:1*EGG_MULT,g:-1};
+}
+function dqClaimQuest(weekly,i){
+  dqRefresh();const q=(weekly?DQ.wq:DQ.q)[i];if(!q||q.c||q.p<q.g)return false;
+  q.c=1;const t=dqPay(dqQuestReward(q,weekly));
+  say((weekly?'Weekly':'Daily')+' quest claimed: '+q.t+' \u2014 '+t+(dqStreakBonus()>0?' (streak bonus +'+Math.round(dqStreakBonus()*100)+'%)':'')+'.','#8ff0c4',7000);
+  bagLog((weekly?'Weekly':'Daily')+' quest: '+q.t,'#8ff0c4');save();dqBadge();if(typeof renderBag==='function')renderBag();return true;
+}
+function dqClaimAll(weekly){
+  dqRefresh();const L=weekly?DQ.wq:DQ.q;if(!L.length||!L.every(q=>q.c)||(weekly?DQ.aw:DQ.ad))return false;
+  if(weekly)DQ.aw=1;else DQ.ad=1;
+  const t=dqPay(dqAllReward(weekly));
+  say((weekly?'Weekly bonus chest: ':'All daily quests done! Bonus: ')+t+'.','#ffd24a',9000);
+  bagLog((weekly?'Weekly':'Daily')+' bonus: '+t,'#ffd24a');
+  pop(P.x,P.y-60,weekly?'Weekly bonus!':'Daily bonus!','#ffd24a',16);ring(P.x,P.y,90,'#ffd24a');spark(P.x,P.y,'#ffd24a',26,220,1,3.2,120);SFX('levelup');
+  save();dqBadge();if(typeof renderBag==='function')renderBag();return true;
+}
+/* ---- login calendar ---- */
+const dqClaimed=()=>(DQ.c[dqMonthKey(DQ.d)]||[]);
+const dqCanLogin=()=>DQ.d&&DQ.l!==DQ.d;
+function dqLoginReward(n){ /* n = which claim of this month (1-31) */
+  const m=dqMul(),L=Math.max(1,P.lvl),ms=DQ_CAL_MS.indexOf(n);
+  return {c:Math.round((200+L*40)*(1+n*.03)*m),o:Math.round((6+L/10)*(1+n*.03)*m),p:Math.round((3+Math.floor(n/7))*m),tp:ms>=0?2:0,e:ms>=0?(ms+1)*EGG_MULT:0,g:ms>=0?(ms>=2?2:1):-1};
+}
+function dqClaimLogin(){
+  dqRefresh();if(!dqCanLogin())return false;
+  const yk=DQ.l,gap=yk?dqDayNum(DQ.d)-dqDayNum(yk):99;
+  if(gap===1)DQ.s++;else{DQ.s=1;DQ.ms=0}if(DQ.s>DQ.b)DQ.b=DQ.s;DQ.l=DQ.d;
+  const mk=dqMonthKey(DQ.d),L=DQ.c[mk]=DQ.c[mk]||[];L.push(+DQ.d.slice(8));
+  const n=L.length,r=dqLoginReward(n);let t=dqPay(r);
+  say('Login reward (day '+n+' this month, streak '+DQ.s+(dqStreakBonus()>0?', +'+Math.round(dqStreakBonus()*100)+'%':'')+'): '+t+'.','#8ff0c4',9000);
+  bagLog('Login reward #'+n+': '+t,'#8ff0c4');
+  for(const m of DQ_MS)if(DQ.s>=m&&DQ.ms<m){ /* each streak milestone is paid once per run of that length (the marker resets when the streak does) */
+    DQ.ms=m;const k=Math.round(dqMul()*(1+DQ_MS.indexOf(m)));const t2=dqPay({c:Math.round((500+P.lvl*100)*k*m/7),o:Math.round((10+P.lvl/5)*k),p:5*k,tp:k,e:(1+DQ_MS.indexOf(m))*EGG_MULT,g:m>=30?2:m>=14?1:-1});
+    say('Streak milestone: '+m+' days in a row! '+t2+'.','#ffd24a',10000);bagLog('Streak '+m+': '+t2,'#ffd24a');
+  }
+  pop(P.x,P.y-60,'Day '+n+' \u00b7 streak '+DQ.s,'#8ff0c4',16);ring(P.x,P.y,80,'#8ff0c4');spark(P.x,P.y,'#8ff0c4',20,200,1,3,110);
+  save();dqBadge();if(typeof renderBag==='function')renderBag();return true;
+}
+/* ---- save / load ---- */
+function dqSave(){
+  const sq=L=>L.map(q=>[q.k,q.g,Math.round(q.p),q.c,q.w,q.t]);
+  const c={};for(const m of Object.keys(DQ.c).slice(-14))c[m]=DQ.c[m].slice(0,31);
+  return {d:DQ.d,q:sq(DQ.q),w:DQ.w,wq:sq(DQ.wq),ad:DQ.ad,aw:DQ.aw,s:DQ.s,b:DQ.b,l:DQ.l,ts:DQ.ts,c:c,ms:DQ.ms};
+}
+function dqLoad(o){
+  DQ.d='';DQ.q=[];DQ.w='';DQ.wq=[];DQ.ad=0;DQ.aw=0;DQ.s=0;DQ.b=0;DQ.l='';DQ.ts=0;DQ.c={};DQ.ms=0;
+  if(o&&typeof o==='object'){
+    const key=v=>typeof v==='string'&&/^\d{4}-\d{2}-\d{2}$/.test(v)?v:'',n=v=>{v=+v;return isFinite(v)&&v>0?Math.floor(v):0};
+    const lq=a=>Array.isArray(a)?a.slice(0,3).filter(r=>Array.isArray(r)&&typeof r[0]==='string'&&n(r[1])>0).map(r=>({k:r[0].slice(0,8),g:n(r[1]),p:Math.min(n(r[1]),n(r[2])),c:r[3]?1:0,w:Math.min(3,Math.max(.1,+r[4]||1)),t:String(r[5]||'').slice(0,90)})):[];
+    DQ.d=key(o.d);DQ.q=lq(o.q);DQ.w=key(o.w);DQ.wq=lq(o.wq);DQ.ad=o.ad?1:0;DQ.aw=o.aw?1:0;DQ.s=n(o.s);DQ.b=n(o.b);DQ.l=key(o.l);DQ.ts=n(o.ts);DQ.ms=n(o.ms);
+    if(o.c&&typeof o.c==='object')for(const m of Object.keys(o.c).slice(-14))if(/^\d{4}-\d{2}$/.test(m)&&Array.isArray(o.c[m]))DQ.c[m]=o.c[m].slice(0,31).map(n).filter(x=>x>=1&&x<=31);
+  }
+  if(DQ.d&&DQ.q.length!==3)DQ.d=''; /* a damaged block is simply re-rolled */
+  if(DQ.w&&DQ.wq.length!==3)DQ.w='';
+  dqRefresh();
+}
+/* ---- badge: number of things to claim ---- */
+function dqReady(){
+  let n=dqCanLogin()?1:0;
+  for(const q of DQ.q)if(q.p>=q.g&&!q.c)n++;
+  for(const q of DQ.wq)if(q.p>=q.g&&!q.c)n++;
+  if(DQ.q.length&&DQ.q.every(q=>q.c)&&!DQ.ad)n++;
+  if(DQ.wq.length&&DQ.wq.every(q=>q.c)&&!DQ.aw)n++;
+  return n;
+}
+function dqBadge(){
+  const n=dqReady(),t=n>99?'99+':String(n),d=n?'':'none',b=$('dqN');
+  if(b){if(b.textContent!==t)b.textContent=t;if(b.style.display!==d)b.style.display=d;b.title=n?n+' daily reward'+(n>1?'s':'')+' ready':''}
+  if(typeof achBadge==='function')achBadge();
+  if(DQ_UI&&!DQ_UI.hidden)dqRender();
+}
+/* ---- window ---- */
+let DQ_UI=null,dqTab=0,dqSeen='';
+const DQ_MON=['January','February','March','April','May','June','July','August','September','October','November','December'];
+function dqUi(){
+  if(DQ_UI)return DQ_UI;
+  const st=document.createElement('style');
+  st.textContent='#dq .dqcard{width:min(560px,96vw);max-height:92vh;display:flex;flex-direction:column;gap:8px;padding:12px;overflow:hidden}'
+   +'#dqTabs{display:flex;gap:6px}#dqTabs button{flex:1;font:600 12px var(--body);min-height:0;padding:5px 8px;border-radius:6px;position:relative}#dqTabs button.on{outline:2px solid #8ff0c4}'
+   +'#dqTabs em{position:absolute;top:-5px;right:-3px;background:#ff8a3d;color:#fff;border-radius:8px;font:700 10px var(--body);padding:1px 5px;font-style:normal}'
+   +'#dqHead{font:500 12px var(--body);color:var(--paper);display:flex;flex-wrap:wrap;gap:4px 12px;align-items:center}#dqHead b{color:#8ff0c4}'
+   +'#dqBody{overflow:auto;display:flex;flex-direction:column;gap:6px;min-height:0;-webkit-overflow-scrolling:touch}'
+   +'.dqr{display:grid;grid-template-columns:1fr auto;gap:2px 8px;align-items:center;padding:7px 9px;border-radius:8px;border:1px solid rgba(232,224,202,.18);background:rgba(16,22,28,.7)}'
+   +'.dqr.rdy{border-color:#8ff0c4;box-shadow:0 0 8px rgba(143,240,196,.35)}.dqr.dn{opacity:.6}'
+   +'.dqr .an{font:700 13px var(--body);color:var(--paper)}.dqr .ar{grid-column:1/3;font:500 11px var(--body);color:#ffc43d}'
+   +'.dqr .ab{grid-column:1/3;height:6px;border-radius:3px;background:rgba(255,255,255,.1);overflow:hidden}.dqr .ab i{display:block;height:100%;background:linear-gradient(90deg,#8ff0c4,#5aa9ff)}'
+   +'.dqr button{grid-row:1/2;grid-column:2;font:600 12px var(--body);min-height:0;padding:3px 10px;border-radius:6px;white-space:nowrap}'
+   +'#dqCal{display:grid;grid-template-columns:repeat(7,1fr);gap:4px}.dqc{aspect-ratio:1/.85;border-radius:6px;border:1px solid rgba(232,224,202,.16);background:rgba(16,22,28,.7);font:600 11px var(--body);color:var(--paper);display:flex;flex-direction:column;align-items:center;justify-content:center;position:relative}'
+   +'.dqc.h{aspect-ratio:auto;border:0;background:none;color:#9aa7ae;font-size:10px}.dqc.e{border:0;background:none}.dqc.ok{border-color:#8ff0c4;background:rgba(60,140,110,.35)}.dqc.td{outline:2px solid #ffd24a}.dqc.ms{color:#ffd24a}.dqc.fu{opacity:.45}.dqc.mi{opacity:.5}.dqc i{font-style:normal;color:#8ff0c4;font-size:13px;line-height:1}';
+  document.head.appendChild(st);
+  const el=document.createElement('div');el.className='modal';el.id='dq';el.hidden=true;
+  el.innerHTML='<div class="card panel dqcard"><div class="bagtop"><h2>Daily &amp; Weekly</h2><span id="dqSum" style="font:500 11px var(--body);color:var(--mist,#9aa7ae)"></span></div><div id="dqTabs"><button class="btn" type="button" data-t="0">Daily<em id="dqT0"></em></button><button class="btn" type="button" data-t="1">Weekly<em id="dqT1"></em></button><button class="btn" type="button" data-t="2">Calendar<em id="dqT2"></em></button></div><div id="dqHead"></div><div id="dqBody"></div><div class="bagbtns" style="display:flex;justify-content:flex-end"><button class="btn" id="dqX" type="button" style="min-height:0;padding:3px 12px;font-size:12px">Close</button></div></div>';
+  ($('wmap')?$('wmap').parentNode:document.body).appendChild(el);
+  el.addEventListener('pointerdown',e=>{if(e.target===el)dqClose()});
+  $('dqX').addEventListener('click',dqClose);
+  el.querySelectorAll('#dqTabs button').forEach(b=>b.addEventListener('click',()=>{dqTab=+b.dataset.t;dqRender()}));
+  addEventListener('keydown',e=>{if(e.key==='Escape'&&!el.hidden)dqClose()});
+  DQ_UI=el;return el;
+}
+function dqOpen(tab){if(!started)return;const el=dqUi();dqRefresh();if(tab!==undefined)dqTab=tab;else if(dqCanLogin())dqTab=2;$('menu').hidden=true;el.hidden=false;dqRender()}
+function dqClose(){if(DQ_UI)DQ_UI.hidden=true}
+function dqRewText(r){const o=[];if(r.c)o.push(r.c.toLocaleString()+' coins');if(r.o)o.push(r.o.toLocaleString()+' ore');if(r.p)o.push(r.p+'+'+r.p+' potions');if(r.tp)o.push(r.tp+' Home Scroll'+(r.tp>1?'s':''));if(r.e)o.push(r.e+' Pet Egg'+(r.e>1?'s':''));if(r.g>=0)o.push('a '+RAR[Math.max(r.g,0)].n+'+ gear piece');return o.join(', ')}
+function dqRow(title,sub,prog,goal,btn,cls,rew){
+  const r=document.createElement('div');r.className='dqr'+cls;
+  const a=document.createElement('div');a.className='an';a.textContent=title;r.appendChild(a);
+  if(btn)r.appendChild(btn);
+  if(goal){const b=document.createElement('div');b.className='ab';const i=document.createElement('i');i.style.width=Math.min(100,prog/goal*100)+'%';b.appendChild(i);r.appendChild(b)}
+  if(sub){const s=document.createElement('div');s.className='ar';s.style.color='#9aa7ae';s.textContent=sub;r.appendChild(s)}
+  if(rew){const s=document.createElement('div');s.className='ar';s.textContent='Reward: '+rew;r.appendChild(s)}
+  return r;
+}
+function dqBtn(txt,fn,pri,dis){const b=document.createElement('button');b.type='button';b.className='btn'+(pri?' pri':'');b.textContent=txt;b.disabled=!!dis;if(fn)b.addEventListener('click',()=>{fn();dqRender()});return b}
+function dqRender(){
+  if(!DQ_UI||DQ_UI.hidden)return;
+  dqRefresh();
+  const body=$('dqBody'),head=$('dqHead'),bonus=Math.round(dqStreakBonus()*100),
+    rd=L=>L.filter(q=>q.p>=q.g&&!q.c).length+((L.length&&L.every(q=>q.c)&&!(L===DQ.q?DQ.ad:DQ.aw))?1:0),n0=rd(DQ.q),n1=rd(DQ.wq),n2=dqCanLogin()?1:0;
+  DQ_UI.querySelectorAll('#dqTabs button').forEach(b=>b.classList.toggle('on',+b.dataset.t===dqTab));
+  [n0,n1,n2].forEach((n,i)=>{const e=$('dqT'+i);e.textContent=n||'';e.style.display=n?'':'none'});
+  $('dqSum').textContent='Streak '+DQ.s+' day'+(DQ.s===1?'':'s')+(bonus?' \u00b7 +'+bonus+'% rewards':'')+' \u00b7 best '+DQ.b;
+  body.innerHTML='';head.innerHTML='';
+  if(dqTab<2){
+    const wk=dqTab===1,L=wk?DQ.wq:DQ.q,now=new Date(dqNow());
+    let reset;if(wk){const nx=new Date(now);nx.setHours(0,0,0,0);nx.setDate(nx.getDate()+(8-((nx.getDay()+6)%7+1)));reset=nx.getTime()-now.getTime()}else{const nx=new Date(now);nx.setHours(24,0,0,0);reset=nx.getTime()-now.getTime()}
+    const h=Math.floor(reset/36e5),m=Math.floor(reset%36e5/6e4),dd=Math.floor(h/24);
+    head.innerHTML=(wk?'New weekly quests on Monday':'New daily quests at midnight')+' in <b>'+(dd?dd+'d '+(h%24)+'h':h+'h '+m+'m')+'</b>. '+(bonus?'Streak bonus <b>+'+bonus+'%</b> is included in the rewards below.':'Claim the login reward on the Calendar tab every day to build a streak bonus (+5% per day, up to +50%).');
+    L.forEach((q,i)=>{
+      const rdy=q.p>=q.g&&!q.c,btn=q.c?dqBtn('Claimed \u2713',null,0,1):rdy?dqBtn('Claim',()=>dqClaimQuest(wk,i),1):dqBtn(Math.floor(q.p/q.g*100)+'%',null,0,1);
+      body.appendChild(dqRow(q.t+'  ('+Math.floor(q.p).toLocaleString()+' / '+q.g.toLocaleString()+')',null,q.p,q.g,btn,(rdy?' rdy':'')+(q.c?' dn':''),dqRewText(dqQuestReward(q,wk))));
+    });
+    const all=L.length&&L.every(q=>q.c),got=wk?DQ.aw:DQ.ad,ar=dqAllReward(wk),done=L.filter(q=>q.c).length;
+    body.appendChild(dqRow(wk?'Weekly bonus chest':'Daily bonus',done+' of '+L.length+' quests claimed',done,L.length||1,got?dqBtn('Claimed \u2713',null,0,1):all?dqBtn('Claim',()=>dqClaimAll(wk),1):dqBtn(done+'/'+L.length,null,0,1),(all&&!got?' rdy':'')+(got?' dn':''),dqRewText(ar)));
+  }else{
+    const now=dqNow(),d=new Date(now),y=d.getFullYear(),mo=d.getMonth(),dim=new Date(y,mo+1,0).getDate(),first=(new Date(y,mo,1).getDay()+6)%7,cl=dqClaimed(),today=d.getDate(),n=cl.length;
+    head.innerHTML='<span><b>'+DQ_MON[mo]+' '+y+'</b> \u00b7 '+n+' day'+(n===1?'':'s')+' claimed</span>'+(dqCanLogin()?'':'<span>Today\u2019s reward is claimed. Come back tomorrow!</span>');
+    const nxt=dqLoginReward(n+1);
+    const top=dqRow((dqCanLogin()?'Today\u2019s':'Next')+' login reward (claim #'+(n+1)+' this month)',DQ.s>0&&dqCanLogin()?'Claim today to keep your '+DQ.s+'-day streak going.':'',0,0,dqCanLogin()?dqBtn('Claim',()=>dqClaimLogin(),1):dqBtn('Claimed \u2713',null,0,1),dqCanLogin()?' rdy':' dn',dqRewText(nxt));
+    body.appendChild(top);
+    const g=document.createElement('div');g.id='dqCal';
+    for(const w of ['Mon','Tue','Wed','Thu','Fri','Sat','Sun']){const c=document.createElement('div');c.className='dqc h';c.textContent=w;g.appendChild(c)}
+    for(let i=0;i<first;i++){const c=document.createElement('div');c.className='dqc e';g.appendChild(c)}
+    for(let day=1;day<=dim;day++){
+      const c=document.createElement('div'),ok=cl.indexOf(day)>=0;
+      c.className='dqc'+(ok?' ok':'')+(day===today?' td':'')+(day>today?' fu':'')+(day<today&&!ok?' mi':'')+(DQ_CAL_MS.indexOf(day)>=0?' ms':'');
+      c.textContent=day;if(ok){const i=document.createElement('i');i.textContent='\u2713';c.appendChild(i)}
+      g.appendChild(c);
+    }
+    body.appendChild(g);
+    const ms=document.createElement('div');ms.className='dqr';ms.style.display='block';
+    const sm=DQ_MS.find(m=>m>DQ.s);
+    ms.innerHTML='<div class="an">Milestones</div><div class="ar" style="color:#9aa7ae">Gear piece (Rare or better) + Pet Eggs on your '+DQ_CAL_MS.join(', ')+'th login claim of a month ('+DQ_CAL_MS.filter(m=>n>=m).length+'/'+DQ_CAL_MS.length+' this month). Streak bonuses at '+DQ_MS.join(' / ')+' days'+(sm?' \u2014 next at '+sm+' ('+DQ.s+' now)':'')+'.</div>';
+    body.appendChild(ms);
+  }
+}
+/* once a second: roll the day over, announce, keep the window fresh */
+let dqT=0;
+function dqTick(dt){
+  dqT+=dt;if(dqT<1)return;dqT=0;
+  if(!started)return;
+  const ch=dqRefresh();
+  if(ch||dqSeen!==DQ.d){
+    if(dqSeen!==DQ.d){dqSeen=DQ.d;if(dqCanLogin())say('Your daily login reward is ready! Menu > Daily (or type /daily).','#8ff0c4',9000)}
+    dqBadge();
+  }
+  if(DQ_UI&&!DQ_UI.hidden)dqRender();
+}
+/* chat: /daily [weekly|calendar|claim]  -  claim = take the login reward and every finished quest */
+function dqCmd(a){
+  if(!started)return;dqRefresh();
+  const s=String(a||'').toLowerCase().trim();
+  if(s==='claim'){
+    let n=0;if(dqClaimLogin())n++;
+    for(let i=0;i<DQ.q.length;i++)if(dqClaimQuest(false,i))n++;
+    for(let i=0;i<DQ.wq.length;i++)if(dqClaimQuest(true,i))n++;
+    if(dqClaimAll(false))n++;if(dqClaimAll(true))n++;
+    if(!n)say('Nothing to claim right now.','#8d9aa2');return;
+  }
+  dqOpen(/^w/.test(s)?1:/^c/.test(s)?2:/^d/.test(s)?0:undefined);
+}
+/* ---- admin: /dq status | done | reset | streak N | day +N (pretend N days passed) | login (allow another claim) ---- */
+function dqAdmin(a){
+  if(!started)return;dqRefresh();
+  const s=String(a[0]||'status').toLowerCase();
+  if(s==='done'){for(const q of DQ.q.concat(DQ.wq))q.p=q.g;say('All daily and weekly quests are complete.','#8ff0c4')}
+  else if(s==='reset'){DQ.d='';DQ.w='';DQ.q=[];DQ.wq=[];DQ.l='';DQ.s=0;DQ.b=0;DQ.ms=0;DQ.c={};dqRefresh();say('Daily / weekly state reset.','#8ff0c4')}
+  else if(s==='streak'){DQ.s=Math.max(0,Math.min(999,(+a[1]||0)|0));if(DQ.s>DQ.b)DQ.b=DQ.s;DQ.ms=0;if(DQ.s>0&&!DQ.l)DQ.l=dqDayKey(dqNow()-864e5);say('Streak set to '+DQ.s+'.','#8ff0c4')}
+  else if(s==='day'){const n=Math.max(1,Math.min(400,(+a[1]||1)|0));DQ.ts=dqNow()+n*864e5;dqRefresh();dqSeen='';say('The game clock moved forward '+n+' day(s): it is now '+DQ.d+' (the clock never goes back).','#8ff0c4')}
+  else if(s==='login'){DQ.l='';say('You can claim the login reward again.','#8ff0c4')}
+  else say('Day '+DQ.d+', week of '+DQ.w+', streak '+DQ.s+' (best '+DQ.b+'). Admin: /dq done | reset | streak N | day N | login','#8d9aa2',9000);
+  dqBadge();save();
+}
 /* ---------- input ---------- */
 const keys={};
 window.addEventListener('keydown',e=>{
@@ -5754,12 +6076,14 @@ function cvClick0(e){
       else{P.sel=m;tapO=m;tapT=now}
       return}
   }
+  {const tc=trePick(e,wx,wy);if(tc){P.sel=null;treStart(tc);return}} /* v5_568 click / tap a treasure chest on a roof: opens it (5-10 s) */
   /* players: left click selects (above), right click attacks (contextmenu handler) */
   for(const o of ores){
     if(o.cd<=0&&dist(o.x,o.y,wx,wy)<50+ex){P.sel=null;P.task=o;P.target=null;P.mv=null;P.fol=null;P.mine=0;return}
   }
   /* v5_110 left click / single tap on the ground = move there. A ripple + a marker on the ground show the destination. */
   let gx=wx,gy=wy;if(MODE3D&&T3.r&&!w3){const h=skyHeading(e);if(!h)return;gx=P.x+h.x*600;gy=P.y+h.y*600}
+  if(STRIP){const q=stripClamp(gx,gy);gx=q.x;gy=q.y} /* v5_575 a Rift strip */
   {const dc=dist(gx,gy,C,C);if(dc>RIM-60){gx=C+(gx-C)/dc*(RIM-60);gy=C+(gy-C)/dc*(RIM-60)}} /* v5_312 the world-edge clamp now also applies to a normal ground click */ /* v5_276 clicked the sky / above the horizon: walk 600 units toward that direction */
   if(PHONE&&P.tapMove===false)return; /* v5_134 phone option 'Tap to move' is off: the joystick is the only way to walk (monsters, ore and the shop can still be tapped) */
   {const fd=freeDest(gx,gy);gx=fd.x;gy=fd.y} /* v5_466 clicked inside a building / solid: walk to the nearest spot outside it */
@@ -5858,6 +6182,7 @@ function nearestOre(){let best=null,bd=1e9;for(const o of ores){if(o.cd>0)contin
 function stopMine(msg){if(!amine)return;amine=false;amWait=false;$('bMine').classList.remove('on');if(msg)say(msg,'#8d9aa2')}
 function startMine(){ /* toggle: keeps walking to the next ready ore vein after each one is mined */
   if(amine){stopMine('Auto-mine off.');P.task=null;P.mine=0;return}
+  {const tc=treNearest();if(tc){treStart(tc);return}} /* v5_568 a treasure chest within reach: E / Mine opens it instead */
   amine=true;amWait=false;amT=0;$('bMine').classList.add('on');
   if(auto){auto=false;$('bAuto').classList.remove('on')}
   const best=nearestOre();
@@ -6174,6 +6499,709 @@ $('wdReset').addEventListener('click',()=>wdApply(AL3D.packLook({p:0,h:WD.cls>0?
 $('wdRand').addEventListener('click',()=>{const A=AL3D,c=WD.cls,R=n=>Math.random()*n|0,l={p:R(A.SKINS.length),h:R(A.HAIRS.length),o:R(A.OUTFITS.length),w:R(A.HEADS.length),a:R(A.AURAS.length),g:A.look(wdLookOf(c)).g,r:R(A.ARMORS.length),x:0};wdApply(A.packLook(l))});
 $('wardrobe').addEventListener('mousedown',e=>{if(e.target.id==='wardrobe')$('wardrobe').hidden=true});
 
+/* ---------- v5_570 WEEKLY LEADERBOARDS ----------
+   Window: Menu > Ranks (or chat /top, /ranks, /leaderboard). Three boards that reset every Monday 00:00 UTC (the server keeps them, see leaderboard.go):
+     Level   levels gained this week     Boss damage   damage dealt to bosses this week     Arena wins   PvP kills in the Arena this week
+   Shows the top 20 of each board, your own rank (even outside the top 20) and last week's top 3. Needs the multiplayer server. Tune the board size in lbTop (leaderboard.go). */
+const LBD={lv:[],bd:[],aw:[],me:{},pv:null,end:0,off:0,got:false};
+let LB_UI=null,lbTab=0,lbAsk=0;
+const LB_TABS=[{k:'lv',t:'Level',h:'Levels gained this week',u:'levels'},{k:'bd',t:'Boss damage',h:'Damage dealt to bosses this week',u:'damage'},{k:'aw',t:'Arena wins',h:'PvP kills in the Arena this week',u:'wins'}];
+function lbNet(m){
+  LBD.lv=(m.lv||[]).map(e=>({n:String(e[0]),s:+e[1]||0,l:e[2]|0}));
+  LBD.bd=(m.bd||[]).map(e=>({n:String(e[0]),s:+e[1]||0}));
+  LBD.aw=(m.aw||[]).map(e=>({n:String(e[0]),s:+e[1]||0}));
+  LBD.me=m.me||{};LBD.pv=m.pv||null;LBD.end=+m.end||0;LBD.off=(+m.now||Date.now()/1000)-Date.now()/1000;LBD.got=true;
+  lbRender();
+}
+function lbFmt(n){n=Math.round(n);if(n>=1e12)return (n/1e12).toFixed(2)+'T';if(n>=1e9)return (n/1e9).toFixed(2)+'B';if(n>=1e6)return (n/1e6).toFixed(2)+'M';return n.toLocaleString()}
+function lbUi(){
+  if(LB_UI)return LB_UI;
+  const st=document.createElement('style');
+  st.textContent='#lb .lbcard{width:min(520px,96vw);max-height:92vh;display:flex;flex-direction:column;gap:8px;padding:12px;overflow:hidden}'
+   +'#lbTabs{display:flex;gap:6px}#lbTabs button{flex:1;font:600 12px var(--body);min-height:0;padding:5px 8px;border-radius:6px}#lbTabs button.on{outline:2px solid #8ff0c4}'
+   +'#lbHead{font:500 12px var(--body);color:var(--paper);display:flex;flex-wrap:wrap;gap:4px 12px;align-items:center}#lbHead b{color:#8ff0c4}'
+   +'#lbBody{overflow:auto;display:flex;flex-direction:column;gap:4px;min-height:0;-webkit-overflow-scrolling:touch}'
+   +'.lbr{display:grid;grid-template-columns:34px 1fr auto;gap:8px;align-items:center;padding:5px 9px;border-radius:8px;border:1px solid rgba(232,224,202,.16);background:rgba(16,22,28,.7);font:500 13px var(--body);color:var(--paper)}'
+   +'.lbr .rk{font-weight:700;color:#9aa7ae;text-align:center}.lbr .nm{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.lbr .sc{font-weight:700;color:#ffc43d}.lbr small{color:#9aa7ae;font-weight:500;margin-left:6px}'
+   +'.lbr.r1{border-color:#ffd24a}.lbr.r1 .rk{color:#ffd24a}.lbr.r2{border-color:#cfd6dc}.lbr.r2 .rk{color:#cfd6dc}.lbr.r3{border-color:#d08a4e}.lbr.r3 .rk{color:#d08a4e}.lbr.me{background:rgba(60,140,110,.35);border-color:#8ff0c4}'
+   +'.lbn{font:500 11px var(--body);color:#9aa7ae;padding:4px 2px}';
+  document.head.appendChild(st);
+  const el=document.createElement('div');el.className='modal';el.id='lb';el.hidden=true;
+  el.innerHTML='<div class="card panel lbcard"><div class="bagtop"><h2>Leaderboards</h2><span id="lbSum" style="font:500 11px var(--body);color:var(--mist,#9aa7ae)"></span></div><div id="lbTabs"></div><div id="lbHead"></div><div id="lbBody"></div><div class="bagbtns" style="display:flex;justify-content:space-between"><button class="btn" id="lbR" type="button" style="min-height:0;padding:3px 12px;font-size:12px">Refresh</button><button class="btn" id="lbX" type="button" style="min-height:0;padding:3px 12px;font-size:12px">Close</button></div></div>';
+  ($('wmap')?$('wmap').parentNode:document.body).appendChild(el);
+  const tb=el.querySelector('#lbTabs');
+  LB_TABS.forEach((t,i)=>{const b=document.createElement('button');b.type='button';b.className='btn';b.textContent=t.t;b.addEventListener('click',()=>{lbTab=i;lbRender()});tb.appendChild(b)});
+  el.addEventListener('pointerdown',e=>{if(e.target===el)lbClose()});
+  $('lbX').addEventListener('click',lbClose);$('lbR').addEventListener('click',()=>lbRequest(true));
+  addEventListener('keydown',e=>{if(e.key==='Escape'&&!el.hidden)lbClose()});
+  LB_UI=el;return el;
+}
+function lbRequest(force){if(!(NET.on&&NET.joined))return;const n=Date.now();if(!force&&n-lbAsk<2500)return;lbAsk=n;netSend({t:'lb'})}
+function lbOpen(tab){
+  if(!started)return;
+  if(!(NET.on&&NET.joined)){say('Leaderboards need the multiplayer server.','#8d9aa2');return}
+  const el=lbUi();if(tab!==undefined)lbTab=tab;$('menu').hidden=true;el.hidden=false;lbRender();lbRequest(true);
+}
+function lbClose(){if(LB_UI)LB_UI.hidden=true}
+function lbRender(){
+  if(!LB_UI||LB_UI.hidden)return;
+  const T=LB_TABS[lbTab],body=$('lbBody'),head=$('lbHead');
+  LB_UI.querySelectorAll('#lbTabs button').forEach((b,i)=>b.classList.toggle('on',i===lbTab));
+  body.innerHTML='';
+  const left=LBD.end?Math.max(0,LBD.end-(Date.now()/1000+LBD.off)):0,h=Math.floor(left/3600),d=Math.floor(h/24);
+  $('lbSum').textContent=LBD.got&&LBD.end?'Resets in '+(d?d+'d '+(h%24)+'h':h+'h '+Math.floor(left%3600/60)+'m'):'';
+  head.innerHTML='<span><b>'+T.h+'</b> \u00b7 resets every Monday 00:00 UTC</span>';
+  if(!LBD.got){const e=document.createElement('div');e.className='lbn';e.textContent='Loading\u2026';body.appendChild(e);return}
+  const L=LBD[T.k],me=LBD.me[T.k]||[0,0];
+  if(!L.length){const e=document.createElement('div');e.className='lbn';e.textContent='Nobody has scored this week yet. Be the first!';body.appendChild(e)}
+  L.forEach((r,i)=>{
+    const row=document.createElement('div'),isMe=me[0]===i+1;
+    row.className='lbr'+(i<3?' r'+(i+1):'')+(isMe?' me':'');
+    const a=document.createElement('span');a.className='rk';a.textContent=i<3?['\u{1F947}','\u{1F948}','\u{1F949}'][i]:(i+1);
+    const n=document.createElement('span');n.className='nm';n.textContent=r.n;if(T.k==='lv'){const s=document.createElement('small');s.textContent='Lv '+r.l;n.appendChild(s)}
+    const c=document.createElement('span');c.className='sc';c.textContent=(T.k==='lv'?'+':'')+lbFmt(r.s);
+    row.appendChild(a);row.appendChild(n);row.appendChild(c);body.appendChild(row);
+  });
+  const note=document.createElement('div');note.className='lbn';
+  if(me[0]>lbTopN())note.textContent='Your rank: #'+me[0]+' ('+(T.k==='lv'?'+':'')+lbFmt(me[1])+' '+T.u+')';
+  else if(!me[0])note.textContent='You are not on this board yet.';
+  if(note.textContent)body.appendChild(note);
+  const pv=LBD.pv&&LBD.pv[T.k];
+  if(pv&&pv.length){const p=document.createElement('div');p.className='lbn';p.textContent='Last week\u2019s top: '+pv.map((x,i)=>['\u{1F947}','\u{1F948}','\u{1F949}'][i]+' '+x).join('   ');body.appendChild(p)}
+}
+function lbTopN(){return 20}
+/* chat: /top [level|boss|arena] */
+function lbCmd(a){
+  const s=String(a||'').toLowerCase();
+  lbOpen(/^b/.test(s)?1:/^a|^p/.test(s)?2:/^l/.test(s)?0:undefined);
+}
+/* ---------- v5_573 RIFT RUNS (simple raid) + v5_574 RAID LOBBIES ----------
+   v5_574: Menu > Rift is now the "Raid Party" window: the rifts on the left (one per 20 boss levels), the open raids of the picked rift on the right (tap one to join, no approval by the
+   leader; Private asks for the password), "Create a Raid" (introduction, Public / Private / Clan, PS requirement) opens a lobby with 5 slots: the leader can kick, toggle Auto-Start and Start.
+   The window fits phones (landscape and portrait: own layout, no zoom). Server side: riftlobby.go. Messages: {"t":"rfo"} the list of open raids, {"t":"rfy"} your lobby.
+   An instanced boss run for a Rift party (up to 5 players, see 08_network_social.js partyCap) or a lone player. Menu > Rift (chat /rift): pick a rift, check the required PS and your
+   Raid Tickets, "Create a Raid" (the party leader starts it for the whole party, everybody spends 1 ticket). Inside, a HUD shows the boss HP, the time left and the top damage.
+   The server does everything (rift.go): the run is its own realm, the reward is the same {"t":"wbrw"} message as the World Boss reward. Protocol: see the top of rift.go. */
+const RF={on:false,n:'',hp:0,mx:0,e:0,tp:[],you:[0,0],gs:0,gg:0,gt:5,mn:false,res:0,list:[],tk:0,tkMax:3,got:false,sel:0,inRun:false,selInit:false,lobbies:[],lobGot:false,lob:null,rw:null,rs:null,view:'list',pwFor:null,cr:{tx:'',pv:0,pw:'',ps:0}};
+const rfEsc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+/* the server moves you into / out of a run by itself (a plain "world" message): put the player at the arrival spot of the new realm like arriveWorld() does */
+/* v5_575 where you stand up (arrival, after a death): in a Rift strip the start pad, or the last group you cleared; anywhere else the hub */
+function rfCp(){const s=STRIP;if(!s)return{x:C,y:C+110};const k=Math.min(RF.gs|0,s.g.length);return{x:C+(Math.random()*2-1)*180,y:k>0?C-s.g[k-1]:C-s.y0-110}}
+function rfArrive(){{const q=rfCp();P.x=q.x;P.y=q.y}P.target=null;P.mv=null;P.task=null;P.mine=0;P.pvpT=0;P.fol=null;stopMine();ring(P.x,P.y,110,'#ffffff');ring(P.x,P.y,70,'#c58bff');spark(P.x,P.y,'#ffffff',26,240,.8,3.2,100)}
+function rfNet(m){
+  switch(m.t){
+    case 'rfl':
+      RF.list=(m.r||[]).map(e=>({i:e[0]|0,n:String(e[1]),d:String(e[2]),w:e[3]|0,lv:e[4]|0,ps:e[5]|0,o:e[6]|0}));
+      RF.tk=m.tk|0;RF.tkMax=m.mx|0||3;RF.inRun=!!m.in;RF.got=true;
+      if(RF.sel>=RF.list.length)RF.sel=0;
+      if(!RF.selInit&&RF.list.length){RF.selInit=true;const ps=psVal();let b=0;RF.list.forEach((x,i)=>{if(x.ps<=ps)b=i});RF.sel=b;rfAskLobbies();rfScroll=true} /* first time: the best rift you qualify for */
+      rfRender();break;
+    case 'rfo':{ /* the open raids of one rift */
+      const d=RF.list[RF.sel];if(!d||(m.i|0)!==d.i)break;
+      RF.lobbies=(m.r||[]).map(e=>({id:e[0]|0,t:String(e[1]),ln:String(e[2]),ll:e[3]|0,n:e[4]|0,mx:e[5]|0||5,ps:e[6]|0,pv:e[7]|0}));RF.lobGot=true;
+      if(RF.view==='list')rfRender();break}
+    case 'rfy':{ /* your lobby, or none */
+      const was=!!RF.lob;
+      if(m.x){RF.lob=null;if(RF.view==='lobby')RF.view='list';RF.pwFor=null}
+      else{RF.lob={id:m.id|0,i:m.i|0,t:String(m.n||''),l:m.l|0,pv:m.pv|0,ps:m.ps|0,au:!!m.au,mx:m.mx|0||5,m:(m.m||[]).map(e=>({id:e[0]|0,n:String(e[1]),lv:e[2]|0,ps:e[3]|0,c:e[4]|0}))};RF.view='lobby';RF.pwFor=null}
+      if(m.note){if(RF_UI&&!RF_UI.hidden)rfToast(String(m.note));else say(String(m.note),'#8fd0ff',6000)}
+      if(RF.lob&&!was&&(!RF_UI||RF_UI.hidden))say('Raid lobby: '+RF.lob.t+' ('+RF.lob.m.length+'/'+RF.lob.mx+'). Open Menu > Rift to see it.','#8fd0ff',7000);
+      rfRender(1);break}
+    case 'rfd':
+      if(!RF.on){rfArrive();rfClose()}
+      RF.on=true;RF.res=0;RF.n=String(m.n||'Rift');RF.hp=+m.hp||0;RF.mx=+m.mx||0;RF.e=+m.e||0;
+      RF.tp=(m.tp||[]).map(e=>({n:String(e[0]),d:+e[1]||0}));RF.you=m.you||[0,0];RF.gs=m.gs|0;RF.gg=m.gg===undefined?RF.gs:(m.gg|0);RF.gt=m.gt|0||5;RF.mn=!!m.mn;
+      rfHud();break;
+    case 'rfr': /* the run is over: result window with your rewards, then you are taken out automatically */
+      RF.rs={ok:!!m.ok,n:String(m.n||'Rift'),lv:m.lv|0,ct:m.ct|0,end:Date.now()+(m.left|0)*1000,got:!!m.rw,pt:(m.pt||[]).map(e=>({n:String(e[0]),d:+e[1]||0,s:+e[2]||0,r:e[3]|0})),tab:0};
+      rfResult();break;
+    case 'rfe':
+      if(m.x){RF.on=false;RF.res=0;RF.gs=0;RF.gg=0;RF.mn=false;RF.rs=null;RF.rw=null;rfResClose();rfHud();rfArrive();break} /* taken out of the run (back in the world you came from) */
+      RF.res=m.ok?1:2;rfHud();break;
+  }
+}
+/* ---- v5_577 GATES + AUTO-HUNT in a Rift strip ----
+   The groups must be cleared in order: while group RF.gg (0-based, sent by the server as "gg") still has monsters, nobody walks north of its gate (riftGateY in riftstrip.go; STRIP.gm = margin
+   behind the group centre). stripGateY() is that line as a world y, or null when the way is open (no run / all 5 groups down). Auto-hunt reaches every monster of the group it stands in
+   (RF_HUNT_R: a group is 1360 wide x 900 deep, so two monsters can be 1630 apart) and, when nothing is left in reach, walks on to the next group and finally the boss (rfAutoGo). */
+const RF_HUNT_R=1700;
+function stripGateY(){if(!STRIP||!RF.on)return null;const k=RF.gg|0;return k<STRIP.g.length?C-STRIP.g[k]-STRIP.gm:null}
+function rfAutoGo(){ /* where auto-hunt walks when no monster is in reach: the centre of the first group that is not cleared, then the boss; s = how close it gets */
+  if(!STRIP||!RF.on||RF.res)return null;
+  const k=RF.gg|0;
+  return k<STRIP.g.length?{x:C,y:C-STRIP.g[k],s:120}:{x:C,y:C-STRIP.by+520,s:100};
+}
+/* ---- v5_577/578 MOVABLE + FOLDABLE HUD PANEL (used by the Rift panel here and the World Boss panel in 04_worldboss.js) ----
+   The panels sat at the top centre and covered the monster HP bars. Drag the title row anywhere (mouse or finger); the [-] button folds the panel into a small chip with only the title and the timer
+   ([+] opens it again). Position and folded / open are remembered in this browser under localStorage[key] = {x,y,m}. dragHudMake builds it once, dragHudSet fills it each update. */
+function dragHudPlace(h){ /* default = top centre; once moved = the saved spot, kept on screen */
+  const pos=h._pos;
+  if(!pos){h.style.left='50%';h.style.top='8px';h.style.transform='translateX(-50%)';return}
+  const w=h.offsetWidth||200,hh=h.offsetHeight||40;
+  h.style.transform='none';h.style.left=Math.round(Math.max(0,Math.min(innerWidth-Math.min(w,innerWidth),pos.x)))+'px';h.style.top=Math.round(Math.max(0,Math.min(innerHeight-Math.min(hh,innerHeight),pos.y)))+'px';
+}
+function dragHudMake(id,border,key,nameCol){
+  const h=document.createElement('div');h.id=id;h._pos=null;h._min=false;h._drag=null;
+  try{const o=JSON.parse(localStorage.getItem(key)||'null');if(o){if(typeof o.x==='number'&&typeof o.y==='number')h._pos={x:o.x,y:o.y};h._min=!!o.m}}catch(e){}
+  const save=()=>{try{localStorage.setItem(key,JSON.stringify({x:h._pos?h._pos.x:null,y:h._pos?h._pos.y:null,m:h._min}))}catch(e){}};
+  h.style.cssText='position:fixed;left:50%;top:8px;transform:translateX(-50%);z-index:30;width:min(92vw,360px);padding:6px 10px;border-radius:8px;background:rgba(14,18,24,.82);border:1px solid '+border+';font:600 11px var(--body);color:var(--paper);touch-action:none;user-select:none;-webkit-user-select:none';
+  h.innerHTML='<div class="dhh" style="display:flex;align-items:center;gap:6px;cursor:grab"><span style="color:#8d8aa0;font-size:13px;line-height:1">\u283f</span><b class="dhn" style="flex:1 1 auto;min-width:0;color:'+nameCol+';white-space:nowrap;overflow:hidden;text-overflow:ellipsis"></b><span class="dht"></span><button type="button" class="dhb" style="flex:0 0 auto;width:22px;height:20px;padding:0;border-radius:5px;border:1px solid #5b6478;background:#1d2230;color:'+nameCol+';font:700 14px/1 var(--body);cursor:pointer" title="Fold / open"></button></div><div class="dhc"></div>';
+  document.body.appendChild(h);
+  const hd=h.querySelector('.dhh'),bt=h.querySelector('.dhb');
+  bt.addEventListener('pointerdown',e=>e.stopPropagation());
+  bt.addEventListener('click',e=>{e.stopPropagation();h._min=!h._min;save();if(h._redraw)h._redraw()});
+  hd.addEventListener('pointerdown',e=>{if(e.button>0)return;const r=h.getBoundingClientRect();h._drag={id:e.pointerId,dx:e.clientX-r.left,dy:e.clientY-r.top};try{hd.setPointerCapture(e.pointerId)}catch(_){}hd.style.cursor='grabbing';e.preventDefault()});
+  hd.addEventListener('pointermove',e=>{const d=h._drag;if(!d||e.pointerId!==d.id)return;h._pos={x:e.clientX-d.dx,y:e.clientY-d.dy};dragHudPlace(h)});
+  const end=e=>{const d=h._drag;if(!d||e.pointerId!==d.id)return;h._drag=null;hd.style.cursor='grab';if(h._pos){const r=h.getBoundingClientRect();h._pos={x:r.left,y:r.top}}save()};
+  hd.addEventListener('pointerup',end);hd.addEventListener('pointercancel',end);
+  addEventListener('resize',()=>{if(!h.hidden)dragHudPlace(h)});
+  return h;
+}
+/* name = title when open, fullName ignored when folded (then just shortName); tag = html of the timer; body = html of the content; redraw = called when the fold button is pressed */
+function dragHudSet(h,shortName,fullName,tag,body,redraw,force){
+  h._redraw=redraw;
+  const nm=h.querySelector('.dhn'),tg=h.querySelector('.dht'),bt=h.querySelector('.dhb'),ct=h.querySelector('.dhc');
+  const nt=h._min?shortName:fullName;if(nm.textContent!==nt)nm.textContent=nt;
+  if(tg._s!==tag){tg._s=tag;tg.innerHTML=tag}
+  const bl=h._min?'+':'\u2013';if(bt.textContent!==bl){bt.textContent=bl;bt.title=h._min?'Open the panel':'Fold the panel (drag the title row to move it)'}
+  h.style.width=h._min?'auto':'min(92vw,360px)';ct.style.display=h._min?'none':'block';
+  if(ct._s!==body){ct._s=body;ct.innerHTML=body}
+  const m=h._min?1:0;
+  if(force||h._pl!==m||!h._c){h._pl=m;h._c=1;dragHudPlace(h)}
+}
+/* ---- HUD: boss HP bar, time left, top damage (only inside a run) ---- */
+function rfHud(force){
+  let h=$('rfHud');
+  if(!RF.on||!started){if(h)h.hidden=true;return}
+  if(!h)h=dragHudMake('rfHud','#c58bff','woa_rfhud','#d8b4ff');
+  h.hidden=false;
+  const pc=Math.max(0,Math.min(100,RF.mx>0?RF.hp/RF.mx*100:0)),left=Math.max(0,RF.e-Date.now()/1000);
+  const tag=RF.res===1?'<span style="color:#8ff0c4">CLEARED</span>':RF.res===2?'<span style="color:#ff9a6a">TIME UP</span>':Math.floor(left/60)+':'+String(Math.floor(left%60)).padStart(2,'0');
+  let s='<div style="height:9px;border-radius:5px;background:rgba(255,255,255,.12);overflow:hidden;margin:3px 0"><i style="display:block;height:100%;width:'+pc.toFixed(1)+'%;background:linear-gradient(90deg,#9b5cff,#ffc43d)"></i></div>'
+   +'<div style="display:flex;justify-content:space-between"><span>'+lbFmt(RF.hp)+' / '+lbFmt(RF.mx)+'</span><span>You: '+lbFmt(RF.you[0])+(RF.you[1]?' ('+'#'+RF.you[1]+')':'')+'</span></div>';
+  s+='<div style="margin-top:3px;color:#c9b6ff">Groups cleared '+RF.gs+'/'+RF.gt+(RF.mn?' \u00b7 boss minions are coming':(RF.gg<RF.gt?' \u00b7 clear group '+(RF.gg+1)+' to open the way':''))+'</div>'; /* v5_575 strip map progress; v5_577 which group holds the gate */
+  if(RF.tp.length)s+='<div style="margin-top:3px;color:#9aa7ae">'+RF.tp.map((e,i)=>(i+1)+'. '+rfEsc(e.n)+' '+lbFmt(e.d)).join(' \u00b7 ')+'</div>';
+  if(!RF.res)s+='<button type="button" class="rfleave" style="margin-top:5px;width:100%;min-height:26px;border-radius:6px;border:1px solid #c46a6a;background:linear-gradient(180deg,#7a3434,#53222a);color:var(--paper);font:600 11px var(--body);cursor:pointer">'+(Date.now()<rfLvT?'Tap again to leave (no reward)':'Leave raid')+'</button>'; /* v5_579 leave while the run is going */
+  dragHudSet(h,'RIFT','RIFT \u00b7 '+RF.n,tag,s,()=>rfHud(1),force);
+  const lb=h.querySelector('.rfleave');if(lb)rfLeaveBind(lb);
+}
+/* v5_579 LEAVE RAID during a run: two taps (the second within 4 s) send {t:'rift',m:'exit'}; the server takes you back to the world you came from. The Raid Ticket is not refunded and there is no reward. */
+let rfLvT=0;
+function rfLeaveBind(b){
+  b.onpointerdown=e=>e.stopPropagation();
+  b.onclick=e=>{e.stopPropagation();
+    if(Date.now()<rfLvT){rfLvT=0;netSend({t:'rift',m:'exit'});b.disabled=true;b.textContent='Leaving\u2026';return}
+    rfLvT=Date.now()+4000;b.textContent='Tap again to leave (no reward)';
+    setTimeout(()=>{if(b.isConnected&&!b.disabled&&Date.now()>=rfLvT)b.textContent='Leave raid'},4100)};
+}
+/* ---- window (v5_574: Raid Party) ---- */
+const RF_CSS=`
+#rfw.modal{padding:max(6px,env(safe-area-inset-top)) max(6px,env(safe-area-inset-right)) max(6px,env(safe-area-inset-bottom)) max(6px,env(safe-area-inset-left))}
+#rfw .rfwin{position:relative;width:min(960px,100%);height:min(600px,100%);display:flex;flex-direction:column;background:linear-gradient(180deg,#131c30,#0a0f1a);border:1px solid #2c4372;border-radius:10px;color:var(--paper);font:500 13px var(--body);overflow:hidden;box-sizing:border-box}
+#rfw .rfwin *{box-sizing:border-box}
+#rfw .rfhead{display:flex;align-items:center;gap:8px;padding:6px 8px 6px 12px;background:linear-gradient(180deg,#203253,#131c32);border-bottom:1px solid #2c4372;flex:0 0 auto;min-height:44px}
+#rfw .rfhead h2{margin:0;font:400 19px var(--display);letter-spacing:.05em;flex:1 1 auto;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#rfw .rfst{display:flex;gap:12px;font-size:12px;color:#9fb0c8;white-space:nowrap}#rfw .rfst b{color:#e8e0ca}
+#rfw .rfib{flex:0 0 auto;width:34px;height:34px;padding:0;border-radius:7px;border:1px solid #3a5586;background:#16233d;color:var(--paper);font:700 18px/1 var(--body);cursor:pointer}
+#rfw .rfb{flex:0 0 auto;min-height:36px;padding:6px 16px;border-radius:7px;border:1px solid #4b6aa3;background:linear-gradient(180deg,#27406e,#1a2c4d);color:var(--paper);font:600 14px var(--body);cursor:pointer;white-space:nowrap}
+#rfw .rfb.go{border-color:#5fcf9b;background:linear-gradient(180deg,#2f8a63,#1f604a)}#rfw .rfb.dg{border-color:#c46a6a;background:linear-gradient(180deg,#7a3434,#53222a)}
+#rfw .rfb:disabled,#rfw .rfib:disabled{opacity:.42;cursor:default}
+#rfw .rfbody{flex:1 1 auto;min-height:0;display:flex}
+#rfw .rfside{flex:0 0 31%;max-width:250px;min-width:128px;display:flex;flex-direction:column;overflow-y:auto;-webkit-overflow-scrolling:touch;border-right:1px solid #22345a;background:rgba(6,10,18,.5)}
+#rfw .rfside button{display:flex;align-items:center;justify-content:space-between;gap:6px;text-align:left;padding:9px 10px;border:0;border-bottom:1px solid rgba(80,110,160,.16);background:none;color:#c9d4e6;font:500 13px var(--body);cursor:pointer;flex:0 0 auto}
+#rfw .rfside button.on{background:linear-gradient(90deg,#27447c,rgba(39,68,124,.1));color:#fff;box-shadow:inset 3px 0 0 #6ea8ff}
+#rfw .rfside .lv{font-size:11px;color:#7f94b8;white-space:nowrap}#rfw .rfside .lk{color:#7f94b8}
+#rfw .rfside .op{min-width:16px;padding:0 4px;border-radius:9px;background:#e0a83a;color:#2a1a00;font:700 10px/16px var(--body);text-align:center}
+#rfw .rfmain{flex:1 1 auto;min-width:0;display:flex;flex-direction:column}
+#rfw .rfdesc{padding:6px 10px;font-size:11.5px;color:#9fb0c8;border-bottom:1px solid #22345a;display:flex;flex-wrap:wrap;gap:2px 12px}#rfw .rfdesc b{color:#e8e0ca}
+#rfw .rfcols,#rfw .rfrow{display:grid;grid-template-columns:minmax(0,1fr) 54px 74px 30px;gap:6px;align-items:center;padding:0 10px}
+#rfw .rfcols{min-height:28px;font-size:11px;color:#7f94b8;border-bottom:1px solid #22345a;background:rgba(10,16,30,.6)}#rfw .rfcols span+span,#rfw .rfrow>span+span{text-align:center}
+#rfw .rflist{flex:1 1 auto;min-height:0;overflow-y:auto;-webkit-overflow-scrolling:touch}
+#rfw .rfrow{width:100%;min-height:54px;padding-top:6px;padding-bottom:6px;border:0;border-bottom:1px solid rgba(80,110,160,.18);background:none;color:inherit;text-align:left;cursor:pointer;font:inherit}
+#rfw .rfrow:active{background:rgba(70,110,190,.2)}
+#rfw .rfrow .t{display:block;font-weight:600;font-size:13px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}#rfw .rfrow .s{display:block;font-size:11.5px;color:#d9b24a;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#rfw .rfrow .ps.ok{color:#5fe08c}#rfw .rfrow .ps.no{color:#ff7a7a}
+#rfw .rfempty{padding:22px 14px;text-align:center;color:#7f94b8;font-size:12.5px}
+#rfw .rffoot{flex:0 0 auto;display:flex;align-items:center;gap:8px;padding:6px 10px;border-top:1px solid #22345a;background:rgba(8,12,22,.7)}
+#rfw .rffoot .rfst{flex:1 1 auto;min-width:0;flex-wrap:wrap;gap:2px 12px;white-space:normal}
+#rfw .rfnote{margin:0;font-size:11.5px;color:#ff9a6a}
+#rfw .rfform{flex:1 1 auto;min-height:0;overflow-y:auto;-webkit-overflow-scrolling:touch;padding:10px;display:flex;flex-direction:column;gap:8px;max-width:520px;width:100%;margin:0 auto}
+#rfw .rfbox{border:1px solid #22345a;border-radius:8px;background:rgba(10,16,30,.55);padding:8px 10px;display:flex;flex-direction:column;gap:5px}
+#rfw .rfbox label,#rfw .rfbox .lb{font-size:12px;color:#9fb0c8}
+#rfw input[type=text],#rfw input[type=number],#rfw input[type=password]{width:100%;min-height:34px;padding:5px 9px;border-radius:6px;border:1px solid #2c4372;background:#0a1020;color:var(--paper);font:500 14px var(--body)}
+#rfw input:disabled{opacity:.4}
+#rfw .rfseg{display:flex;gap:6px;align-items:center;flex-wrap:wrap}
+#rfw .rfseg .sg{display:flex;border:1px solid #2c4372;border-radius:999px;overflow:hidden;flex:0 0 auto}
+#rfw .rfseg .sg button{padding:7px 14px;border:0;background:#0f1830;color:#9fb0c8;font:600 13px var(--body);cursor:pointer}#rfw .rfseg .sg button.on{background:#2d4f8c;color:#fff}
+#rfw .rfseg input{flex:1 1 100px;min-width:90px;width:auto}
+#rfw .rflob{flex:1 1 auto;min-height:0;display:flex;gap:10px;padding:8px 10px}
+#rfw .rfslots{flex:1 1 52%;min-width:0;display:flex;flex-direction:column;gap:6px;overflow-y:auto;-webkit-overflow-scrolling:touch}
+#rfw .rfslot{position:relative;flex:1 0 auto;min-height:48px;display:flex;align-items:center;gap:8px;padding:5px 10px;border:1px solid #2c4372;border-radius:8px;background:linear-gradient(90deg,rgba(40,66,118,.55),rgba(14,22,40,.6))}
+#rfw .rfslot.me{border-color:#6ea8ff}#rfw .rfslot.em{background:rgba(10,16,30,.45);border-style:dashed;color:#7f94b8}
+#rfw .rfslot .ic{flex:0 0 28px;text-align:center;font-size:19px}
+#rfw .rfslot .nm{flex:1 1 auto;min-width:0;display:flex;flex-direction:column;line-height:1.25}
+#rfw .rfslot .nm b{font-size:13px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}#rfw .rfslot .nm i{font-style:normal;font-size:11.5px;color:#d9b24a}
+#rfw .rfslot .tag{position:absolute;top:0;right:0;padding:1px 8px;border-radius:0 7px 0 7px;background:#2a8aa0;color:#fff;font:600 10px var(--body)}
+#rfw .rfslot .cr{color:#ffc43d}
+#rfw .rfslot .kk{flex:0 0 auto;min-height:30px;padding:3px 10px;font-size:12px;margin-top:10px}
+#rfw .rfinfo{flex:1 1 44%;min-width:0;display:flex;flex-direction:column;gap:6px;overflow-y:auto;-webkit-overflow-scrolling:touch}
+#rfw .rfban{padding:10px 12px;border-radius:8px;border:1px solid #2c4372;background:linear-gradient(90deg,rgba(60,40,30,.8),rgba(20,26,42,.8));display:flex;flex-direction:column;gap:2px}
+#rfw .rfban b{font-size:15px}#rfw .rfban span{font-size:12px;color:#b9c6dc}
+#rfw .rfrow2{display:flex;align-items:center;justify-content:space-between;gap:8px;font-size:13px}
+#rfw .rfsw{position:relative;width:52px;height:28px;border-radius:15px;border:1px solid #4b6aa3;background:#1a2438;cursor:pointer;padding:0;flex:0 0 auto}
+#rfw .rfsw i{position:absolute;top:3px;left:3px;width:20px;height:20px;border-radius:50%;background:#7f8da6;transition:left .15s}
+#rfw .rfsw.on{background:#2a7a58}#rfw .rfsw.on i{left:27px;background:#fff}#rfw .rfsw:disabled{opacity:.5;cursor:default}
+#rfw .rfchips{display:flex;flex-wrap:wrap;gap:5px}#rfw .rfchips span{padding:3px 8px;border-radius:999px;border:1px solid #2c4372;background:rgba(14,22,42,.7);font-size:11.5px;color:#c9d4e6}
+#rfw .rfacts{flex:0 0 auto;display:flex;gap:8px;margin-top:auto}#rfw .rfacts .rfb{flex:1 1 0}
+#rfw .rftoast{position:absolute;left:50%;top:46%;transform:translate(-50%,-50%);max-width:86%;padding:8px 18px;border-radius:8px;background:rgba(0,0,0,.82);color:#cfe6ff;font:600 14px var(--body);text-align:center;pointer-events:none;z-index:5;animation:rftIn .2s}
+@keyframes rftIn{from{opacity:0}to{opacity:1}}
+#rfw .rfpw{position:absolute;inset:0;z-index:4;display:flex;align-items:center;justify-content:center;background:rgba(3,6,12,.72);padding:12px}
+#rfw .rfpw>div{width:min(340px,100%);display:flex;flex-direction:column;gap:8px;padding:12px;border-radius:10px;border:1px solid #4b6aa3;background:#0f1830}
+#rfw .rfpw .rfseg{flex-wrap:nowrap}
+@media (orientation:landscape) and (max-height:520px){
+ #rfw .rfhead{min-height:36px;padding:3px 6px 3px 10px}#rfw .rfhead h2{font-size:16px}#rfw .rfib{width:30px;height:30px;font-size:16px}
+ #rfw .rfb{min-height:30px;padding:3px 12px;font-size:12.5px}#rfw .rfside button{padding:6px 8px;font-size:12px}
+ #rfw .rfrow{min-height:44px;padding-top:3px;padding-bottom:3px}#rfw .rfrow .t{font-size:12px}#rfw .rfrow .s{font-size:11px}
+ #rfw .rfdesc{padding:3px 8px;font-size:11px}#rfw .rffoot{padding:3px 8px}#rfw .rfcols{min-height:22px}
+ #rfw .rflob{padding:5px 8px;gap:8px}#rfw .rfslots{gap:4px}#rfw .rfslot{min-height:38px;padding:3px 8px}#rfw .rfslot .kk{min-height:26px;margin-top:8px}
+ #rfw .rfban{padding:6px 10px}#rfw .rfban b{font-size:13px}#rfw .rfinfo{gap:4px}#rfw .rfform{padding:6px;gap:5px}#rfw .rfbox{padding:5px 8px;gap:3px}
+ #rfw input[type=text],#rfw input[type=number],#rfw input[type=password]{min-height:28px;font-size:13px}#rfw .rfseg .sg button{padding:4px 12px;font-size:12px}
+}
+@media (max-width:640px) and (orientation:portrait){
+ #rfw .rfwin{height:100%}
+ #rfw .rfbody{flex-direction:column}
+ #rfw .rfside{flex:0 0 auto;max-width:none;min-width:0;flex-direction:row;overflow-x:auto;overflow-y:hidden;border-right:0;border-bottom:1px solid #22345a}
+ #rfw .rfside button{border-bottom:0;border-right:1px solid rgba(80,110,160,.16);white-space:nowrap;padding:10px 12px}#rfw .rfside button.on{box-shadow:inset 0 -3px 0 #6ea8ff;background:#27447c}
+ #rfw .rfcols,#rfw .rfrow{grid-template-columns:minmax(0,1fr) 44px 60px 24px;gap:4px;padding:0 8px}
+ #rfw .rflob{flex-direction:column;overflow-y:auto}#rfw .rfslots{flex:0 0 auto;overflow:visible}#rfw .rfinfo{flex:0 0 auto;overflow:visible}
+ #rfw .rfhead .rfst{display:none}#rfw .rffoot{flex-wrap:wrap}
+}
+@media (max-width:360px){#rfw .rfcols,#rfw .rfrow{grid-template-columns:minmax(0,1fr) 40px 52px 22px}#rfw .rfb{padding:6px 10px}}
+`;
+let RF_UI=null,rfScroll=false,rfToastT=0,rfPoll=0;
+const RF_CLS=['\u262f','\ud83d\udde1','\ud83d\udee1','\ud83c\udff9','\ud83d\udc3a'],RF_PRIV=['Public','Private','Clan'];
+function rfUi(){
+  if(RF_UI)return RF_UI;
+  const st=document.createElement('style');st.textContent=RF_CSS;document.head.appendChild(st);
+  const el=document.createElement('div');el.className='modal';el.id='rfw';el.hidden=true;
+  el.innerHTML='<div class="rfwin"><div class="rfhead"><h2 id="rfTitle">Raid Party</h2><div class="rfst" id="rfHs"></div><button class="rfib" id="rfRef" type="button" title="Refresh">\u21bb</button><button class="rfib" id="rfX" type="button" title="Close">\u2715</button></div><div class="rfbody" id="rfBody"></div></div>';
+  ($('wmap')?$('wmap').parentNode:document.body).appendChild(el);
+  el.addEventListener('pointerdown',e=>{if(e.target===el)rfClose()});
+  $('rfX').addEventListener('click',rfClose);
+  $('rfRef').addEventListener('click',()=>{netSend({t:'rift',m:'list'});rfAskLobbies()});
+  addEventListener('keydown',e=>{if(e.key==='Escape'&&!el.hidden){if(RF.pwFor||RF.view==='create'){RF.pwFor=null;if(RF.view==='create')RF.view='list';rfRender(1)}else rfClose()}});
+  RF_UI=el;return el;
+}
+function rfOpen(){
+  if(!started)return;
+  if(!(NET.on&&NET.joined)){say('Rift runs need the multiplayer server.','#8d9aa2');return}
+  const el=rfUi();$('menu').hidden=true;el.hidden=false;
+  if(RF.view==='create'&&!RF.lob)RF.view='list';
+  netSend({t:'rift',m:'list'});rfAskLobbies();rfRender(1);
+}
+function rfClose(){if(RF_UI)RF_UI.hidden=true}
+function rfAskLobbies(){const d=RF.list[RF.sel];if(d&&NET.on&&NET.joined)netSend({t:'rift',m:'lobbies',i:d.i})}
+function rfToast(t){
+  if(!RF_UI)return;const w=RF_UI.firstChild;let e=w.querySelector('.rftoast');
+  if(!e){e=document.createElement('div');e.className='rftoast';w.appendChild(e)}
+  e.textContent=t;clearTimeout(rfToastT);rfToastT=setTimeout(()=>{e.remove()},2800);
+}
+function rfPick(i){RF.sel=i;RF.lobbies=[];RF.lobGot=false;RF.pwFor=null;rfAskLobbies();rfRender()}
+function rfCreateOpen(){
+  const d=RF.list[RF.sel];if(!d)return;
+  RF.cr={tx:'Recruiting Raid',pv:0,pw:'',ps:d.ps};RF.view='create';rfRender(1);
+}
+function rfJoin(l,pw){
+  const ps=psVal();
+  if(ps<l.ps){rfToast('You need '+l.ps.toLocaleString()+' PS (yours: '+ps.toLocaleString()+')');return}
+  if(RF.tk<1){rfToast('No Raid Ticket left today');return}
+  if(l.pv===1&&pw===undefined){RF.pwFor=l;rfRender();return}
+  netSend({t:'rift',m:'join',i:l.id,name:pw||''});
+}
+const rfRow=(a,b)=>'<div class="rfrow2"><span>'+a+'</span><b>'+b+'</b></div>';
+function rfRender(force){
+  if(!RF_UI||RF_UI.hidden)return;
+  const b=$('rfBody'),title=$('rfTitle'),hs=$('rfHs');
+  if(!force&&RF.pwFor&&RF_UI.querySelector('.rfpw'))return; /* keep the password box while somebody types */
+  if(!RF.got){title.textContent='Raid Party';b.innerHTML='<div class="rfempty" style="flex:1">Loading\u2026</div>';return}
+  const ps=psVal(),d=RF.list[RF.sel];
+  if(!force&&RF.view==='create'&&$('rfTx')){hs.innerHTML='<span>PS <b>'+ps.toLocaleString()+'</b></span><span>Tickets <b>'+RF.tk+'/'+RF.tkMax+'</b></span>';return} /* never rebuild the form while somebody types in it */
+  const keep=[];b.querySelectorAll('.rfside,.rflist,.rfslots,.rfinfo,.rfform').forEach(e=>keep.push([e.className.split(' ')[0],e.scrollTop,e.scrollLeft]));
+  hs.innerHTML='<span>PS <b>'+ps.toLocaleString()+'</b></span><span>Tickets <b>'+RF.tk+'/'+RF.tkMax+'</b></span>';
+  let s='';
+  if(RF.view==='lobby'&&RF.lob)s=rfLobbyHtml(ps);
+  else if(RF.view==='create'&&d)s=rfCreateHtml(ps,d);
+  else s=rfListHtml(ps,d);
+  title.textContent=RF.view==='lobby'&&RF.lob?'Create a Raid':RF.view==='create'?'Create a Raid':'Raid Party';
+  b.innerHTML=s;
+  if(RF.pwFor&&RF.view==='list')rfPwHtml();
+  rfWire();
+  keep.forEach(([c,t,l])=>{const e=b.querySelector('.'+c);if(e){e.scrollTop=t;e.scrollLeft=l}});
+  if(rfScroll){rfScroll=false;const on=b.querySelector('.rfside .on');if(on)on.scrollIntoView({block:'center',inline:'center'})}
+}
+function rfListHtml(ps,d){
+  let s='<div class="rfside">';
+  RF.list.forEach((x,i)=>{s+='<button type="button" data-pick="'+i+'" class="'+(i===RF.sel?'on':'')+'"><span>'+rfEsc(x.n)+'</span><span style="display:flex;gap:5px;align-items:center">'+(x.o>0?'<span class="op">'+x.o+'</span>':'')+'<span class="lv">'+(x.ps>ps?'<span class="lk">\u{1F512}</span> ':'')+'Lv.'+x.lv+'</span></span></button>'});
+  s+='</div><div class="rfmain">';
+  if(d){
+    s+='<div class="rfdesc"><span><b>'+rfEsc(d.n)+'</b> \u00b7 Boss Lv.'+d.lv+'</span><span>Max players <b>5</b></span><span>Required PS <b style="color:'+(ps<d.ps?'#ff7a7a':'#5fe08c')+'">'+d.ps.toLocaleString()+'</b></span></div>'
+     +'<div class="rfcols"><span>Party Introduction</span><span>Members</span><span>PS Required</span><span></span></div><div class="rflist">';
+    if(!RF.lobGot)s+='<div class="rfempty">Loading\u2026</div>';
+    else if(!RF.lobbies.length)s+='<div class="rfempty">No open raids for '+rfEsc(d.n)+' yet.<br>Press <b>Create a Raid</b> and others can join you.</div>';
+    RF.lobbies.forEach((l,i)=>{const low=ps<l.ps;s+='<button type="button" class="rfrow" data-join="'+i+'"><span><span class="t">['+rfEsc(d.n)+'] '+rfEsc(l.t)+'</span><span class="s">Lv. '+l.ll+' '+rfEsc(l.ln)+'</span></span><span>\u{1F465} '+l.n+'/'+l.mx+'</span><span class="ps '+(low?'no':'ok')+'">'+l.ps.toLocaleString()+'</span><span title="'+RF_PRIV[l.pv]+'">'+(l.pv?'\u{1F512}':'<span style="opacity:.35">\u{1F513}</span>')+'</span></button>'});
+    s+='</div><div class="rffoot"><div class="rfst">'+(RF.inRun?'<span style="color:#ff9a6a">You are inside a run.</span>':ps<d.ps?'<span style="color:#ff7a7a">Your PS is too low for this rift.</span>':RF.tk<1?'<span style="color:#ff7a7a">No Raid Ticket left (refills 00:00 UTC).</span>':'<span>1 Raid Ticket is spent when the raid starts.</span>')+'</div><button class="rfb" id="rfNew" type="button"'+(RF.inRun||RF.tk<1||ps<d.ps?' disabled':'')+'>Create a Raid</button></div>';
+  }else s+='<div class="rfempty">No rifts.</div>';
+  return s+'</div>';
+}
+function rfPwHtml(){
+  const w=RF_UI.firstChild,l=RF.pwFor;if(!l)return;
+  const e=document.createElement('div');e.className='rfpw';
+  e.innerHTML='<div><b>'+rfEsc(l.t)+'</b><span style="font-size:12px;color:#9fb0c8">This raid is Private. Enter the password.</span><div class="rfseg"><input type="password" id="rfPwIn" maxlength="12" placeholder="Password" autocomplete="off"><button class="rfb go" id="rfPwGo" type="button">Join</button></div><button class="rfb" id="rfPwNo" type="button">Cancel</button></div>';
+  w.appendChild(e);
+  const go=()=>{const v=$('rfPwIn').value;if(!v)return;const lb=RF.pwFor;RF.pwFor=null;e.remove();netSend({t:'rift',m:'join',i:lb.id,name:v})};
+  $('rfPwGo').addEventListener('click',go);$('rfPwIn').addEventListener('keydown',ev=>{if(ev.key==='Enter')go()});
+  $('rfPwNo').addEventListener('click',()=>{RF.pwFor=null;e.remove()});
+  setTimeout(()=>{try{$('rfPwIn').focus()}catch(_){}},30);
+}
+function rfCreateHtml(ps,d){
+  const c=RF.cr,mine=Math.max(d.ps,ps);
+  return '<div class="rfform"><div class="rfbox"><div class="lb">Rift</div><b style="font-size:15px">'+rfEsc(d.n)+' <span style="font-weight:500;color:#9fb0c8;font-size:12px">Boss Lv.'+d.lv+'</span></b></div>'
+   +'<div class="rfbox"><label for="rfTx">Raid Introduction</label><input type="text" id="rfTx" maxlength="28" value="'+rfEsc(c.tx)+'"></div>'
+   +'<div class="rfbox"><div class="lb">Privacy Settings</div><div class="rfseg"><div class="sg">'+RF_PRIV.map((n,i)=>'<button type="button" data-pv="'+i+'" class="'+(c.pv===i?'on':'')+'">'+n+'</button>').join('')+'</div><input type="text" id="rfPw" maxlength="12" placeholder="'+(c.pv===1?'Password':c.pv===2?'Clan mates only':'Anyone can join')+'" value="'+rfEsc(c.pw)+'"'+(c.pv===1?'':' disabled')+'></div></div>'
+   +'<div class="rfbox"><label for="rfPs">PS Requirement <span style="color:#7f94b8">(min '+d.ps.toLocaleString()+', max your PS '+ps.toLocaleString()+')</span></label><input type="number" id="rfPs" inputmode="numeric" min="'+d.ps+'" max="'+mine+'" value="'+c.ps+'"></div>'
+   +'<div class="rfrow2" style="gap:8px"><button class="rfb" id="rfBack" type="button" style="flex:1">Back</button><button class="rfb go" id="rfMk" type="button" style="flex:2">Create a Raid</button></div></div>';
+}
+function rfLobbyHtml(ps){
+  const L=RF.lob,d=RF.list.find(x=>x.i===L.i)||RF.list[0]||{n:'Rift',lv:0,ps:0},lead=L.l===NET.id,me=NET.id;
+  let sl='<div class="rfslots">';
+  for(let i=0;i<L.mx;i++){
+    const m=L.m[i];
+    if(!m){sl+='<div class="rfslot em"><span class="ic" style="font-size:16px">All</span><span class="nm"><b style="font-weight:500">Any</b></span><span style="font-size:22px;color:#6f86ad">+</span></div>';continue}
+    sl+='<div class="rfslot'+(m.id===me?' me':'')+'">'+(m.id===me?'<span class="tag">My Character</span>':'')+'<span class="ic">'+(m.id===L.l?'<span class="cr">\u265b</span>':RF_CLS[m.c]||'')+'</span><span class="nm"><b>'+rfEsc(m.n)+'</b><i>Lv. '+m.lv+' \u00b7 PS '+m.ps.toLocaleString()+'</i></span>'
+     +(lead&&m.id!==me?'<button type="button" class="rfb dg kk" data-kick="'+m.id+'">Kick</button>':'')+'</div>';
+  }
+  sl+='</div>';
+  const full=L.m.length>=L.mx;
+  return '<div class="rflob">'+sl+'<div class="rfinfo"><div class="rfban"><b>'+rfEsc(L.t)+'</b><span>'+rfEsc(d.n)+' \u00b7 Boss Lv.'+d.lv+' \u00b7 '+RF_PRIV[L.pv]+'</span><span>Required PS <b style="color:#e8e0ca">'+L.ps.toLocaleString()+'</b></span></div>'
+   +rfRow('My Tickets',RF.tk+'/'+RF.tkMax)
+   +'<div class="rfrow2"><span>Auto-Start When Party Is Full</span><button type="button" class="rfsw'+(L.au?' on':'')+'" id="rfAuto"'+(lead?'':' disabled')+'><i></i></button></div>'
+   +'<div class="lb" style="font-size:12px;color:#9fb0c8">Available Rewards</div><div class="rfchips"><span>Coins</span><span>Ore</span><span>Potions</span><span>Home Scrolls</span><span>Pet Eggs</span><span>Gear (top damage)</span></div>'
+   +'<div style="font-size:11.5px;color:#7f94b8">'+(lead?'Anyone who fits can join without your approval. You can kick players.':'The leader starts the raid when ready.')+'</div>'
+   +'<div class="rfacts"><button class="rfb" id="rfLeave" type="button">Leave</button><button class="rfb go" id="rfStart" type="button"'+(lead?'':' disabled')+'>Start'+(lead&&!full?'':'')+'</button></div></div></div>';
+}
+function rfWire(){
+  const b=$('rfBody');
+  b.querySelectorAll('[data-pick]').forEach(e=>e.addEventListener('click',()=>rfPick(+e.getAttribute('data-pick'))));
+  b.querySelectorAll('[data-join]').forEach(e=>e.addEventListener('click',()=>{const l=RF.lobbies[+e.getAttribute('data-join')];if(l)rfJoin(l)}));
+  const nw=$('rfNew');if(nw)nw.addEventListener('click',rfCreateOpen);
+  b.querySelectorAll('[data-kick]').forEach(e=>e.addEventListener('click',()=>netSend({t:'rift',m:'kick',i:+e.getAttribute('data-kick')})));
+  const lv=$('rfLeave');if(lv)lv.addEventListener('click',()=>netSend({t:'rift',m:'leave'}));
+  const sg=$('rfStart');if(sg)sg.addEventListener('click',()=>netSend({t:'rift',m:'start'}));
+  const au=$('rfAuto');if(au)au.addEventListener('click',()=>netSend({t:'rift',m:'auto',on:RF.lob&&RF.lob.au?0:1}));
+  if(RF.view==='create'){
+    const d=RF.list[RF.sel],c=RF.cr,sync=()=>{c.tx=$('rfTx').value;c.pw=$('rfPw').value;c.ps=Math.floor(+$('rfPs').value)||0};
+    $('rfTx').addEventListener('input',sync);$('rfPw').addEventListener('input',sync);$('rfPs').addEventListener('input',sync);
+    b.querySelectorAll('[data-pv]').forEach(e=>e.addEventListener('click',()=>{sync();c.pv=+e.getAttribute('data-pv');rfRender(1)}));
+    $('rfBack').addEventListener('click',()=>{RF.view='list';rfRender(1)});
+    $('rfMk').addEventListener('click',()=>{sync();const ps=psVal();
+      if(c.pv===1&&!c.pw){rfToast('Type a password for a Private raid');return}
+      netSend({t:'rift',m:'create',i:d.i,tx:c.tx,w:c.pv,name:c.pw,ps:Math.min(Math.max(c.ps,d.ps),Math.max(d.ps,ps))})});
+  }
+}
+let rfT=0;
+function rfTick(dt){
+  rfT+=dt;if(rfT<1)return;rfT=0;
+  if(RF.on)rfHud();
+  if(RF.rs)rfResTick();
+  if(RF_UI&&!RF_UI.hidden&&RF.view==='list'&&!RF.pwFor&&++rfPoll>=3){rfPoll=0;rfAskLobbies();netSend({t:'rift',m:'list'})} /* the open raids refresh by themselves every 3 s */
+}
+function rfCmd(){rfOpen()}
+
+/* ---- result window (v5_574): Success / Failed, clear time, your rewards, Party Rewards (damage of everybody), OK = leave now, otherwise you are moved out when the countdown ends ---- */
+const RES_CSS=`#rfRes{position:fixed;inset:0;z-index:60;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;padding:max(8px,env(safe-area-inset-top)) max(10px,env(safe-area-inset-right)) max(8px,env(safe-area-inset-bottom)) max(10px,env(safe-area-inset-left));background:radial-gradient(ellipse at 50% 30%,rgba(20,40,80,.92),rgba(3,6,12,.96));color:var(--paper);font:500 13px var(--body);text-align:center;box-sizing:border-box;overflow-y:auto}
+#rfRes .bn{width:min(640px,100%);padding:12px 8px;border-top:1px solid #6ea8ff;border-bottom:1px solid #6ea8ff;background:linear-gradient(90deg,transparent,rgba(40,90,180,.55),transparent)}
+#rfRes .bn b{display:block;font:400 26px var(--display);letter-spacing:.06em}#rfRes .bn span{font-size:17px;color:#cfe0ff}#rfRes .bn.bad b{color:#ff9a6a}
+#rfRes h3{margin:2px 0 0;font:600 19px var(--body);color:#5aa0e0}
+#rfRes .st{display:flex;flex-wrap:wrap;justify-content:center;gap:2px 16px;font-size:12.5px;color:#cfd8e8}#rfRes .st b{color:#7fe08c}
+#rfRes .gr{width:min(640px,100%);flex:1 1 auto;min-height:60px;max-height:42vh;overflow-y:auto;display:flex;flex-wrap:wrap;gap:6px;justify-content:center;align-content:flex-start;padding:8px 0;border-top:1px solid rgba(110,168,255,.25);border-bottom:1px solid rgba(110,168,255,.25)}
+#rfRes .it{min-width:84px;padding:7px 10px;border-radius:8px;border:1px solid #3a5586;background:linear-gradient(180deg,#1a2a4a,#101a30);display:flex;flex-direction:column;gap:1px}
+#rfRes .it i{font-style:normal;font-size:11px;color:#9fb0c8}#rfRes .it b{font-size:15px}#rfRes .it.gear{border-color:#d9b24a}
+#rfRes .pt{width:min(640px,100%);display:flex;flex-direction:column;gap:3px;text-align:left}
+#rfRes .pt div{display:grid;grid-template-columns:26px 1fr auto auto;gap:8px;padding:5px 8px;border-radius:6px;background:rgba(20,32,60,.7);font-size:12.5px}#rfRes .pt div.me{outline:1px solid #6ea8ff}
+#rfRes .cd{font-size:12.5px;color:#cfd8e8}#rfRes .cd b{color:#fff}
+#rfRes .bt{display:flex;gap:10px;width:min(560px,100%)}
+#rfRes .bt button{flex:1;min-height:42px;padding:8px 10px;border-radius:999px;font:600 15px var(--body);color:var(--paper);cursor:pointer;border:1px solid #4b9fd0;background:linear-gradient(180deg,#1d3c5e,#10243c)}#rfRes .bt button.ok{border-color:#d9b24a;color:#ffd98a;background:linear-gradient(180deg,#4a3418,#2a1c0c)}
+@media (orientation:landscape) and (max-height:520px){#rfRes{gap:4px;padding-top:4px;padding-bottom:4px}#rfRes .bn{padding:4px}#rfRes .bn b{font-size:20px}#rfRes .bn span{font-size:14px}#rfRes h3{font-size:15px}#rfRes .gr{max-height:34vh;padding:4px 0}#rfRes .it{padding:4px 8px}#rfRes .bt button{min-height:34px;font-size:13px}}`;
+const rfFmtT=s=>Math.floor(s/60)+'min '+String(s%60).padStart(2,'0')+'sec';
+function rfResClose(){const e=$('rfRes');if(e)e.remove()}
+function rfResult(){
+  const R=RF.rs;if(!R)return;
+  rfClose();
+  let e=$('rfRes');
+  if(!e){
+    if(!$('rfResCss')){const st=document.createElement('style');st.id='rfResCss';st.textContent=RES_CSS;document.head.appendChild(st)}
+    e=document.createElement('div');e.id='rfRes';document.body.appendChild(e);
+  }
+  const rw=RF.rw,r=rw&&rw.r,chips=[];
+  if(r){
+    if(r.c)chips.push(['Coins','+'+r.c.toLocaleString()]);if(r.o)chips.push(['Ore','+'+r.o.toLocaleString()]);if(r.p)chips.push(['Potions','x'+r.p]);
+    if(r.tp)chips.push(['Home Scrolls','x'+r.tp]);if(r.e)chips.push(['Pet Eggs','x'+r.e]);const gn=(r.g>=0?1:0)+(r.gl?r.gl.length:0);if(gn)chips.push(['Gear',gn+' piece'+(gn>1?'s':''),1]);
+  }
+  const me=NET.name,mine=R.pt.find(x=>x.n===me);
+  let body='';
+  if(R.tab===1){
+    body='<div class="pt">'+(R.pt.length?R.pt.map(x=>'<div'+(x.n===me?' class="me"':'')+'><span>#'+x.r+'</span><span>'+rfEsc(x.n)+'</span><span>'+lbFmt(x.d)+'</span><span>'+x.s+'%</span></div>').join(''):'<div><span></span><span>Nobody dealt damage.</span></div>')+'</div>';
+  }else{
+    body='<div class="gr">'+(chips.length?chips.map(c=>'<div class="it'+(c[2]?' gear':'')+'"><i>'+c[0]+'</i><b>'+rfEsc(c[1])+'</b></div>').join(''):'<div style="align-self:center;color:#9fb0c8">'+(R.got?'Reward received.':R.ok?'No reward: you dealt too little damage (under 2% of the total).':'No reward this time.')+'</div>')+'</div>';
+  }
+  e.innerHTML='<div class="bn'+(R.ok?'':' bad')+'"><b>'+(R.ok?'Success':'Failed')+'</b><span>'+rfEsc(R.n)+'</span></div><h3>'+(R.tab===1?'Party Rewards':'Raid Rewards')+'</h3>'
+   +'<div class="st"><span>Clear Time: <b>'+rfFmtT(R.ct)+'</b></span>'+(mine?'<span>Your damage: <b>'+lbFmt(mine.d)+'</b> ('+mine.s+'%)</span>':'')+'</div>'+body
+   +'<div class="cd" id="rfCd"></div><div class="bt"><button type="button" id="rfRP">'+(R.tab===1?'My Rewards':'Party Rewards')+'</button><button type="button" class="ok" id="rfRO">OK</button></div>';
+  $('rfRP').addEventListener('click',()=>{R.tab=R.tab?0:1;rfResult()});
+  $('rfRO').addEventListener('click',()=>{netSend({t:'rift',m:'exit'});$('rfRO').disabled=true});
+  rfResTick();
+}
+function rfResTick(){
+  const R=RF.rs,c=$('rfCd');if(!R||!c)return;
+  const s=Math.max(0,Math.ceil((R.end-Date.now())/1000));
+  c.innerHTML='<b>'+s+'sec</b>, you will be moved to your previous location.';
+}
+/* ---------- v5_567 HIDDEN TREASURE CACHES (rooftops), v5_568 RARITY + OPEN BY CLICK ----------
+   Every world hides treasure caches on top of its buildings. They are worked out from the world's own seed (same spots and same contents for everybody, nothing is sent over the network)
+   and the ones you opened are saved with the character as 'tr' ([world, x, y] per cache).
+   Tier 1 (a roof of height 96-149): one jump is not enough (88), so you need the DOUBLE JUMP from the ground.
+   Tier 2 (a tall roof of height 150-240 with a LOWER roof (up to 80, one jump) right next to it): climb the low roof first, then double jump from it.
+   v5_568: each cache has seeded CONTENTS (a gear piece, a set piece, a rich purse) and its RARITY follows from what is inside: Common / Rare / Epic / Legendary (the chest colour and the height of its
+   column of light show it from afar). It no longer opens by itself: stand on the roof within reach, then CLICK / TAP the chest (or press E / the Mine button) and keep still for 5 s (Common),
+   6.5 s (Rare), 8 s (Epic) or 10 s (Legendary). Being hit, moving, jumping, attacking or dying cancels the opening (the bar starts again next time).
+   A pulsing ring shows on the minimap when one is within 650 units. Chat: /treasure (how many you found + a hint toward the nearest). Rewards scale with the world's level range. */
+const TRE={f:{},list:[],gen:-1,hint:0,op:null};
+const TRE_T1=14,TRE_T2=6; /* caches per world: tier 1 / tier 2 (fewer when the world has too few suitable roofs) */
+const TRE_DUR=[5,6.5,8,10]; /* seconds to open, by rarity (RAR index 0-3) */
+const TRE_REACH=64,TRE_DZ=26; /* you must be within this many units (ground distance) and at about the chest's height */
+const TRE_RK=[1,2,3,5],TRE_PK=[1,1.5,2,3]; /* reward multipliers by rarity: coins / ore, potions */
+function treCount(){let n=0,f=0;if(TRE.gen===worldGen)for(const t of TRE.list){if(t.wb)continue;n++;if(t.found)f++}return {n:n,f:f}}
+function treTotal(){let n=0;for(const w in TRE.f)n+=Object.keys(TRE.f[w]).length;return n}
+function treSave(){const o=[];for(const w in TRE.f)for(const id in TRE.f[w]){const p=id.split(',');o.push([w|0,+p[0],+p[1]])}return o}
+function treLoad(a){
+  TRE.f={};TRE.gen=-1;TRE.op=null;if(!Array.isArray(a))return;
+  for(const r of a.slice(0,3000)){
+    if(!Array.isArray(r))continue;const w=r[0]|0,x=Math.round(+r[1]),y=Math.round(+r[2]);
+    if(!(w>=0&&w<NW)||w===ARENA||!isFinite(x)||!isFinite(y))continue;
+    (TRE.f[w]=TRE.f[w]||{})[x+','+y]=1;
+  }
+}
+/* what is inside, from the chest's own seed: gear = holds a gear piece, set = that piece is a set piece, bonus = a rich purse (1 / 1.5 / 2.5). The rarity is the value of those contents. */
+function treContents(b,tier){
+  const q=rngSeed(55117+curWorld*977+Math.round(b.x)*31+Math.round(b.y)*17);q();q();
+  const big=tier===2,gear=big||q()<.55,set=gear&&curWorld>=1&&q()<SET_DROP_CHANCE,r=q(),bonus=r<.05?2.5:r<.25?1.5:1;
+  const score=(big?2:0)+(gear?1:0)+(set?3:0)+(bonus>=2.5?2:bonus>1?1:0);
+  return {gear:gear,set:set,bonus:bonus,rar:score>=6?3:score>=4?2:score>=2?1:0};
+}
+function treBuild(){
+  TRE.gen=worldGen;TRE.list=[];TRE.op=null;
+  if(curWorld===ARENA||!bld.length){WB.ch=[];return}
+  const R=rngSeed(88123+curWorld*3571),fm=TRE.f[curWorld]||{};
+  const ext=q=>q.rd?q.hw:Math.max(q.hw,q.hh);
+  const shuf=a=>{const k=a.map(v=>[R(),v]);k.sort((p,q)=>p[0]-q[0]);return k.map(p=>p[1])};
+  const t1=[],t2=[];
+  for(const b of bld){
+    if(b.k===9||!(b.H>0)||!isFinite(b.H))continue; /* ziggurat tiers are low and nested: skipped */
+    if(b.H>=96&&b.H<150)t1.push(b);
+    else if(b.H>=150&&b.H<=240){
+      let ok=false;
+      for(const s of bld){if(s===b||!(s.H>=18&&s.H<=80&&s.H>=b.H-160))continue;if(Math.hypot(s.x-b.x,s.y-b.y)-ext(s)-ext(b)<=70){ok=true;break}}
+      if(ok)t2.push(b);
+    }
+  }
+  const taken=[],pick=(src,n,tier)=>{
+    for(const b of shuf(src)){
+      if(n<=0)break;
+      if(taken.some(q=>Math.hypot(q.x-b.x,q.y-b.y)<220))continue;
+      const id=Math.round(b.x)+','+Math.round(b.y),c=treContents(b,tier);
+      taken.push(b);n--;
+      TRE.list.push({id:id,x:b.x,y:b.y,z:b.H,tier:tier,ex:Math.min(b.wh*.62,270),found:!!fm[id],rar:c.rar,gear:c.gear,set:c.set,bonus:c.bonus,near:false});
+    }};
+  pick(t2,TRE_T2,2);pick(t1,TRE_T1,1);
+  WB.ch=WB.ch.filter(c=>c.w===curWorld);for(const c of WB.ch)TRE.list.push(c); /* v5_571 shared World Boss chests of this world */
+}
+function treName(t){return t.wb?'World Boss '+RAR[t.rar].n+' chest':RAR[t.rar].n+(t.tier===2?' sky cache':' roof cache')}
+function treOpen(t){
+  if(t.wb){TRE.op=null;treBar(0);t.req=0;netSend({t:'wbc',m:'claim',i:t.wid});return} /* v5_571 shared chest: the server decides who gets it (wbok) */
+  dqCount('chest');t.found=true;(TRE.f[curWorld]=TRE.f[curWorld]||{})[t.id]=1;TRE.op=null;treBar(0);
+  const w=W[curWorld],L=Math.round((w.lo+w.hi)/2),r=t.rar,k=TRE_RK[r],pk=TRE_PK[r],col=RAR[r].c;
+  const coins=Math.round((2+L*2)*(28+rnd()*14)*k),ore=Math.max(3,Math.round((6+L/14)*k*(.8+rnd()*.4)));
+  P.coins=Math.min(2000000000,P.coins+coins);lootIcon('c','&#9679;',coins,'#ffc43d');
+  P.ore=Math.min(2000000000,P.ore+ore);lootIcon('o','&#9670;',ore,'#7fe0ee');
+  addPot('hp',Math.round((3+Math.floor(rnd()*3))*pk));addPot('qi',Math.round((3+Math.floor(rnd()*3))*pk));
+  if(r>=1)addPot('tp',Math.max(1,Math.round(r*(.7+rnd()*.6))));
+  let gear='';
+  if(t.gear){
+    const sid=t.set?setForWorld(curWorld):0,q=GEAR[Math.floor(rnd()*GEAR.length)];
+    let gr=0;if(sid)gr=rollSetRarity();else{gr=[0,0,1,2][r];for(let i=0;i<=r;i++)gr=Math.max(gr,rollRarity())} /* better chests roll more times and have a floor: Epic holds at least a Rare piece, Legendary at least an Epic one */
+    const it=rollGear(q,curWorld,Math.min(1,.2+rnd()*.6+.08*r),gr,sid);
+    gear=gearName(q,it);takeGear(it);
+  }
+  const nm=treName(t),c=treCount();
+  say(nm+' opened! +'+coins.toLocaleString()+' coins, +'+ore.toLocaleString()+' ore, potions'+(gear?', '+gear:'')+'. ('+c.f+'/'+c.n+' in '+W[curWorld].n+')',col,9000);
+  bagLog(nm+': +'+coins.toLocaleString()+' coins, +'+ore.toLocaleString()+' ore'+(gear?', '+gear:''),col);
+  const n=1+r;pop(P.x,P.y-50,nm+'!',col,16+r);ring(P.x,P.y,90+20*r,col);ring(P.x,P.y,56,'#ffffff');spark(P.x,P.y,col,20+8*n,230,1,3.2,120);spark(P.x,P.y,'#ffffff',10+4*n,150,.8,2.6,100);shake=Math.max(shake,.2+.08*r);
+  if(r>=2)SFX('levelup');
+  save();
+}
+/* the opening bar (HUD element #trBar, same place as the teleport bar) */
+let trBarP=-1,trBarC='';
+function treBar(p,t){
+  const b=$('trBar');if(!b)return;
+  if(p<=0){if(trBarP!==0){trBarP=0;b.hidden=true}return}
+  const w=Math.round(p*100);
+  if(b.hidden)b.hidden=false;
+  if(t&&trBarC!==RAR[t.rar].c){trBarC=RAR[t.rar].c;b.style.setProperty('--tc',trBarC);$('trN').textContent='OPENING '+treName(t).toUpperCase()}
+  if(w!==trBarP){trBarP=w;$('trFill').style.width=w+'%'}
+}
+function treInReach(t){const dx=P.x-t.x,dy=P.y-t.y;return dx*dx+dy*dy<TRE_REACH*TRE_REACH&&Math.abs((P.jz||0)-t.z)<=TRE_DZ}
+function treNearest(){if(TRE.gen!==worldGen)return null;let b=null,bd=1e18;for(const t of TRE.list){if(t.found||!treInReach(t))continue;const d=(P.x-t.x)*(P.x-t.x)+(P.y-t.y)*(P.y-t.y);if(d<bd){bd=d;b=t}}return b}
+/* click / tap / E: start opening a chest. Out of reach: say what is needed instead. */
+function treStart(t){
+  if(!started||P.dead>0||P.xfer||t.found)return false;
+  if(TRE.op&&TRE.op.t===t)return true;
+  if(!treInReach(t)){
+    const flat=Math.hypot(P.x-t.x,P.y-t.y)<TRE_REACH*2.2;
+    say(flat?'Too far from the '+RAR[t.rar].n+' cache: get onto its roof ('+(t.tier===2?'climb the low roof beside it, then double jump':'double jump from the ground')+') and stand next to it.':'The '+RAR[t.rar].n+' cache is up on a distant roof. Get next to it first.','#8d9aa2',5000);
+    return false;
+  }
+  if(t.wb){ /* v5_571 shared World Boss chest: ask the server for the lock first (it answers wbg, or tells who is opening it) */
+    if(t.lockBy&&t.lockBy!==NET.id){const pe=NET.peers.get(t.lockBy);say((pe?pe.name:'Somebody')+' is opening this chest. Hit '+(pe?pe.name:'him')+' to interrupt!','#ffc43d',5000);return false}
+    if(!(NET.on&&NET.joined)||t.req)return false;
+    t.req=1;setTimeout(()=>{t.req=0},3000);netSend({t:'wbc',m:'open',i:t.wid});return true;
+  }
+  treBegin(t,TRE.fast?.5:TRE_DUR[t.rar]);return true;
+}
+function treBegin(t,dur){
+  if(P.tp>0)cancelTp();
+  if(auto){auto=false;$('bAuto').classList.remove('on')}
+  stopMine();P.mv=null;P.task=null;P.target=null;P.fol=null;P.mine=0;
+  TRE.op={t:t,el:0,dur:dur,x:P.x,y:P.y,ft:0,act:0};
+  P.act={n:'open',id:(P.act?P.act.id:0)+1};fxs({k:'ac',e:'open'});
+  say('Opening the '+treName(t)+'… stand still for '+Math.round(dur)+' s. Being hit cancels it.',RAR[t.rar].c,4500);
+}
+function treCancel(why){
+  if(!TRE.op)return;const wc=TRE.op.t.wb?TRE.op.t:null;TRE.op=null;treBar(0);
+  if(wc)netSend({t:'wbc',m:'stop',i:wc.wid}); /* v5_571 release the lock */
+  if(why)say(why,'#ff4b38',4500);
+}
+/* called from hurtPlayer when a hit lands */
+function treHit(){if(TRE.op)treCancel('Opening cancelled: you were hit!')}
+function treTick(dt){
+  if(!started||curWorld===ARENA)return;
+  if(TRE.gen!==worldGen)treBuild();
+  const op=TRE.op;
+  if(op){
+    const t=op.t;
+    if(P.dead>0||P.xfer){treCancel();return}
+    if(P.tp>0){treCancel('Opening cancelled: you are teleporting.');return}
+    if(P.air||(P.jz||0)<t.z-TRE_DZ){treCancel('Opening cancelled: you jumped.');return}
+    if(P.mv||P.target||dist(P.x,P.y,op.x,op.y)>14){treCancel('Opening cancelled: you moved.');return}
+    op.el+=dt;op.ft-=dt;op.act+=dt;
+    const k=Math.min(1,op.el/op.dur),col=RAR[t.rar].c;
+    if(op.act>2.2){op.act=0;P.act={n:'open',id:(P.act?P.act.id:0)+1}} /* the opening move repeats while you work on the lock */
+    if(op.ft<=0){op.ft=.28-.04*t.rar;spark(t.x,t.y-t.ex,col,3+t.rar*2,60+30*k,.6,2.2,60);spark(P.x,P.y,col,2+t.rar,50,.5,2,40)}
+    treBar(k,t);
+    if(op.el>=op.dur)treOpen(t);
+    return;
+  }
+  if(P.dead>0||P.xfer||!TRE.list.length)return;
+  for(const t of TRE.list){ /* a one-time hint when you reach a chest */
+    if(t.found)continue;
+    if(treInReach(t)){if(!t.near){t.near=true;say('A '+RAR[t.rar].n+' cache! Click / tap it (or press E) to open it: '+(t.wb?WB_DUR[t.rar]:TRE_DUR[t.rar])+' s, stand still.',RAR[t.rar].c,6000)}}
+    else if(t.near&&Math.hypot(P.x-t.x,P.y-t.y)>TRE_REACH*3)t.near=false;
+  }
+}
+/* which chest was clicked: in 3D the nearest to the click on the SCREEN (the chest sits on a roof, so the ground under the click is somewhere else), in 2D the click on the drawn chest */
+function trePick(e,wx,wy){
+  if(TRE.gen!==worldGen||!TRE.list.length)return null;
+  let best=null,bd=1e18;
+  if(MODE3D&&T3.r){
+    const r=cv.getBoundingClientRect();if(!r.width)return null;
+    const k=r.width/VW,cx=e.clientX-r.left,cy=e.clientY-r.top,rad=(PHONE?64:50),lim=rad*rad;
+    for(const t of TRE.list){
+      if(t.found||Math.abs(t.x-P.x)>1700||Math.abs(t.y-P.y)>1600)continue;
+      for(const h of [6,22,48]){const sp=proj3(t.x,t.y,t.z+h);if(!sp)continue;const dx=sp.x*k-cx,dy=sp.y*k-cy,d=dx*dx+dy*dy;if(d<lim&&d<bd){bd=d;best=t}}
+    }
+  }else{
+    for(const t of TRE.list){if(t.found)continue;const dx=wx-t.x,dy=wy-(t.y-t.ex-8),d=dx*dx+dy*dy;if(d<(PHONE?44:34)*(PHONE?44:34)&&d<bd){bd=d;best=t}}
+  }
+  return best;
+}
+const TRE_PAL=[['#5a4630','#6b5238','#c4cdd2','196,205,210'],['#243a63','#2c4a80','#5aa9ff','90,169,255'],['#3d2c5c','#4c3772','#c07bff','192,123,255'],['#5b2a1c','#7a3a22','#ffb02e','255,176,46']]; /* wood, lid, trim, glow rgb by rarity */
+/* 2D mode: a small chest on the roof (the building is drawn pushed up the screen by t.ex) */
+function treDraw2(ox,oy){
+  if(TRE.gen!==worldGen)return;
+  const tm=performance.now()/1000;
+  for(const t of TRE.list){
+    if(t.found)continue;
+    const x=t.x+ox,y=t.y+oy-t.ex;if(x<-60||y<-90||x>VW+60||y>VH+60)continue;
+    const pl=.5+.5*Math.sin(tm*3+t.x),pc=TRE_PAL[t.rar],wd=pc[0],lid=pc[1],tr=pc[2],op=TRE.op&&TRE.op.t===t?TRE.op.el/TRE.op.dur:0,sh=op>0?Math.sin(tm*40)*2*op:0;
+    ctx.fillStyle='rgba('+pc[3]+','+(.12+.12*pl+.25*op)+')';ctx.beginPath();ctx.arc(x,y-8,28+6*pl+10*op,0,6.2832);ctx.fill();ctx.save();ctx.translate(sh,0);
+    ctx.fillStyle=wd;ctx.fillRect(x-13,y-9,26,13);ctx.fillStyle=lid;ctx.beginPath();ctx.ellipse(x,y-9,13,7,0,Math.PI,0);ctx.fill();
+    ctx.fillStyle=tr;ctx.fillRect(x-13,y-2,26,2);ctx.fillRect(x-9,y-13,3,17);ctx.fillRect(x+6,y-13,3,17);ctx.fillRect(x-2,y-8,4,5);
+    ctx.fillStyle='rgba(255,255,255,'+(.5+.5*pl)+')';ctx.fillRect(x+10,y-22-pl*4,2,2);ctx.fillRect(x-14,y-18+pl*3,2,2);ctx.restore();
+    if(op>0){ctx.fillStyle='rgba(10,14,18,.8)';ctx.fillRect(x-20,y-34,40,6);ctx.fillStyle=tr;ctx.fillRect(x-19,y-33,38*op,4)}
+  }
+}
+/* minimap: a pulsing ring where an unopened cache is within 650 units (the spot itself is only a hint) */
+function treMini(wx,wy){
+  if(TRE.gen!==worldGen||curWorld===ARENA)return;
+  const pl=.5+.5*Math.sin(performance.now()/300);
+  for(const t of TRE.list){
+    if(t.found)continue;const dx=t.x-P.x,dy=t.y-P.y;if(dx*dx+dy*dy>650*650)continue;
+    mctx.strokeStyle='rgba('+TRE_PAL[t.rar][3]+','+(.35+.45*pl)+')';mctx.lineWidth=1.5;mctx.beginPath();mctx.arc(wx(t.x),wy(t.y),3+3*pl,0,6.2832);mctx.stroke();
+  }
+}
+function treCmd(){
+  if(!started)return;
+  if(curWorld===ARENA){say('There are no treasure caches in the Arena.','#8d9aa2');return}
+  if(TRE.gen!==worldGen)treBuild();
+  const c=treCount();
+  if(!c.n){say('This world has no treasure caches.','#8d9aa2');return}
+  let m='Treasure caches in '+W[curWorld].n+': '+c.f+' of '+c.n+' opened. They sit on rooftops (gold ones need a double jump, sky ones a climb up a low roof first). Click / tap one (or press E) and stand still to open it: Common 5 s, Rare 6.5 s, Epic 8 s, Legendary 10 s; a hit cancels it.';
+  const left=TRE.list.filter(t=>!t.found);
+  if(left.length){
+    const cn=[0,0,0,0];for(const t of left)cn[t.rar]++;
+    m+=' Still closed: '+cn.map((n,i)=>n?n+' '+RAR[i].n:'').filter(Boolean).join(', ')+'.';
+    let b=null,bd=1e9;for(const t of left){const d=dist(P.x,P.y,t.x,t.y);if(d<bd){bd=d;b=t}}
+    const dir=['east','south-east','south','south-west','west','north-west','north','north-east'][((Math.round(Math.atan2(b.y-P.y,b.x-P.x)/(Math.PI/4))%8)+8)%8];
+    m+=' Nearest one ('+RAR[b.rar].n+'): about '+(Math.max(100,Math.round(bd/100)*100)).toLocaleString()+' units to the '+dir+'.';
+  }else m+=' You have found them all here!';
+  say(m,'#ffd24a',13000);
+}
+
+/* v5_568 ADMIN: /chest <list | goto [rarity] | open | openall | reset | fast [on|off]>  (also /cache, /treasure, /tre; plain /chest with no argument is the player command above) */
+function treAdmin(a){
+  if(!started)return;
+  if(curWorld===ARENA){say('There are no treasure caches in the Arena.','#8d9aa2');return}
+  if(TRE.gen!==worldGen)treBuild();
+  const sub=String(a[0]||'list').toLowerCase(),want=a[1]!==undefined?['common','rare','epic','legendary'].indexOf(String(a[1]).toLowerCase()):-1;
+  const closed=()=>TRE.list.filter(t=>!t.found),near=(L)=>L.slice().sort((p,q)=>dist(p.x,p.y,P.x,P.y)-dist(q.x,q.y,P.x,P.y));
+  if(sub==='list'){
+    const L=near(TRE.list);if(!L.length){say('No chests in this world.','#8d9aa2');return}
+    say('Chests in '+W[curWorld].n+' ('+closed().length+' closed of '+L.length+'): '+L.map(t=>(t.found?'[open] ':'')+RAR[t.rar].n+(t.tier===2?' sky':'')+' '+Math.round(dist(P.x,P.y,t.x,t.y))+'u z'+Math.round(t.z)).join(' \u00b7 '),'#ffd24a',20000);
+  }else if(sub==='goto'||sub==='tp'){
+    const L=near(closed().filter(t=>want<0||t.rar===want));
+    if(!L.length){say('No closed chest'+(want>=0?' of that rarity':'')+' here.','#8d9aa2');return}
+    const t=L[0];treCancel();P.x=t.x+12;P.y=t.y;P.jz=t.z;P.vz=0;P.air=false;P.mv=null;P.target=null;P.task=null;
+    say('Teleported onto the '+treName(t)+'. Click it or press E.',RAR[t.rar].c);
+  }else if(sub==='open'||sub==='openall'){
+    const L=near(closed().filter(t=>want<0||t.rar===want));
+    if(!L.length){say('No closed chest'+(want>=0?' of that rarity':'')+' here.','#8d9aa2');return}
+    for(const t of sub==='open'?[L[0]]:L)treOpen(t);
+  }else if(sub==='reset'){
+    treCancel();delete TRE.f[curWorld];for(const t of TRE.list)t.found=false;save();say('All chests in '+W[curWorld].n+' are closed again.','#ffd24a');
+  }else if(sub==='fast'){
+    const v=String(a[1]||'').toLowerCase();TRE.fast=v==='on'||v==='1'||(v!=='off'&&v!=='0'&&!TRE.fast);
+    say('Instant chest opening (0.5 s): '+(TRE.fast?'ON':'OFF')+'.','#ffd24a');
+  }else say('Chest admin: /chest list | goto [common|rare|epic|legendary] | open [rarity] | openall | reset | fast [on|off]','#8d9aa2',9000);
+}
 /* ---------- v5_469 REALM WAYPOINTS (fast travel) ----------
    The first time you step into a realm (zone ring) of a world, the spot where you entered it becomes that realm's WAYPOINT (diamond on the world map, saved with the character).
    World map (click the minimap): click a diamond -> menu with Move and Fast travel; or chat: /wp lists them, /wp 2 travels to number 2.
@@ -6289,6 +7317,146 @@ function wpCmd(a,b){
   if(sub!==''&&/^\d+$/.test(sub)){const q=L[(sub|0)-1];if(!q){say('No waypoint number '+sub+'. Type /wp for the list.','#8d9aa2');return}wpGo(q.k);return}
   say('Waypoints in '+W[curWorld].n+': '+L.map((q,i)=>(i+1)+') '+q.n+(q.extra?' [bought]':' (Lv '+q.lv+'+)')).join(' \u00b7 ')+'   \u2014 /wp N travels, /wp add buys one here, /wp del N deletes a bought one.',WPX_COL,10000);
 }
+/* ---------- v5_571 WORLD BOSS ----------
+   A huge boss spawns every 4 hours (00:00, 04:00 ... UTC) in one realm (the realm rotates), after a warning 15 minutes before. Everybody who fights it is rewarded by their share of the damage (the server pays it:
+   {"t":"wbrw"}, also at the next login for offline players). When it DIES, special chests lie where it fell: they are SHARED. Everybody in the realm sees them and anybody can take one. While you open a chest
+   (6 / 8 / 10 / 12 s by rarity) it is LOCKED for the others; the only way to get it is to hit the one who is opening it (PvP works on him in every mode, except against his party): a hit cancels his opening.
+   The server decides who holds the lock and who gets the chest, this part rolls the items. The chests are entries of TRE.list (04_treasure.js) so clicking / E / drawing / the 3D chest model are the same as for rooftop caches.
+   Window: Menu > World Boss (chat /wb). Protocol: see the top of worldboss.go. */
+const WB={st:0,w:0,s:0,e:0,i:-1,nk:0,nw:0,off:0,last:null,hp:0,mx:0,tp:[],tot:0,you:[0,0],ch:[],locked:new Set(),got:false,dT:0};
+const WB_DUR=[6,8,10,12]; /* seconds to open a chest by rarity (keep equal to wbOpenS in worldboss.go) */
+const wbNow=()=>Date.now()/1000+WB.off;
+const wbLocked=id=>WB.locked.has(id);
+function wbChestById(id){return WB.ch.find(c=>c.wid===id)}
+function wbChestRemove(c){
+  const i=WB.ch.indexOf(c);if(i>=0)WB.ch.splice(i,1);
+  const j=TRE.list.indexOf(c);if(j>=0)TRE.list.splice(j,1);
+  if(TRE.op&&TRE.op.t===c){TRE.op=null;treBar(0)}
+}
+function wbChestAdd(e){
+  if(wbChestById(e[0]))return;
+  const r=Math.max(0,Math.min(3,e[3]|0)),c={id:'wb'+e[0],wid:e[0],wb:1,x:+e[1],y:+e[2],z:0,ex:0,tier:0,found:false,rar:r,gear:true,set:r>=3,bonus:r>=3?2.5:1.5,near:false,w:curWorld,lockBy:0};
+  WB.ch.push(c);if(TRE.gen===worldGen)TRE.list.push(c);
+}
+function wbBanner(txt,col){
+  let b=$('wbBn');
+  if(!b){b=document.createElement('div');b.id='wbBn';b.style.cssText='position:fixed;left:50%;top:70px;transform:translateX(-50%);z-index:60;max-width:min(92vw,640px);padding:10px 18px;border-radius:10px;background:rgba(14,18,24,.88);border:2px solid #ff6a4a;font:700 15px var(--body);text-align:center;pointer-events:none;transition:opacity .6s;opacity:0';document.body.appendChild(b)}
+  b.textContent=txt;b.style.color=col||'#ffd24a';b.style.borderColor=col||'#ff6a4a';b.style.opacity='1';clearTimeout(b._t);b._t=setTimeout(()=>{b.style.opacity='0'},9000);
+}
+function wbNet(m){
+  switch(m.t){
+    case 'wbs':
+      WB.st=m.st|0;WB.w=m.w|0;WB.s=+m.s||0;WB.e=+m.e||0;WB.i=m.i===undefined?-1:m.i|0;WB.nk=+m.nk||0;WB.nw=m.nw|0;WB.off=(+m.now||Date.now()/1000)-Date.now()/1000;WB.last=m.last||null;WB.got=true;
+      if(WB.st!==2){WB.hp=0;WB.mx=0;WB.tp=[];WB.you=[0,0]}
+      wbHud();wbRender();break;
+    case 'wbn':say(String(m.m),m.c||'#ffd24a',m.b?12000:8000);if(m.b)wbBanner(String(m.m),m.c);break;
+    case 'wbd':WB.hp=+m.hp||0;WB.mx=+m.mx||0;WB.tot=+m.tot||0;WB.tp=(m.tp||[]).map(e=>({n:String(e[0]),d:+e[1]||0}));WB.you=m.you||[0,0];wbHud();wbRender();break;
+    case 'wbc':for(const e of (m.c||[]))wbChestAdd(e);break;
+    case 'wbg':{const c=wbChestById(m.i);if(c&&c.req){c.req=0;treBegin(c,+m.d||WB_DUR[c.rar])}break}
+    case 'wbl':{
+      const c=wbChestById(m.i);if(!c)break;
+      if(c.lockBy)WB.locked.delete(c.lockBy);
+      c.lockBy=m.p|0;if(c.lockBy)WB.locked.add(c.lockBy);
+      if(!c.lockBy)c.req=0;break}
+    case 'wbx':{
+      const c=wbChestById(m.i);if(!c)break;
+      const mine=TRE.op&&TRE.op.t===c;
+      if(c.lockBy)WB.locked.delete(c.lockBy);
+      wbChestRemove(c);
+      if(m.n)say(String(m.n)+' took a World Boss chest!'+(mine?' You were too slow.':''),'#ffc43d',6000);
+      else say('A World Boss chest crumbled away.','#8d9aa2',4000);
+      break}
+    case 'wbok':{const c=wbChestById(m.i);if(c){c.rar=m.r|0;wbChestRemove(c);wbGive(c)}break}
+    case 'wbrw':{
+      const r={c:Math.max(0,+m.c||0),o:Math.max(0,+m.o||0),p:Math.max(0,m.p|0),tp:Math.max(0,m.tp|0),e:Math.max(0,m.e|0)*EGG_MULT,g:m.g===undefined?-1:m.g|0,gl:Array.isArray(m.gl)?m.gl.slice(0,8).map(x=>Math.max(0,Math.min(3,x|0))):[]};
+      let t=dqPay(r);for(const f of r.gl)t+=(t?', ':'')+dqGear(f); /* v5_580 Rift: one gear piece per entry of gl (its rarity floor) */
+      if(RF.on){RF.rw={r,t};if(RF.rs)rfResult()} /* v5_574 a Rift reward: shown in the Rift result window */
+      say(String(m.n||'World Boss reward')+': '+t+'.','#ffd24a',9000);bagLog(String(m.n||'World Boss reward')+': '+t,'#ffd24a');save();break}
+  }
+}
+/* a chest you finished opening: the server said it is yours. Richer than a rooftop cache, Epic / Legendary. */
+function wbGive(t){
+  const w=W[curWorld],L=Math.round((w.lo+w.hi)/2),r=t.rar,k=[5,8,12,20][r],pk=[1.5,2,3,4][r],col=RAR[r].c;
+  const coins=Math.round((2+L*2)*(35+rnd()*10)*k),ore=Math.max(3,Math.round((6+L/14)*k*(.8+rnd()*.4)));
+  P.coins=Math.min(2e9,P.coins+coins);lootIcon('c','&#9679;',coins,'#ffc43d');
+  P.ore=Math.min(2e9,P.ore+ore);lootIcon('o','&#9670;',ore,'#7fe0ee');
+  addPot('hp',Math.round((4+Math.floor(rnd()*3))*pk));addPot('qi',Math.round((4+Math.floor(rnd()*3))*pk));addPot('tp',1+r);
+  const eggs=(r>=3?3:1)*EGG_MULT;P.eggs=(P.eggs|0)+eggs;
+  const gears=[];
+  for(let i=0;i<(r>=3?2:1);i++){
+    const useSet=(r>=3&&i===0)||rnd()<.4,sid=useSet?setForWorld(curWorld):0,q=GEAR[Math.floor(rnd()*GEAR.length)];
+    let gr=sid?rollSetRarity():Math.max(2,rollRarity());if(!sid&&r>=3)gr=Math.max(gr,3);
+    const it=rollGear(q,curWorld,Math.min(1,.5+rnd()*.5),gr,sid);gears.push(gearName(q,it));takeGear(it);
+  }
+  const nm='World Boss '+RAR[r].n+' chest',txt=nm+': +'+coins.toLocaleString()+' coins, +'+ore.toLocaleString()+' ore, '+eggs+' Pet Egg'+(eggs>1?'s':'')+', '+gears.join(', ');
+  say(txt,col,12000);bagLog(txt,col);
+  const n=2+r;pop(P.x,P.y-50,nm+'!',col,18+r);ring(P.x,P.y,120+20*r,col);ring(P.x,P.y,70,'#ffffff');spark(P.x,P.y,col,24+8*n,240,1,3.4,130);spark(P.x,P.y,'#ffffff',12+4*n,160,.8,2.8,110);shake=Math.max(shake,.3);
+  SFX('levelup');save();
+}
+/* ---- HUD: boss HP bar + top damage, only in the realm of the live boss ---- */
+function wbHud(force){ /* v5_578 movable + foldable like the Rift panel (dragHudMake / dragHudSet in 04_rift.js, saved as woa_wbhud) */
+  let h=$('wbHud');
+  const on=WB.st===2&&curWorld===WB.w&&started&&WB.mx>0&&!RF.on; /* v5_573 not inside a Rift run */
+  if(!on){if(h)h.hidden=true;return}
+  if(!h)h=dragHudMake('wbHud','#ff6a4a','woa_wbhud','#ff9a6a');
+  h.hidden=false;
+  const pc=Math.max(0,Math.min(100,WB.hp/WB.mx*100)),left=Math.max(0,WB.e-wbNow());
+  const tag=Math.floor(left/60)+':'+String(Math.floor(left%60)).padStart(2,'0');
+  let s='<div style="height:9px;border-radius:5px;background:rgba(255,255,255,.12);overflow:hidden;margin:3px 0"><i style="display:block;height:100%;width:'+pc.toFixed(1)+'%;background:linear-gradient(90deg,#ff6a4a,#ffc43d)"></i></div>'
+   +'<div style="display:flex;justify-content:space-between"><span>'+lbFmt(WB.hp)+' / '+lbFmt(WB.mx)+'</span><span>You: '+lbFmt(WB.you[0])+(WB.you[1]?' (#'+WB.you[1]+')':'')+'</span></div>';
+  if(WB.tp.length)s+='<div style="margin-top:3px;color:#9aa7ae">'+WB.tp.map((e,i)=>(i+1)+'. '+e.n+' '+lbFmt(e.d)).join(' \u00b7 ')+'</div>';
+  dragHudSet(h,'WORLD BOSS','WORLD BOSS',tag,s,()=>wbHud(1),force);
+}
+/* ---- window ---- */
+let WB_UI=null;
+function wbUi(){
+  if(WB_UI)return WB_UI;
+  const el=document.createElement('div');el.className='modal';el.id='wbw';el.hidden=true;
+  el.innerHTML='<div class="card panel" style="width:min(520px,96vw);max-height:92vh;display:flex;flex-direction:column;gap:8px;padding:12px;overflow:hidden"><div class="bagtop"><h2>World Boss</h2></div><div id="wbBody" style="overflow:auto;display:flex;flex-direction:column;gap:8px;font:500 13px var(--body);color:var(--paper)"></div><div class="bagbtns" style="display:flex;justify-content:space-between"><button class="btn pri" id="wbGo" type="button" style="min-height:0;padding:3px 12px;font-size:12px">Travel there</button><button class="btn" id="wbX" type="button" style="min-height:0;padding:3px 12px;font-size:12px">Close</button></div></div>';
+  ($('wmap')?$('wmap').parentNode:document.body).appendChild(el);
+  el.addEventListener('pointerdown',e=>{if(e.target===el)wbClose()});
+  $('wbX').addEventListener('click',wbClose);
+  $('wbGo').addEventListener('click',()=>{if(WB.w&&WB.w!==curWorld){wbClose();enterWorld(WB.w)}});
+  addEventListener('keydown',e=>{if(e.key==='Escape'&&!el.hidden)wbClose()});
+  WB_UI=el;return el;
+}
+function wbOpen(){
+  if(!started)return;
+  if(!(NET.on&&NET.joined)){say('The World Boss needs the multiplayer server.','#8d9aa2');return}
+  const el=wbUi();$('menu').hidden=true;el.hidden=false;netSend({t:'wb'});wbRender();
+}
+function wbClose(){if(WB_UI)WB_UI.hidden=true}
+const wbRealmName=i=>'World '+i+(W[i]?' \u00b7 '+W[i].n:'');
+function wbRender(){
+  if(!WB_UI||WB_UI.hidden)return;
+  const b=$('wbBody'),row=(t,c)=>'<div'+(c?' style="color:'+c+'"':'')+'>'+t+'</div>',fmtT=s=>{s=Math.max(0,Math.floor(s));const h=Math.floor(s/3600),m=Math.floor(s%3600/60);return (h?h+'h ':'')+m+'m '+String(s%60).padStart(2,'0')+'s'};
+  if(!WB.got){b.innerHTML=row('Loading\u2026');return}
+  let s='';
+  if(WB.st===2){
+    const left=WB.e-wbNow();
+    s+=row('<b style="color:#ff6a4a">LIVE NOW</b> in <b>'+wbRealmName(WB.w)+'</b> \u00b7 '+fmtT(left)+' left');
+    if(curWorld===WB.w&&WB.mx>0)s+=row('Boss HP '+lbFmt(WB.hp)+' / '+lbFmt(WB.mx)+' \u00b7 your damage '+lbFmt(WB.you[0])+(WB.you[1]?' (rank #'+WB.you[1]+')':''));
+    if(WB.tp.length)s+=row('Top damage: '+WB.tp.map((e,i)=>(i+1)+'. '+e.n+' '+lbFmt(e.d)).join(' \u00b7 '),'#9aa7ae');
+  }else{
+    const left=WB.nk-wbNow();
+    s+=row('Next World Boss in <b>'+fmtT(left)+'</b> in <b>'+wbRealmName(WB.nw)+'</b>'+(WB.st===1?' <b style="color:#ff9a6a">(soon!)</b>':''));
+  }
+  s+=row('A World Boss appears every 4 hours (00:00, 04:00 \u2026 UTC) in a different realm. Hit it as much as you can: everybody who deals at least 0.5% of the total damage gets coins, ore, potions, Pet Eggs and gear, more for a bigger share (2% / 5% / 10%+), and the top 3 get extra.','#9aa7ae');
+  s+=row('When the boss dies it leaves <b>special chests</b> (Legendary and Epic) on the ground. Anybody can take one: stand next to it and keep still while it opens. While you open it the others cannot, unless they <b>hit you</b>, which cancels it. First to finish takes it. They crumble after 10 minutes.','#9aa7ae');
+  if(WB.last){
+    const l=WB.last;s+=row('<b>Last World Boss</b> ('+wbRealmName(l.w)+'): '+(l.ok?'<span style="color:#8ff0c4">defeated</span>':'<span style="color:#ff9a6a">time ran out</span>'));
+    (l.top||[]).forEach((e,i)=>{s+=row((i+1)+'. '+e[0]+' \u2014 '+lbFmt(+e[1]),i<3?'#ffd24a':'')});
+  }
+  b.innerHTML=s;
+  const go=$('wbGo'),tw=WB.st===2?WB.w:WB.nw;go.hidden=!(WB.st===2&&WB.w!==curWorld);go.textContent='Travel to '+wbRealmName(tw);
+}
+let wbT=0;
+function wbTick(dt){
+  wbT+=dt;if(wbT<1)return;wbT=0;
+  if(WB.st===2||(WB_UI&&!WB_UI.hidden))wbHud();
+  if(WB_UI&&!WB_UI.hidden)wbRender();
+}
+function wbCmd(){wbOpen()}
 /* ---------- update ---------- */
 /* v5_464 ONE WALKING PRIMITIVE FOR EVERY AUTOMATIC MOVE (click / world-map move, follow the leader, auto-hunt chase, auto-mine, run back after a death, ...).
    moveToward records the real target of the frame in MVQ (kind = which command asked), and while P.mvDet is set it walks to that sidestep point instead. The solid-structure block
@@ -6327,6 +7495,7 @@ const PF_O={x:0,y:0,jz:0,air:false,sr:0}; /* sr is set at use: SOL_R is declared
 let pfSr=0;
 function pfBlocked(x,y){
   if(Math.hypot(x-C,y-C)>RIM-30)return true;
+  if(STRIP&&!stripIn(x,y,-30))return true; /* v5_575 */
   PF_O.x=x;PF_O.y=y;PF_O.jz=0;PF_O.air=false;PF_O.sr=pfSr;return solidPush(PF_O);
 }
 function pfLos(x0,y0,x1,y1){
@@ -6730,7 +7899,7 @@ function updatePlayer(dt){
   if(P.dead>0){P.air=false;P.vz=0;P.jz=0;P.jn=0;P.dju=-1;P.dead-=dt;if(P.dead<=0)respawn();return}
   if(P.xfer){P.mv=null;P.target=null;P.task=null;P.mine=0;P.arRun=null;P.fol=null;return} /* v5_341 world transfer: standing still while the next world loads */
   P.atkCd-=dt;P.hurt-=dt;P.swing-=dt;
-  P.pvpT=(MP&&PVPLVL>0&&P.dead<=0&&!inTown())?1:0; /* v5_158 legacy flag, now simply 'my mode lets me attack players' (the old 30 s flag and the always-on Arena are gone) */
+  P.pvpT=(MP&&(PVPLVL>0||CW.en.size>0)&&P.dead<=0&&!inTown())?1:0; /* v5_158 legacy flag, now simply 'my mode lets me attack players' (the old 30 s flag and the always-on Arena are gone) */
   const ox0=P.x,oy0=P.y;
   pot.hp=Math.max(0,pot.hp-dt);pot.qi=Math.max(0,pot.qi-dt);pot.tp=Math.max(0,pot.tp-dt);pot.ck=Math.max(0,pot.ck-dt);
   if(P.tp>0){if(dist(P.x,P.y,P.tpx,P.tpy)>30)cancelTp('Teleport cancelled: you moved.');else{P.tp-=dt;tpFx(dt);if(P.tp<=0)finishTp()}}
@@ -6794,7 +7963,7 @@ function updatePlayer(dt){
     if(!P.target){/* dropped by the watchdog: nothing to do this frame, the next frame picks a new target */}
     else if(inTown())P.target=null; /* v5_90 no attacking inside the hub */
     else if(m.isPl&&(!MP||!NET.peers.has(m.id)||!pvpOk(m)))P.target=null; /* v5_158 a player target is only valid while my PvP mode allows it (outside the hub) */
-    else if(dist(m.x,m.y,P.x,P.y)>(m.isPl?900:650)){P.target=null}
+    else if(dist(m.x,m.y,P.x,P.y)>(m.isPl?900:STRIP?RF_HUNT_R+150:650)){P.target=null}
     else if(moveToward(m.x,m.y,rng?rng*BASIC_STAND:reach-6,dt,speed,'target')===false){/* chasing */}
     if(P.target&&dist(m.x,m.y,P.x,P.y)<=reach&&P.atkCd<=0&&!(P.atkBlk>0)&&!trOpen()){ /* v5_362 no normal attack for SKILL_ATK_BLOCK (1 s) after a skill cast starts; it comes back by itself */
       P.face=Math.atan2(m.y-P.y,m.x-P.x);
@@ -6811,7 +7980,9 @@ function updatePlayer(dt){
     P.target=null;const m0=nearest(6000),an=m0?Math.atan2(m0.y-C,m0.x-C):Math.atan2(P.y-C,P.x-C);
     moveToward(C+Math.cos(an)*(TOWN+60),C+Math.sin(an)*(TOWN+60),4,dt,speed,'hub');
   }else if(auto&&P.tp<=0){
-    P.target=nearest(1000);if(!P.target&&curWorld===ARENA){let b=null,bd=1000;for(const q of foes()){const d=dist(q.x,q.y,P.x,P.y);if(d<bd){bd=d;b=q}}P.target=b}
+    P.target=nearest(STRIP?RF_HUNT_R:1000); /* v5_577 Rift: the reach covers a whole group (RF_HUNT_R) */
+    if(!P.target&&STRIP){const w=rfAutoGo();if(w)moveToward(w.x,w.y,w.s,dt,speed,'rfgo')} /* v5_577 group cleared: auto-hunt walks on to the next group (then the boss) */
+    if(!P.target&&curWorld===ARENA){let b=null,bd=1000;for(const q of foes()){const d=dist(q.x,q.y,P.x,P.y);if(d<bd){bd=d;b=q}}P.target=b}
   }
   if(P.target&&P.target.dead)P.target=null;
   if(!P.target)P.fatk=false; /* F attack mode ends when the target is gone or you walk away */
@@ -6850,6 +8021,8 @@ function updatePlayer(dt){
     if(P.dashT<=0){ring(P.x,P.y,58,'#bfe9ff');spark(P.x,P.y,'#e8f6ff',12,110,.4,3);P.dg=0}}
   const d=dist(P.x,P.y,C,C);
   if(d>RIM-20){P.x=C+(P.x-C)/d*(RIM-20);P.y=C+(P.y-C)/d*(RIM-20)}
+  if(STRIP){const gy0=stripGateY();if(gy0!==null&&P.y<gy0-2&&time-(P.gateMsgAt===undefined?-99:P.gateMsgAt)>4){P.gateMsgAt=time;say('Clear group '+((RF.gg|0)+1)+' first: the way on opens when every monster of it is down.','#ffc43d',4000)} /* v5_577 the gate */
+    const q=stripClamp(P.x,P.y);P.x=q.x;P.y=q.y} /* v5_575 a Rift run is a strip: walls, dashes and teleports all end inside it */
   /* v5_311 moving by hand during auto-hunt: no clamp while you walk; the zone where you stop becomes the new starting realm (silent, no prompt) */
   if(auto){if(P.arMvNow)P.arMoving=true;else if(P.arMoving){P.arMoving=false;autoAnchorNow()}}else P.arMoving=false;
   autoRealmClamp(); /* v5_283 auto-hunt stays within 1 zone of where it was started */
@@ -6885,6 +8058,7 @@ function updatePlayer(dt){
 function updateMonsters(dt){
   const town=inTown();
   if(curWorld!==ARENA){
+    if(bossWaveT>20){const qn=qBossNeed();if(qn&&[0,1,2,3].some(t=>(qn.m&(1<<t))&&!mons.some(m=>m.boss&&!m.dead&&m.name===BOSSES[t].n&&m.lvl>=qn.lv)))bossWaveT=20} /* v5_559 the quest needs a boss that is not here: the next wave comes within 20 s */
     bossWaveT-=dt;
     if(bossWaveT<=0){bossWaveT=BOSS_WAIT_MIN+rnd()*(BOSS_WAIT_MAX-BOSS_WAIT_MIN);spawnBossWave()}
     for(let i=mons.length-1;i>=0;i--){
@@ -7090,20 +8264,38 @@ function updateMisc(dt){
 }
 
 /* ---------- draw ---------- */
+/* v5_575 Rift strip: the outline path, the glowing wall + labels drawn over the ground (2D) */
+function stripPath2(ox,oy){ctx.beginPath();stripPts().forEach((p,k)=>k?ctx.lineTo(p[0]+ox,p[1]+oy):ctx.moveTo(p[0]+ox,p[1]+oy));ctx.closePath()}
+function stripDraw2(ox,oy){
+  const s=STRIP;
+  ctx.save();
+  ctx.fillStyle='rgba(197,139,255,.07)';
+  for(let k=0;k<s.g.length;k++)ctx.fillRect(C-s.w1+ox,C-s.g[k]-450+oy,s.w1*2,900); /* the ground of each monster group */
+  ctx.fillStyle='rgba(255,196,61,.08)';ctx.fillRect(C-s.w2+ox,C-s.y2+oy,s.w2*2,s.y2-s.y1);
+  ctx.strokeStyle='rgba(197,139,255,.9)';ctx.lineWidth=7;ctx.lineJoin='round';stripPath2(ox,oy);ctx.stroke();
+  ctx.fillStyle='rgba(232,224,202,.55)';ctx.font='700 30px Figtree,system-ui,sans-serif';ctx.textAlign='center';
+  ctx.fillText('START',C+ox,C-s.y0-40+oy);
+  for(let k=0;k<s.g.length;k++)ctx.fillText('GROUP '+(k+1),C+ox,C-s.g[k]-470+oy);
+  ctx.fillText('BOSS ARENA',C+ox,C-s.y1-60+oy);
+  ctx.restore();
+}
 function circle(x,y,r,fill){ctx.fillStyle=fill;ctx.beginPath();ctx.arc(x,y,r,0,6.2832);ctx.fill()}
 function drawWorld(){
   ctx.fillStyle='#0b0e11';ctx.fillRect(0,0,VW,VH);
   const ox=-cam.x,oy=-cam.y;
+  if(STRIP){ctx.save();stripPath2(ox,oy);ctx.clip()} /* v5_575 the ground is drawn only inside the strip */
   circle(C+ox,C+oy,RIM+30,'#1b1f26');
   for(let i=ZONES.length-1;i>=0;i--)circle(C+ox,C+oy,Math.min(RIM,ZONES[i].d),ZONES[i].fill);
   {ctx.save();ctx.beginPath();ctx.arc(C+ox,C+oy,RIM,0,6.2832);ctx.clip();ctx.globalCompositeOperation='multiply';ctx.fillStyle=pat2d(groundTile(curWorld),1.5,ox,oy);ctx.fillRect(0,0,VW,VH);ctx.restore()} /* v5_167 soil / grass / rock texture */
+  if(STRIP){ctx.restore();stripDraw2(ox,oy)}
   if(curWorld===ARENA){ctx.strokeStyle='rgba(255,90,70,.85)';ctx.lineWidth=8;ctx.beginPath();ctx.arc(C+ox,C+oy,RIM,0,6.2832);ctx.stroke()}
-  // town plaza
+  if(!STRIP){ // town plaza
   circle(C+ox,C+oy,TOWN,'#41413a');
   circle(C+ox,C+oy,TOWN-14,'#4b4a41');
   {ctx.save();ctx.beginPath();ctx.arc(C+ox,C+oy,TOWN-14,0,6.2832);ctx.clip();ctx.globalCompositeOperation='multiply';ctx.fillStyle=pat2d(plazaTile(),.6,ox,oy);ctx.fillRect(C+ox-TOWN,C+oy-TOWN,TOWN*2,TOWN*2);ctx.restore()} /* cobblestones */
   ctx.strokeStyle='rgba(232,224,202,.18)';ctx.lineWidth=2;ctx.beginPath();ctx.arc(C+ox,C+oy,TOWN-14,0,6.2832);ctx.stroke();
   ctx.strokeStyle='rgba(255,196,61,.35)';ctx.lineWidth=3;ctx.beginPath();ctx.arc(C+ox,C+oy,TOWN,0,6.2832);ctx.stroke();
+  }
   // decorations
   const dp=W[curWorld].dp||['#16241d','#1c2f25','#4d5258','#5d636a'];for(const d of deco){
     const x=d.x+ox,y=d.y+oy;
@@ -7129,6 +8321,7 @@ function drawWorld(){
     if(x<-b.hw-80||y<-b.hh-ex0-120||x>VW+b.hw+80||y>VH+b.hh+80)continue;
     drawB2(b,x,y,ex0);
   }
+  treDraw2(ox,oy); /* v5_567 treasure caches on the roofs */
   // sanctum buildings
   const px=C+ox,py=C+oy;
   ctx.save();ctx.translate(px,py);ctx.scale(1.5,1.5);ctx.translate(-px,-py);
@@ -7566,9 +8759,9 @@ function drawRemote(q){
   else{pb=q.pet&&q.pf&&q.pf.y<=q.y;if(pb)peerPetDraw2D(q);
   drawPlayerE(q,skinOf(q.sk));if(q.pet&&!pb)peerPetDraw2D(q)} /* v5_201 other players' pets */
   const ty=y-54-lf;
-  if(q.dead<=0)bar(x,ty,34,q.hp/q.mh,q.pvp?'#ff6a5a':'#34e6a4');
-  ctx.fillStyle=q.pvp?'#ff8a7a':PARTY.ids.has(q.id)?'#8ff0b0':'#bfe3ff';ctx.font='600 11px Figtree,system-ui,sans-serif';ctx.textAlign='center';
-  ctx.fillText((q.pvp?'\u2694 ':'')+'Lv'+q.lvl+' '+q.name,x,ty-4);
+  if(q.dead<=0)bar(x,ty,34,q.hp/q.mh,cwEnemy(q)?CW_RED:q.pvp?'#ff6a5a':'#34e6a4');
+  {const en=cwEnemy(q);ctx.fillStyle=en?CW_RED:q.pvp?'#ff8a7a':PARTY.ids.has(q.id)?'#8ff0b0':'#bfe3ff';ctx.font='600 11px Figtree,system-ui,sans-serif';ctx.textAlign='center';
+  const tx=(en||q.pvp?'\u2694 ':'')+'Lv'+q.lvl+' '+q.name;if(en){ctx.lineWidth=3;ctx.strokeStyle='rgba(0,0,0,.8)';ctx.strokeText(tx,x,ty-4)}ctx.fillText(tx,x,ty-4)}
   if(q.bub)drawBubble(x,ty-18,q);
   if(P.target===q){ctx.strokeStyle='#ff6a5a';ctx.lineWidth=2;ctx.setLineDash([5,4]);ctx.beginPath();ctx.ellipse(x,y+8,q.r+10,(q.r+10)*.45,0,0,6.2832);ctx.stroke();ctx.setLineDash([])}
   else if(P.sel===q){ctx.strokeStyle='#ffc2b8';ctx.lineWidth=2;ctx.beginPath();ctx.ellipse(x,y+8,q.r+10,(q.r+10)*.45,0,0,6.2832);ctx.stroke()}
@@ -7636,10 +8829,13 @@ function drawMini(){
   const MR=MINI_MAX?RIM:MINI_R,k=(S/2)/MR,cx=S/2,cy=S/2,ox=cx-P.x*k,oy=cy-P.y*k,wx=x=>ox+x*k,wy=y=>oy+y*k,R2=MR*MR;
   mctx.save();mctx.beginPath();mctx.arc(cx,cy,S/2-2,0,6.2832);mctx.clip();
   mctx.fillStyle='#12161b';mctx.fillRect(0,0,S,S);
+  if(STRIP){mctx.save();mctx.beginPath();stripPts().forEach((p,q)=>q?mctx.lineTo(wx(p[0]),wy(p[1])):mctx.moveTo(wx(p[0]),wy(p[1])));mctx.closePath();mctx.clip()} /* v5_575 the radar shows only the strip */
   mctx.fillStyle='#1b1f26';mctx.beginPath();mctx.arc(wx(C),wy(C),(RIM+30)*k,0,6.2832);mctx.fill();
-  ZONES.map(z=>[Math.min(RIM,z.d),z.fill]).reverse().concat([[TOWN,'#6b6a58']]).forEach(([r,c])=>{mctx.fillStyle=c;mctx.beginPath();mctx.arc(wx(C),wy(C),r*k,0,6.2832);mctx.fill()});
+  ZONES.map(z=>[Math.min(RIM,z.d),z.fill]).reverse().concat(STRIP?[]:[[TOWN,'#6b6a58']]).forEach(([r,c])=>{mctx.fillStyle=c;mctx.beginPath();mctx.arc(wx(C),wy(C),r*k,0,6.2832);mctx.fill()});
+  if(STRIP){mctx.restore();mctx.strokeStyle='#c58bff';mctx.lineWidth=2;mctx.beginPath();stripPts().forEach((p,q)=>q?mctx.lineTo(wx(p[0]),wy(p[1])):mctx.moveTo(wx(p[0]),wy(p[1])));mctx.closePath();mctx.stroke()}
   const near=(x,y)=>{const dx=x-P.x,dy=y-P.y;return dx*dx+dy*dy<=R2};
   for(const o of ores)if(o.cd<=0&&near(o.x,o.y)){mctx.fillStyle='#ffc43d';mctx.fillRect(wx(o.x)-2,wy(o.y)-2,4,4)}
+  try{treMini(wx,wy)}catch(e){} /* v5_567 */
   for(const m of mons){if(m.dead||!near(m.x,m.y))continue;if(m.boss){mctx.fillStyle='#ff9a9a';mctx.beginPath();mctx.arc(wx(m.x),wy(m.y),4.5,0,6.2832);mctx.fill()}else{mctx.fillStyle='#8fd8ff';mctx.fillRect(wx(m.x)-1.5,wy(m.y)-1.5,3,3)}}
   if(MP)for(const q of NET.peers.values()){if(!near(q.x,q.y))continue;mctx.fillStyle=PARTY.ids.has(q.id)?'#5fa8ff':'#ff3b3b';mctx.beginPath();mctx.arc(wx(q.x),wy(q.y),4.5,0,6.2832);mctx.fill()}
   mctx.save();mctx.translate(cx,cy);mctx.rotate(MODE3D&&window.THREE?Math.atan2(-Math.cos(camView.yaw),-Math.sin(camView.yaw)):P.face); /* v5_182 arrow = where the 3D camera looks (the camera orbits at (sin yaw, cos yaw) from you, so it looks along (-sin yaw, -cos yaw)); 2D mode keeps your facing */
@@ -7850,7 +9046,7 @@ let MODE3D=true;try{MODE3D=localStorage.getItem('al3d')!=='0'}catch(e){}
 const PRS=[1,1.15,1.3,1.5]; /* phone render scale steps (was a fixed 0.85); auto-lowered if the phone cannot hold ~45 fps */
 const prWant=()=>LOW?Math.min(PRS[T3.lv],Math.max(1,window.devicePixelRatio||1))*(PQ.lock&&PQ.rs?PQ.rs:1):T3.pr0; /* very low: render at 0.5x resolution */
 const ZOOM_MIN=.22; /* v5_319 closest camera (was .55): camera distance = 497 x zoom */
-const T3={r:null,fr:0,zoom:1,mp:new Map(),rp:new Map(),it:new Map(),or:new Map(),pj:new Map(),built:-1,cc:{}};let G3,hfn=()=>0;
+const T3={r:null,fr:0,zoom:1,mp:new Map(),rp:new Map(),it:new Map(),or:new Map(),tc:new Map(),pj:new Map(),built:-1,cc:{}};let G3,hfn=()=>0;
 /* v5_404 WIND: trees, bushes, grass, ferns, reeds and flowers sway. One shared clock (WIND3D.value, seconds) and one vertex-shader snippet used by the primitive plants (here), the grass tufts on the trail
    (05_terrain3d.js) and the real tree models (web/trees3d.js). The wind blows one way (WIND3D.dir) in slow gusts that travel across the land (phase from the instance's world position), so a whole
    meadow ripples instead of every plant wobbling on its own. The bend grows with the square of the height (roots stay put, tips move) and is worked out in WORLD units and turned back into the
@@ -8011,6 +9207,24 @@ function arenaScene3(wg,w){
    for(let k=0;k<64;k++){const a=k/64*PI*2;du.position.set(Math.cos(a)*(R+30),115,Math.sin(a)*(R+30));du.rotation.set(0,-a+PI/2,0);du.updateMatrix();im.setMatrixAt(k,du.matrix)}
    im.instanceMatrix.needsUpdate=true;im.frustumCulled=false;wg.add(im)}
 }
+/* v5_575 Rift strip (3D): a glowing wall along the edge (one instanced plane per 300 units, standing on the terrain) and pillars that mark the start, each monster group and the boss arena. Local coordinates = world - C. */
+function stripScene3(wg){
+  const PI=Math.PI,pts=stripPts(),s=STRIP,SEG=300;
+  const wm=new THREE.MeshBasicMaterial({color:0xc58bff,transparent:true,opacity:.26,depthWrite:false,side:THREE.DoubleSide});
+  const segs=[];
+  for(let k=0;k<pts.length;k++){
+    const a=pts[k],b=pts[(k+1)%pts.length],L=Math.hypot(b[0]-a[0],b[1]-a[1]),n=Math.max(1,Math.round(L/SEG)),ang=-Math.atan2(b[1]-a[1],b[0]-a[0]);
+    for(let q=0;q<n;q++){const t=(q+.5)/n;segs.push([a[0]+(b[0]-a[0])*t-C,a[1]+(b[1]-a[1])*t-C,ang,L/n])}
+  }
+  const wall=new THREE.InstancedMesh(new THREE.PlaneGeometry(1,300),wm,segs.length),du=new THREE.Object3D();
+  segs.forEach((e,k)=>{du.position.set(e[0],hfn(e[0],e[1])+110,e[1]);du.rotation.set(0,e[2],0);du.scale.set(e[3],1,1);du.updateMatrix();wall.setMatrixAt(k,du.matrix)});
+  wall.instanceMatrix.needsUpdate=true;wall.frustumCulled=false;wg.add(wall);
+  const spots=[[-s.w1,-s.y0],[s.w1,-s.y0],[-s.w2,-s.y1],[s.w2,-s.y1]];
+  for(const g of s.g){spots.push([-s.w1,-g-450],[s.w1,-g-450],[-s.w1,-g+450],[s.w1,-g+450])}
+  const pm=new THREE.MeshBasicMaterial({color:0xc58bff}),pil=new THREE.InstancedMesh(new THREE.BoxGeometry(14,260,14),pm,spots.length);
+  spots.forEach((e,k)=>{du.position.set(e[0],hfn(e[0],e[1])+120,e[1]);du.rotation.set(0,0,0);du.scale.set(1,1,1);du.updateMatrix();pil.setMatrixAt(k,du.matrix)});
+  pil.instanceMatrix.needsUpdate=true;pil.frustumCulled=false;wg.add(pil);
+}
 function rebuild3(){
   T3.hg=null;T3.gu=null;T3.liq=null;
   if(T3.world){T3.sc.remove(T3.world);T3.world.traverse(o=>{if(o.geometry&&o.geometry.dispose&&!(o.geometry.userData&&o.geometry.userData.keep)&&!Object.values(G3).includes(o.geometry))o.geometry.dispose()})}
@@ -8020,12 +9234,12 @@ function rebuild3(){
   const GS=gStats(i),wl=GS.wl; /* v5_261 water level + height statistics of this world */
   const S=RIM+120,N=LOW?(PQ.lock?PQ.terr:150):360,geo=new THREE.PlaneGeometry(S*2,S*2,N,N).rotateX(-Math.PI/2),pos=geo.attributes.position,col=new Float32Array(pos.count*3),zc=ZONES.map(z=>new THREE.Color(z.fill)),tc=new THREE.Color();
   const wh=new THREE.Color(1,1,1); /* v5_261 vertex colour is now only a gentle zone tint + height shading; the real surfaces (grass, soil, rock ...) come from the ground shader */
-  for(let k=0;k<pos.count;k++){const x=pos.getX(k),z=pos.getZ(k),d=Math.hypot(x,z);let h=hfn(x,z);if(d>RIM+40)h=-70;else if(wl>-1e4&&h<wl-14)h=wl-14; /* lake beds are at most 14 deep so nobody disappears under water */
+  for(let k=0;k<pos.count;k++){const x=pos.getX(k),z=pos.getZ(k),d=Math.hypot(x,z),out=d>RIM+40||(STRIP&&!stripIn(x+C,z+C,60));let h=hfn(x,z);if(out)h=-70;else if(wl>-1e4&&h<wl-14)h=wl-14; /* v5_575 out = beyond the rim, or outside the Rift strip: the dark pit */ /* lake beds are at most 14 deep so nobody disappears under water */
     pos.setY(k,h);
     let c=zc[zc.length-1];for(let q=0;q<ZONES.length;q++)if(d<=ZONES[q].d){c=zc[q];break}
     tc.copy(c);tc.multiplyScalar(1/Math.max(.04,.3*tc.r+.59*tc.g+.11*tc.b));tc.lerp(wh,.62);
     tc.multiplyScalar(clamp(.92+h*.0016+Math.sin(x*.05)*Math.cos(z*.05)*.025,.72,1.14));
-    if(d>RIM+40)tc.set('#05070a');
+    if(out)tc.set('#05070a');
     col[k*3]=tc.r;col[k*3+1]=tc.g;col[k*3+2]=tc.b}
   {const hh=new Float32Array(pos.count);for(let k=0;k<pos.count;k++)hh[k]=pos.getY(k);T3.hg={S,N,c:2*S/N,h:hh}}
   geo.setAttribute('color',new THREE.BufferAttribute(col,3));geo.computeVertexNormals();
@@ -8035,10 +9249,11 @@ function rebuild3(){
    T3.pz.repeat.set(1,1);
    const pg=new THREE.CircleGeometry(TOWN-1,72).rotateX(-Math.PI/2),pu=pg.attributes.uv,pp=pg.attributes.position;for(let k=0;k<pu.count;k++)pu.setXY(k,pp.getX(k)/150,pp.getZ(k)/150); /* cobble = 150 world units */
    const pl=new THREE.Mesh(pg,new THREE.MeshLambertMaterial({color:'#b7b3a3',map:T3.pz,polygonOffset:true,polygonOffsetFactor:-2,polygonOffsetUnits:-2}));
-   pl.position.y=.7;wg.add(pl)} /* v5_167 cobblestone plaza */
-  addLiquid(wg,GS.K,wl); /* v5_261 lakes / sea / lava in the basins (the old flat sea plane was tied to the wrong terrain index) */
-  try{addTrailProps(wg,i,wl)}catch(e){console.warn('trail props',e)} /* v5_261b stones + grass tufts on the trail */
+   pl.position.y=.7;if(!STRIP)wg.add(pl)} /* v5_167 cobblestone plaza (v5_575 none in a Rift strip) */
+  if(!STRIP)addLiquid(wg,GS.K,wl); /* v5_261 lakes / sea / lava in the basins (the old flat sea plane was tied to the wrong terrain index) */
+  try{if(!STRIP)addTrailProps(wg,i,wl)}catch(e){console.warn('trail props',e)} /* v5_261b stones + grass tufts on the trail */
   T3.hub=AL3D.buildHub(w.acc,TOWN/1.5);T3.hub.scale.set(1.5,1.5,1.5);wg.add(T3.hub);
+  if(STRIP){T3.hub.visible=false;stripScene3(wg)} /* v5_575 no hub in a Rift strip; walls + pillars instead */
   const dp=w.dp||['#16241d','#1c2f25','#4d5258','#5d636a'],kp=AL3D.kit(kitOf(i),dp,w.acc),dm=new THREE.MeshLambertMaterial({vertexColors:true});
   const wkit=kitOf(i);
   for(let k=0;k<DECO_N;k++)try{const list=deco.filter((d,ix)=>d.k===k&&(!LOW||ix%3===0)&&(wl<-1e4||gh3(d.x,d.y)>wl+1)),du=new THREE.Object3D(),c=new THREE.Color();
@@ -8336,6 +9551,7 @@ function render3D(){
     peerPets3(rpl===NONE?NONE:rpl); /* v5_201 other players' pets */
     {const rg=((LOW?650:900)+(LOW?200:300)*T3.zoom)*(PQ.lock?PQ.mon:1);sync3(T3.mp,mons,mkMon,updMon,m=>(!m.dead||m.dieT>0)&&Math.abs(m.x-P.x)<rg+(T3.mp.has(m)?150:0)&&Math.abs(m.y-P.y)<rg-100+(T3.mp.has(m)?150:0))}
     sync3(T3.or,ores,()=>AL3D.makeOre(),(q,o)=>q.position.set(o.x-C,gh3(o.x,o.y),o.y-C),o=>o.cd<=0&&Math.abs(o.x-P.x)<(LOW?900:1400)+(T3.or.has(o)?150:0)&&Math.abs(o.y-P.y)<(LOW?850:1300)+(T3.or.has(o)?150:0));
+    sync3(T3.tc,TRE.gen===worldGen?TRE.list:[],t=>AL3D.makeChest(t.rar),(q,t)=>{q.position.set(t.x-C,gh3(t.x,t.y)+t.z+2,t.y-C);AL3D.animChest(q,time,TRE.op&&TRE.op.t===t?TRE.op.el/TRE.op.dur:0)},t=>!t.found&&Math.abs(t.x-P.x)<(LOW?1000:1600)&&Math.abs(t.y-P.y)<(LOW?950:1500)); /* v5_567 treasure caches */
     sync3(T3.it,items,it=>AL3D.makeItem(it.k,it.slot,it.col),(q,it)=>{q.position.set(it.x-C,gh3(it.x,it.y)+14+Math.sin(it.t*5)*3,it.y-C);AL3D.animItem(q,it,time)});
     sync3(T3.pj,projs,p=>AL3D.makeProj(p.col),(q,p)=>{q.position.set(p.x-C,gh3(p.x,p.y)+22,p.y-C);q.rotation.y=Math.atan2(p.vx,p.vy);q.scale.setScalar(p.sc||1)});
     let n=0;for(const f of fx){if(n>=T3.rings.length||(PQ.lock&&n>=PQ.rings))break;const m=T3.rings[n++],k=Math.min(1,f.t/f.max),R=Math.max(1,f.r*(.3+.7*Math.min(1,k*1.4))),pa=m.geometry.attributes.position.array;m.visible=true;
@@ -8364,8 +9580,8 @@ function render3D(){
     if(inTown()){const s=proj3(NPC.x,NPC.y,56);if(s){ctx.fillStyle='#000';ctx.fillText('Potion Merchant \u00b7 N',s.x+1,s.y+1);ctx.fillStyle='#ffc43d';ctx.fillText('Potion Merchant \u00b7 N',s.x,s.y)}}
     qLabels3(); /* v5_384 quest NPC names + ! / ? marks */
     if(MP)for(const q of NET.peers.values()){if(Math.hypot(q.x-P.x,q.y-P.y)>1400)continue;const s=proj3(q.x,q.y,60);if(!s)continue;
-      if(q.dead<=0){ctx.fillStyle='rgba(0,0,0,.6)';ctx.fillRect(s.x-17,s.y+2,34,5);ctx.fillStyle=q.pvp?'#ff6a5a':'#34e6a4';ctx.fillRect(s.x-17,s.y+2,34*clamp(q.hp/q.mh,0,1),5)}
-      ctx.font='600 11px Figtree,system-ui,sans-serif';ctx.fillStyle=q.pvp?'#ff8a7a':PARTY.ids.has(q.id)?'#8ff0b0':'#bfe3ff';ctx.fillText((q.pvp?'\u2694 ':'')+'Lv'+q.lvl+' '+q.name,s.x,s.y-3);if(q.bub)drawBubble(s.x,s.y-18,q)}
+      if(q.dead<=0){ctx.fillStyle='rgba(0,0,0,.6)';ctx.fillRect(s.x-17,s.y+2,34,5);ctx.fillStyle=cwEnemy(q)?CW_RED:q.pvp?'#ff6a5a':'#34e6a4';ctx.fillRect(s.x-17,s.y+2,34*clamp(q.hp/q.mh,0,1),5)}
+      ctx.font='600 11px Figtree,system-ui,sans-serif';{const en=cwEnemy(q);ctx.fillStyle=en?CW_RED:q.pvp?'#ff8a7a':PARTY.ids.has(q.id)?'#8ff0b0':'#bfe3ff';const tx=(en||q.pvp?'\u2694 ':'')+'Lv'+q.lvl+' '+q.name;if(en){ctx.lineWidth=3;ctx.strokeStyle='rgba(0,0,0,.8)';ctx.strokeText(tx,s.x,s.y-3)}ctx.fillText(tx,s.x,s.y-3)}if(q.bub)drawBubble(s.x,s.y-18,q)}
     if(P.bub){const s=proj3(P.x,P.y,60);if(s)drawBubble(s.x,s.y-6,P)}
     let lf='';for(const t of texts){const s=proj3(t.x,t.y,30);if(!s)continue;ctx.globalAlpha=Math.max(0,1-t.t);const nf='700 '+t.size+'px Figtree,system-ui,sans-serif';if(nf!==lf){ctx.font=nf;lf=nf}ctx.fillStyle='#000';ctx.fillText(t.txt,s.x+1,s.y+1);ctx.fillStyle=t.col;ctx.fillText(t.txt,s.x,s.y)}
     ctx.globalAlpha=1;
@@ -8868,6 +10084,7 @@ function wmOpen(){
   const row=(col,t)=>{const s=document.createElement('span'),i=document.createElement('i');i.style.background=col;s.appendChild(i);s.appendChild(document.createTextNode(t));s.title=t;L.appendChild(s)};
   row('#6b6a58',W[curWorld].hub+' (safe)');
   if(curWorld!==ARENA)row('#8ff0c4','Waypoint (fast travel): '+(wpList().length?'click a diamond':'walk into a realm to find one'));
+  if(curWorld!==ARENA){if(TRE.gen!==worldGen)treBuild();const tc=treCount();row('#ffd24a','Treasure caches opened: '+tc.f+'/'+tc.n+' (hidden on rooftops, type /treasure)')} /* v5_567 */
   if(curWorld!==ARENA)row(WPX_COL,'Bought waypoint ('+(WP.x[curWorld]||[]).length+'/'+WPX_MAX+')');
   if(curWorld!==ARENA)ZONES.forEach(z=>row(z.fill,z.n+' \u00b7 Lv '+z.lv+'+'));
   wmMenuClose();$('wmap').hidden=false;wmDraw();clearInterval(WM.tm);WM.tm=setInterval(wmDraw,250);
@@ -8947,6 +10164,10 @@ $('mnCl').addEventListener('click',e=>{e.stopPropagation();clanSub($('mnClSub').
 $('mnClInfo').addEventListener('click',e=>{e.stopPropagation();if(started)$('menu').hidden=true;clanSub(false);if(!(NET.on&&NET.joined)){say('Clans need the multiplayer server.','#8d9aa2');return}cuOpen(true)});
 $('mnClList').addEventListener('click',e=>{e.stopPropagation();if(started)$('menu').hidden=true;clanSub(false);if(!(NET.on&&NET.joined)){say('Clans need the multiplayer server.','#8d9aa2');return}lsOpen(true)}); /* v5_506 Clan List = the list of all clans */
 $('mnSys').addEventListener('click',e=>{e.stopPropagation();sysShow(true)});
+$('mnDaily').addEventListener('click',e=>{e.stopPropagation();dqOpen()}); /* v5_568 */
+$('mnWB').addEventListener('click',e=>{e.stopPropagation();wbOpen()}); /* v5_571 */
+$('mnRift').addEventListener('click',e=>{e.stopPropagation();rfOpen()}); /* v5_573 */
+$('mnRanks').addEventListener('click',e=>{e.stopPropagation();lbOpen()}); /* v5_570 */
 $('mnAch').addEventListener('click',e=>{e.stopPropagation();achOpen()}); /* v5_497 the Achievements icon in the Menu grid had no click handler */
 $('sysBack').addEventListener('click',e=>{e.stopPropagation();menuShow(true)});
 $('sysX').addEventListener('click',e=>{e.stopPropagation();$('sysWin').hidden=true});
@@ -9112,9 +10333,10 @@ function netInfo(force){
   NET.infoKey=k;netSend(o);
 }
 function netJoin(){
-  NET.joined=true;NET.infoKey='';
+  NET.joined=true;NET.infoKey='';CL.hc=''; /* v5_562 ask for the clan chat history again after a reconnect */
   netSend({t:'join',token:AUTH.token,sid:SID,name:NET.name,w:curWorld,cl:P.cls,sk:SKW(),lv:P.lvl,wl:P.wlv,al:P.alv,mh:maxHp(),ps:psVal(),df:defVal()});
   netSend({t:'pvpm',on:PVPLVL}); /* v5_158 tell the server my PvP mode */
+  qbSend(true); /* v5_559 and which quest boss I need */
 }
 function setNetStatus(){
   const s=$('netStat');if(!s)return;
@@ -9135,7 +10357,7 @@ function netConnect(){
   ws.onclose=()=>{
     if(NET.ws!==ws)return; /* an old socket: already handled */
     const was=NET.on;NET.on=false;NET.joined=false;NET.ws=null;
-    setParty([]);pinvHide();
+    setParty([]);pinvHide();RF.on=false;rfHud(); /* v5_573 */
     if(P.xfer){NET.pendingEnter=-1;xferHide(true)} /* v5_341 */
     if(MP){ /* v5_386 NO SOLO MODE: the game is PAUSED (netFrozen + the 'Reconnecting' wall) instead of rebuilding a local world; the server's 'world' message resumes it */
       MP=false;NET.lost=true;NET.peers.clear();
@@ -9204,7 +10426,8 @@ setInterval(()=>netInfo(),2000);
 setInterval(()=>{if(NET.joined)netSend({t:'pg',i:Date.now()%1000000000})},2000);
 
 /* ---------- parties: invite / accept / decline / leave (server: party.go). Chat: /invite name, /accept, /decline, /leave ---------- */
-const PARTY={m:[],ids:new Set(),key:'',lead:0};
+const PARTY={m:[],ids:new Set(),key:'',lead:0,k:0}; /* v5_572 k: 0 = Rift party (simple raid, max 5), 1 = Dungeon party (boss raid, max 15); server: party.go */
+const partyCap=()=>PARTY.k===1?15:5,partyName=()=>PARTY.k===1?'Dungeon party':'Rift party';
 /* party window preferences: hidden flag + dragged position (fractions of the screen), remembered per browser */
 const PUI=(()=>{let o={};try{o=JSON.parse(localStorage.getItem('al_partyui')||'{}')||{}}catch(e){}return{hidden:!!o.hidden,x:typeof o.x==='number'?o.x:null,y:typeof o.y==='number'?o.y:null}})();
 function partyUiSave(){try{localStorage.setItem('al_partyui',JSON.stringify(PUI))}catch(e){}}
@@ -9239,21 +10462,24 @@ let pinvTimer=0;
 function partySend(m,name){netSend(name===undefined?{t:'party',m:m}:{t:'party',m:m,name:name})}
 function partyCmd(c,arg){
   if(!(NET.on&&NET.joined)){say('Parties need the multiplayer server.','#8d9aa2');return}
-  if(c==='invite'){if(!arg){say('Usage: /invite playername  (or tap + next to a name in the Party list)','#8d9aa2');return}partySend('invite',arg)}
+  if(c==='invite'){if(!arg){say('Usage: /invite playername [rift|dungeon]  (a Rift party holds 5, a Dungeon party 15; default Rift)','#8d9aa2');return}
+    const km=/^(.*\S)\s+(rift|dungeon)$/i.exec(arg); /* v5_572 the type of a NEW party; an existing party keeps its own */
+    if(km)netSend({t:'party',m:'invite',name:km[1],tx:km[2].toLowerCase()});else partySend('invite',arg)}
+  else if(c==='ptype'){if(!/^(rift|dungeon)$/i.test(arg||'')){say('Usage: /ptype rift (up to 5 players) or /ptype dungeon (up to 15 players)  \u00b7 leader only','#8d9aa2');return}netSend({t:'party',m:'type',tx:arg.toLowerCase()})}
   else if(c==='accept'||c==='decline'||c==='leave'||c==='disband'){partySend(c);if(c==='accept'||c==='decline')pinvHide()}
   else if(c==='kick'||c==='leader'||c==='promote'){if(!arg){say('Usage: /'+c+' playername','#8d9aa2');return}partySend(c==='promote'?'leader':c,arg)}
   else if((c==='p'||c==='party')&&arg){if(!PARTY.m.length){say('You are not in a party.','#8d9aa2');return}netSend({t:'party',m:'chat',tx:arg})}
-  else say('Party: /invite name \u00b7 /accept \u00b7 /decline \u00b7 /leave \u00b7 /p message (party chat)'+(isLeader()?' \u00b7 /kick name \u00b7 /leader name \u00b7 /disband':''),'#ffc43d',9000);
+  else say('Party: /invite name [rift|dungeon] \u00b7 /accept \u00b7 /decline \u00b7 /leave \u00b7 /p message (party chat)'+(isLeader()?' \u00b7 /ptype rift|dungeon \u00b7 /kick name \u00b7 /leader name \u00b7 /disband':''),'#ffc43d',9000);
 }
 function pinvHide(){if(pinvTimer){clearTimeout(pinvTimer);pinvTimer=0}$('pinv').hidden=true}
-function pinvShow(name,secs){
+function pinvShow(name,secs,kind){
   pinvHide();
-  $('pinvT').innerHTML='<b></b> invited you to a party.';$('pinvT').firstChild.textContent=String(name);
+  $('pinvT').innerHTML='<b></b> invited you to a '+(kind===1?'Dungeon (15 players)':'Rift (5 players)')+' party.';$('pinvT').firstChild.textContent=String(name);
   $('pinv').hidden=false;pinvTimer=setTimeout(pinvHide,(+secs||30)*1000);
-  say(String(name)+' invited you to a party. Type /accept or /decline.','#ffc43d',10000);
+  say(String(name)+' invited you to a '+(kind===1?'Dungeon (up to 15 players)':'Rift (up to 5 players)')+' party. Type /accept or /decline.','#ffc43d',10000);
 }
-function setParty(list,lead){
-  const was=PARTY.m.length>1;PARTY.lead=lead|0;
+function setParty(list,lead,kind){
+  const was=PARTY.m.length>1;PARTY.lead=lead|0;PARTY.k=kind===1?1:0;
   PARTY.m=list.map(e=>({id:e[0]|0,n:String(e[1]),lv:e[2]|0,hp:+e[3]||0,mh:Math.max(1,e[4]|0),w:e[5]|0,dead:!!e[6]}));
   PARTY.ids=new Set(PARTY.m.map(x=>x.id));
   if(!was&&PARTY.m.length>1&&PUI.hidden){PUI.hidden=false;partyUiSave()} /* a new party shows the window again */
@@ -9264,15 +10490,17 @@ function renderParty(){
   const box=$('party'),inP=PARTY.m.length>1,btn=$('bPty'),bn=$('ptyN');
   btn.classList.toggle('on',inP&&!PUI.hidden);bn.style.display=inP?'':'none';if(inP)bn.textContent=PARTY.m.length;
   if(!inP||PUI.hidden){box.hidden=true;box.innerHTML='';PARTY.key='';return}
-  const key=PARTY.m.map(x=>x.id+':'+x.n+':'+x.lv+':'+Math.round(x.hp/x.mh*50)+':'+x.w+':'+x.dead).join('|')+'@'+curWorld+'#'+PARTY.lead;
+  const key=PARTY.m.map(x=>x.id+':'+x.n+':'+x.lv+':'+Math.round(x.hp/x.mh*50)+':'+x.w+':'+x.dead).join('|')+'@'+curWorld+'#'+PARTY.lead+'k'+PARTY.k;
   if(key===PARTY.key)return;
   PARTY.key=key;box.hidden=false;box.innerHTML='';
   const h=document.createElement('h4'),t=document.createElement('span'),lv=document.createElement('button'),hd=document.createElement('button'),bt=document.createElement('span');
-  t.className='phd';t.title='Drag the window to move it \u00b7 double-click to reset';t.textContent='Party \u00b7 '+PARTY.m.length+'/4';
+  t.className='phd';t.title='Drag the window to move it \u00b7 double-click to reset';t.textContent=partyName()+' \u00b7 '+PARTY.m.length+'/'+partyCap();
   lv.type='button';lv.textContent='Leave';lv.title='Leave the party';lv.addEventListener('click',()=>partyCmd('leave'));
   hd.type='button';hd.textContent='\u2715';hd.title='Hide (use the Party button on the left to show it again)';hd.addEventListener('click',()=>partyHide(true));
   const ch=document.createElement('button');ch.type='button';ch.textContent='\u{1F4AC}';ch.title='Party chat';ch.addEventListener('click',()=>{if(cpOpen()&&CP.cur==='party')cpHide();else cpShow('party',!PHONE)});
-  bt.className='pbt';bt.appendChild(ch);bt.appendChild(lv);bt.appendChild(hd);h.appendChild(t);h.appendChild(bt);box.appendChild(h);
+  bt.className='pbt';
+  if(isLeader()){const ty=document.createElement('button');ty.type='button';ty.textContent=PARTY.k===1?'Rift':'Dungeon';ty.title=PARTY.k===1?'Make this a Rift party (up to 5 players)':'Make this a Dungeon party (up to 15 players)';ty.addEventListener('click',()=>partyCmd('ptype',PARTY.k===1?'rift':'dungeon'));bt.appendChild(ty)} /* v5_572 */
+  bt.appendChild(ch);bt.appendChild(lv);bt.appendChild(hd);h.appendChild(t);h.appendChild(bt);box.appendChild(h);
   for(const x of PARTY.m){
     const me=x.id===NET.id,r=document.createElement('div'),a=document.createElement('div'),n=document.createElement('span'),l=document.createElement('span'),b=document.createElement('div'),f=document.createElement('i');
     r.className='pmr'+(me?' me':'')+(x.dead?' dead':'');
@@ -9478,7 +10706,7 @@ function tgActRender(t){
   const mk=(txt,cls,fn)=>{const b=document.createElement('button');b.type='button';b.className=cls;b.textContent=txt;b.addEventListener('click',e=>{e.stopPropagation();fn()});b.addEventListener('pointerdown',e=>e.stopPropagation());box.appendChild(b)};
   mk('\u{1F50D} Inspect','',()=>pgOpen(t));
   if(!inP)mk('\u2694 Attack','atk',()=>startPvp(t));
-  if(!inP&&PARTY.m.length<4)mk('\uFF0B Party','',()=>partyCmd('invite',t.name));
+  if(!inP&&PARTY.m.length<partyCap())mk('\uFF0B Party','',()=>partyCmd('invite',t.name));
   if(!isF&&!sent)mk('\u2665 Friend','',()=>frCmd('friend',t.name));
   if(canCl)mk('\u{1F3F0} Clan','',()=>clCmd('invite '+t.name)); /* v5_493 */
   mk('\u21C4 Trade','',()=>tradeRequest(t.name)); /* v5_364 */
@@ -9512,7 +10740,7 @@ function renderFriends(){
     const r=frEl('div','fr '+(f.on?'on':'off'));r.appendChild(frEl('i'));r.appendChild(frEl('span','nm',f.n));
     r.appendChild(frEl('span','sub',f.on?'Lv '+f.lv+(f.w!==curWorld&&W[f.w]?' \u00b7 W'+f.w:''):'offline'));
     r.appendChild(frBtn('\u{1F4AC}','sm','Whisper '+f.n+(f.on?'':' (they get it when they log in)'),()=>whisperTo(f.n)));
-    if(f.on&&PARTY.m.length<4&&!PARTY.m.some(x=>x.n===f.n))r.appendChild(frBtn('+','sm','Invite '+f.n+' to your party',()=>partyCmd('invite',f.n)));
+    if(f.on&&PARTY.m.length<partyCap()&&!PARTY.m.some(x=>x.n===f.n))r.appendChild(frBtn('+','sm','Invite '+f.n+' to your party',()=>partyCmd('invite',f.n)));
     r.appendChild(frBtn('\u2715','no sm','Remove '+f.n+' from your friends',()=>{if(confirm('Remove '+f.n+' from your friends?'))frSend('remove',f.n)}));
     body.appendChild(r);
   }
@@ -9567,6 +10795,8 @@ function setClan(m){
   CL.mj=!!m.mj;CL.mp=Math.max(0,+m.mp||0);CL.rq=(m.rq||[]).map(e=>({n:String(e[0]),lv:e[1]|0,ps:+e[2]||0}));CL.my=(m.my||[]).map(String); /* v5_509 */
   const bn=$('clN');bn.style.display=CL.inn.length?'':'none';bn.textContent=CL.inn.length;
   if(!CL.inn.some(n=>n===CL.pend))clinvHide();
+  if(CL.c&&CL.c!==CL.hc){CL.hc=CL.c;netSend({t:'clan',m:'chist'})} /* v5_562 load the clan chat history once per clan */
+  if(!CL.c){CL.hc='';if(CP.cur==='clan')CP.cur='all'}
   NET.olKey='';cuMembers();if(typeof lsRender==='function'&&LS&&!LS.box.hidden)lsRender(); /* v5_499 / v5_507 */
 }
 $('bCl').addEventListener('click',()=>{if(!(NET.on&&NET.joined)){say('Clans need the multiplayer server.','#8d9aa2');return}cuOpen(true)});
@@ -9597,7 +10827,7 @@ function netMsg(m){
       NET.peers.clear();
       for(const i of (m.ps||[]))if(i.id!==NET.id)NET.peers.set(i.id,mkPeer(i));
       MP=true;
-      if(entering)arriveWorld(m.w,m.mons);else buildWorld(m.w,m.mons);
+      if(entering)arriveWorld(m.w,m.mons,m.strip);else buildWorld(m.w,m.mons,m.strip);
       for(const e of (m.ores||[]))if(ores[e[0]])ores[e[0]].cd=e[1];
       if(!entering)xferHide(); /* v5_341 */
       if(!entering)say('Joined the shared world of '+W[m.w].n+' \u00b7 '+(NET.peers.size+1)+' here.',W[m.w].acc);
@@ -9619,6 +10849,18 @@ function netMsg(m){
         mons[e[0]]=o;out.push(o);
       }
       announceBosses(out);break}
+    case 'ms':{ /* v5_575 Rift boss minions appear round the boss: [id,x,y,-1,maxHp,def,radius,hp,dead,level] */
+      if(!MP)break;
+      for(const e of (m.b||[])){
+        if(!mons[e[0]])continue;
+        const o=monsterAt(e[1],e[2],null,e[9]);
+        o.id=e[0];o.maxhp=e[4];o.hp=e[7];o.def=e[5];o.r=e[6];o.tx=o.x;o.ty=o.y;
+        mons[e[0]]=o;spark(o.x,o.y,'#c58bff',12,190,.6,3);ring(o.x,o.y,44,'#c58bff');
+      }
+      break}
+    case 'rcl':{ /* v5_575 Rift run over: the groups / minions that are left vanish (no reward) */
+      for(const o of mons)if(!o.boss&&!o.dead){o.dead=true;o.dieT=.5;o.respawn=1e9;o.pend=false;if(P.target===o)P.target=null;if(P.sel===o)P.sel=null}
+      break}
     case 'bx':{const o=monAt(m.i);if(o&&!o.dead){o.dead=true;o.dieT=0;o.respawn=1e9;o.pend=false;if(P.target===o)P.target=null;say(o.name+' (Lv '+o.lvl+') has vanished.','#8d9aa2')}break}
     case 'hurt':if(MP&&P.dead<=0&&!inTown()){const o=monAt(m.i); /* v5_340 the hub is safe: a hit the server sent before it learned you were in the hub (slow link) is ignored */
       if(overSolid())break; /* v5_383 up on a roof / platform: ground monsters (the server's included) cannot reach you */
@@ -9652,13 +10894,13 @@ function netMsg(m){
       say('You defeated '+String(m.n)+(m.b?'.':' (no bounty: killed again too soon).')+' PvP kills: '+(m.k||P.pvpKills),'#ff9a8a',8000);
       if(P.target&&P.target.isPl)P.target=null;break}
     case 'pkf':say(String(m.k)+' defeated '+String(m.v)+' in PvP'+(m.n>1?' (kill #'+m.n+')':'')+'.','#ff8a7a',8000);break;
-    case 'sys':say(String(m.m),'#ffc43d',12000);break;
+    case 'sys':say(String(m.m),'#ffc43d',12000);if(RF_UI&&!RF_UI.hidden)rfToast(String(m.m));break; /* v5_574 the Rift window covers the chat: show the message in it too */
     case 'pm':{const out=m.d==='to',nm=String(m.n);
       if(!out)PM_LAST=nm;
       {const Q=out?P:NET.peers.get(m.id);if(Q)setBubble(Q,String(m.m),out?'#d9b8ff':'#ff9ee8',true)}
       if(!out){const k=pcKey(nm),showing=cpOpen()&&CP.cur==='pm:'+k;if(!showing)feed('[Whisper] '+nm+': '+String(m.m),'#ff9ee8',12000)}
       pcAdd(nm,String(m.m),out,m.id,{off:!!m.off,ts:m.ts|0});break}
-    case 'party':setParty(m.m||[],m.l);break;
+    case 'party':setParty(m.m||[],m.l,m.k|0);break;
     case 'kp':{const o=monAt(m.i);if(o){const x=Math.max(1,Math.round(o.exp*Math.max(.1,Math.min(1,1-(P.lvl-o.lvl)*.04))*clamp(+m.f||0,0,1)));gainExp(x,true)}break}
     case 'pchat':{
       const mine=m.id===NET.id,nm=String(m.n),txt=String(m.m),q=mine?P:NET.peers.get(m.id),pm=PARTY.m.find(x=>x.id===m.id),wi=CP.who.get(nm.toLowerCase());
@@ -9668,13 +10910,28 @@ function netMsg(m){
       if(!showing)feed('[Party] '+nm+': '+txt,'#8ff0b0',16000);
       cpPush({k:'pty',n:nm,m:txt,me:mine,sk:sk,lv:lv});
       if(q)setBubble(q,txt,'#8ff0b0',false);break}
-    case 'pinv':pinvShow(m.n,m.s);break;
+    case 'pinv':pinvShow(m.n,m.s,m.k|0);break;
     case 'fl':setFriends(m);break;
     case 'trade':tradeNet(m);break; /* v5_364 */
     case 'mkt':mktNet(m);break; /* v5_364 */
     case 'freq':finvShow(m.n);break;
     case 'cl':setClan(m);break; /* v5_493 */
+    case 'rfl':case 'rfr':case 'rfo':case 'rfy':case 'rfd':case 'rfe':rfNet(m);break; /* v5_573 Rift runs */
+    case 'wbs':case 'wbn':case 'wbd':case 'wbc':case 'wbg':case 'wbl':case 'wbx':case 'wbok':case 'wbrw':wbNet(m);break; /* v5_571 World Boss */
+    case 'lbd':lbNet(m);break; /* v5_570 Leaderboards */
     case 'cw':case 'cwb':case 'cwpay':case 'cwno':case 'cwrw':cwNet(m);break; /* v5_557 Clan War */
+    case 'cchat':{ /* v5_562 clan chat */
+      const mine=m.id===NET.id,nm=String(m.n),txt=String(m.m),q=mine?P:NET.peers.get(m.id),cm=CL.f.find(x=>x.n.toLowerCase()===nm.toLowerCase()),wi=CP.who.get(nm.toLowerCase());
+      const sk=mine?SKIN:q?q.sk:wi?wi.sk:0,lv=mine?P.lvl:cm?cm.lv:q?q.lvl:0;
+      if(!mine&&q)CP.who.set(nm.toLowerCase(),{sk:sk,lv:lv});
+      const showing=cpOpen()&&(CP.cur==='clan'||CP.cur==='all');
+      if(!showing)feed('[Clan] '+nm+': '+txt,'#ffb86b',16000);
+      cpPush({k:'cln',n:nm,m:txt,me:mine,sk:sk,lv:lv,rk:m.r|0,ts:m.ts?cpFmt(m.ts|0):undefined});
+      if(q)setBubble(q,txt,'#ffb86b',false);break}
+    case 'cchist':{ /* the last lines of the clan chat, for a member who just logged in */
+      CP.log=CP.log.filter(x=>!(x.k==='cln'&&x.old));
+      const old=(m.l||[]).map(e=>({k:'cln',n:String(e[0]),m:String(e[1]),me:String(e[0]).toLowerCase()===String(NET.name).toLowerCase(),sk:0,lv:0,rk:e[3]|0,ts:cpFmt(e[2]|0),old:1}));
+      CP.log.unshift(...old);cpSched();break}
     case 'clall':lsSet(m);break; /* v5_506 every clan, for the Clan List window */
     case 'creq':clinvShow(m.n,m.f);break;
     case 'cmd':runCmd(String(m.m));break;
@@ -9893,7 +11150,7 @@ function renderOnline(){
     if(frIs(q.name))r.classList.add('fr');
     else{const hv=document.createElement('span');hv.className='fadd2';hv.textContent='\u2665';hv.title=FR.out.some(n=>n.toLowerCase()===q.name.toLowerCase())?'Friend request already sent to '+q.name:'Send '+q.name+' a friend request';hv.addEventListener('click',e=>{e.stopPropagation();frCmd('friend',q.name)});r.appendChild(hv)}
     if(CL.c&&!clIs(q.name)&&!CL.out.some(n=>n.toLowerCase()===q.name.toLowerCase())){const cv=document.createElement('span');cv.className='fadd2 cadd';cv.textContent='\u{1F3F0}';cv.title='Invite '+q.name+' to your clan';cv.addEventListener('click',e=>{e.stopPropagation();clCmd('invite '+q.name)});r.appendChild(cv)} /* v5_493 */
-    if(!inP&&PARTY.m.length<4){const v=document.createElement('span');v.className='inv';v.textContent='+';v.title='Invite '+q.name+' to your party';v.addEventListener('click',e=>{e.stopPropagation();partyCmd('invite',q.name)});r.appendChild(v)}
+    if(!inP&&PARTY.m.length<partyCap()){const v=document.createElement('span');v.className='inv';v.textContent='+';v.title='Invite '+q.name+' to your party';v.addEventListener('click',e=>{e.stopPropagation();partyCmd('invite',q.name)});r.appendChild(v)}
     ol.appendChild(r);
   }
   ol.scrollTop=st;
@@ -9907,11 +11164,13 @@ const CMDHELP=[
  'Pets:  /pet [species] [class] [count] (species: chicken dragon fairy phoenix tiger wolf random \u00b7 class: F E D C B A S)  \u00b7 /egg [count]  \u00b7 /petreset (remove every pet and egg)',
  'Forge:  /forge (show levels)  \u00b7 /forge [slot|all] 0-'+FORGE_MAX+' (set forge level)  \u00b7 /forgereset [slot|all] (back to 0)  \u00b7 slots: wpn wpn2 robe ear neck ring brace glove belt legs boot',
  'View:  /minimap 500-'+3080*MAP_K+' | max | min (radar range, default 2000; max = full map radius)',
- 'Party:  /invite name  \u00b7 /accept  \u00b7 /decline  \u00b7 /leave  \u00b7 /p message or the Party chat tab  \u00b7 leader: /kick name  \u00b7 /leader name  \u00b7 /disband',
+ 'Party:  /invite name [rift|dungeon]  \u00b7 /accept  \u00b7 /decline  \u00b7 /leave  \u00b7 /p message or the Party chat tab  \u00b7 leader: /ptype rift|dungeon  \u00b7 /kick name  \u00b7 /leader name  \u00b7 /disband  (Rift party = 5 players, Dungeon party = 15)',
  'Friends:  /friend name (send a request)  \u00b7 /friend accept [name]  \u00b7 /friend decline [name]  \u00b7 /unfriend name  \u00b7 /friends (open the window)',
  'Clan:  /clan create name  \u00b7 /clan playername (invite)  \u00b7 /clan accept [name]  \u00b7 /clan decline [name]  \u00b7 leader: /clan role name officer|member|new  \u00b7 leader: /clan ps number (PS needed to join)  \u00b7 /clan leave  \u00b7 /clan (open the window)',
  'Private:  /w name message  \u00b7 /r message (reply)  \u00b7 or tap a name in the Here list',
  'Quest:  J or tap the quest line under your HP bar = quest log  \u00b7 /quest (log)  \u00b7 /questreset (start the quests over; worlds that need a quest are sealed again)  \u00b7 admin: /questskip [fill] \u00b7 /questdone [n|all]',
+ 'Daily:  /daily (quests, streak, calendar)  \u00b7 /daily claim (take everything ready)  \u00b7 /weekly  \u00b7 /calendar  \u00b7 admin: /dq status | done | reset | streak N | day N | login',
+ 'Chests:  /chest (how many found)  \u00b7 admin: /chest list | goto [rarity] | open [rarity] | openall | reset | fast [on|off]  (rarity: common rare epic legendary)',
  'Fun:  /fireworks  \u00b7 /roll [sides]  \u00b7 /flip',
  'Server:  /who  \u00b7 /announce message  \u00b7 /backup (copy all player data to your private GitHub repository)'];
 const CMDNUM=(v,d)=>{const n=parseFloat(v);return isFinite(n)?n:d};
@@ -9983,6 +11242,8 @@ const CMDS={
     if(!L.length){say('No bosses alive. Try /boss','#8d9aa2');return}
     const dirs=['E','SE','S','SW','W','NW','N','NE'];
     for(const m of L)say(m.name+' Lv '+m.lvl+' \u00b7 '+Math.round(dist(m.x,m.y,P.x,P.y))+' away to the '+dirs[Math.round(((Math.atan2(m.y-P.y,m.x-P.x)+6.2832)%6.2832)/.7854)%8],'#ff9a6a',12000)},
+  dq(a){dqAdmin(a)}, /* v5_568 admin: dq status|done|reset|streak N|day N|login */
+  chest(a){treAdmin(a)},cache(a){treAdmin(a)},treasure(a){treAdmin(a)},tre(a){treAdmin(a)}, /* v5_568 admin: chest list|goto|open|openall|reset|fast */
   gotoboss(){
     const L=mons.filter(m=>m.boss&&!m.dead).sort((p,q)=>dist(p.x,p.y,P.x,P.y)-dist(q.x,q.y,P.x,P.y));
     if(!L.length){say('No bosses alive. Try /boss','#8d9aa2');return}
@@ -10059,8 +11320,9 @@ function cpTime(){const d=new Date();return String(d.getHours()).padStart(2,'0')
 const pcKey=n=>String(n).toLowerCase();
 function cpMatch(m){
   const c=CP.cur;
-  if(c==='all')return m.k==='chat'||m.k==='pty'||(m.k==='sys'&&CPREF.sys)||(m.k==='pm'&&CPREF.pm);
+  if(c==='all')return m.k==='chat'||m.k==='pty'||m.k==='cln'||(m.k==='sys'&&CPREF.sys)||(m.k==='pm'&&CPREF.pm);
   if(c==='party')return m.k==='pty';
+  if(c==='clan')return m.k==='cln'; /* v5_562 */
   if(c==='world')return m.k==='chat';
   if(c==='sys')return m.k==='sys';
   return m.k==='pm'&&'pm:'+m.th===c;
@@ -10073,21 +11335,23 @@ function cpPush(m){
   if(m.k==='chat'){if(!m.me&&!(open&&(c==='all'||c==='world')))CP.un.world=Math.min(99,CP.un.world+1)}
   else if(m.k==='sys'){if(!(open&&(c==='sys'||(c==='all'&&CPREF.sys))))CP.un.sys=Math.min(99,CP.un.sys+1)}
   else if(m.k==='pty'){if(!m.me&&!(open&&(c==='party'||c==='all')))CP.un.party=Math.min(99,CP.un.party+1)}
+  else if(m.k==='cln'){if(!m.me&&!m.old&&!(open&&(c==='clan'||c==='all')))CP.un.clan=Math.min(99,CP.un.clan+1)}
   else if(m.k==='pm'&&!m.me){const t=CP.th.get(m.th);if(t&&!(open&&c==='pm:'+m.th))t.un=Math.min(99,t.un+1)}
   cpSched();
 }
 function cpSched(){if(CP.raf)return;CP.raf=requestAnimationFrame(()=>{CP.raf=0;cpRender()})}
 function cpClearUn(){
   const c=CP.cur;
-  if(c==='all'){CP.un.world=0;CP.un.party=0;if(CPREF.sys)CP.un.sys=0}
+  if(c==='all'){CP.un.world=0;CP.un.party=0;CP.un.clan=0;if(CPREF.sys)CP.un.sys=0}
   else if(c==='party')CP.un.party=0;
+  else if(c==='clan')CP.un.clan=0;
   else if(c==='world')CP.un.world=0;
   else if(c==='sys')CP.un.sys=0;
   else{const t=CP.th.get(c.slice(3));if(t)t.un=0}
 }
 function cpBadges(){
   let pm=0;CP.th.forEach(t=>pm+=t.un);
-  const tot=CP.un.world+CP.un.party+pm,txt=tot>99?'99+':String(tot);
+  const tot=CP.un.world+CP.un.party+CP.un.clan+pm,txt=tot>99?'99+':String(tot);
   for(const id of ['cpDoorN','chN']){const b=$(id);if(b){b.textContent=txt;b.style.display=tot?'':'none'}}
   const pn=$('pcN');if(pn){pn.textContent=pm>99?'99+':String(pm);pn.style.display=pm?'':'none'}
 }
@@ -10110,6 +11374,7 @@ function cpRow(m){
   const body=cpEl('div','cb'),h=cpEl('div','ch');
   if(pm){const t=CP.th.get(m.th);const w=cpEl('span','wh','[Whisper'+(m.me&&CP.cur==='all'&&t?' \u2192 '+t.name:'')+(m.off?' \u00b7 offline':'')+']');if(m.off)w.title=m.me?'They were offline. They will get this when they log in.':'Sent while you were offline.';h.appendChild(w)}
   else if(m.k==='pty'){const w=cpEl('span','wh','[Party]');w.style.color='#8ff0b0';h.appendChild(w);if(m.lv)h.appendChild(cpEl('span','tg','[Lv '+m.lv+']'))}
+  else if(m.k==='cln'){const w=cpEl('span','wh','[Clan'+(m.rk===3?' \u00b7 Leader':m.rk===2?' \u00b7 Officer':'')+']');w.style.color='#ffb86b';h.appendChild(w);if(m.lv)h.appendChild(cpEl('span','tg','[Lv '+m.lv+']'))} /* v5_562 */
   else if(m.lv)h.appendChild(cpEl('span','tg','[Lv '+m.lv+']'));
   if(m.wt)h.appendChild(cpEl('span','wt','['+m.wt+']'));
   h.appendChild(cpEl('span','nm',m.me?'You':m.n));
@@ -10121,6 +11386,7 @@ function cpRow(m){
 }
 function cpTabsRender(){
   const box=$('cpTabs'),sc=box.scrollTop,defs=[{id:'all',ic:'\u{1F310}',lb:'All',un:0},{id:'world',ic:'\u{1F3EF}',lb:'World',un:CP.un.world},{id:'sys',ic:'\u{1F4E2}',lb:'System',un:CP.un.sys}];
+  if(CL.c)defs.splice(2,0,{id:'clan',ic:'\u{1F3F0}',lb:'Clan',un:CP.un.clan}); /* v5_562 */
   if(PARTY.m.length>1)defs.splice(2,0,{id:'party',ic:'\u{1F6E1}',lb:'Party',un:CP.un.party});
   CP.th.forEach((t,k)=>defs.push({id:'pm:'+k,ic:'\u{1F91D}',lb:t.name,un:t.un,pm:k}));
   box.innerHTML='';
@@ -10138,7 +11404,7 @@ function cpLogRender(){
   const log=$('cpLog'),stick=CP.stick||log.scrollHeight-log.scrollTop-log.clientHeight<48,list=CP.log.filter(cpMatch).slice(-150),fr=document.createDocumentFragment();
   if(!list.length){
     const c=CP.cur;
-    fr.appendChild(cpEl('div','hint',c.startsWith('pm:')?'Say something to '+CP.th.get(c.slice(3)).name+'. Only they can see it. If they are offline they get it when they log in.':c==='sys'?'Kills, drops and announcements show up here.':c==='party'?'Only your party can see messages here. Press Enter and type. (/p message works from any tab.)':(NET.on&&NET.joined)?'No messages yet. Press Enter and say hello.':'Chat needs the multiplayer server.'));
+    fr.appendChild(cpEl('div','hint',c.startsWith('pm:')?'Say something to '+CP.th.get(c.slice(3)).name+'. Only they can see it. If they are offline they get it when they log in.':c==='sys'?'Kills, drops and announcements show up here.':c==='clan'?'Only your clan can see messages here. Press Enter and type. (/c message works from any tab. The last 40 lines are kept for members who log in later.)':c==='party'?'Only your party can see messages here. Press Enter and type. (/p message works from any tab.)':(NET.on&&NET.joined)?'No messages yet. Press Enter and say hello.':'Chat needs the multiplayer server.'));
   }
   for(const m of list)fr.appendChild(cpRow(m));
   log.innerHTML='';log.appendChild(fr);
@@ -10149,11 +11415,12 @@ function cpRender(){
   if(!cpOpen())return;
   cpTabsRender();cpLogRender();
   const inp=$('cpIn'),ro=CP.cur==='sys';
-  inp.disabled=ro;inp.placeholder=ro?'System messages are read-only.':CP.cur==='party'?'Party chat':CP.cur.startsWith('pm:')?'Whisper to '+CP.th.get(CP.cur.slice(3)).name:'Enter text.';
+  inp.disabled=ro;inp.placeholder=ro?'System messages are read-only.':CP.cur==='party'?'Party chat':CP.cur==='clan'?'Clan chat':CP.cur.startsWith('pm:')?'Whisper to '+CP.th.get(CP.cur.slice(3)).name:'Enter text.';
 }
 function cpSwitch(id){
   if(id.startsWith('pm:')&&!CP.th.has(id.slice(3)))id='all';
   if(id==='party'&&PARTY.m.length<2)id='all';
+  if(id==='clan'&&!CL.c)id='all';
   CP.cur=id;CP.stick=true;cpClearUn();cpPopHide();cpRender();
   if(!$('cpIn').disabled&&!PHONE)$('cpIn').focus();
 }
@@ -10162,6 +11429,7 @@ function cpShow(ch,focus){
   if(ch)CP.cur=ch;
   if(CP.cur.startsWith('pm:')&&!CP.th.has(CP.cur.slice(3)))CP.cur='all';
   if(CP.cur==='party'&&PARTY.m.length<2)CP.cur='all';
+  if(CP.cur==='clan'&&!CL.c)CP.cur='all';
   CP.stick=true;cpClearUn();cpPopHide();cpRender();
   if(focus!==false&&!$('cpIn').disabled){for(const k in keys)keys[k]=false;setTimeout(()=>$('cpIn').focus(),0)}
 }
@@ -10262,6 +11530,10 @@ function cpSend(){
     if(!online||PARTY.m.length<2){say('You are not in a party.','#8d9aa2');return}
     netSend({t:'party',m:'chat',tx:t});done();return;
   }
+  if(c==='clan'&&t[0]!=='/'){ /* v5_562 */
+    if(!online||!CL.c){say('You are not in a clan.','#8d9aa2');return}
+    netSend({t:'clan',m:'chat',tx:t});done();return;
+  }
   if(c.startsWith('pm:')&&t[0]!=='/'){
     const th=CP.th.get(c.slice(3));
     if(!online){say('Private messages need the multiplayer server.','#8d9aa2');return}
@@ -10275,14 +11547,21 @@ function cpSend(){
   if(/^\/(w|pm|msg|tell|whisper)(\s|$)/i.test(t)&&!online){say('Private messages need the multiplayer server.','#8d9aa2');inp.value='';return}
   const fc=t.match(/^\/(friend|friends|unfriend|addfriend)(?:\s+(.*))?$/i);
   if(fc){inp.value='';frCmd(fc[1].toLowerCase()==='addfriend'?'friend':fc[1].toLowerCase(),fc[2]);return}
+  const ccm=t.match(/^\/(?:c|cc|clanchat)\s+(.+)$/i); /* v5_562 /c message = clan chat */
+  if(ccm){inp.value='';if(!(NET.on&&NET.joined&&CL.c)){say('You are not in a clan.','#8d9aa2');return}netSend({t:'clan',m:'chat',tx:ccm[1]});return}
   const cc=t.match(/^\/clan(?:\s+(.*))?$/i); /* v5_493 */
   if(cc){inp.value='';clCmd(cc[1]);return}
   const tc=t.match(/^\/(trade|market|mk)(?:\s+(.*))?$/i); /* v5_364 */
   if(tc){inp.value='';if(tc[1].toLowerCase()==='trade')tradeRequest((tc[2]||'').trim().replace(/^"(.*)"$/,'$1'));else mkOpen();return}
-  const pc=t.match(/^\/(invite|accept|decline|leave|kick|leader|promote|disband|party|p)(?:\s+(.*))?$/i);
+  const pc=t.match(/^\/(invite|accept|decline|leave|kick|leader|promote|disband|ptype|party|p)(?:\s+(.*))?$/i);
   if(pc){inp.value='';partyCmd(pc[1].toLowerCase(),(pc[2]||'').trim().replace(/^"(.*)"$/,'$1'));return}
   const wpc=t.match(/^\/(?:wp|waypoints?|travel)(?:\s+(\d+|add|del|delete)(?:\s+(\w+))?)?\s*$/i); /* v5_469, v5_470 add / del */
   if(wpc){inp.value='';wpCmd(wpc[1],wpc[2]);return}
+  if(/^\/rift\s*$/i.test(t)){inp.value='';rfCmd();return} /* v5_573 */
+  if(/^\/(?:wb|worldboss)\s*$/i.test(t)){inp.value='';wbCmd();return} /* v5_571 (with arguments it is the admin command, handled by the server) */
+  {const lm=t.match(/^\/(?:top|ranks?|leaderboards?|lb)(?:\s+(\w+))?\s*$/i);if(lm){inp.value='';lbCmd(lm[1]);return}} /* v5_570 */
+  {const dm=t.match(/^\/(?:daily|dailies|weekly|calendar|login|streak)(?:\s+(\w+))?\s*$/i);if(dm){inp.value='';dqCmd(/^\/weekly/i.test(t)&&!dm[1]?'weekly':/^\/(?:calendar|login|streak)/i.test(t)&&!dm[1]?'calendar':dm[1]);return}} /* v5_568 */
+  if(/^\/(?:treasures?|chests?|caches?)\s*$/i.test(t)){inp.value='';treCmd();return} /* v5_567 */
   if(/^\/(?:ach|achievements?|titles?)\s*$/i.test(t)){inp.value='';achOpen();return} /* v5_471 */
   const emc=t.match(/^\/(?:emote\s+|e\s+)?([a-z]+)\s*$/i);
   if(emc&&emoteCmd(emc[1].toLowerCase())){inp.value='';return}
@@ -10696,6 +11975,8 @@ makeDrag(LS.box,'.cu-head');
    After a 2 minute countdown the war is live for 60 minutes: members of the two clans can attack each other outside the hub (pvpRule), every PvP kill that pays a bounty scores 1 point.
    The clan with more points wins: clan points (clan level), coins + ore for every winning member who scored, wins / losses / draws and a title on the War Ranking board. */
 const CW={w:[],en:new Set(),cp:0,lv:1,st:[0,0,0],tt:'',cost:10000000,h:[],off:0,pend:null,board:null,key:''}; /* w = [{id,enemy,state 0 countdown / 1 live,s,e,my,their,mine}], en = enemy member names (lower case) while a war is live */
+const CW_RED='#b3121b'; /* v5_558 dark red name + health bar of a player from a clan you are at war with (live war) */
+const cwEnemy=q=>CW.en.size>0&&CW.en.has(String(q.name).toLowerCase());
 const cwNow=()=>Date.now()/1000+CW.off;
 function cwFmt(sec){sec=Math.max(0,Math.floor(sec));const h=Math.floor(sec/3600),m=Math.floor(sec%3600/60),s=sec%60;return h>0?h+':'+String(m).padStart(2,'0')+':'+String(s).padStart(2,'0'):m+':'+String(s).padStart(2,'0')}
 function cwNet(m){
@@ -10705,7 +11986,8 @@ function cwNet(m){
       CW.w=(m.w||[]).map(e=>({id:e[0],enemy:String(e[1]),state:e[2]|0,s:+e[3]||0,e:+e[4]||0,my:e[5]|0,their:e[6]|0,mine:!!e[7]}));
       CW.en=new Set((m.en||[]).map(n=>String(n).toLowerCase()));
       CW.cp=m.cp|0;CW.lv=m.lv|0||1;CW.st=(m.st||[0,0,0]).map(x=>x|0);CW.tt=String(m.tt||'');CW.h=(m.h||[]).map(String);
-      if(P.target&&P.target.isPl&&typeof pvpOk==='function'&&!pvpOk(P.target))P.target=null;
+      if(P.target&&P.target.isPl&&!pvpOk(P.target))P.target=null;
+      if(!CW.en.size&&PVPLVL<=0&&PVPMODE){PVPMODE=false;pvpUI(true)} /* v5_558 the war ended while 'ATK Players Only' was on in Peaceful mode */
       cwRender();break}
     case 'cwb':CW.board=(m.b||[]).map(e=>({n:String(e[0]),tt:String(e[1]),w:e[2]|0,l:e[3]|0,d:e[4]|0,cp:e[5]|0,lv:e[6]|0,m:e[7]|0}));CW.key='';cwRender();break;
     case 'cwpay':if(CW.pend){CW.pend=null}save();say('War declared on '+String(m.n)+' ('+(+m.c).toLocaleString()+' coins paid). Fighting starts soon!','#ff8a7a',9000);bagLog('-'+(+m.c).toLocaleString()+' coins (Clan War declared on '+String(m.n)+')','#ff8a7a');break;
@@ -10799,7 +12081,7 @@ const trName=it=>{const q=GEAR.find(z=>z.k===it.slot);return gearName(q,it)};
 function trItemRow(it,right){
   const d=document.createElement('div');d.className='trit';
   const a=document.createElement('div');a.className='trin';const b=document.createElement('b');b.textContent=trName(it)+' (G'+it.g+')';b.style.color=it.set>0&&setOk(it.set)?SETS[it.set-1].c:it.col;
-  const s=document.createElement('small');s.textContent=statTxt(it.st,0,null);a.appendChild(b);a.appendChild(s);d.appendChild(a);if(right)d.appendChild(right);return d}
+  const s=document.createElement('small');s.textContent=statTxt(it.st,0,null);a.appendChild(b);a.appendChild(s);const lf=document.createElement('div');lf.className='trlf';lf.appendChild(mkIcon(it));lf.appendChild(a);d.appendChild(lf);if(right)d.appendChild(right);return d} /* v5_565 every item row shows the item's real icon (same SVG as the bag) */
 function trBtn(txt,fn,cls){const b=document.createElement('button');b.type='button';b.className='btn'+(cls?' '+cls:'');b.textContent=txt;b.addEventListener('click',e=>{e.stopPropagation();fn()});return b}
 const trOnline=()=>NET.on&&NET.joined;
 /* ---------------- the offer of this player ---------------- */
@@ -10947,72 +12229,152 @@ function boxApply(b){
 /* ---------------- market board ---------------- */
 function mktNet(m){
   switch(m.m){
-    case 'l':MK.list=Array.isArray(m.l)?m.l:[];MK.t0=Date.now()-0;MK.now=+m.now||0;mkRender();break;
+    case 'l':MK.list=Array.isArray(m.l)?m.l:[];MK.t0=Date.now()-0;MK.now=+m.now||0;try{mkTrack()}catch(e){}mkRender();break;
     case 'box':{
       MK.box=m.b||null;if(m.ak)MK.ackWait=false;
       if(MK.ackWait&&!m.ak&&Date.now()-MK.ackT>5000&&MK.lastAck){ /* v5_366 no answer yet: say it again (the server clamps to what is there) instead of collecting the same box a second time */
         if(MK.ackN<4){MK.ackN++;MK.ackT=Date.now();netSend({t:'mkt',m:'ack',tr:MK.lastAck})}else MK.ackWait=false}
       if(!MK.ackWait)boxApply(MK.box);mkRender();break}
-    case 'ok':if(m.k==='sell'){say('Item listed on the market.','#8ff0b0');MK.pend=null;MK.sellU=null;MK.tab='m'}else if(m.k==='buy'){say('Purchased! The item is on its way to your bag.','#8ff0b0');MK.pend=null}else if(m.k==='cancel')say('Listing cancelled. The item is in your delivery box.','#ffc43d');mkRender();break;
+    case 'ok':if(m.k==='sell'){say('Item listed on the market.','#8ff0b0');MK.pend=null;MK.sellU=null;MK.tab='m';netSend({t:'mkt',m:'list'})}else if(m.k==='buy'){say('Purchased! The item is on its way to your bag.','#8ff0b0');if(MK.pend){MK.hist.unshift({n:MK.pend.n,p:MK.pend.price,t:Date.now(),it:MK.pend.it||null});MK.hist.length=Math.min(MK.hist.length,50);mkSave('woa_mkhist',MK.hist)}MK.pend=null}else if(m.k==='cancel')say('Listing cancelled. The item is in your delivery box.','#ffc43d');mkRender();break;
     case 'err':{
       say(String(m.x||'Market error'),'#ff4b38',6000);
       if(MK.pend&&MK.pend.k==='buy'&&m.k==='buy'){P.coins=Math.min(2000000000,P.coins+MK.pend.price);save()} /* the purchase did not happen: the coins come back */
       if(m.k==='sell'||m.k==='buy')MK.pend=null;mkRender();break}
-    case 'sale':say(String(m.n)+' bought your item for '+trFmt(m.p)+' coins. The coins are in your delivery box.','#ffd27a',8000);mktBoxPoll();break;
+    case 'sale':try{mkSaleNote(m)}catch(e){}say(String(m.n)+' bought your item for '+trFmt(m.p)+' coins. The coins are in your delivery box.','#ffd27a',8000);mktBoxPoll();break;
   }}
+/* v5_565 SOLD LOG: the Settlement tab lists the items you sold. The server only says who paid how much, so the client remembers your own listings (MK.mine)
+   and logs a listing as sold when a 'sale' message matches its price, or when it vanishes from the list without being cancelled or expiring. Kept in this browser only. */
+function mkSoldAdd(id,it,p,n){if(MK.sold.some(x=>x.id===id))return;MK.sold.unshift({id:id,it:it||null,p:+p||0,n:String(n||''),t:Date.now()});MK.sold.length=Math.min(MK.sold.length,60);mkSave('woa_mksold',MK.sold)}
+function mkSaleNote(m){let hit=null;for(const id in MK.mine){const e=MK.mine[id];if(e.p===(+m.p||0)&&!MK.sold.some(x=>x.id===id)){hit=id;break}}
+  if(hit){mkSoldAdd(hit,MK.mine[hit].it,MK.mine[hit].p,m.n)}else mkSoldAdd('s'+Date.now(),null,m.p,m.n);
+  if(MK.tab==='x')mkRender()}
+function mkTrack(){const cur={};for(const l of MK.list)if(l&&l.o)cur[l.id]={it:l.it,p:l.p,e:l.e||0};
+  for(const id in MK.mine){if(cur[id])continue;const e=MK.mine[id];
+    if(MK.canc[id]||(e.e||0)<=(MK.now||0)+5||MK.sold.some(x=>x.id===id))continue; /* cancelled by you, expired, or already logged */
+    mkSoldAdd(id,e.it,e.p,'')}
+  MK.mine=cur;mkSave('woa_mkmine',cur)}
 function mkLeft(l){const s=Math.max(0,(l.e||0)-(MK.now||0)-Math.floor((Date.now()-MK.t0)/1000));return s>=3600?Math.floor(s/3600)+'h '+Math.floor(s%3600/60)+'m':Math.max(1,Math.floor(s/60))+'m'}
 function mkOpen(tab){if(!trOnline()){say('The market needs the multiplayer server.','#8d9aa2');return}if(tab)MK.tab=tab;$('mkt').hidden=false;netSend({t:'mkt',m:'list'});mkRender()}
 function mkClose(){$('mkt').hidden=true}
-function mkBuy(l){
+function mkBuy(l,it){
   if(MK.pend)return;if(P.coins<l.p){say('Not enough coins.','#ff4b38');return}
-  P.coins-=l.p;MK.pend={k:'buy',price:l.p};save();netSend({t:'mkt',m:'buy',tr:{id:l.id,p:l.p}});mkRender()}
+  P.coins-=l.p;MK.pend={k:'buy',price:l.p,n:it?trName(it)+' (G'+it.g+')':'Item',it:it?trOut(it):null};save();netSend({t:'mkt',m:'buy',tr:{id:l.id,p:l.p}});mkRender()}
 function mkSell(){
   const it=trQ(MK.sellU);if(!it||MK.pend)return;const p=Math.floor(+MK.price||0);
   if(p<1||p>1000000000){say('Enter a price from 1 to 1,000,000,000 coins.','#ff4b38');return}
   const A=bagArr(),i=A.indexOf(it);A.splice(i,1);MK.pend={k:'sell'};save();
   netSend({t:'mkt',m:'sell',tr:{it:trOut(it),p:p,h:MK.hrs}});if(!$('bag').hidden)try{renderBag()}catch(e){}mkRender()}
+/* v5_563 market polish: Search / Register / My listings / Settlement tabs, category sidebar, filter bar, grouped rows (lowest price + sale count) */
+const MK_CATS=[['Weapon',['wpn','wpn2']],['Armor',['robe','legs','boot','glove','belt']],['Accessory',['ear','ring','neck','brace']]];
+const mkLoad=k=>{try{return JSON.parse(localStorage.getItem(k)||'null')}catch(e){return null}},mkSave=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}};
+MK.sold=mkLoad('woa_mksold')||[];MK.mine=mkLoad('woa_mkmine')||{};MK.canc={};MK.cat='';MK.open={};MK.gmin='';MK.gmax='';MK.fav=mkLoad('woa_mkfav')||{};MK.favOnly=false;MK.hist=mkLoad('woa_mkhist')||[];MK.col='new';MK.dir=1;
+const mkEl=(t,c,x)=>{const e=document.createElement(t);if(c)e.className=c;if(x!=null)e.textContent=x;return e};
+const mkSlotName=k=>{const q=GEAR.find(z=>z.k===k);return q?q.n:k};
+const mkKey=it=>it.slot+'|'+it.g+'|'+it.r+'|'+(it.set|0);
+function mkIcon(it){ /* v5_565 the same item icon as the bag slot (rarity background + gear SVG + grade + SET tag) instead of a plain box with a letter */
+  const q=GEAR.find(z=>z.k===it.slot),rc=RAR[it.r]||RAR[0],d=mkEl('div','bslot mkbs '+(rc.cls||'rare'));
+  if(q&&ICONS[q.k])d.innerHTML=ICONS[q.k](rc.c);
+  d.appendChild(mkEl('span','q','G'+it.g));
+  if(it.set>0&&setOk(it.set)){const sg=mkEl('span','stg','SET');sg.style.background=SETS[it.set-1].c;d.appendChild(sg)}
+  return d}
+function mkCoin(n){const d=mkEl('span','mkprice');d.appendChild(mkEl('span','mkcoin'));d.appendChild(document.createTextNode(trFmt(n)));return d}
+function mkRows(){
+  let rows=MK.list.map(l=>({l:l,it:trSan(l.it)})).filter(x=>x.it&&!x.l.o);
+  return rows}
+function mkSearch(body){
+  const all=mkRows(),cnt={};for(const x of all)cnt[x.it.slot]=(cnt[x.it.slot]||0)+1;
+  const wrap=mkEl('div','mkwrap'),side=mkEl('div','mkside'),main=mkEl('div','mkmain');
+  const mk=(label,val,n,cls)=>{const b=mkEl('button','mkcat'+(cls?' '+cls:'')+(MK.cat===val?' on':''));b.type='button';b.appendChild(mkEl('span','',label));if(n!=null)b.appendChild(mkEl('em','',n));b.addEventListener('click',()=>{MK.cat=val;mkRender()});return b};
+  side.appendChild(mk('All items','',all.length));
+  for(const [g,ks] of MK_CATS){
+    const gn=ks.reduce((a,k)=>a+(cnt[k]||0),0),op=MK.cat===g||ks.includes(MK.cat);
+    side.appendChild(mk((op?'▾ ':'▸ ')+g,g,gn,'grp'));
+    if(op)for(const k of ks)side.appendChild(mk(mkSlotName(k),k,cnt[k]||0,'sub'))}
+  const fb=mkEl('div','mkfbar');
+  const q=mkEl('input');q.type='text';q.placeholder='Search item name or stat';q.value=MK.q;q.addEventListener('change',()=>{MK.q=q.value;mkRender()});
+  const gl=mkEl('span','mklbl','Grade');
+  const g1=mkEl('input','mknum');g1.type='number';g1.min=1;g1.placeholder='min';g1.value=MK.gmin;g1.addEventListener('change',()=>{MK.gmin=g1.value;mkRender()});
+  const g2=mkEl('input','mknum');g2.type='number';g2.min=1;g2.placeholder='max';g2.value=MK.gmax;g2.addEventListener('change',()=>{MK.gmax=g2.value;mkRender()});
+  const r=mkEl('select');for(const [v,t] of [['','All rarities']].concat(RAR.map((x,i)=>[String(i),x.n]))){const o=mkEl('option','',t);o.value=v;r.appendChild(o)}r.value=MK.rar;r.addEventListener('change',()=>{MK.rar=r.value;mkRender()});
+  fb.appendChild(q);fb.appendChild(gl);fb.appendChild(g1);fb.appendChild(g2);fb.appendChild(r);
+  fb.appendChild(trBtn('★ Favorites',()=>{MK.favOnly=!MK.favOnly;mkRender()},'sm'+(MK.favOnly?' pri':'')));
+  fb.appendChild(trBtn('Refresh',()=>netSend({t:'mkt',m:'list'}),'sm'));
+  fb.appendChild(trBtn('Reset',()=>{MK.q='';MK.rar='';MK.gmin='';MK.gmax='';MK.cat='';MK.favOnly=false;MK.col='new';MK.dir=1;mkRender()},'sm'));
+  main.appendChild(fb);
+  let rows=all;
+  if(MK.cat){const ks=MK_CATS.find(c=>c[0]===MK.cat);const set=ks?ks[1]:[MK.cat];rows=rows.filter(x=>set.includes(x.it.slot))}
+  const qq=MK.q.trim().toLowerCase();if(qq)rows=rows.filter(x=>(trName(x.it)+' '+statTxt(x.it.st,0,null)).toLowerCase().includes(qq));
+  if(MK.rar!=='')rows=rows.filter(x=>String(x.it.r)===MK.rar);
+  const lo=parseInt(MK.gmin)||0,hi=parseInt(MK.gmax)||1e9;rows=rows.filter(x=>x.it.g>=lo&&x.it.g<=hi);
+  if(MK.favOnly)rows=rows.filter(x=>MK.fav[mkKey(x.it)]);
+  const gm=new Map();for(const x of rows){const k=mkKey(x.it);let g=gm.get(k);if(!g){g={k:k,it:x.it,ls:[],lo:Infinity,id:0};gm.set(k,g)}g.ls.push(x);g.lo=Math.min(g.lo,x.l.p);g.id=Math.max(g.id,x.l.id)}
+  const gs=[...gm.values()];
+  const cmp={name:(a,b)=>trName(a.it).localeCompare(trName(b.it))||a.it.g-b.it.g,price:(a,b)=>a.lo-b.lo,count:(a,b)=>a.ls.length-b.ls.length,new:(a,b)=>b.id-a.id}[MK.col]||(()=>0);
+  gs.sort((a,b)=>cmp(a,b)*(MK.col==='new'?1:MK.dir));
+  const head=mkEl('div','mkhead');
+  for(const [c,t] of [['name','Item Name'],['price','Lowest Unit Price'],['count','Sale List']]){const h=mkEl('button','mkh'+(c==='name'?' l':''),t+(MK.col===c?(MK.dir>0?' ▲':' ▼'):''));h.type='button';h.addEventListener('click',()=>{if(MK.col===c)MK.dir=-MK.dir;else{MK.col=c;MK.dir=1}mkRender()});head.appendChild(h)}
+  main.appendChild(head);
+  const list=mkEl('div','mklist2');
+  if(!gs.length)list.appendChild(mkEl('div','trempty','No items match your search.'));
+  for(const g of gs){
+    const row=mkEl('div','mkrow'+(MK.open[g.k]?' open':''));
+    const star=mkEl('button','mkstar'+(MK.fav[g.k]?' on':''),MK.fav[g.k]?'★':'☆');star.type='button';
+    star.addEventListener('click',e=>{e.stopPropagation();if(MK.fav[g.k])delete MK.fav[g.k];else MK.fav[g.k]=1;mkSave('woa_mkfav',MK.fav);mkRender()});
+    row.appendChild(star);row.appendChild(mkIcon(g.it));
+    const nm=mkEl('div','mknm'),b=mkEl('b','',trName(g.it));b.style.color=g.it.set>0&&setOk(g.it.set)?SETS[g.it.set-1].c:g.it.col;nm.appendChild(b);nm.appendChild(mkEl('small','',RAR[g.it.r].n+' · Grade '+g.it.g));row.appendChild(nm);
+    row.appendChild(mkCoin(g.lo));row.appendChild(mkEl('span','mkcnt',g.ls.length));
+    row.addEventListener('click',()=>{MK.open[g.k]=!MK.open[g.k];mkRender()});list.appendChild(row);
+    if(MK.open[g.k]){
+      const sub=mkEl('div','mksub');
+      for(const x of g.ls.slice().sort((a,b)=>a.l.p-b.l.p)){
+        const btn=trBtn('Buy',()=>mkBuy(x.l,x.it),'pri sm');btn.disabled=!!MK.pend||P.coins<x.l.p;
+        const d=mkEl('div','mkoff');const inf=mkEl('div','mkinf');inf.appendChild(mkEl('span','',statTxt(x.it.st,0,null)));inf.appendChild(mkEl('small','','Seller: '+x.l.n+' · '+mkLeft(x.l)+' left'));
+        d.appendChild(inf);d.appendChild(mkCoin(x.l.p));d.appendChild(btn);sub.appendChild(d)}
+      list.appendChild(sub)}}
+  main.appendChild(list);wrap.appendChild(side);wrap.appendChild(main);body.appendChild(wrap)}
 function mkRender(){
-  const body=$('mkBody');if(!body||$('mkt').hidden)return;body.innerHTML='';
-  const tabs=document.createElement('div');tabs.className='nesttabs';
-  const boxN=MK.box?(MK.box.it||[]).length:0;
-  for(const [k,t] of [['b','Browse'],['s','Sell'],['m','My listings'],['x','Delivery box'+(boxHas(MK.box)?' *':'')]]){const b=trBtn(t,()=>{MK.tab=k;mkRender()},MK.tab===k?'pri':'');tabs.appendChild(b)}
-  body.appendChild(tabs);
-  const cn=document.createElement('div');cn.className='trline';cn.textContent='Your coins: '+trFmt(P.coins);body.appendChild(cn);
-  const list=document.createElement('div');list.className='mklist';
-  if(MK.tab==='b'){
-    const f=document.createElement('div');f.className='mkfilter';
-    const q=document.createElement('input');q.type='text';q.placeholder='Search...';q.value=MK.q;q.addEventListener('change',()=>{MK.q=q.value;mkRender()});f.appendChild(q);
-    const r=document.createElement('select');for(const [v,t] of [['','All rarities']].concat(RAR.map((x,i)=>[String(i),x.n]))){const o=document.createElement('option');o.value=v;o.textContent=t;r.appendChild(o)}r.value=MK.rar;r.addEventListener('change',()=>{MK.rar=r.value;mkRender()});f.appendChild(r);
-    const s=document.createElement('select');for(const [v,t] of [['new','Newest'],['lo','Price: low'],['hi','Price: high']]){const o=document.createElement('option');o.value=v;o.textContent=t;s.appendChild(o)}s.value=MK.sort;s.addEventListener('change',()=>{MK.sort=s.value;mkRender()});f.appendChild(s);
-    f.appendChild(trBtn('Refresh',()=>netSend({t:'mkt',m:'list'}),'sm'));body.appendChild(f);
-    let rows=MK.list.map(l=>({l:l,it:trSan(l.it)})).filter(x=>x.it&&!x.l.o);
-    const qq=MK.q.trim().toLowerCase();if(qq)rows=rows.filter(x=>(trName(x.it)+' '+statTxt(x.it.st,0,null)).toLowerCase().includes(qq));
-    if(MK.rar!=='')rows=rows.filter(x=>String(x.it.r)===MK.rar);
-    if(MK.sort==='lo')rows.sort((a,b)=>a.l.p-b.l.p);else if(MK.sort==='hi')rows.sort((a,b)=>b.l.p-a.l.p);
-    if(!rows.length){const e=document.createElement('div');e.className='trempty';e.textContent='Nothing for sale.';list.appendChild(e)}
-    for(const x of rows){
-      const btn=trBtn(trFmt(x.l.p)+' coins',()=>mkBuy(x.l),'pri sm');btn.disabled=!!MK.pend||P.coins<x.l.p;
-      const row=trItemRow(x.it,btn);const sm=document.createElement('small');sm.className='trsub';sm.textContent='Seller: '+x.l.n+' - '+mkLeft(x.l)+' left';row.firstChild.appendChild(sm);list.appendChild(row)}
-  }else if(MK.tab==='s'){
+  const body=$('mkBody');if(!body||$('mkt').hidden)return;const keep=body.querySelector('.mklist2'),sc=keep?keep.scrollTop:0;body.innerHTML='';
+  const top=mkEl('div','mktop');
+  const tabs=mkEl('div','mktabs');
+  for(const [k,t] of [['b','Search'],['s','Register Sales'],['m','My Listings'],['x','Settlement'+(boxHas(MK.box)?' •':'')],['h','Purchase History']]){const b=mkEl('button','mktab'+(MK.tab===k?' on':''),t);b.type='button';b.addEventListener('click',()=>{MK.tab=k;mkRender()});tabs.appendChild(b)}
+  top.appendChild(tabs);const cn=mkEl('div','mkcoins');cn.appendChild(mkEl('span','mkcoin'));cn.appendChild(document.createTextNode(trFmt(P.coins)));top.appendChild(cn);body.appendChild(top);
+  const list=mkEl('div','mklist');
+  if(MK.tab==='b'){mkSearch(body);const l2=body.querySelector('.mklist2');if(l2)l2.scrollTop=sc;return}
+  else if(MK.tab==='s'){
     const spare=bagArr().filter(it=>!it.bd);
-    if(!spare.length){const e=document.createElement('div');e.className='trempty';e.textContent='No spare gear in the bag to sell.';list.appendChild(e)}
+    list.className='mklist mkbig';
+    if(!spare.length)list.appendChild(mkEl('div','trempty','No spare gear in the bag to sell.'));
     for(const it of spare){const r=trItemRow(it,null);r.classList.add('click');if(MK.sellU===it.u)r.classList.add('sel');r.addEventListener('click',()=>{MK.sellU=it.u;mkRender()});list.appendChild(r)}
-    const f=document.createElement('div');f.className='mkfilter';
-    const p=document.createElement('input');p.type='number';p.min=1;p.placeholder='Price in coins';p.value=MK.price;p.addEventListener('input',()=>{MK.price=p.value});f.appendChild(p);
-    const h=document.createElement('select');for(const v of [6,24,72]){const o=document.createElement('option');o.value=v;o.textContent=v+' hours';h.appendChild(o)}h.value=MK.hrs;h.addEventListener('change',()=>{MK.hrs=+h.value});f.appendChild(h);
+    const f=mkEl('div','mkfilter');
+    const p=mkEl('input');p.type='number';p.min=1;p.placeholder='Price in coins';p.value=MK.price;p.addEventListener('input',()=>{MK.price=p.value});f.appendChild(p);
+    const h=mkEl('select');for(const v of [6,24,72]){const o=mkEl('option','',v+' hours');o.value=v;h.appendChild(o)}h.value=MK.hrs;h.addEventListener('change',()=>{MK.hrs=+h.value});f.appendChild(h);
     const go=trBtn('List item',mkSell,'pri');go.disabled=!MK.sellU||!!MK.pend;f.appendChild(go);body.appendChild(list);body.appendChild(f);return
   }else if(MK.tab==='m'){
+    list.className='mklist mkbig';
     const rows=MK.list.filter(l=>l.o).map(l=>({l:l,it:trSan(l.it)})).filter(x=>x.it);
-    if(!rows.length){const e=document.createElement('div');e.className='trempty';e.textContent='You have nothing listed.';list.appendChild(e)}
-    for(const x of rows){const row=trItemRow(x.it,trBtn('Cancel',()=>netSend({t:'mkt',m:'cancel',tr:{id:x.l.id}}),'sm'));const sm=document.createElement('small');sm.className='trsub';sm.textContent=trFmt(x.l.p)+' coins - '+mkLeft(x.l)+' left';row.firstChild.appendChild(sm);list.appendChild(row)}
+    if(!rows.length)list.appendChild(mkEl('div','trempty','You have nothing listed.'));
+    for(const x of rows){const row=trItemRow(x.it,trBtn('Cancel',()=>{MK.canc[x.l.id]=1;netSend({t:'mkt',m:'cancel',tr:{id:x.l.id}})},'sm'));const sm=mkEl('small','trsub',trFmt(x.l.p)+' coins - '+mkLeft(x.l)+' left');row.querySelector('.trin').appendChild(sm);list.appendChild(row)}
+  }else if(MK.tab==='h'){
+    list.className='mklist mkbig';
+    if(!MK.hist.length)list.appendChild(mkEl('div','trempty','No purchases yet on this device.'));
+    for(const h of MK.hist){const d=mkEl('div','trit');const lf=mkEl('div','trlf');const hi=h.it?trSan(h.it):null;if(hi)lf.appendChild(mkIcon(hi));const a=mkEl('div','trin');a.appendChild(mkEl('b','',h.n));a.appendChild(mkEl('small','',new Date(h.t).toLocaleString()));lf.appendChild(a);d.appendChild(lf);d.appendChild(mkCoin(h.p));list.appendChild(d)}
   }else{
+    list.className='mklist mkbig';
     const b=MK.box||{};
-    if(!boxHas(b)){const e=document.createElement('div');e.className='trempty';e.textContent='Your delivery box is empty. Sales, returned items and trades arrive here and are collected automatically.';list.appendChild(e)}
-    for(const bi of b.it||[]){const it=trSan(bi.it);if(it)list.appendChild(trItemRow(it,null))}
-    const sm=boxSum(b);
-    for(const [t,v] of [['Coins',sm.c],['Ore',sm.o],['Pet Eggs',sm.e]])if(v){const d=document.createElement('div');d.className='trline';d.textContent=t+': '+trFmt(v);list.appendChild(d)}
-    for(const k in sm.pt){const p=petParse(k);if(p.s>=0&&p.s<PET_SP.length){const d=document.createElement('div');d.className='trline';d.textContent=petName(p.s,p.c)+' x'+sm.pt[k];list.appendChild(d)}}
-    body.appendChild(list);if(boxHas(b)){const bt=document.createElement('div');bt.className='bagbtns';bt.appendChild(trBtn('Collect now',()=>boxApply(MK.box),'pri'));body.appendChild(bt)}return
+    if(boxHas(b)){
+      list.appendChild(mkEl('div','mkhd','Waiting in your delivery box'));
+      for(const bi of b.it||[]){const it=trSan(bi.it);if(it)list.appendChild(trItemRow(it,null))}
+      const sm=boxSum(b);
+      for(const [t,v] of [['Coins',sm.c],['Ore',sm.o],['Pet Eggs',sm.e]])if(v)list.appendChild(mkEl('div','trline',t+': '+trFmt(v)));
+      for(const k in sm.pt){const p=petParse(k);if(p.s>=0&&p.s<PET_SP.length)list.appendChild(mkEl('div','trline',petName(p.s,p.c)+' x'+sm.pt[k]))}}
+    list.appendChild(mkEl('div','mkhd','Sold items'));
+    if(!MK.sold.length)list.appendChild(mkEl('div','trempty','No sales logged on this device yet. Items you sell on the market appear here with their icon and price.'));
+    for(const sd of MK.sold){const it=sd.it?trSan(sd.it):null;const d=mkEl('div','trit');const lf=mkEl('div','trlf');
+      if(it)lf.appendChild(mkIcon(it));else lf.appendChild(mkEl('div','mkbs bslot cm'));
+      const a=mkEl('div','trin'),nb=mkEl('b','',it?trName(it)+' (G'+it.g+')':'Sold item');if(it)nb.style.color=it.set>0&&setOk(it.set)?SETS[it.set-1].c:it.col;a.appendChild(nb);
+      a.appendChild(mkEl('small','',(sd.n?'Sold to '+sd.n+' · ':'Sold · ')+new Date(sd.t).toLocaleString()));
+      lf.appendChild(a);d.appendChild(lf);d.appendChild(mkCoin(sd.p));list.appendChild(d)}
+    body.appendChild(list);if(boxHas(b)){const bt=mkEl('div','bagbtns');bt.appendChild(trBtn('Collect now',()=>boxApply(MK.box),'pri'));body.appendChild(bt)}return
   }
   body.appendChild(list)}
 /* ---------------- wiring ---------------- */
@@ -11036,7 +12398,7 @@ function stepGame(dt){
     updatePlayer(dt);if(MP){updateMonstersMP(dt);updatePeers(dt)}else updateMonsters(dt);updateMisc(dt);
     hudT+=dt;if(hudT>.08){hud();hudT=0}
     qTick(dt); /* v5_385 scout steps */
-    wpTick(dt);achTick(dt); /* v5_469 waypoint discovery + fast-travel cooldown */
+    wpTick(dt);achTick(dt);treTick(dt);dqTick(dt);wbTick(dt);rfTick(dt); /* v5_469 waypoint discovery + fast-travel cooldown */
     saveT+=dt;if(saveT>8){save();saveT=0}
     if(window.SND)SND.tick(dt,true,combatNow(dt));
   }else if(window.SND)SND.tick(dt,false,false);

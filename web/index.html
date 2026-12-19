@@ -632,6 +632,66 @@ html.phone #party .pact button{min-width:26px;min-height:22px}
 .tram select,.mkfilter select,.mkfilter input{background:#0a1220;color:#fff;border:1px solid #2a4a7a;border-radius:5px;padding:3px 5px;font-size:12px;max-width:100%}
 .trpick,.mklist{max-height:230px;overflow:auto;margin-top:4px}
 .trstat{text-align:center;font-size:12px;color:#ffc43d}
+.mkwin{width:min(860px,100%);background:linear-gradient(#0b1a33,#060e1c)}
+.mktop{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;border-bottom:1px solid #1f3b66}
+.mktabs{display:flex;gap:2px;flex-wrap:wrap}.mktab{background:transparent;border:0;border-bottom:2px solid transparent;color:#8fa6c4;padding:7px 12px;font-size:13px;cursor:pointer}.mktab:hover{color:#fff}.mktab.on{color:#ffd27a;border-bottom-color:#ffc43d;font-weight:700}
+.mkcoins{display:flex;align-items:center;gap:5px;font-weight:700;color:#ffd27a;font-size:13px;padding:4px 10px;background:#0a1426;border:1px solid #1f3b66;border-radius:14px}
+.mkcoin{display:inline-block;width:13px;height:13px;border-radius:50%;background:radial-gradient(circle at 35% 30%,#fff3b0,#ffc43d 55%,#b07a10);border:1px solid #7a520a;flex:none}
+.mkwrap{display:grid;grid-template-columns:150px 1fr;gap:8px;min-height:320px}
+.mkside{background:#08142a;border:1px solid #1b3358;border-radius:8px;padding:4px;overflow:auto;max-height:420px}
+.mkcat{display:flex;justify-content:space-between;align-items:center;width:100%;background:transparent;border:0;color:#b8c8dd;font-size:12px;padding:6px 8px;border-radius:5px;cursor:pointer;text-align:left}
+.mkcat:hover{background:#12284a}.mkcat.on{background:#1b3c6e;color:#fff}.mkcat.grp{font-weight:700}.mkcat.sub{padding-left:20px;color:#9fb0c0}.mkcat em{font-style:normal;color:#6f86a6;font-size:11px}
+.mkmain{min-width:0;display:flex;flex-direction:column;gap:6px}
+.mkfbar{display:flex;gap:5px;flex-wrap:wrap;align-items:center;background:#08142a;border:1px solid #1b3358;border-radius:8px;padding:6px}
+.mkfbar input[type=text]{flex:1 1 140px;min-width:100px}.mkfbar input,.mkfbar select{background:#0a1220;color:#fff;border:1px solid #2a4a7a;border-radius:5px;padding:4px 6px;font-size:12px}
+.mknum{width:54px}.mklbl{font-size:11px;color:#8fa6c4}
+.mkhead{display:grid;grid-template-columns:1fr 150px 70px;background:#0f2447;border-radius:6px;padding:0 6px 0 64px}
+.mkhead .mkh{background:transparent;border:0;color:#a9bcd6;font-size:11px;padding:6px;cursor:pointer;text-align:right}.mkhead .mkh.l{text-align:left}.mkhead .mkh:hover{color:#fff}
+.mklist2{overflow:auto;max-height:340px;display:flex;flex-direction:column;gap:2px}
+.mkrow{display:grid;grid-template-columns:28px 40px 1fr 150px 70px;align-items:center;gap:6px;padding:4px 6px;border-radius:6px;background:#0a1730;border:1px solid transparent;cursor:pointer;font-size:12px}
+.mkrow:hover{background:#12284a;border-color:#2a4a7a}.mkrow.open{background:#142d56;border-color:#ffc43d}
+.mkstar{background:transparent;border:0;color:#5b7094;font-size:16px;cursor:pointer;padding:0}.mkstar.on{color:#ffc43d}
+.mkic{position:relative;width:38px;height:38px;border:2px solid;border-radius:7px;display:flex;align-items:center;justify-content:center;font-weight:900;font-size:16px;background:radial-gradient(#1c3156,#0a1426)}
+.mkic i{position:absolute;right:2px;bottom:0;font-style:normal;font-size:10px;color:#fff;text-shadow:0 0 3px #000,0 0 3px #000}
+.mknm{display:flex;flex-direction:column;min-width:0}.mknm b{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.mknm small{color:#7f93b0;font-size:10px}
+.mkprice{display:flex;align-items:center;justify-content:flex-end;gap:5px;color:#ffe08a;font-weight:700}
+.mkcnt{text-align:right;color:#cfe0f5}
+.mksub{margin:0 0 4px 34px;border-left:2px solid #ffc43d;padding-left:6px;display:flex;flex-direction:column;gap:2px}
+.mkoff{display:grid;grid-template-columns:1fr 130px 54px;align-items:center;gap:6px;background:#0c1c3a;border-radius:5px;padding:3px 6px;font-size:11px}
+.mkinf{display:flex;flex-direction:column;min-width:0}.mkinf small{color:#7f93b0}
+.mklist.mkbig{max-height:340px;min-height:200px}
+@media (max-width:620px){.mkwrap{grid-template-columns:1fr}.mkside{max-height:110px}.mkrow{grid-template-columns:24px 38px 1fr 90px 36px}.mkhead{grid-template-columns:1fr 90px 36px;padding-left:62px}.mkoff{grid-template-columns:1fr 90px 50px}}
+/* v5_565 real item icons in the market / trade rows */
+.mkbs{width:38px;height:38px;aspect-ratio:auto;flex:none;cursor:inherit;border-radius:7px}.mkbs .q{font-size:9px}
+.trlf{display:flex;align-items:center;gap:8px;min-width:0}.trlf .mkbs{width:36px;height:36px}
+.mkhd{font-size:11px;font-weight:700;color:#8fa6c4;text-transform:uppercase;letter-spacing:.05em;margin:6px 2px 2px}
+@media (max-width:700px),(max-height:520px){#mkt .mkbs{width:30px;height:30px}#mkt .trlf .mkbs{width:30px;height:30px}}
+/* v5_564 market fits the screen: no page scrollbar, lists scroll inside with hidden bars, phone gets the full screen */
+#mkt.modal{padding:8px}
+#mkt .mkwin,html.phone #mkt .card.mkwin{zoom:1;overflow:hidden;height:min(600px,100%);max-height:100%;width:min(860px,100%)}
+#mkBody{flex:1 1 auto;min-height:0;display:flex;flex-direction:column;gap:6px}
+#mkt .mkwrap{flex:1 1 auto;min-height:0}
+#mkt .mkmain{min-height:0}
+#mkt .mkside,#mkt .mklist2,#mkt .mklist{scrollbar-width:none;-ms-overflow-style:none;max-height:none}
+#mkt .mkside::-webkit-scrollbar,#mkt .mklist2::-webkit-scrollbar,#mkt .mklist::-webkit-scrollbar{display:none}
+#mkt .mklist2{flex:1 1 auto;min-height:0}
+#mkt .mklist.mkbig,#mkt .mklist{flex:1 1 auto;min-height:0}
+@media (max-width:700px),(max-height:520px){
+#mkt.modal{padding:10px 4px}
+#mkt .mkwin,html.phone #mkt .card.mkwin{width:100%;height:100%;border-radius:8px;padding:6px;gap:4px}
+#mkt .bagtop h2{font-size:14px}#mkt .bagtop span{display:none}
+#mkt .mktab{padding:5px 7px;font-size:11px}#mkt .mkcoins{font-size:11px;padding:2px 8px}
+#mkt .mkwrap{grid-template-columns:96px 1fr;gap:4px;min-height:0}
+#mkt .mkside{max-height:none}#mkt .mkcat{font-size:11px;padding:5px 5px}#mkt .mkcat.sub{padding-left:12px}
+#mkt .mkfbar{padding:4px;gap:3px}#mkt .mkfbar input,#mkt .mkfbar select{font-size:11px;padding:3px 4px}
+#mkt .mknum{width:42px}#mkt .mkfbar input[type=text]{flex:1 1 90px}
+#mkt .mkhead{grid-template-columns:1fr 84px 34px;padding-left:56px}#mkt .mkhead .mkh{font-size:10px;padding:4px}
+#mkt .mkrow{grid-template-columns:20px 32px 1fr 84px 34px;gap:4px;padding:3px 4px;font-size:11px}
+#mkt .mkic{width:30px;height:30px;font-size:13px}#mkt .mkstar{font-size:14px}
+#mkt .mksub{margin-left:20px}#mkt .mkoff{grid-template-columns:1fr 84px 46px}
+#mkt .mkprice{gap:3px}#mkt .mkcoin{width:10px;height:10px}
+}
+@media (max-width:480px){#mkt .mkwrap{grid-template-columns:1fr;grid-template-rows:auto 1fr}#mkt .mkside{display:flex;overflow-x:auto;max-height:none;gap:2px;padding:2px}#mkt .mkcat{width:auto;white-space:nowrap;flex:none;gap:4px}#mkt .mkcat.sub{padding-left:8px}}
 .mkfilter{display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin:6px 0}
 .btn.sm{padding:2px 8px;font-size:11px}
 @media (max-width:560px){.trwrap{grid-template-columns:1fr}}
@@ -885,6 +945,9 @@ html.phone #wmWrap{width:min(620px,calc(100vw - 56px),calc(100vh - 150px));width
 #tpBar{position:absolute;left:50%;bottom:calc(74*var(--u));transform:translateX(-50%);width:calc(180*var(--u));text-align:center;pointer-events:none;font:600 calc(11*var(--u)) var(--body);letter-spacing:.08em;color:#e6d6ff;text-shadow:0 0 calc(6*var(--u)) #7a4fd0}
 #tpBar b{display:block;height:calc(7*var(--u));margin-top:calc(4*var(--u));border-radius:calc(4*var(--u));border:calc(1*var(--u)) solid #b794f4;background:rgba(10,14,18,.75);overflow:hidden;box-shadow:0 0 calc(10*var(--u)) rgba(150,100,255,.6)}
 #tpBar i{display:block;height:100%;width:0;background:linear-gradient(90deg,#7a4fd0,#e6d6ff)}
+#trBar{--tc:#ffb02e;position:absolute;left:50%;bottom:calc(74*var(--u));transform:translateX(-50%);width:calc(200*var(--u));text-align:center;pointer-events:none;font:600 calc(11*var(--u)) var(--body);letter-spacing:.08em;color:var(--tc);text-shadow:0 0 calc(6*var(--u)) var(--tc)}
+#trBar b{display:block;height:calc(8*var(--u));margin-top:calc(4*var(--u));border-radius:calc(4*var(--u));border:calc(1*var(--u)) solid var(--tc);background:rgba(10,14,18,.75);overflow:hidden;box-shadow:0 0 calc(10*var(--u)) var(--tc)}
+#trBar i{display:block;height:100%;width:0;background:var(--tc)}
 #qb{position:absolute;left:calc(54*var(--u));top:calc(154*var(--u));display:flex;flex-direction:column;gap:calc(15*var(--u));align-items:center}
 #qb .ic{width:calc(34*var(--u));height:calc(34*var(--u));border-radius:calc(6*var(--u))}
 /* auto-hunt / auto-mine sit left of skill slot 6 (same coordinate system as the skill cluster) */
@@ -1752,6 +1815,10 @@ html.phone #sysWin{width:min(300px,calc(100vw - 16px - env(safe-area-inset-left,
         <button class="mn-it" type="button" id="mnCl" data-b="clN" aria-haspopup="true" aria-expanded="false"><i class="mn-ic">&#127984;</i><span>Clan</span><em class="mn-bd" hidden>0</em></button>
         <button class="mn-it" type="button" data-p="bQuest"><i class="mn-ic">&#128220;</i><span>Quest</span></button>
         <button class="mn-it" type="button" id="mnAch" title="Achievements and titles (/ach)"><i class="mn-ic">&#127942;</i><span>Achievements</span><em class="mn-bd" id="achN" style="display:none">0</em></button>
+        <button class="mn-it" type="button" id="mnDaily" title="Daily and weekly quests, login streak and calendar (/daily)"><i class="mn-ic">&#128197;</i><span>Daily</span><em class="mn-bd" id="dqN" style="display:none">0</em></button>
+        <button class="mn-it" type="button" id="mnRanks" title="Weekly leaderboards: level, boss damage, Arena wins (/top)"><i class="mn-ic">&#127942;</i><span>Ranks</span></button>
+        <button class="mn-it" type="button" id="mnRift" title="Rift runs: 5-player boss raids with Raid Tickets (/rift)"><i class="mn-ic">&#9876;</i><span>Rift</span></button>
+        <button class="mn-it" type="button" id="mnWB" title="World Boss: schedule, rewards, shared chests (/wb)"><i class="mn-ic">&#128126;</i><span>World Boss</span></button>
         <button class="mn-it" type="button" id="mnSys"><i class="mn-ic">&#9881;</i><span>System</span></button>
       </div>
       <div class="mn-sub" id="mnClSub" hidden role="menu" aria-label="Clan">
@@ -1841,6 +1908,7 @@ html.phone #sysWin{width:min(300px,calc(100vw - 16px - env(safe-area-inset-left,
 
     <!-- bottom-centre -->
     <div id="tpBar" hidden><span>TELEPORTING</span><b><i id="tpFill"></i></b></div>
+    <div id="trBar" hidden><span id="trN">OPENING CACHE</span><b><i id="trFill"></i></b></div>
 
     <!-- bottom-right: skill cluster -->
     <div id="skills"></div>
@@ -1975,8 +2043,8 @@ html.phone #sysWin{width:min(300px,calc(100vw - 16px - env(safe-area-inset-left,
   </div>
 
   <div class="modal" id="mkt" hidden>
-    <div class="card panel trwin">
-      <div class="bagtop"><h2>Market board</h2><span>coins only, no fees</span></div>
+    <div class="card panel trwin mkwin">
+      <div class="bagtop"><h2>Unified Market</h2><span>coins only, no fees</span></div>
       <div id="mkBody"></div>
       <div class="bagbtns"><button class="btn" id="mkClose" type="button">Close</button></div>
     </div>

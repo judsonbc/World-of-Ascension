@@ -777,6 +777,26 @@ function makeItem(kind,slot,col){
   const g=new T.Group();A(g,'oct',ITM.gem,[0,0,0],[11,17,11]);return g;
 }
 function animItem(g,it,time){g.rotation.y=time*3+it.t*2}
+/* v5_568 TREASURE CHEST (rooftop caches): the look follows the RARITY of what is inside (0 Common silver-trimmed wood, 1 Rare blue, 2 Epic violet, 3 Legendary gold); the higher the rarity the taller the column of light.
+   While it is being opened (open 0..1) the chest shakes, glows brighter and its halo swells. */
+const CHST={},CH_PAL=[['#5a4630','#6b5238','#c4cdd2','#2a2418'],['#243a63','#2c4a80','#5aa9ff','#10264a'],['#3d2c5c','#4c3772','#c07bff','#2a1650'],['#5b2a1c','#7a3a22','#ffb02e','#5a3a06']],CH_BEAM=[70,100,130,170];
+function makeChest(rar){
+  const t=rar>=0&&rar<=3?rar|0:0;
+  if(!CHST[t]){
+    const pl=CH_PAL[t],wd=pl[0],wl=pl[1],tr=pl[2];
+    const body=merge([{g:'box',c:wd,p:[0,8,0],s:[30,16,20]},{g:'cyl',c:wl,p:[0,16,0],s:[20,30,20],r:[0,0,Math.PI/2]},
+      {g:'box',c:tr,p:[-10,8,0],s:[3,17,21]},{g:'box',c:tr,p:[10,8,0],s:[3,17,21]},{g:'box',c:tr,p:[0,15.5,10.6],s:[6,7,2]},{g:'box',c:tr,p:[0,.5,0],s:[31,2,21]}]);
+    CHST[t]={body:body,tr:tr,mB:new T.MeshLambertMaterial({color:0xffffff,vertexColors:true,emissive:pl[3]}),mGlow:new T.MeshBasicMaterial(addMat({color:tr,opacity:.28}))};
+  }
+  const k=CHST[t],g=new T.Group();
+  g.add(new T.Mesh(k.body,k.mB));
+  const halo=new T.Mesh(geo('sph'),k.mGlow);halo.scale.set(58,40,58);halo.position.y=12;g.add(halo);
+  const bm=new T.MeshBasicMaterial(addMat({color:k.tr,opacity:.22})),beam=new T.Mesh(geo('tube'),bm),bh=CH_BEAM[t];beam.scale.set(9,bh,9);beam.position.y=bh/2+10;g.add(beam);
+  g.userData.beam=beam;g.userData.halo=halo;g.userData.mat=bm;g.scale.setScalar(1.5);return g;
+}
+function animChest(g,time,open){const b=g.userData.beam,o=open||0;if(b)b.material.opacity=Math.min(.7,.16+.1*Math.sin(time*3)+o*.4);g.rotation.y=Math.sin(time*.7)*.15;
+  g.rotation.z=o>0?Math.sin(time*38)*.045*o:0;g.rotation.x=o>0?Math.cos(time*31)*.03*o:0;const h=g.userData.halo;if(h){const s=1+o*.5+(o>0?.08*Math.sin(time*14):0);h.scale.set(58*s,40*s,58*s)}}
+
 const PJ={};
 function makeProj(col){
   const c=col||'#cfe8ff',g=new T.Group();
@@ -1239,5 +1259,5 @@ function buildHub(acc,TOWN){
 }
 function hubUpdate(g,t){if(g&&g.userData.upd)g.userData.upd(t)}
 
-return {init,FORGE_GLOW,forgeTier,CLS_SCHEMES,ARMOR_POOL,ARMORS,ACCENTS,SKINS,GENDERS,HAIRS,OUTFITS,HEADS,AURAS,AURA_CFG,look,packLook,makePlayer,setSkin,animPlayer,makeMonster,animMonster,makeOre,makeItem,animItem,makeProj,kit,buildHub,hubUpdate};
+return {init,FORGE_GLOW,forgeTier,CLS_SCHEMES,ARMOR_POOL,ARMORS,ACCENTS,SKINS,GENDERS,HAIRS,OUTFITS,HEADS,AURAS,AURA_CFG,look,packLook,makePlayer,setSkin,animPlayer,makeMonster,animMonster,makeOre,makeItem,animItem,makeChest,animChest,makeProj,kit,buildHub,hubUpdate};
 })();
