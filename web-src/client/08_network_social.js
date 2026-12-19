@@ -159,12 +159,12 @@ function partyCmd(c,arg){
     const km=/^(.*\S)\s+(rift|dungeon)$/i.exec(arg); /* v5_572 the type of a NEW party; an existing party keeps its own */
     if(km)netSend({t:'party',m:'invite',name:km[1],tx:km[2].toLowerCase()});else partySend('invite',arg)}
   else if(c==='ptype'){if(!/^(rift|dungeon)$/i.test(arg||'')){say('Usage: /ptype rift (up to 5 players) or /ptype dungeon (up to 15 players)  \u00b7 leader only','#8d9aa2');return}netSend({t:'party',m:'type',tx:arg.toLowerCase()})}
-  else if(c==='accept'||c==='decline'||c==='leave'||c==='disband'){partySend(c);if(c==='accept'||c==='decline')pinvHide()}
+  else if(c==='accept'||c==='decline'||c==='leave'||c==='disband'){if((c==='accept'||c==='decline')&&rfInvAnswer(c==='accept'))return;partySend(c);if(c==='accept'||c==='decline')pinvHide()}
   else if(c==='kick'||c==='leader'||c==='promote'){if(!arg){say('Usage: /'+c+' playername','#8d9aa2');return}partySend(c==='promote'?'leader':c,arg)}
   else if((c==='p'||c==='party')&&arg){if(!PARTY.m.length){say('You are not in a party.','#8d9aa2');return}netSend({t:'party',m:'chat',tx:arg})}
   else say('Party: /invite name [rift|dungeon] \u00b7 /accept \u00b7 /decline \u00b7 /leave \u00b7 /p message (party chat)'+(isLeader()?' \u00b7 /ptype rift|dungeon \u00b7 /kick name \u00b7 /leader name \u00b7 /disband':''),'#ffc43d',9000);
 }
-function pinvHide(){if(pinvTimer){clearTimeout(pinvTimer);pinvTimer=0}$('pinv').hidden=true}
+function pinvHide(){if(pinvTimer){clearTimeout(pinvTimer);pinvTimer=0}$('pinv').hidden=true;RF.inv=null}
 function pinvShow(name,secs,kind){
   pinvHide();
   $('pinvT').innerHTML='<b></b> invited you to a '+(kind===1?'Dungeon (15 players)':'Rift (5 players)')+' party.';$('pinvT').firstChild.textContent=String(name);
@@ -266,8 +266,8 @@ function pmBind(r,x){
     pmOpen(r,x);
   });
 }
-$('pinvY').addEventListener('click',()=>partyCmd('accept'));
-$('pinvN').addEventListener('click',()=>partyCmd('decline'));
+$('pinvY').addEventListener('click',()=>{if(!rfInvAnswer(true))partyCmd('accept')}); /* v5_583 the same panel also carries a raid invite */
+$('pinvN').addEventListener('click',()=>{if(!rfInvAnswer(false))partyCmd('decline')});
 /* ---------- friends: requests that are saved on the server (friends.go). Chat: /friend name \u00b7 /friend accept [name] \u00b7 /friend decline [name] \u00b7 /unfriend name \u00b7 /friends ---------- */
 const FR={f:[],inn:[],out:[],open:false,timer:0,key:'',pend:'',finvT:0};
 function frSend(m,name){netSend(name===undefined||name===''?{t:'friend',m:m}:{t:'friend',m:m,name:name})}
@@ -609,7 +609,7 @@ function netMsg(m){
     case 'mkt':mktNet(m);break; /* v5_364 */
     case 'freq':finvShow(m.n);break;
     case 'cl':setClan(m);break; /* v5_493 */
-    case 'rfl':case 'rfr':case 'rfo':case 'rfy':case 'rfd':case 'rfe':rfNet(m);break; /* v5_573 Rift runs */
+    case 'rfl':case 'rfr':case 'rfo':case 'rfy':case 'rfd':case 'rfe':case 'rfc':case 'rfv':rfNet(m);break; /* v5_573 Rift runs */
     case 'wbs':case 'wbn':case 'wbd':case 'wbc':case 'wbg':case 'wbl':case 'wbx':case 'wbok':case 'wbrw':wbNet(m);break; /* v5_571 World Boss */
     case 'lbd':lbNet(m);break; /* v5_570 Leaderboards */
     case 'cw':case 'cwb':case 'cwpay':case 'cwno':case 'cwrw':cwNet(m);break; /* v5_557 Clan War */

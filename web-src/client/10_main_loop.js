@@ -212,6 +212,19 @@ hud();
 try{$('nameIn').value=authGet('al_name')||''}catch(e){}
 /* v5_235 iPhone Safari: no pinch / double-tap page zoom (viewport max-scale + touch-action:manipulation do most of it; gesture events are the iOS pinch). The game's own two-finger camera uses pointer events and is not affected. */
 for(const g of ['gesturestart','gesturechange','gestureend'])document.addEventListener(g,e=>e.preventDefault(),{passive:false});
+/* v5_584 iPhone Safari still zoomed the picture on a double tap (touch-action and the viewport tag are not always obeyed there): a second tap within 350 ms of the first, close to it, on anything that is not a button / field / link
+   gets its default cancelled, and so does a two-finger pinch (touchmove with scale != 1). Buttons and fields are skipped on purpose (they keep touch-action:manipulation), so their clicks are never swallowed. */
+(function(){
+  let lt=0,lx=0,ly=0;
+  const keep=t=>t&&t.closest&&t.closest('button,input,textarea,select,a,label,[role=button],[contenteditable]');
+  document.addEventListener('touchend',e=>{
+    if(e.touches.length||e.changedTouches.length!==1)return;
+    const t=e.changedTouches[0],n=Date.now();
+    if(n-lt<350&&Math.hypot(t.clientX-lx,t.clientY-ly)<45&&!keep(e.target)&&e.cancelable)e.preventDefault();
+    lt=n;lx=t.clientX;ly=t.clientY;
+  },{passive:false});
+  document.addEventListener('touchmove',e=>{if(e.touches.length>1&&e.scale!==undefined&&e.scale!==1&&e.cancelable)e.preventDefault()},{passive:false});
+})();
 netConnect();
 /* v5_120 read-only bridge for tutorial.js (the guided tutorial). It only exposes state for reading; nothing here changes the game. */
 window.WOA_API={get P(){return P},get SCD(){return SCD},get EQ(){return EQ},get AUTH(){return AUTH},get started(){return started},get MP(){return MP},PHONE:PHONE,

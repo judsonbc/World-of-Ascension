@@ -2,6 +2,7 @@ package main
 
 import (
 	"encoding/json"
+	"os"
 	"strings"
 	"testing"
 	"time"
@@ -801,5 +802,154 @@ func TestRiftTop3LastHitPaid(t *testing.T) {
 	}
 	if !strings.Contains(re, "Last hit bonus") || !strings.Contains(re, `"t":"wbrw"`) {
 		t.Fatalf("E made the last hit and must be paid under the minimum share: %s", re)
+	}
+}
+
+// v5_581 FIRST CLEAR: paid once per account and rift (also under the minimum share), remembered in rift.json, not paid again.
+func TestRiftFirstClear(t *testing.T) {
+	riftFile = t.TempDir() + "/rift.json"
+	lbFile = t.TempDir() + "/lb.json"
+	riftTix = map[string]*riftTicket{}
+	h := newHub()
+	theHub = h
+	h.realms[3] = newRealm(3)
+	w := h.realms[3]
+	d := riftDefs[5]
+	mk := func(name string) *Player {
+		p := wbTestPlayer(h, len(h.players)+1, name, w)
+		p.ps, p.lv = d.ps, 130
+		riftTix[riftKey(p)] = &riftTicket{N: 5, Day: 1 << 40}
+		return p
+	}
+	a, b := mk("A"), mk("B")
+	run := func() (string, string) {
+		h.riftLobbyMsg(a, &inMsg{M: "create", I: 5})
+		h.riftLobbyJoin(b, a.lobby.id, "")
+		h.riftLobbyMsg(a, &inMsg{M: "start"})
+		r := a.realm
+		h.riftAddDmg(r, a, 9990)
+		h.riftAddDmg(r, b, 10) // 0.1%: under the minimum share
+		drain(a)
+		drain(b)
+		h.riftFinish(r, true)
+		ra, rb := drain(a), drain(b)
+		h.riftClose(r)
+		return ra, rb
+	}
+	ra, rb := run()
+	if !strings.Contains(ra, "FIRST CLEAR bonus") || !strings.Contains(rb, "FIRST CLEAR bonus") {
+		t.Fatalf("both must get the first clear reward (also under the minimum share):\nA: %s\nB: %s", ra, rb)
+	}
+	if !riftGet(a).cleared(d.lvl) || !riftGet(b).cleared(d.lvl) {
+		t.Fatal("first clear not recorded")
+	}
+	m := map[string]*riftTicket{}
+	bs, err := os.ReadFile(riftFile)
+	if err != nil || json.Unmarshal(bs, &m) != nil || !m[riftKey(a)].cleared(d.lvl) {
+		t.Fatalf("rift.json does not hold the first clear: %v %s", err, bs)
+	}
+	ra, _ = run()
+	if strings.Contains(ra, "FIRST CLEAR bonus") {
+		t.Fatal("first clear paid twice")
+	}
+	// another rift is a new first clear; the list marks the open ones
+	if riftGet(a).cleared(riftDefs[6].lvl) {
+		t.Fatal("another rift must still be open")
+	}
+	// a boss that was not killed never pays it
+	rw := &wbRew{G: -1}
+	riftFirstClearAdd(rw, d.wi)
+	if rw.C <= 0 || len(rw.GL) != 1 || rw.E != riftFirstClear.eggs {
+		t.Fatalf("first clear reward wrong: %+v", rw)
+	}
+}
+
+// v5_583: the + of an empty slot: the picker lists online players, a member invites, the invitee accepts (no password needed) or declines
+func TestRiftLobbyInvite(t *testing.T) {
+	h := newHub()
+	riftTix = map[string]*riftTicket{}
+	d := riftDefs[5]
+	a := riftTestPlayer(h, "Alice", d.ps+10)
+	b := riftTestPlayer(h, "Bob", d.ps)
+	c := riftTestPlayer(h, "Cy", d.ps-1) // PS too low
+	e := riftTestPlayer(h, "Eve", d.ps+5)
+	g := riftTestPlayer(h, "Gus", d.ps+5)
+	g.realm.rift = &riftRun{} // inside a run
+	riftDrain(a)
+
+	h.riftLobbyMsg(a, &inMsg{M: "invite", I: b.id}) // no lobby yet
+	if b.rinv != nil {
+		t.Fatal("invited without a lobby")
+	}
+	h.riftLobbyMsg(a, &inMsg{M: "create", I: 5, W: 1, Name: "secret"}) // Private: an invite must skip the password
+	riftDrain(a)
+
+	h.riftLobbyMsg(a, &inMsg{M: "cands"})
+	var cm struct {
+		T string          `json:"t"`
+		A [][]interface{} `json:"a"`
+		F [][]interface{} `json:"f"`
+		C [][]interface{} `json:"c"`
+	}
+	got := false
+	for _, s := range riftDrain(a) {
+		if strings.Contains(s, `"rfc"`) {
+			got = json.Unmarshal([]byte(s), &cm) == nil
+		}
+	}
+	if !got || len(cm.A) != 4 || len(cm.F) != 0 || len(cm.C) != 0 {
+		t.Fatalf("candidates wrong: %+v", cm)
+	}
+	why := map[string]string{}
+	for _, r := range cm.A {
+		why[r[1].(string)], _ = r[5].(string)
+	}
+	if why["Bob"] != "" || why["Eve"] != "" || why["Cy"] != "PS too low" || why["Gus"] != "In a run" {
+		t.Fatalf("reasons wrong: %v", why)
+	}
+	if cm.A[len(cm.A)-1][5] == "" {
+		t.Fatal("players who cannot join must be listed last")
+	}
+
+	h.riftLobbyMsg(a, &inMsg{M: "invite", I: c.id}) // refused: PS
+	h.riftLobbyMsg(a, &inMsg{M: "invite", I: g.id}) // refused: in a run
+	if c.rinv != nil || g.rinv != nil {
+		t.Fatal("invited somebody who cannot join")
+	}
+	h.riftLobbyMsg(a, &inMsg{M: "invite", I: b.id})
+	if b.rinv == nil {
+		t.Fatal("invite not stored")
+	}
+	inv := false
+	for _, s := range riftDrain(b) {
+		inv = inv || (strings.Contains(s, `"rfv"`) && strings.Contains(s, `"f":"Alice"`))
+	}
+	if !inv {
+		t.Fatal("invitee got no rfv message")
+	}
+	h.riftLobbyMsg(b, &inMsg{M: "invyes"})
+	if b.lobby != a.lobby || len(a.lobby.members) != 2 || b.rinv != nil {
+		t.Fatal("accepting did not seat the invitee")
+	}
+	h.riftLobbyMsg(b, &inMsg{M: "cands"}) // a member sees the picker too, and Bob is no candidate any more
+	h.riftLobbyMsg(b, &inMsg{M: "invite", I: e.id})
+	h.riftLobbyMsg(e, &inMsg{M: "invno"})
+	if e.lobby != nil || e.rinv != nil {
+		t.Fatal("declining joined the raid")
+	}
+	h.riftLobbyMsg(a, &inMsg{M: "invite", I: e.id})
+	e.rinv.at = time.Now().Add(-time.Minute) // expired
+	h.riftLobbyMsg(e, &inMsg{M: "invyes"})
+	if e.lobby != nil {
+		t.Fatal("an expired invite was accepted")
+	}
+	h.riftLobbyMsg(e, &inMsg{M: "invyes"}) // nothing pending: harmless
+	// the raid closes before the invite is answered
+	h.riftLobbyMsg(b, &inMsg{M: "leave"})
+	h.riftLobbyMsg(a, &inMsg{M: "invite", I: e.id})
+	h.riftLobbyMsg(a, &inMsg{M: "leave"})
+	h.riftLobbyMsg(e, &inMsg{M: "invyes"})
+	if e.lobby != nil || len(h.lobbies) != 0 {
+		t.Fatal("joined a closed raid")
 	}
 }

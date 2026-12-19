@@ -351,6 +351,7 @@ type Player struct {
 
 	party *Party       // nil when not in a party (see party.go)
 	lobby *riftLobby   // v5_574 the Rift raid lobby this player is in (riftlobby.go), nil = none
+	rinv  *riftInvite  // v5_583 a pending invite into a Rift raid lobby (riftlobby.go), nil = none
 
 	trade    *Trade    // v5_364 the open direct trade window, if any (see trade.go)
 	tinvFrom *Player   // v5_364 who invited us to trade (until tinvT + tradeReqTTL)

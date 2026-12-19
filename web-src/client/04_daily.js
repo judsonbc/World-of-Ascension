@@ -173,7 +173,19 @@ function dqUi(){
    +'.dqr .ab{grid-column:1/3;height:6px;border-radius:3px;background:rgba(255,255,255,.1);overflow:hidden}.dqr .ab i{display:block;height:100%;background:linear-gradient(90deg,#8ff0c4,#5aa9ff)}'
    +'.dqr button{grid-row:1/2;grid-column:2;font:600 12px var(--body);min-height:0;padding:3px 10px;border-radius:6px;white-space:nowrap}'
    +'#dqCal{display:grid;grid-template-columns:repeat(7,1fr);gap:4px}.dqc{aspect-ratio:1/.85;border-radius:6px;border:1px solid rgba(232,224,202,.16);background:rgba(16,22,28,.7);font:600 11px var(--body);color:var(--paper);display:flex;flex-direction:column;align-items:center;justify-content:center;position:relative}'
-   +'.dqc.h{aspect-ratio:auto;border:0;background:none;color:#9aa7ae;font-size:10px}.dqc.e{border:0;background:none}.dqc.ok{border-color:#8ff0c4;background:rgba(60,140,110,.35)}.dqc.td{outline:2px solid #ffd24a}.dqc.ms{color:#ffd24a}.dqc.fu{opacity:.45}.dqc.mi{opacity:.5}.dqc i{font-style:normal;color:#8ff0c4;font-size:13px;line-height:1}';
+   +'.dqc.h{aspect-ratio:auto;border:0;background:none;color:#9aa7ae;font-size:10px}.dqc.e{border:0;background:none}.dqc.ok{border-color:#8ff0c4;background:rgba(60,140,110,.35)}.dqc.td{outline:2px solid #ffd24a}.dqc.ms{color:#ffd24a}.dqc.fu{opacity:.45}.dqc.mi{opacity:.5}.dqc i{font-style:normal;color:#8ff0c4;font-size:13px;line-height:1}'
+   /* v5_582 PHONE FIT: html.phone gives every modal card zoom 1.3, which with max-height 92vh pushed the window (and its Close button) off the screen. Here: no zoom, the card fills the screen (6px margin), the body scrolls, the Close row always stays visible. */
+   +'html.phone #dq.modal{padding:6px}'
+   +'html.phone #dq .dqcard{zoom:1;width:min(560px,100%);max-height:100%;padding:8px 10px;gap:6px;box-sizing:border-box}'
+   +'html.phone #dq .bagtop{display:flex;flex-wrap:wrap;align-items:baseline;gap:0 8px}html.phone #dq .bagtop h2{font-size:17px;margin:0}'
+   +'html.phone #dqTabs button{min-height:34px}html.phone #dqHead{font-size:11px;line-height:1.35}'
+   +'html.phone #dq .dqr{padding:6px 8px}html.phone #dq .dqr .an{font-size:12.5px}html.phone #dq .dqr button{min-height:30px;padding:3px 12px}'
+   +'html.phone #dq .bagbtns{flex:0 0 auto}html.phone #dqX{min-height:34px;padding:3px 18px}'
+   +'@media (max-width:420px){html.phone .dqc{font-size:10px}html.phone #dqCal{gap:3px}}'
+   +'@media (orientation:landscape) and (max-height:520px){html.phone #dq.modal{padding:3px}html.phone #dq .dqcard{width:min(780px,100%);height:100%;padding:5px 8px;gap:4px}'
+   +'html.phone #dq .bagtop h2{font-size:15px}html.phone #dqTabs button{min-height:28px}html.phone #dqHead{font-size:10.5px}html.phone #dqX{min-height:28px}'
+   +'html.phone #dqBody.cal{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:4px 8px;align-content:start}html.phone #dqBody.cal #dqCal{grid-column:2;grid-row:1/4;gap:2px}'
+   +'html.phone .dqc{aspect-ratio:auto;height:21px;font-size:10px}html.phone .dqc.h{height:14px}html.phone .dqc i{font-size:10px}}';
   document.head.appendChild(st);
   const el=document.createElement('div');el.className='modal';el.id='dq';el.hidden=true;
   el.innerHTML='<div class="card panel dqcard"><div class="bagtop"><h2>Daily &amp; Weekly</h2><span id="dqSum" style="font:500 11px var(--body);color:var(--mist,#9aa7ae)"></span></div><div id="dqTabs"><button class="btn" type="button" data-t="0">Daily<em id="dqT0"></em></button><button class="btn" type="button" data-t="1">Weekly<em id="dqT1"></em></button><button class="btn" type="button" data-t="2">Calendar<em id="dqT2"></em></button></div><div id="dqHead"></div><div id="dqBody"></div><div class="bagbtns" style="display:flex;justify-content:flex-end"><button class="btn" id="dqX" type="button" style="min-height:0;padding:3px 12px;font-size:12px">Close</button></div></div>';
@@ -205,7 +217,7 @@ function dqRender(){
   DQ_UI.querySelectorAll('#dqTabs button').forEach(b=>b.classList.toggle('on',+b.dataset.t===dqTab));
   [n0,n1,n2].forEach((n,i)=>{const e=$('dqT'+i);e.textContent=n||'';e.style.display=n?'':'none'});
   $('dqSum').textContent='Streak '+DQ.s+' day'+(DQ.s===1?'':'s')+(bonus?' \u00b7 +'+bonus+'% rewards':'')+' \u00b7 best '+DQ.b;
-  body.innerHTML='';head.innerHTML='';
+  body.innerHTML='';head.innerHTML='';body.className=dqTab===2?'cal':''; /* v5_582 the class lets a landscape phone put the calendar next to the login reward */
   if(dqTab<2){
     const wk=dqTab===1,L=wk?DQ.wq:DQ.q,now=new Date(dqNow());
     let reset;if(wk){const nx=new Date(now);nx.setHours(0,0,0,0);nx.setDate(nx.getDate()+(8-((nx.getDay()+6)%7+1)));reset=nx.getTime()-now.getTime()}else{const nx=new Date(now);nx.setHours(24,0,0,0);reset=nx.getTime()-now.getTime()}

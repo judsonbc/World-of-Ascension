@@ -107,6 +107,32 @@ func riftRewardFor(wi, tier, rank int, lastHit, killed bool) *wbRew {
 	return rw
 }
 
+// v5_581 FIRST CLEAR: the first time an account kills the boss of a rift it gets this ONCE for that rift, on top of everything else (it is added into the same reward message).
+// Coins / ore = coin x the tier-3 individual reward of that rift's world; gear = rarity floors of the extra pieces. Paid to every player who was inside when the boss died and
+// dealt damage, whatever their damage share. Kept per account in rift.json (riftTicket.Clr). Tune here.
+var riftFirstClear = riftBonus{coin: 2.0, pots: 10, scrolls: 2, eggs: 3, gear: 2}
+
+func (t *riftTicket) cleared(lvl int) bool {
+	for _, v := range t.Clr {
+		if v == lvl {
+			return true
+		}
+	}
+	return false
+}
+
+// riftFirstClearAdd adds the first-clear reward to rw.
+func riftFirstClearAdd(rw *wbRew, wi int) {
+	ref := wbRewardFor(wi, 3, false, false, true)
+	b := riftFirstClear
+	rw.C += int64(math.Round(float64(ref.C) * riftIndMul * b.coin))
+	rw.O += int64(math.Round(float64(ref.O) * riftIndMul * b.coin))
+	rw.P += b.pots
+	rw.TP += b.scrolls
+	rw.E += b.eggs
+	rw.GL = append(rw.GL, b.gear)
+}
+
 type riftDef struct {
 	name, desc string
 	wi         int // base world: terrain and level range
@@ -221,6 +247,7 @@ type riftRun struct {
 type riftTicket struct {
 	N   int   `json:"n"`
 	Day int64 `json:"d"` // UTC day number of the last refill
+	Clr []int `json:"c,omitempty"` // v5_581 boss levels of the rifts this account has cleared (the FIRST CLEAR reward was paid for them)
 }
 
 var (
@@ -295,7 +322,7 @@ func (h *Hub) riftSendList(p *Player) {
 	open := h.riftOpenCounts(p)
 	var rs [][]interface{}
 	for i, d := range riftDefs {
-		rs = append(rs, []interface{}{i, d.name, d.desc, d.wi, d.lvl, d.ps, open[i]})
+		rs = append(rs, []interface{}{i, d.name, d.desc, d.wi, d.lvl, d.ps, open[i], b2i(!riftGet(p).cleared(d.lvl))}) // v5_581 [7] = 1: the first-clear reward is still open
 	}
 	inRun := 0
 	if p.realm != nil && p.realm.rift != nil {
@@ -436,6 +463,7 @@ func (h *Hub) riftFinish(r *Realm, killed bool) {
 	}
 	names := ""
 	got := map[int]bool{}
+	saveTix := false // v5_581 a first clear was recorded: rift.json is saved once after the loop
 	nth := 0 // v5_580 place among the players who are still inside (a player who left does not take a top-3 place)
 	for i, x := range rk {
 		if i < 3 {
@@ -455,7 +483,9 @@ func (h *Hub) riftFinish(r *Realm, killed bool) {
 			rank = nth
 		}
 		lastHit := killed && x.id == run.lastID
-		if share < riftMinShare && rank == 0 && !lastHit { // the top 3 and the last hit are paid whatever their share
+		tk := riftGet(q)
+		first := killed && x.e.d > 0 && !tk.cleared(run.def.lvl) // v5_581 first clear of this rift on this account
+		if share < riftMinShare && rank == 0 && !lastHit && !first { // the top 3, the last hit and a first clear are paid whatever the share
 			continue
 		}
 		rel := share * crew // 1.0 = an equal share of the damage
@@ -469,8 +499,16 @@ func (h *Hub) riftFinish(r *Realm, killed bool) {
 			tier = 1
 		}
 		rw := riftRewardFor(run.def.wi, tier, rank, lastHit, killed)
+		if first {
+			riftFirstClearAdd(rw, run.def.wi)
+			tk.Clr = append(tk.Clr, run.def.lvl)
+			saveTix = true
+		}
 		if killed {
 			rw.N = "Rift cleared: " + run.def.name
+			if first {
+				rw.N += " (FIRST CLEAR bonus)"
+			}
 			if rank > 0 {
 				rw.N += " (Top " + itoa(rank) + " damage bonus)"
 			}
@@ -482,6 +520,9 @@ func (h *Hub) riftFinish(r *Realm, killed bool) {
 		}
 		q.send(wbRewMsg(rw))
 		got[x.id] = true
+	}
+	if saveTix {
+		riftSave()
 	}
 	// the result window (client: rfResult): clear time, whether you got a reward, everybody's damage
 	var party [][]interface{}

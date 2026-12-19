@@ -527,6 +527,23 @@ $('bLand').addEventListener('click',()=>{if(LAND.on&&screen.orientation&&screen.
 window.addEventListener('pointerdown',()=>{if(started&&PHONE&&landPref()&&!LAND.on&&innerHeight>innerWidth)landOn(true)},{passive:true});
 setInterval(()=>{if(started&&PHONE&&IOS&&!STANDALONE&&!LAND.hinted){LAND.hinted=true;say('Tip for iPhone: Share > Add to Home Screen, then open from your home screen to play full screen without Safari tabs.','#ffc43d',12000);return}if(started&&PHONE&&!LAND.hinted&&innerHeight>innerWidth*1.1){LAND.hinted=true;say('Tip: tap the Land button (left side) to play in landscape.','#ffc43d',9000)}},3000);
 
+/* v5_584 FULL SCREEN ON iPHONE: Safari on iPhone has no fullscreen API for a page and cannot hide its address / tab bars, so the ONLY way to get a full screen there is the home-screen app
+   (the page already has apple-mobile-web-app-capable, a fullscreen manifest and, now, an icon). A small card tells Safari users how, once, until they close it. */
+(function(){
+  if(!IOS||STANDALONE)return;
+  try{if(localStorage.getItem('wl_a2hs')==='1')return}catch(e){}
+  const c=document.createElement('div');c.id='a2hs';
+  c.innerHTML='<style>#a2hs{position:fixed;left:50%;bottom:calc(8px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);z-index:2147481000;width:min(94vw,460px);box-sizing:border-box;padding:10px 12px;border-radius:12px;background:rgba(13,17,20,.96);border:1px solid #ffc43d;color:#e8e0ca;font:600 13px/1.35 system-ui,-apple-system,sans-serif;display:flex;gap:10px;align-items:center}'
+   +'#a2hs svg{flex:0 0 auto;width:26px;height:26px;stroke:#ffc43d;fill:none;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}#a2hs b{color:#ffc43d}#a2hs span{flex:1 1 auto;min-width:0}'
+   +'#a2hs button{flex:0 0 auto;min-height:34px;padding:4px 12px;border-radius:8px;border:1px solid #5fcf9b;background:#1f604a;color:#fff;font:700 13px system-ui,sans-serif;touch-action:manipulation}'
+   +'@media (orientation:landscape) and (max-height:520px){#a2hs{font-size:11.5px;padding:6px 10px}#a2hs button{min-height:30px}}</style>'
+   +'<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 15V3M8 7l4-4 4 4"/><path d="M6 11H5a1 1 0 0 0-1 1v8a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-8a1 1 0 0 0-1-1h-1"/></svg>'
+   +'<span><b>Play full screen:</b> tap Share, then <b>Add to Home Screen</b>, and open the game from your home screen. Safari itself cannot hide its bars.</span><button type="button">OK</button>';
+  const close=()=>{try{localStorage.setItem('wl_a2hs','1')}catch(e){}c.remove()};
+  c.querySelector('button').addEventListener('click',close);
+  setTimeout(()=>{if(!STANDALONE)document.body.appendChild(c)},1500);
+})();
+
 /* ---------- keep the screen awake while playing ----------
    Screen Wake Lock API where available (needs https or localhost). Over plain http on a LAN address browsers hide that API,
    so we fall back to the NoSleep trick: a tiny muted video playing from a canvas stream keeps the phone from dimming. */
