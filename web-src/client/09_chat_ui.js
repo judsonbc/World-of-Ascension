@@ -7,11 +7,13 @@ const CMDHELP=[
  'Pets:  /pet [species] [class] [count] (species: chicken dragon fairy phoenix tiger wolf random \u00b7 class: F E D C B A S)  \u00b7 /egg [count]  \u00b7 /petreset (remove every pet and egg)',
  'Forge:  /forge (show levels)  \u00b7 /forge [slot|all] 0-'+FORGE_MAX+' (set forge level)  \u00b7 /forgereset [slot|all] (back to 0)  \u00b7 slots: wpn wpn2 robe ear neck ring brace glove belt legs boot',
  'View:  /minimap 500-'+3080*MAP_K+' | max | min (radar range, default 2000; max = full map radius)',
- 'Party:  /invite name  \u00b7 /accept  \u00b7 /decline  \u00b7 /leave  \u00b7 /p message or the Party chat tab  \u00b7 leader: /kick name  \u00b7 /leader name  \u00b7 /disband',
+ 'Party:  /invite name [rift|dungeon]  \u00b7 /accept  \u00b7 /decline  \u00b7 /leave  \u00b7 /p message or the Party chat tab  \u00b7 leader: /ptype rift|dungeon  \u00b7 /kick name  \u00b7 /leader name  \u00b7 /disband  (Rift party = 5 players, Dungeon party = 15)',
  'Friends:  /friend name (send a request)  \u00b7 /friend accept [name]  \u00b7 /friend decline [name]  \u00b7 /unfriend name  \u00b7 /friends (open the window)',
  'Clan:  /clan create name  \u00b7 /clan playername (invite)  \u00b7 /clan accept [name]  \u00b7 /clan decline [name]  \u00b7 leader: /clan role name officer|member|new  \u00b7 leader: /clan ps number (PS needed to join)  \u00b7 /clan leave  \u00b7 /clan (open the window)',
  'Private:  /w name message  \u00b7 /r message (reply)  \u00b7 or tap a name in the Here list',
  'Quest:  J or tap the quest line under your HP bar = quest log  \u00b7 /quest (log)  \u00b7 /questreset (start the quests over; worlds that need a quest are sealed again)  \u00b7 admin: /questskip [fill] \u00b7 /questdone [n|all]',
+ 'Daily:  /daily (quests, streak, calendar)  \u00b7 /daily claim (take everything ready)  \u00b7 /weekly  \u00b7 /calendar  \u00b7 admin: /dq status | done | reset | streak N | day N | login',
+ 'Chests:  /chest (how many found)  \u00b7 admin: /chest list | goto [rarity] | open [rarity] | openall | reset | fast [on|off]  (rarity: common rare epic legendary)',
  'Fun:  /fireworks  \u00b7 /roll [sides]  \u00b7 /flip',
  'Server:  /who  \u00b7 /announce message  \u00b7 /backup (copy all player data to your private GitHub repository)'];
 const CMDNUM=(v,d)=>{const n=parseFloat(v);return isFinite(n)?n:d};
@@ -83,6 +85,8 @@ const CMDS={
     if(!L.length){say('No bosses alive. Try /boss','#8d9aa2');return}
     const dirs=['E','SE','S','SW','W','NW','N','NE'];
     for(const m of L)say(m.name+' Lv '+m.lvl+' \u00b7 '+Math.round(dist(m.x,m.y,P.x,P.y))+' away to the '+dirs[Math.round(((Math.atan2(m.y-P.y,m.x-P.x)+6.2832)%6.2832)/.7854)%8],'#ff9a6a',12000)},
+  dq(a){dqAdmin(a)}, /* v5_568 admin: dq status|done|reset|streak N|day N|login */
+  chest(a){treAdmin(a)},cache(a){treAdmin(a)},treasure(a){treAdmin(a)},tre(a){treAdmin(a)}, /* v5_568 admin: chest list|goto|open|openall|reset|fast */
   gotoboss(){
     const L=mons.filter(m=>m.boss&&!m.dead).sort((p,q)=>dist(p.x,p.y,P.x,P.y)-dist(q.x,q.y,P.x,P.y));
     if(!L.length){say('No bosses alive. Try /boss','#8d9aa2');return}
@@ -159,8 +163,9 @@ function cpTime(){const d=new Date();return String(d.getHours()).padStart(2,'0')
 const pcKey=n=>String(n).toLowerCase();
 function cpMatch(m){
   const c=CP.cur;
-  if(c==='all')return m.k==='chat'||m.k==='pty'||(m.k==='sys'&&CPREF.sys)||(m.k==='pm'&&CPREF.pm);
+  if(c==='all')return m.k==='chat'||m.k==='pty'||m.k==='cln'||(m.k==='sys'&&CPREF.sys)||(m.k==='pm'&&CPREF.pm);
   if(c==='party')return m.k==='pty';
+  if(c==='clan')return m.k==='cln'; /* v5_562 */
   if(c==='world')return m.k==='chat';
   if(c==='sys')return m.k==='sys';
   return m.k==='pm'&&'pm:'+m.th===c;
@@ -173,21 +178,23 @@ function cpPush(m){
   if(m.k==='chat'){if(!m.me&&!(open&&(c==='all'||c==='world')))CP.un.world=Math.min(99,CP.un.world+1)}
   else if(m.k==='sys'){if(!(open&&(c==='sys'||(c==='all'&&CPREF.sys))))CP.un.sys=Math.min(99,CP.un.sys+1)}
   else if(m.k==='pty'){if(!m.me&&!(open&&(c==='party'||c==='all')))CP.un.party=Math.min(99,CP.un.party+1)}
+  else if(m.k==='cln'){if(!m.me&&!m.old&&!(open&&(c==='clan'||c==='all')))CP.un.clan=Math.min(99,CP.un.clan+1)}
   else if(m.k==='pm'&&!m.me){const t=CP.th.get(m.th);if(t&&!(open&&c==='pm:'+m.th))t.un=Math.min(99,t.un+1)}
   cpSched();
 }
 function cpSched(){if(CP.raf)return;CP.raf=requestAnimationFrame(()=>{CP.raf=0;cpRender()})}
 function cpClearUn(){
   const c=CP.cur;
-  if(c==='all'){CP.un.world=0;CP.un.party=0;if(CPREF.sys)CP.un.sys=0}
+  if(c==='all'){CP.un.world=0;CP.un.party=0;CP.un.clan=0;if(CPREF.sys)CP.un.sys=0}
   else if(c==='party')CP.un.party=0;
+  else if(c==='clan')CP.un.clan=0;
   else if(c==='world')CP.un.world=0;
   else if(c==='sys')CP.un.sys=0;
   else{const t=CP.th.get(c.slice(3));if(t)t.un=0}
 }
 function cpBadges(){
   let pm=0;CP.th.forEach(t=>pm+=t.un);
-  const tot=CP.un.world+CP.un.party+pm,txt=tot>99?'99+':String(tot);
+  const tot=CP.un.world+CP.un.party+CP.un.clan+pm,txt=tot>99?'99+':String(tot);
   for(const id of ['cpDoorN','chN']){const b=$(id);if(b){b.textContent=txt;b.style.display=tot?'':'none'}}
   const pn=$('pcN');if(pn){pn.textContent=pm>99?'99+':String(pm);pn.style.display=pm?'':'none'}
 }
@@ -210,6 +217,7 @@ function cpRow(m){
   const body=cpEl('div','cb'),h=cpEl('div','ch');
   if(pm){const t=CP.th.get(m.th);const w=cpEl('span','wh','[Whisper'+(m.me&&CP.cur==='all'&&t?' \u2192 '+t.name:'')+(m.off?' \u00b7 offline':'')+']');if(m.off)w.title=m.me?'They were offline. They will get this when they log in.':'Sent while you were offline.';h.appendChild(w)}
   else if(m.k==='pty'){const w=cpEl('span','wh','[Party]');w.style.color='#8ff0b0';h.appendChild(w);if(m.lv)h.appendChild(cpEl('span','tg','[Lv '+m.lv+']'))}
+  else if(m.k==='cln'){const w=cpEl('span','wh','[Clan'+(m.rk===3?' \u00b7 Leader':m.rk===2?' \u00b7 Officer':'')+']');w.style.color='#ffb86b';h.appendChild(w);if(m.lv)h.appendChild(cpEl('span','tg','[Lv '+m.lv+']'))} /* v5_562 */
   else if(m.lv)h.appendChild(cpEl('span','tg','[Lv '+m.lv+']'));
   if(m.wt)h.appendChild(cpEl('span','wt','['+m.wt+']'));
   h.appendChild(cpEl('span','nm',m.me?'You':m.n));
@@ -221,6 +229,7 @@ function cpRow(m){
 }
 function cpTabsRender(){
   const box=$('cpTabs'),sc=box.scrollTop,defs=[{id:'all',ic:'\u{1F310}',lb:'All',un:0},{id:'world',ic:'\u{1F3EF}',lb:'World',un:CP.un.world},{id:'sys',ic:'\u{1F4E2}',lb:'System',un:CP.un.sys}];
+  if(CL.c)defs.splice(2,0,{id:'clan',ic:'\u{1F3F0}',lb:'Clan',un:CP.un.clan}); /* v5_562 */
   if(PARTY.m.length>1)defs.splice(2,0,{id:'party',ic:'\u{1F6E1}',lb:'Party',un:CP.un.party});
   CP.th.forEach((t,k)=>defs.push({id:'pm:'+k,ic:'\u{1F91D}',lb:t.name,un:t.un,pm:k}));
   box.innerHTML='';
@@ -238,7 +247,7 @@ function cpLogRender(){
   const log=$('cpLog'),stick=CP.stick||log.scrollHeight-log.scrollTop-log.clientHeight<48,list=CP.log.filter(cpMatch).slice(-150),fr=document.createDocumentFragment();
   if(!list.length){
     const c=CP.cur;
-    fr.appendChild(cpEl('div','hint',c.startsWith('pm:')?'Say something to '+CP.th.get(c.slice(3)).name+'. Only they can see it. If they are offline they get it when they log in.':c==='sys'?'Kills, drops and announcements show up here.':c==='party'?'Only your party can see messages here. Press Enter and type. (/p message works from any tab.)':(NET.on&&NET.joined)?'No messages yet. Press Enter and say hello.':'Chat needs the multiplayer server.'));
+    fr.appendChild(cpEl('div','hint',c.startsWith('pm:')?'Say something to '+CP.th.get(c.slice(3)).name+'. Only they can see it. If they are offline they get it when they log in.':c==='sys'?'Kills, drops and announcements show up here.':c==='clan'?'Only your clan can see messages here. Press Enter and type. (/c message works from any tab. The last 40 lines are kept for members who log in later.)':c==='party'?'Only your party can see messages here. Press Enter and type. (/p message works from any tab.)':(NET.on&&NET.joined)?'No messages yet. Press Enter and say hello.':'Chat needs the multiplayer server.'));
   }
   for(const m of list)fr.appendChild(cpRow(m));
   log.innerHTML='';log.appendChild(fr);
@@ -249,11 +258,12 @@ function cpRender(){
   if(!cpOpen())return;
   cpTabsRender();cpLogRender();
   const inp=$('cpIn'),ro=CP.cur==='sys';
-  inp.disabled=ro;inp.placeholder=ro?'System messages are read-only.':CP.cur==='party'?'Party chat':CP.cur.startsWith('pm:')?'Whisper to '+CP.th.get(CP.cur.slice(3)).name:'Enter text.';
+  inp.disabled=ro;inp.placeholder=ro?'System messages are read-only.':CP.cur==='party'?'Party chat':CP.cur==='clan'?'Clan chat':CP.cur.startsWith('pm:')?'Whisper to '+CP.th.get(CP.cur.slice(3)).name:'Enter text.';
 }
 function cpSwitch(id){
   if(id.startsWith('pm:')&&!CP.th.has(id.slice(3)))id='all';
   if(id==='party'&&PARTY.m.length<2)id='all';
+  if(id==='clan'&&!CL.c)id='all';
   CP.cur=id;CP.stick=true;cpClearUn();cpPopHide();cpRender();
   if(!$('cpIn').disabled&&!PHONE)$('cpIn').focus();
 }
@@ -262,6 +272,7 @@ function cpShow(ch,focus){
   if(ch)CP.cur=ch;
   if(CP.cur.startsWith('pm:')&&!CP.th.has(CP.cur.slice(3)))CP.cur='all';
   if(CP.cur==='party'&&PARTY.m.length<2)CP.cur='all';
+  if(CP.cur==='clan'&&!CL.c)CP.cur='all';
   CP.stick=true;cpClearUn();cpPopHide();cpRender();
   if(focus!==false&&!$('cpIn').disabled){for(const k in keys)keys[k]=false;setTimeout(()=>$('cpIn').focus(),0)}
 }
@@ -362,6 +373,10 @@ function cpSend(){
     if(!online||PARTY.m.length<2){say('You are not in a party.','#8d9aa2');return}
     netSend({t:'party',m:'chat',tx:t});done();return;
   }
+  if(c==='clan'&&t[0]!=='/'){ /* v5_562 */
+    if(!online||!CL.c){say('You are not in a clan.','#8d9aa2');return}
+    netSend({t:'clan',m:'chat',tx:t});done();return;
+  }
   if(c.startsWith('pm:')&&t[0]!=='/'){
     const th=CP.th.get(c.slice(3));
     if(!online){say('Private messages need the multiplayer server.','#8d9aa2');return}
@@ -375,14 +390,21 @@ function cpSend(){
   if(/^\/(w|pm|msg|tell|whisper)(\s|$)/i.test(t)&&!online){say('Private messages need the multiplayer server.','#8d9aa2');inp.value='';return}
   const fc=t.match(/^\/(friend|friends|unfriend|addfriend)(?:\s+(.*))?$/i);
   if(fc){inp.value='';frCmd(fc[1].toLowerCase()==='addfriend'?'friend':fc[1].toLowerCase(),fc[2]);return}
+  const ccm=t.match(/^\/(?:c|cc|clanchat)\s+(.+)$/i); /* v5_562 /c message = clan chat */
+  if(ccm){inp.value='';if(!(NET.on&&NET.joined&&CL.c)){say('You are not in a clan.','#8d9aa2');return}netSend({t:'clan',m:'chat',tx:ccm[1]});return}
   const cc=t.match(/^\/clan(?:\s+(.*))?$/i); /* v5_493 */
   if(cc){inp.value='';clCmd(cc[1]);return}
   const tc=t.match(/^\/(trade|market|mk)(?:\s+(.*))?$/i); /* v5_364 */
   if(tc){inp.value='';if(tc[1].toLowerCase()==='trade')tradeRequest((tc[2]||'').trim().replace(/^"(.*)"$/,'$1'));else mkOpen();return}
-  const pc=t.match(/^\/(invite|accept|decline|leave|kick|leader|promote|disband|party|p)(?:\s+(.*))?$/i);
+  const pc=t.match(/^\/(invite|accept|decline|leave|kick|leader|promote|disband|ptype|party|p)(?:\s+(.*))?$/i);
   if(pc){inp.value='';partyCmd(pc[1].toLowerCase(),(pc[2]||'').trim().replace(/^"(.*)"$/,'$1'));return}
   const wpc=t.match(/^\/(?:wp|waypoints?|travel)(?:\s+(\d+|add|del|delete)(?:\s+(\w+))?)?\s*$/i); /* v5_469, v5_470 add / del */
   if(wpc){inp.value='';wpCmd(wpc[1],wpc[2]);return}
+  if(/^\/rift\s*$/i.test(t)){inp.value='';rfCmd();return} /* v5_573 */
+  if(/^\/(?:wb|worldboss)\s*$/i.test(t)){inp.value='';wbCmd();return} /* v5_571 (with arguments it is the admin command, handled by the server) */
+  {const lm=t.match(/^\/(?:top|ranks?|leaderboards?|lb)(?:\s+(\w+))?\s*$/i);if(lm){inp.value='';lbCmd(lm[1]);return}} /* v5_570 */
+  {const dm=t.match(/^\/(?:daily|dailies|weekly|calendar|login|streak)(?:\s+(\w+))?\s*$/i);if(dm){inp.value='';dqCmd(/^\/weekly/i.test(t)&&!dm[1]?'weekly':/^\/(?:calendar|login|streak)/i.test(t)&&!dm[1]?'calendar':dm[1]);return}} /* v5_568 */
+  if(/^\/(?:treasures?|chests?|caches?)\s*$/i.test(t)){inp.value='';treCmd();return} /* v5_567 */
   if(/^\/(?:ach|achievements?|titles?)\s*$/i.test(t)){inp.value='';achOpen();return} /* v5_471 */
   const emc=t.match(/^\/(?:emote\s+|e\s+)?([a-z]+)\s*$/i);
   if(emc&&emoteCmd(emc[1].toLowerCase())){inp.value='';return}

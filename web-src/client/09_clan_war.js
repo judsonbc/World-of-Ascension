@@ -3,6 +3,8 @@
    After a 2 minute countdown the war is live for 60 minutes: members of the two clans can attack each other outside the hub (pvpRule), every PvP kill that pays a bounty scores 1 point.
    The clan with more points wins: clan points (clan level), coins + ore for every winning member who scored, wins / losses / draws and a title on the War Ranking board. */
 const CW={w:[],en:new Set(),cp:0,lv:1,st:[0,0,0],tt:'',cost:10000000,h:[],off:0,pend:null,board:null,key:''}; /* w = [{id,enemy,state 0 countdown / 1 live,s,e,my,their,mine}], en = enemy member names (lower case) while a war is live */
+const CW_RED='#b3121b'; /* v5_558 dark red name + health bar of a player from a clan you are at war with (live war) */
+const cwEnemy=q=>CW.en.size>0&&CW.en.has(String(q.name).toLowerCase());
 const cwNow=()=>Date.now()/1000+CW.off;
 function cwFmt(sec){sec=Math.max(0,Math.floor(sec));const h=Math.floor(sec/3600),m=Math.floor(sec%3600/60),s=sec%60;return h>0?h+':'+String(m).padStart(2,'0')+':'+String(s).padStart(2,'0'):m+':'+String(s).padStart(2,'0')}
 function cwNet(m){
@@ -12,7 +14,8 @@ function cwNet(m){
       CW.w=(m.w||[]).map(e=>({id:e[0],enemy:String(e[1]),state:e[2]|0,s:+e[3]||0,e:+e[4]||0,my:e[5]|0,their:e[6]|0,mine:!!e[7]}));
       CW.en=new Set((m.en||[]).map(n=>String(n).toLowerCase()));
       CW.cp=m.cp|0;CW.lv=m.lv|0||1;CW.st=(m.st||[0,0,0]).map(x=>x|0);CW.tt=String(m.tt||'');CW.h=(m.h||[]).map(String);
-      if(P.target&&P.target.isPl&&typeof pvpOk==='function'&&!pvpOk(P.target))P.target=null;
+      if(P.target&&P.target.isPl&&!pvpOk(P.target))P.target=null;
+      if(!CW.en.size&&PVPLVL<=0&&PVPMODE){PVPMODE=false;pvpUI(true)} /* v5_558 the war ended while 'ATK Players Only' was on in Peaceful mode */
       cwRender();break}
     case 'cwb':CW.board=(m.b||[]).map(e=>({n:String(e[0]),tt:String(e[1]),w:e[2]|0,l:e[3]|0,d:e[4]|0,cp:e[5]|0,lv:e[6]|0,m:e[7]|0}));CW.key='';cwRender();break;
     case 'cwpay':if(CW.pend){CW.pend=null}save();say('War declared on '+String(m.n)+' ('+(+m.c).toLocaleString()+' coins paid). Fighting starts soon!','#ff8a7a',9000);bagLog('-'+(+m.c).toLocaleString()+' coins (Clan War declared on '+String(m.n)+')','#ff8a7a');break;

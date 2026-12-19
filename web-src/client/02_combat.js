@@ -712,7 +712,7 @@ const AUTO_REALM_SPAN=1;let autoAnc=null; /* {w:world, z:zone index} while auto-
 function zoneIdxAt(x,y){const d=dist(x,y,C,C);for(let k=0;k<ZONES.length-1;k++)if(d<ZONES[k].d)return k;return ZONES.length-1}
 function autoAnchorNow(){autoAnc={w:curWorld,z:zoneIdxAt(P.x,P.y),x:P.x,y:P.y}} /* v5_335 x,y = the spot where the anchor was set: after a death the player RUNS back to it (P.arRun, see respawn) */
 function autoRealmLimits(){ /* [lowest, highest] allowed zone index, or null = no limit (auto-hunt off, or the Arena which has no zones) */
-  if(!auto||curWorld===ARENA||!ZONES.length)return null;
+  if(!auto||curWorld===ARENA||!ZONES.length||STRIP)return null; /* v5_577 a Rift strip has no zones: auto-hunt may follow the groups all along it */
   if(!autoAnc||autoAnc.w!==curWorld)autoAnchorNow();
   return [Math.max(0,autoAnc.z-AUTO_REALM_SPAN),Math.min(ZONES.length-1,autoAnc.z+AUTO_REALM_SPAN)];
 }
@@ -729,9 +729,10 @@ function autoRealmClamp(){
 function nearest(maxd){
   let best=null,bd=maxd;
   if(pvpOnly()){for(const q of foes()){const d=dist(q.x,q.y,P.x,P.y);if(d<bd){bd=d;best=q}}return best}
-  const L=autoRealmLimits();
+  const L=autoRealmLimits(),gy=STRIP?stripGateY():null;
   for(const m of mons){
     if(m.dead||m.pend)continue;
+    if(gy!==null&&m.y<gy)continue; /* v5_577 Rift: monsters behind the gate of the group that is not cleared yet cannot be reached */
     if(m===P.skipM&&P.skipT>0)continue; /* v5_315 the stuck-target watchdog skips a monster that took no damage for 5 s */
     if(L){const z=zoneIdxAt(m.x,m.y);if(z<L[0]||z>L[1])continue} /* v5_283 auto-hunt: only monsters inside the allowed zones */
     const d=dist(m.x,m.y,P.x,P.y);
@@ -752,6 +753,7 @@ function hurtPlayer(dmg,byPlayer,atkLv,mon,pvpCrit){
   if(byPlayer){P.pvHitT=performance.now()/1000;P.pvHitLv=atkLv||0} /* v5_74: remembered for healP */
   const D=byPlayer?pvpDom(atkLv):0; /* v5_70 gap dominance: a far higher level player ignores your dodge / reductions / shield */
   if(atkLv!==undefined&&rnd()<evaChance(atkLv)*(1-D)){spark(P.x,P.y,'#bfe6ff',6,120,.3,2.4);pop(P.x,P.y-24,'DODGE','#bfe6ff',14);SFX('dodge');combatPing();return}
+  treHit(); /* v5_568 a hit that lands cancels the treasure chest you are opening */
   let tCrit=false;
   if(byPlayer){ /* player crit (the server tells us it was one): Crit EVA can turn it into a normal hit, otherwise Crit DMG reduction trims the bonus */
     if(pvpCrit){tCrit=true;if(rnd()<cevVal()/100*(1-D)){dmg=Math.max(1,Math.round(dmg/CRIT_MUL));tCrit=false}else dmg=Math.max(1,Math.round(dmg*(1-(1-1/CRIT_MUL)*cdrVal()/100*(1-D))))}
@@ -798,8 +800,10 @@ const PVP_NAMES=['Peaceful','Lawful','Hostile','Carnal'],PVP_COL=['#6dde73','#7c
 const PVP_INFO=['You cannot attack players.','You may attack only Hostile and Carnal players (never friends, clan mates or party).','You may attack anyone except your friends, clan mates and party.','You may attack anyone except your party. Peaceful players are fair game too.'];
 const pvpOnly=()=>PVPMODE&&MP;
 function pvpRule(q){ /* may I (in my mode) attack this player? keep equal to pvpCanHit() in game.go */
-  if(PVPLVL<=0||PARTY.ids.has(q.id))return false;
-  if(CW.en.size&&CW.en.has(String(q.name).toLowerCase()))return true; /* v5_557 a clan at war with yours (live war): attackable in every mode but Peaceful, like pvpCanHit in game.go */
+  if(PARTY.ids.has(q.id))return false;
+  if(wbLocked(q.id))return true; /* v5_571 somebody opening a World Boss chest can be hit in every mode (pvpCanHit in game.go) */
+  if(cwEnemy(q))return true; /* v5_557 a clan at war with yours (live war): attackable in EVERY mode, Peaceful too (v5_558), like pvpCanHit in game.go */
+  if(PVPLVL<=0)return false;
   if(PVPLVL>=3)return true;
   if(frIs(q.name)||clIs(q.name))return false;
   if(PVPLVL===1)return (q.pm|0)>=2;
@@ -823,7 +827,7 @@ function setPvpLvl(n,quiet){
 function togglePvpMode(){ /* the 'ATK Players Only' switch (P key) */
   if(!started)return;
   if(!MP){say('PvP needs the multiplayer server.','#8d9aa2');return}
-  if(!PVPMODE&&PVPLVL<=0){say('ATK Players Only needs a PvP mode — in Peaceful you cannot attack players. Pick Lawful, Hostile or Carnal.','#8d9aa2',6000);return}
+  if(!PVPMODE&&PVPLVL<=0&&!CW.en.size){say('ATK Players Only needs a PvP mode — in Peaceful you cannot attack players. Pick Lawful, Hostile or Carnal.','#8d9aa2',6000);return}
   PVPMODE=!PVPMODE;pvpUI(true);
   if(PVPMODE){
     if(P.target&&!P.target.isPl)P.target=null;
@@ -867,7 +871,7 @@ function togglePvpPanel(){
 }
 const pvpOk=q=>MP&&P.dead<=0&&!q.dead&&!inTown()&&!inHubAt(q.x,q.y)&&pvpRule(q);
 function foes(){ /* players I may hit right now: needs ATK Players Only, the Arena, or a player I explicitly targeted */
-  const a=[];if(!MP||P.dead>0||inTown()||PVPLVL<=0)return a;
+  const a=[];if(!MP||P.dead>0||inTown()||(PVPLVL<=0&&!CW.en.size))return a;
   if(!(PVPMODE||curWorld===ARENA||(P.target&&P.target.isPl)))return a;
   for(const q of NET.peers.values())if(pvpOk(q))a.push(q);return a}
 function hitPeer(q,dmg,crit){
@@ -913,7 +917,8 @@ function peerAt(wx,wy,ex){
 }
 function respawn(){
   P.dashT=0;P.dg=0;
-  P.x=C;P.y=C+110;P.hp=maxHp();P.qi=maxQi();P.dead=0;P.bfT=0;P.sh=0;
+  {const q=(typeof RF!=='undefined'&&RF.on)?rfCp():{x:C,y:C+110};P.x=q.x;P.y=q.y} /* v5_575 in a Rift strip you get up at the start pad / the last cleared group */
+  P.hp=maxHp();P.qi=maxQi();P.dead=0;P.bfT=0;P.sh=0;
   P.fol=null; /* v5_338 a death ends 'follow the leader' */
   /* v5_335 auto-hunt still on after a death: run from the hub back to where auto-hunt was started instead of being teleported by autoRealmClamp (05_render2d.js) */
   P.arRun=(auto&&autoAnc&&autoAnc.w===curWorld&&curWorld!==ARENA&&autoAnc.x!==undefined)?{x:autoAnc.x,y:autoAnc.y,t:0}:null;

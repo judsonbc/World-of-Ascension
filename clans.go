@@ -519,6 +519,14 @@ func (h *Hub) onClan(p *Player, in *inMsg) {
 		h.clanPush(p)
 		return
 	}
+	if in.M == "chat" { // v5_562 clan chat
+		h.clanChat(p, in.Tx)
+		return
+	}
+	if in.M == "chist" { // v5_562 the last clan chat lines
+		h.clanChatHist(p)
+		return
+	}
 	if in.M == "wboard" { // v5_557 War Ranking board
 		if p.joined && !p.gone {
 			h.clanWarBoard(p)

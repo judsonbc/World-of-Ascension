@@ -26,9 +26,10 @@ function netInfo(force){
   NET.infoKey=k;netSend(o);
 }
 function netJoin(){
-  NET.joined=true;NET.infoKey='';
+  NET.joined=true;NET.infoKey='';CL.hc=''; /* v5_562 ask for the clan chat history again after a reconnect */
   netSend({t:'join',token:AUTH.token,sid:SID,name:NET.name,w:curWorld,cl:P.cls,sk:SKW(),lv:P.lvl,wl:P.wlv,al:P.alv,mh:maxHp(),ps:psVal(),df:defVal()});
   netSend({t:'pvpm',on:PVPLVL}); /* v5_158 tell the server my PvP mode */
+  qbSend(true); /* v5_559 and which quest boss I need */
 }
 function setNetStatus(){
   const s=$('netStat');if(!s)return;
@@ -49,7 +50,7 @@ function netConnect(){
   ws.onclose=()=>{
     if(NET.ws!==ws)return; /* an old socket: already handled */
     const was=NET.on;NET.on=false;NET.joined=false;NET.ws=null;
-    setParty([]);pinvHide();
+    setParty([]);pinvHide();RF.on=false;rfHud(); /* v5_573 */
     if(P.xfer){NET.pendingEnter=-1;xferHide(true)} /* v5_341 */
     if(MP){ /* v5_386 NO SOLO MODE: the game is PAUSED (netFrozen + the 'Reconnecting' wall) instead of rebuilding a local world; the server's 'world' message resumes it */
       MP=false;NET.lost=true;NET.peers.clear();
@@ -118,7 +119,8 @@ setInterval(()=>netInfo(),2000);
 setInterval(()=>{if(NET.joined)netSend({t:'pg',i:Date.now()%1000000000})},2000);
 
 /* ---------- parties: invite / accept / decline / leave (server: party.go). Chat: /invite name, /accept, /decline, /leave ---------- */
-const PARTY={m:[],ids:new Set(),key:'',lead:0};
+const PARTY={m:[],ids:new Set(),key:'',lead:0,k:0}; /* v5_572 k: 0 = Rift party (simple raid, max 5), 1 = Dungeon party (boss raid, max 15); server: party.go */
+const partyCap=()=>PARTY.k===1?15:5,partyName=()=>PARTY.k===1?'Dungeon party':'Rift party';
 /* party window preferences: hidden flag + dragged position (fractions of the screen), remembered per browser */
 const PUI=(()=>{let o={};try{o=JSON.parse(localStorage.getItem('al_partyui')||'{}')||{}}catch(e){}return{hidden:!!o.hidden,x:typeof o.x==='number'?o.x:null,y:typeof o.y==='number'?o.y:null}})();
 function partyUiSave(){try{localStorage.setItem('al_partyui',JSON.stringify(PUI))}catch(e){}}
@@ -153,21 +155,24 @@ let pinvTimer=0;
 function partySend(m,name){netSend(name===undefined?{t:'party',m:m}:{t:'party',m:m,name:name})}
 function partyCmd(c,arg){
   if(!(NET.on&&NET.joined)){say('Parties need the multiplayer server.','#8d9aa2');return}
-  if(c==='invite'){if(!arg){say('Usage: /invite playername  (or tap + next to a name in the Party list)','#8d9aa2');return}partySend('invite',arg)}
+  if(c==='invite'){if(!arg){say('Usage: /invite playername [rift|dungeon]  (a Rift party holds 5, a Dungeon party 15; default Rift)','#8d9aa2');return}
+    const km=/^(.*\S)\s+(rift|dungeon)$/i.exec(arg); /* v5_572 the type of a NEW party; an existing party keeps its own */
+    if(km)netSend({t:'party',m:'invite',name:km[1],tx:km[2].toLowerCase()});else partySend('invite',arg)}
+  else if(c==='ptype'){if(!/^(rift|dungeon)$/i.test(arg||'')){say('Usage: /ptype rift (up to 5 players) or /ptype dungeon (up to 15 players)  \u00b7 leader only','#8d9aa2');return}netSend({t:'party',m:'type',tx:arg.toLowerCase()})}
   else if(c==='accept'||c==='decline'||c==='leave'||c==='disband'){partySend(c);if(c==='accept'||c==='decline')pinvHide()}
   else if(c==='kick'||c==='leader'||c==='promote'){if(!arg){say('Usage: /'+c+' playername','#8d9aa2');return}partySend(c==='promote'?'leader':c,arg)}
   else if((c==='p'||c==='party')&&arg){if(!PARTY.m.length){say('You are not in a party.','#8d9aa2');return}netSend({t:'party',m:'chat',tx:arg})}
-  else say('Party: /invite name \u00b7 /accept \u00b7 /decline \u00b7 /leave \u00b7 /p message (party chat)'+(isLeader()?' \u00b7 /kick name \u00b7 /leader name \u00b7 /disband':''),'#ffc43d',9000);
+  else say('Party: /invite name [rift|dungeon] \u00b7 /accept \u00b7 /decline \u00b7 /leave \u00b7 /p message (party chat)'+(isLeader()?' \u00b7 /ptype rift|dungeon \u00b7 /kick name \u00b7 /leader name \u00b7 /disband':''),'#ffc43d',9000);
 }
 function pinvHide(){if(pinvTimer){clearTimeout(pinvTimer);pinvTimer=0}$('pinv').hidden=true}
-function pinvShow(name,secs){
+function pinvShow(name,secs,kind){
   pinvHide();
-  $('pinvT').innerHTML='<b></b> invited you to a party.';$('pinvT').firstChild.textContent=String(name);
+  $('pinvT').innerHTML='<b></b> invited you to a '+(kind===1?'Dungeon (15 players)':'Rift (5 players)')+' party.';$('pinvT').firstChild.textContent=String(name);
   $('pinv').hidden=false;pinvTimer=setTimeout(pinvHide,(+secs||30)*1000);
-  say(String(name)+' invited you to a party. Type /accept or /decline.','#ffc43d',10000);
+  say(String(name)+' invited you to a '+(kind===1?'Dungeon (up to 15 players)':'Rift (up to 5 players)')+' party. Type /accept or /decline.','#ffc43d',10000);
 }
-function setParty(list,lead){
-  const was=PARTY.m.length>1;PARTY.lead=lead|0;
+function setParty(list,lead,kind){
+  const was=PARTY.m.length>1;PARTY.lead=lead|0;PARTY.k=kind===1?1:0;
   PARTY.m=list.map(e=>({id:e[0]|0,n:String(e[1]),lv:e[2]|0,hp:+e[3]||0,mh:Math.max(1,e[4]|0),w:e[5]|0,dead:!!e[6]}));
   PARTY.ids=new Set(PARTY.m.map(x=>x.id));
   if(!was&&PARTY.m.length>1&&PUI.hidden){PUI.hidden=false;partyUiSave()} /* a new party shows the window again */
@@ -178,15 +183,17 @@ function renderParty(){
   const box=$('party'),inP=PARTY.m.length>1,btn=$('bPty'),bn=$('ptyN');
   btn.classList.toggle('on',inP&&!PUI.hidden);bn.style.display=inP?'':'none';if(inP)bn.textContent=PARTY.m.length;
   if(!inP||PUI.hidden){box.hidden=true;box.innerHTML='';PARTY.key='';return}
-  const key=PARTY.m.map(x=>x.id+':'+x.n+':'+x.lv+':'+Math.round(x.hp/x.mh*50)+':'+x.w+':'+x.dead).join('|')+'@'+curWorld+'#'+PARTY.lead;
+  const key=PARTY.m.map(x=>x.id+':'+x.n+':'+x.lv+':'+Math.round(x.hp/x.mh*50)+':'+x.w+':'+x.dead).join('|')+'@'+curWorld+'#'+PARTY.lead+'k'+PARTY.k;
   if(key===PARTY.key)return;
   PARTY.key=key;box.hidden=false;box.innerHTML='';
   const h=document.createElement('h4'),t=document.createElement('span'),lv=document.createElement('button'),hd=document.createElement('button'),bt=document.createElement('span');
-  t.className='phd';t.title='Drag the window to move it \u00b7 double-click to reset';t.textContent='Party \u00b7 '+PARTY.m.length+'/4';
+  t.className='phd';t.title='Drag the window to move it \u00b7 double-click to reset';t.textContent=partyName()+' \u00b7 '+PARTY.m.length+'/'+partyCap();
   lv.type='button';lv.textContent='Leave';lv.title='Leave the party';lv.addEventListener('click',()=>partyCmd('leave'));
   hd.type='button';hd.textContent='\u2715';hd.title='Hide (use the Party button on the left to show it again)';hd.addEventListener('click',()=>partyHide(true));
   const ch=document.createElement('button');ch.type='button';ch.textContent='\u{1F4AC}';ch.title='Party chat';ch.addEventListener('click',()=>{if(cpOpen()&&CP.cur==='party')cpHide();else cpShow('party',!PHONE)});
-  bt.className='pbt';bt.appendChild(ch);bt.appendChild(lv);bt.appendChild(hd);h.appendChild(t);h.appendChild(bt);box.appendChild(h);
+  bt.className='pbt';
+  if(isLeader()){const ty=document.createElement('button');ty.type='button';ty.textContent=PARTY.k===1?'Rift':'Dungeon';ty.title=PARTY.k===1?'Make this a Rift party (up to 5 players)':'Make this a Dungeon party (up to 15 players)';ty.addEventListener('click',()=>partyCmd('ptype',PARTY.k===1?'rift':'dungeon'));bt.appendChild(ty)} /* v5_572 */
+  bt.appendChild(ch);bt.appendChild(lv);bt.appendChild(hd);h.appendChild(t);h.appendChild(bt);box.appendChild(h);
   for(const x of PARTY.m){
     const me=x.id===NET.id,r=document.createElement('div'),a=document.createElement('div'),n=document.createElement('span'),l=document.createElement('span'),b=document.createElement('div'),f=document.createElement('i');
     r.className='pmr'+(me?' me':'')+(x.dead?' dead':'');
@@ -392,7 +399,7 @@ function tgActRender(t){
   const mk=(txt,cls,fn)=>{const b=document.createElement('button');b.type='button';b.className=cls;b.textContent=txt;b.addEventListener('click',e=>{e.stopPropagation();fn()});b.addEventListener('pointerdown',e=>e.stopPropagation());box.appendChild(b)};
   mk('\u{1F50D} Inspect','',()=>pgOpen(t));
   if(!inP)mk('\u2694 Attack','atk',()=>startPvp(t));
-  if(!inP&&PARTY.m.length<4)mk('\uFF0B Party','',()=>partyCmd('invite',t.name));
+  if(!inP&&PARTY.m.length<partyCap())mk('\uFF0B Party','',()=>partyCmd('invite',t.name));
   if(!isF&&!sent)mk('\u2665 Friend','',()=>frCmd('friend',t.name));
   if(canCl)mk('\u{1F3F0} Clan','',()=>clCmd('invite '+t.name)); /* v5_493 */
   mk('\u21C4 Trade','',()=>tradeRequest(t.name)); /* v5_364 */
@@ -426,7 +433,7 @@ function renderFriends(){
     const r=frEl('div','fr '+(f.on?'on':'off'));r.appendChild(frEl('i'));r.appendChild(frEl('span','nm',f.n));
     r.appendChild(frEl('span','sub',f.on?'Lv '+f.lv+(f.w!==curWorld&&W[f.w]?' \u00b7 W'+f.w:''):'offline'));
     r.appendChild(frBtn('\u{1F4AC}','sm','Whisper '+f.n+(f.on?'':' (they get it when they log in)'),()=>whisperTo(f.n)));
-    if(f.on&&PARTY.m.length<4&&!PARTY.m.some(x=>x.n===f.n))r.appendChild(frBtn('+','sm','Invite '+f.n+' to your party',()=>partyCmd('invite',f.n)));
+    if(f.on&&PARTY.m.length<partyCap()&&!PARTY.m.some(x=>x.n===f.n))r.appendChild(frBtn('+','sm','Invite '+f.n+' to your party',()=>partyCmd('invite',f.n)));
     r.appendChild(frBtn('\u2715','no sm','Remove '+f.n+' from your friends',()=>{if(confirm('Remove '+f.n+' from your friends?'))frSend('remove',f.n)}));
     body.appendChild(r);
   }
@@ -481,6 +488,8 @@ function setClan(m){
   CL.mj=!!m.mj;CL.mp=Math.max(0,+m.mp||0);CL.rq=(m.rq||[]).map(e=>({n:String(e[0]),lv:e[1]|0,ps:+e[2]||0}));CL.my=(m.my||[]).map(String); /* v5_509 */
   const bn=$('clN');bn.style.display=CL.inn.length?'':'none';bn.textContent=CL.inn.length;
   if(!CL.inn.some(n=>n===CL.pend))clinvHide();
+  if(CL.c&&CL.c!==CL.hc){CL.hc=CL.c;netSend({t:'clan',m:'chist'})} /* v5_562 load the clan chat history once per clan */
+  if(!CL.c){CL.hc='';if(CP.cur==='clan')CP.cur='all'}
   NET.olKey='';cuMembers();if(typeof lsRender==='function'&&LS&&!LS.box.hidden)lsRender(); /* v5_499 / v5_507 */
 }
 $('bCl').addEventListener('click',()=>{if(!(NET.on&&NET.joined)){say('Clans need the multiplayer server.','#8d9aa2');return}cuOpen(true)});
@@ -511,7 +520,7 @@ function netMsg(m){
       NET.peers.clear();
       for(const i of (m.ps||[]))if(i.id!==NET.id)NET.peers.set(i.id,mkPeer(i));
       MP=true;
-      if(entering)arriveWorld(m.w,m.mons);else buildWorld(m.w,m.mons);
+      if(entering)arriveWorld(m.w,m.mons,m.strip);else buildWorld(m.w,m.mons,m.strip);
       for(const e of (m.ores||[]))if(ores[e[0]])ores[e[0]].cd=e[1];
       if(!entering)xferHide(); /* v5_341 */
       if(!entering)say('Joined the shared world of '+W[m.w].n+' \u00b7 '+(NET.peers.size+1)+' here.',W[m.w].acc);
@@ -533,6 +542,18 @@ function netMsg(m){
         mons[e[0]]=o;out.push(o);
       }
       announceBosses(out);break}
+    case 'ms':{ /* v5_575 Rift boss minions appear round the boss: [id,x,y,-1,maxHp,def,radius,hp,dead,level] */
+      if(!MP)break;
+      for(const e of (m.b||[])){
+        if(!mons[e[0]])continue;
+        const o=monsterAt(e[1],e[2],null,e[9]);
+        o.id=e[0];o.maxhp=e[4];o.hp=e[7];o.def=e[5];o.r=e[6];o.tx=o.x;o.ty=o.y;
+        mons[e[0]]=o;spark(o.x,o.y,'#c58bff',12,190,.6,3);ring(o.x,o.y,44,'#c58bff');
+      }
+      break}
+    case 'rcl':{ /* v5_575 Rift run over: the groups / minions that are left vanish (no reward) */
+      for(const o of mons)if(!o.boss&&!o.dead){o.dead=true;o.dieT=.5;o.respawn=1e9;o.pend=false;if(P.target===o)P.target=null;if(P.sel===o)P.sel=null}
+      break}
     case 'bx':{const o=monAt(m.i);if(o&&!o.dead){o.dead=true;o.dieT=0;o.respawn=1e9;o.pend=false;if(P.target===o)P.target=null;say(o.name+' (Lv '+o.lvl+') has vanished.','#8d9aa2')}break}
     case 'hurt':if(MP&&P.dead<=0&&!inTown()){const o=monAt(m.i); /* v5_340 the hub is safe: a hit the server sent before it learned you were in the hub (slow link) is ignored */
       if(overSolid())break; /* v5_383 up on a roof / platform: ground monsters (the server's included) cannot reach you */
@@ -566,13 +587,13 @@ function netMsg(m){
       say('You defeated '+String(m.n)+(m.b?'.':' (no bounty: killed again too soon).')+' PvP kills: '+(m.k||P.pvpKills),'#ff9a8a',8000);
       if(P.target&&P.target.isPl)P.target=null;break}
     case 'pkf':say(String(m.k)+' defeated '+String(m.v)+' in PvP'+(m.n>1?' (kill #'+m.n+')':'')+'.','#ff8a7a',8000);break;
-    case 'sys':say(String(m.m),'#ffc43d',12000);break;
+    case 'sys':say(String(m.m),'#ffc43d',12000);if(RF_UI&&!RF_UI.hidden)rfToast(String(m.m));break; /* v5_574 the Rift window covers the chat: show the message in it too */
     case 'pm':{const out=m.d==='to',nm=String(m.n);
       if(!out)PM_LAST=nm;
       {const Q=out?P:NET.peers.get(m.id);if(Q)setBubble(Q,String(m.m),out?'#d9b8ff':'#ff9ee8',true)}
       if(!out){const k=pcKey(nm),showing=cpOpen()&&CP.cur==='pm:'+k;if(!showing)feed('[Whisper] '+nm+': '+String(m.m),'#ff9ee8',12000)}
       pcAdd(nm,String(m.m),out,m.id,{off:!!m.off,ts:m.ts|0});break}
-    case 'party':setParty(m.m||[],m.l);break;
+    case 'party':setParty(m.m||[],m.l,m.k|0);break;
     case 'kp':{const o=monAt(m.i);if(o){const x=Math.max(1,Math.round(o.exp*Math.max(.1,Math.min(1,1-(P.lvl-o.lvl)*.04))*clamp(+m.f||0,0,1)));gainExp(x,true)}break}
     case 'pchat':{
       const mine=m.id===NET.id,nm=String(m.n),txt=String(m.m),q=mine?P:NET.peers.get(m.id),pm=PARTY.m.find(x=>x.id===m.id),wi=CP.who.get(nm.toLowerCase());
@@ -582,13 +603,28 @@ function netMsg(m){
       if(!showing)feed('[Party] '+nm+': '+txt,'#8ff0b0',16000);
       cpPush({k:'pty',n:nm,m:txt,me:mine,sk:sk,lv:lv});
       if(q)setBubble(q,txt,'#8ff0b0',false);break}
-    case 'pinv':pinvShow(m.n,m.s);break;
+    case 'pinv':pinvShow(m.n,m.s,m.k|0);break;
     case 'fl':setFriends(m);break;
     case 'trade':tradeNet(m);break; /* v5_364 */
     case 'mkt':mktNet(m);break; /* v5_364 */
     case 'freq':finvShow(m.n);break;
     case 'cl':setClan(m);break; /* v5_493 */
+    case 'rfl':case 'rfr':case 'rfo':case 'rfy':case 'rfd':case 'rfe':rfNet(m);break; /* v5_573 Rift runs */
+    case 'wbs':case 'wbn':case 'wbd':case 'wbc':case 'wbg':case 'wbl':case 'wbx':case 'wbok':case 'wbrw':wbNet(m);break; /* v5_571 World Boss */
+    case 'lbd':lbNet(m);break; /* v5_570 Leaderboards */
     case 'cw':case 'cwb':case 'cwpay':case 'cwno':case 'cwrw':cwNet(m);break; /* v5_557 Clan War */
+    case 'cchat':{ /* v5_562 clan chat */
+      const mine=m.id===NET.id,nm=String(m.n),txt=String(m.m),q=mine?P:NET.peers.get(m.id),cm=CL.f.find(x=>x.n.toLowerCase()===nm.toLowerCase()),wi=CP.who.get(nm.toLowerCase());
+      const sk=mine?SKIN:q?q.sk:wi?wi.sk:0,lv=mine?P.lvl:cm?cm.lv:q?q.lvl:0;
+      if(!mine&&q)CP.who.set(nm.toLowerCase(),{sk:sk,lv:lv});
+      const showing=cpOpen()&&(CP.cur==='clan'||CP.cur==='all');
+      if(!showing)feed('[Clan] '+nm+': '+txt,'#ffb86b',16000);
+      cpPush({k:'cln',n:nm,m:txt,me:mine,sk:sk,lv:lv,rk:m.r|0,ts:m.ts?cpFmt(m.ts|0):undefined});
+      if(q)setBubble(q,txt,'#ffb86b',false);break}
+    case 'cchist':{ /* the last lines of the clan chat, for a member who just logged in */
+      CP.log=CP.log.filter(x=>!(x.k==='cln'&&x.old));
+      const old=(m.l||[]).map(e=>({k:'cln',n:String(e[0]),m:String(e[1]),me:String(e[0]).toLowerCase()===String(NET.name).toLowerCase(),sk:0,lv:0,rk:e[3]|0,ts:cpFmt(e[2]|0),old:1}));
+      CP.log.unshift(...old);cpSched();break}
     case 'clall':lsSet(m);break; /* v5_506 every clan, for the Clan List window */
     case 'creq':clinvShow(m.n,m.f);break;
     case 'cmd':runCmd(String(m.m));break;
@@ -807,7 +843,7 @@ function renderOnline(){
     if(frIs(q.name))r.classList.add('fr');
     else{const hv=document.createElement('span');hv.className='fadd2';hv.textContent='\u2665';hv.title=FR.out.some(n=>n.toLowerCase()===q.name.toLowerCase())?'Friend request already sent to '+q.name:'Send '+q.name+' a friend request';hv.addEventListener('click',e=>{e.stopPropagation();frCmd('friend',q.name)});r.appendChild(hv)}
     if(CL.c&&!clIs(q.name)&&!CL.out.some(n=>n.toLowerCase()===q.name.toLowerCase())){const cv=document.createElement('span');cv.className='fadd2 cadd';cv.textContent='\u{1F3F0}';cv.title='Invite '+q.name+' to your clan';cv.addEventListener('click',e=>{e.stopPropagation();clCmd('invite '+q.name)});r.appendChild(cv)} /* v5_493 */
-    if(!inP&&PARTY.m.length<4){const v=document.createElement('span');v.className='inv';v.textContent='+';v.title='Invite '+q.name+' to your party';v.addEventListener('click',e=>{e.stopPropagation();partyCmd('invite',q.name)});r.appendChild(v)}
+    if(!inP&&PARTY.m.length<partyCap()){const v=document.createElement('span');v.className='inv';v.textContent='+';v.title='Invite '+q.name+' to your party';v.addEventListener('click',e=>{e.stopPropagation();partyCmd('invite',q.name)});r.appendChild(v)}
     ol.appendChild(r);
   }
   ol.scrollTop=st;

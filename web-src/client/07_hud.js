@@ -159,6 +159,7 @@ function wmOpen(){
   const row=(col,t)=>{const s=document.createElement('span'),i=document.createElement('i');i.style.background=col;s.appendChild(i);s.appendChild(document.createTextNode(t));s.title=t;L.appendChild(s)};
   row('#6b6a58',W[curWorld].hub+' (safe)');
   if(curWorld!==ARENA)row('#8ff0c4','Waypoint (fast travel): '+(wpList().length?'click a diamond':'walk into a realm to find one'));
+  if(curWorld!==ARENA){if(TRE.gen!==worldGen)treBuild();const tc=treCount();row('#ffd24a','Treasure caches opened: '+tc.f+'/'+tc.n+' (hidden on rooftops, type /treasure)')} /* v5_567 */
   if(curWorld!==ARENA)row(WPX_COL,'Bought waypoint ('+(WP.x[curWorld]||[]).length+'/'+WPX_MAX+')');
   if(curWorld!==ARENA)ZONES.forEach(z=>row(z.fill,z.n+' \u00b7 Lv '+z.lv+'+'));
   wmMenuClose();$('wmap').hidden=false;wmDraw();clearInterval(WM.tm);WM.tm=setInterval(wmDraw,250);
@@ -238,6 +239,10 @@ $('mnCl').addEventListener('click',e=>{e.stopPropagation();clanSub($('mnClSub').
 $('mnClInfo').addEventListener('click',e=>{e.stopPropagation();if(started)$('menu').hidden=true;clanSub(false);if(!(NET.on&&NET.joined)){say('Clans need the multiplayer server.','#8d9aa2');return}cuOpen(true)});
 $('mnClList').addEventListener('click',e=>{e.stopPropagation();if(started)$('menu').hidden=true;clanSub(false);if(!(NET.on&&NET.joined)){say('Clans need the multiplayer server.','#8d9aa2');return}lsOpen(true)}); /* v5_506 Clan List = the list of all clans */
 $('mnSys').addEventListener('click',e=>{e.stopPropagation();sysShow(true)});
+$('mnDaily').addEventListener('click',e=>{e.stopPropagation();dqOpen()}); /* v5_568 */
+$('mnWB').addEventListener('click',e=>{e.stopPropagation();wbOpen()}); /* v5_571 */
+$('mnRift').addEventListener('click',e=>{e.stopPropagation();rfOpen()}); /* v5_573 */
+$('mnRanks').addEventListener('click',e=>{e.stopPropagation();lbOpen()}); /* v5_570 */
 $('mnAch').addEventListener('click',e=>{e.stopPropagation();achOpen()}); /* v5_497 the Achievements icon in the Menu grid had no click handler */
 $('sysBack').addEventListener('click',e=>{e.stopPropagation();menuShow(true)});
 $('sysX').addEventListener('click',e=>{e.stopPropagation();$('sysWin').hidden=true});

@@ -3,12 +3,16 @@ Mark a line [x] when it is finished. Add the version number next to it, for exam
 Each idea reuses systems the game already has, noted in brackets.
 
 TOP 3 (suggested first)
-[ ] World boss events: a huge boss at set times, server-wide announcement, damage tracked, rewards by contribution.  [boss waves, party EXP share]
-[ ] Daily / weekly quests with a streak bonus and a login calendar, plus achievements and titles shown under the name.  [quest system]
-[ ] Dungeons / rift runs: instanced party area with floors, a timer and a final boss; difficulty scales with the party; weekly rotation.  [parties, realms]
+[x] (v5_571) World boss events: a huge boss every 4 hours (UTC) in a rotating realm, warning 15 min before, damage tracked, rewards by share of damage, plus SHARED special chests that anybody can take (the opener is locked in until somebody hits him). Menu > World Boss, /wb. Ideas for later: weekly world-boss ranking, boss phases / mechanics, a 2nd boss type.  [boss waves, party EXP share]
+[x] (v5_569) Daily / weekly quests with a streak bonus and a login calendar (Menu > Daily, /daily). Achievements and titles were done in v5_471. Ideas for later: a server-side day check, daily quests that depend on the world level.  [quest system]
+[x] (v5_572) Two party types: Rift party (simple raid, up to 5 players) and Dungeon party (boss raid, up to 15 players). /invite name [rift|dungeon] picks the type of a new party, the leader switches it with /ptype rift|dungeon or the button in the Party window; the old cap of 4 is gone.  [parties]
+[x] (v5_573) Rift runs (simple raid, Rift party of up to 5 or alone): Menu > Rift (/rift), 4 rifts with boss level and required PS, Raid Tickets (3 per day, 1 spent per member), "Create a Raid" by the party leader, instanced boss with a 10-minute timer and a HUD, reward by damage share (top damage extra gear). The first rift uses the sample numbers (Lv 130, 89,000 PS); the other three are placeholder balance. (v5_574) Search Raids done as raid lobbies (Create a Raid is listed, open join, leader kick, Auto-Start), 65 rifts. Ideas for later: Recharge (buy tickets with coins), a Spacetime Shop, floors / adds / boss mechanics, weekly rotation.  [parties, world boss]
+[x] (v5_575) Rift STRIP map: start pad, 5 monster groups of 24 (levels climb), boss arena; monster / boss DEF raised for 5 players, boss HP x12 (x41 with 5), minions respawn round the fighting boss (riftstrip.go).
+[ ] Dungeons (boss raid, Dungeon party of up to 15): instanced area with floors, a timer and a final boss; its own Boss Raid Ticket, higher boss level and required PS; difficulty scales with the party; weekly rotation.  [parties, realms, world boss]
+[ ] (later) Hell Raid: a harder tier of the raids above (it is a tab in the sample screenshots).
 
 THINGS TO DO TOGETHER
-[ ] Guilds: guild chat, shared storage chest, guild levels, guild-versus-guild event in the Arena.  [friends, party, Arena]
+[ ] Guilds (= clans): (v5_562) clan chat done; (v5_557) clan level from war points and Clan War done. Still to do: shared storage chest, clan-versus-clan event in the Arena.  [friends, party, Arena]
 
 REASONS TO LOG IN EVERY DAY
 [ ] Seasonal events: limited-time themes with their own monsters and cosmetics.  [sky / weather, coupons]
@@ -21,11 +25,11 @@ PROGRESS AND CUSTOMIZATION
 [ ] Housing: a small plot or room to decorate and invite friends into.
 
 MOVEMENT AND EXPLORING
-[ ] Hidden spots and treasure that need the double jump or a roof climb.  [landable buildings, double jump]
+[x] (v5_567) Hidden spots and treasure that need the double jump or a roof climb: up to 14 gold roof caches (double jump) and 6 violet sky caches (climb a low roof first) per world, /treasure hint, achievements Roofwalker / Treasure Hunter.  [landable buildings, double jump]
 [x] (v5_469) Fast-travel waypoints unlocked by discovering them, used from the world map (or /wp). One per realm, saved with the character. (v5_470) 5 extra waypoints per world bought with coins by distance. Ideas for later: travel between worlds.
-[ ] Mounts: faster travel across the big map.  [pathfinder, auto-walk]
+[x] (v5_513 and later) Mounts: ride your Dragon, Phoenix, Tiger or Wolf pet for faster travel (the Fairy flies you); other players see you ride (v5_515).  [pathfinder, auto-walk]
 
 SOCIAL AND COMPETITION
-[ ] Leaderboards: weekly level, boss damage and Arena wins.
+[x] (v5_570) Leaderboards: weekly level (levels gained), boss damage and Arena wins (Menu > Ranks, /top). Top 20 of each board, your own rank, last week's top 3, reset every Monday 00:00 UTC. Ideas for later: weekly rewards for the top 3, a clan board.
 [ ] Ranked Arena seasons with matchmaking and seasonal rewards.  [Arena]
-[ ] Market polish: search and price history.  [market]
+[x] (v5_565) Market polish: search, categories, filters, favorites, purchase history (v5_563); real item icons everywhere and a Settlement tab that lists your sold items (v5_565). Price history was dropped on purpose (not planned).  [market]

@@ -1,6 +1,9 @@
 package main
 
-// Party system. A party holds up to partyMax players (any world) and has one leader (whoever formed it).
+// Party system. A party holds up to 5 (Rift party) or 15 (Dungeon party) players (any world) and has one leader (whoever formed it).
+// v5_572 TWO PARTY TYPES: a RIFT party (simple raid, max partyMaxRift = 5) and a DUNGEON party (boss raid, max partyMaxDungeon = 15).
+//   The type is picked when the party is formed (/invite name rift|dungeon, default rift) and the leader can switch it later (/ptype rift|dungeon;
+//   going back to rift needs 5 seats or fewer). Everything else (EXP share, chat, kick, grace seats) works the same for both.
 //  - invite / accept / decline / leave; the leader can kick, hand over leadership (promote) or disband.
 //  - party chat (/p text) reaches members in any world.
 //  - EXP sharing: when a normal monster dies, party members in the same world within partyXPRange of it who did NOT
@@ -11,13 +14,14 @@ package main
 // When the leader leaves, leadership passes to the next member. With one member left the party disbands.
 // v5_316 DISCONNECT GRACE: a member who only loses the connection keeps the seat for partyGraceSecs (Party.off). Logging in again as the same
 //   account (also from another tab / device) puts them back into the party, as leader again if they led it. A manual /leave, a kick or a disband
-//   is final. The seats still count towards partyMax. Expired seats are swept once a second (partySweep).
+//   is final. The seats still count towards the party cap. Expired seats are swept once a second (partySweep).
 //
 // Client -> server:  {"t":"party","m":"invite","name":"Player"} | "accept" | "decline" | "leave" | "disband"
 //                    {"t":"party","m":"kick"|"leader","name":"Player"} | {"t":"party","m":"chat","tx":"hello"}
-// Server -> client:  {"t":"party","l":leaderId,"m":[[id,name,lv,hp,maxhp,world,dead],...]}   (empty list = not in a party)
+//                    v5_572: {"t":"party","m":"invite","name":"Player","tx":"rift"|"dungeon"} (tx = type of a NEW party) | {"t":"party","m":"type","tx":"rift"|"dungeon"} (leader)
+// Server -> client:  {"t":"party","l":leaderId,"k":0|1,"m":[[id,name,lv,hp,maxhp,world,dead],...]}   (empty list = not in a party; k: 0 Rift party, 1 Dungeon party)
 //                    {"t":"pchat","n":"Name","m":"text"}  and  {"t":"kp","i":monsterId,"f":factor} (EXP share; client multiplies the kill's EXP by f)
-//                    {"t":"pinv","n":"Inviter","s":30}                          (you were invited)
+//                    {"t":"pinv","n":"Inviter","s":30,"k":0|1}                  (you were invited; k = type of the party)
 // Feedback text goes through the normal {"t":"sys"} message.
 
 import (
@@ -27,7 +31,8 @@ import (
 )
 
 const (
-	partyMax     = 4
+	partyMaxRift    = 5  // v5_572 Rift party (simple raid)
+	partyMaxDungeon = 15 // v5_572 Dungeon party (boss raid)
 	partyGraceSecs = 600 // v5_316 how long a disconnected member keeps the seat
 	partyInvSecs = 30
 	partyXPRange = 2500.0
@@ -39,8 +44,40 @@ const (
 	partyMonFall  = 0.10 // ...then the share drops by this much per extra level (0 at slack + 1/fall = +15 levels)
 )
 
+// v5_572 party types
+const (
+	partyRift    = 0
+	partyDungeon = 1
+)
+
+func partyCap(kind int) int {
+	if kind == partyDungeon {
+		return partyMaxDungeon
+	}
+	return partyMaxRift
+}
+
+func partyKindLabel(kind int) string {
+	if kind == partyDungeon {
+		return "Dungeon party (up to " + itoa(partyMaxDungeon) + " players)"
+	}
+	return "Rift party (up to " + itoa(partyMaxRift) + " players)"
+}
+
+// partyKindFrom reads "rift" / "dungeon" (any case); ok is false for anything else.
+func partyKindFrom(s string) (kind int, ok bool) {
+	switch strings.ToLower(strings.TrimSpace(s)) {
+	case "rift":
+		return partyRift, true
+	case "dungeon":
+		return partyDungeon, true
+	}
+	return partyRift, false
+}
+
 type Party struct {
 	id      int
+	kind    int // v5_572 partyRift or partyDungeon: sets the seat cap (5 / 15)
 	leader  *Player
 	members []*Player
 	last    []byte // last update sent, so unchanged parties cost nothing
@@ -58,7 +95,12 @@ type partyOff struct {
 type partyInvite struct {
 	from *Player
 	at   time.Time
+	kind int // v5_572 type of the party this invite creates (an existing party keeps its own type)
 }
+
+// capacity is the seat cap of this party's type; seats counts members plus the seats kept for members who lost the connection.
+func (pt *Party) capacity() int { return partyCap(pt.kind) }
+func (pt *Party) seats() int    { return len(pt.members) + len(pt.off) }
 
 func (pt *Party) has(p *Player) bool {
 	for _, m := range pt.members {
@@ -101,7 +143,7 @@ func (h *Hub) partyMsg(pt *Party) []byte {
 	if pt.leader != nil {
 		lid = pt.leader.id
 	}
-	b := []byte(`{"t":"party","l":` + itoa(lid) + `,"m":[`)
+	b := []byte(`{"t":"party","l":` + itoa(lid) + `,"k":` + itoa(pt.kind) + `,"m":[`)
 	for i, m := range pt.members {
 		if i > 0 {
 			b = append(b, ',')
@@ -212,7 +254,7 @@ func (h *Hub) partyRejoin(p *Player) {
 	now := time.Now()
 	for _, pt := range h.parties {
 		for i, o := range pt.off {
-			if o.email != email || now.After(o.until) || len(pt.members) >= partyMax {
+			if o.email != email || now.After(o.until) || len(pt.members) >= pt.capacity() {
 				continue
 			}
 			pt.off = append(pt.off[:i], pt.off[i+1:]...)
@@ -314,8 +356,10 @@ func (h *Hub) partyRemove(p *Player, reason, others string) {
 		delete(h.parties, pt.id)
 		return
 	}
-	for _, m := range pt.members {
-		m.sysMsg(others)
+	if others != "" {
+		for _, m := range pt.members {
+			m.sysMsg(others)
+		}
 	}
 	if pt.leader == p {
 		pt.leader = pt.members[0]
@@ -326,7 +370,7 @@ func (h *Hub) partyRemove(p *Player, reason, others string) {
 	h.partyPush(pt, true)
 }
 
-func (h *Hub) partyInvite(p *Player, name string) {
+func (h *Hub) partyInvite(p *Player, name, kindTx string) {
 	q, err := h.findOnline(strings.TrimSpace(name))
 	if q == nil {
 		if strings.TrimSpace(name) == "" {
@@ -345,16 +389,20 @@ func (h *Hub) partyInvite(p *Player, name string) {
 	case q.party != nil:
 		p.sysMsg(q.name + " is already in a party.")
 		return
-	case p.party != nil && len(p.party.members)+len(p.party.off) >= partyMax:
-		p.sysMsg("Your party is full (" + itoa(partyMax) + " players).")
+	case p.party != nil && p.party.seats() >= p.party.capacity():
+		p.sysMsg("Your party is full (" + itoa(p.party.capacity()) + " players). A Rift party holds " + itoa(partyMaxRift) + ", a Dungeon party " + itoa(partyMaxDungeon) + ": the leader can change it with /ptype dungeon.")
 		return
+	}
+	kind, _ := partyKindFrom(kindTx) // v5_572 the type only matters for a NEW party; default Rift
+	if p.party != nil {
+		kind = p.party.kind
 	}
 	if q.inv != nil && q.inv.from == p && time.Since(q.inv.at) < 3*time.Second {
 		return // spam guard
 	}
-	q.inv = &partyInvite{from: p, at: time.Now()}
-	q.send(jsonBytes(map[string]interface{}{"t": "pinv", "n": p.name, "s": partyInvSecs}))
-	p.sysMsg("Party invite sent to " + q.name + ".")
+	q.inv = &partyInvite{from: p, at: time.Now(), kind: kind}
+	q.send(jsonBytes(map[string]interface{}{"t": "pinv", "n": p.name, "s": partyInvSecs, "k": kind}))
+	p.sysMsg("Party invite sent to " + q.name + " (" + partyKindLabel(kind) + ").")
 }
 
 func (h *Hub) partyAccept(p *Player) {
@@ -372,14 +420,14 @@ func (h *Hub) partyAccept(p *Player) {
 	case f.gone || !f.joined:
 		p.sysMsg(f.name + " is no longer online.")
 		return
-	case f.party != nil && len(f.party.members)+len(f.party.off) >= partyMax:
+	case f.party != nil && f.party.seats() >= f.party.capacity():
 		p.sysMsg(f.name + "'s party is full.")
 		return
 	}
 	pt := f.party
 	if pt == nil {
 		h.nextParty++
-		pt = &Party{id: h.nextParty, leader: f, members: []*Player{f}}
+		pt = &Party{id: h.nextParty, kind: inv.kind, leader: f, members: []*Player{f}}
 		f.party = pt
 		h.parties[pt.id] = pt
 	}
@@ -390,7 +438,7 @@ func (h *Hub) partyAccept(p *Player) {
 			m.sysMsg(p.name + " joined the party.")
 		}
 	}
-	p.sysMsg("You joined " + f.name + "'s party.")
+	p.sysMsg("You joined " + f.name + "'s " + partyKindLabel(pt.kind) + ".")
 	h.partyPush(pt, true)
 }
 
@@ -408,7 +456,9 @@ func (h *Hub) partyDecline(p *Player) {
 func (h *Hub) onParty(p *Player, in *inMsg) {
 	switch in.M {
 	case "invite":
-		h.partyInvite(p, in.Name)
+		h.partyInvite(p, in.Name, in.Tx)
+	case "type": // v5_572 leader switches Rift <-> Dungeon
+		h.partyType(p, in.Tx)
 	case "accept":
 		h.partyAccept(p)
 	case "decline":
@@ -416,6 +466,10 @@ func (h *Hub) onParty(p *Player, in *inMsg) {
 	case "leave":
 		if p.party == nil {
 			p.sysMsg("You are not in a party.")
+			return
+		}
+		if h.riftPartyLocked(p) {
+			p.sysMsg(riftPartyLockMsg)
 			return
 		}
 		h.partyLeave(p, "You left the party.")
@@ -426,6 +480,12 @@ func (h *Hub) onParty(p *Player, in *inMsg) {
 		if pt == nil || pt.leader != p {
 			p.sysMsg("Only the party leader can disband the party.")
 			return
+		}
+		for _, m := range pt.members { // v5_580 nobody can be pulled out of the raid party while they are inside the raid
+			if h.riftPartyLocked(m) {
+				p.sysMsg("You cannot disband the party while " + m.name + " is inside the Rift raid.")
+				return
+			}
 		}
 		for _, m := range pt.members {
 			m.party = nil
@@ -450,6 +510,37 @@ func (h *Hub) onParty(p *Player, in *inMsg) {
 			m.send(msg)
 		}
 	}
+}
+
+// partyType (v5_572): the leader switches the party between Rift (max 5) and Dungeon (max 15). Going back to Rift needs 5 seats or fewer.
+func (h *Hub) partyType(p *Player, kindTx string) {
+	pt := p.party
+	if pt == nil {
+		p.sysMsg("You are not in a party. Start one with /invite name rift or /invite name dungeon.")
+		return
+	}
+	if pt.leader != p {
+		p.sysMsg("Only the party leader can change the party type.")
+		return
+	}
+	k, ok := partyKindFrom(kindTx)
+	if !ok {
+		p.sysMsg("Usage: /ptype rift (up to " + itoa(partyMaxRift) + " players) or /ptype dungeon (up to " + itoa(partyMaxDungeon) + " players)")
+		return
+	}
+	if k == pt.kind {
+		p.sysMsg("Your party is already a " + partyKindLabel(k) + ".")
+		return
+	}
+	if pt.seats() > partyCap(k) {
+		p.sysMsg("Your party has " + itoa(pt.seats()) + " players: remove " + itoa(pt.seats()-partyCap(k)) + " first to make it a " + partyKindLabel(k) + ".")
+		return
+	}
+	pt.kind = k
+	for _, m := range pt.members {
+		m.sysMsg(p.name + " changed the party to a " + partyKindLabel(k) + ".")
+	}
+	h.partyPush(pt, true)
 }
 
 // partyLeaderAct: kick / hand over leadership. Leader only; the target must be in the same party.
@@ -494,6 +585,10 @@ func (h *Hub) partyLeaderAct(p *Player, act, name string) {
 		return
 	}
 	if act == "kick" {
+		if h.riftPartyLocked(q) { // v5_580
+			p.sysMsg(q.name + " is inside the Rift raid and cannot be removed from the party until they leave the raid.")
+			return
+		}
 		h.partyRemove(q, "You were removed from the party by "+p.name+".", q.name+" was removed from the party.")
 		return
 	}
@@ -541,4 +636,70 @@ func (r *Realm) partyXPShare(m *Mon) {
 			q.send([]byte(`{"t":"kp","i":` + itoa(m.id) + `,"f":` + string(af(nil, f, 3)) + `}`))
 		}
 	}
+}
+
+// riftAutoParty (v5_578): the members of a Rift raid that starts are put into ONE party, so they share EXP, party chat and the party list during the run.
+// team[0] should be the lobby leader. The party that already holds most of the team is the host (ties: the first in team order); with nobody in a party a new
+// Rift party is formed with team[0] as its leader. Players without a party join the host while it has seats; a player who is already in ANOTHER party stays
+// there (nobody is pulled out of a party behind their back) and is told so.
+// v5_580 returns the raid party (nil for a lone player). While a member is inside the run they cannot leave it (riftPartyLocked); they are taken out of it
+// automatically when they leave the raid or the raid ends (riftPartyOut).
+func (h *Hub) riftAutoParty(team []*Player) *Party {
+	if len(team) < 2 {
+		return nil
+	}
+	var host *Party
+	best := 0
+	for _, q := range team {
+		if q.party == nil {
+			continue
+		}
+		n := 0
+		for _, o := range team {
+			if o.party == q.party {
+				n++
+			}
+		}
+		if n > best {
+			best, host = n, q.party
+		}
+	}
+	var join []*Player
+	for _, q := range team {
+		if q.party == nil {
+			join = append(join, q)
+		}
+	}
+	if host == nil {
+		if h.parties == nil {
+			h.parties = map[int]*Party{}
+		}
+		l := team[0]
+		h.nextParty++
+		host = &Party{id: h.nextParty, kind: partyRift, leader: l, members: []*Player{l}}
+		l.party = host
+		h.parties[host.id] = host
+		join = join[1:] // team[0] has no party here, so it is the first entry
+	}
+	for _, q := range join {
+		if host.seats() >= host.capacity() {
+			q.sysMsg("The raid party is full: you fight on without joining it.")
+			continue
+		}
+		host.members = append(host.members, q)
+		q.party = host
+		for _, m := range host.members {
+			if m != q {
+				m.sysMsg(q.name + " joined the party.")
+			}
+		}
+		q.sysMsg("Raid: you were put into " + host.leader.name + "'s " + partyKindLabel(host.kind) + ".")
+	}
+	for _, q := range team {
+		if q.party != nil && q.party != host {
+			q.sysMsg("Raid: you stay in your own party (a player can only be in one).")
+		}
+	}
+	h.partyPush(host, true)
+	return host // v5_580 the run remembers it: everybody still in it is taken out when they leave the raid or the raid ends
 }

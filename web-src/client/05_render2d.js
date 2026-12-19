@@ -36,6 +36,7 @@ const PF_O={x:0,y:0,jz:0,air:false,sr:0}; /* sr is set at use: SOL_R is declared
 let pfSr=0;
 function pfBlocked(x,y){
   if(Math.hypot(x-C,y-C)>RIM-30)return true;
+  if(STRIP&&!stripIn(x,y,-30))return true; /* v5_575 */
   PF_O.x=x;PF_O.y=y;PF_O.jz=0;PF_O.air=false;PF_O.sr=pfSr;return solidPush(PF_O);
 }
 function pfLos(x0,y0,x1,y1){
@@ -439,7 +440,7 @@ function updatePlayer(dt){
   if(P.dead>0){P.air=false;P.vz=0;P.jz=0;P.jn=0;P.dju=-1;P.dead-=dt;if(P.dead<=0)respawn();return}
   if(P.xfer){P.mv=null;P.target=null;P.task=null;P.mine=0;P.arRun=null;P.fol=null;return} /* v5_341 world transfer: standing still while the next world loads */
   P.atkCd-=dt;P.hurt-=dt;P.swing-=dt;
-  P.pvpT=(MP&&PVPLVL>0&&P.dead<=0&&!inTown())?1:0; /* v5_158 legacy flag, now simply 'my mode lets me attack players' (the old 30 s flag and the always-on Arena are gone) */
+  P.pvpT=(MP&&(PVPLVL>0||CW.en.size>0)&&P.dead<=0&&!inTown())?1:0; /* v5_158 legacy flag, now simply 'my mode lets me attack players' (the old 30 s flag and the always-on Arena are gone) */
   const ox0=P.x,oy0=P.y;
   pot.hp=Math.max(0,pot.hp-dt);pot.qi=Math.max(0,pot.qi-dt);pot.tp=Math.max(0,pot.tp-dt);pot.ck=Math.max(0,pot.ck-dt);
   if(P.tp>0){if(dist(P.x,P.y,P.tpx,P.tpy)>30)cancelTp('Teleport cancelled: you moved.');else{P.tp-=dt;tpFx(dt);if(P.tp<=0)finishTp()}}
@@ -503,7 +504,7 @@ function updatePlayer(dt){
     if(!P.target){/* dropped by the watchdog: nothing to do this frame, the next frame picks a new target */}
     else if(inTown())P.target=null; /* v5_90 no attacking inside the hub */
     else if(m.isPl&&(!MP||!NET.peers.has(m.id)||!pvpOk(m)))P.target=null; /* v5_158 a player target is only valid while my PvP mode allows it (outside the hub) */
-    else if(dist(m.x,m.y,P.x,P.y)>(m.isPl?900:650)){P.target=null}
+    else if(dist(m.x,m.y,P.x,P.y)>(m.isPl?900:STRIP?RF_HUNT_R+150:650)){P.target=null}
     else if(moveToward(m.x,m.y,rng?rng*BASIC_STAND:reach-6,dt,speed,'target')===false){/* chasing */}
     if(P.target&&dist(m.x,m.y,P.x,P.y)<=reach&&P.atkCd<=0&&!(P.atkBlk>0)&&!trOpen()){ /* v5_362 no normal attack for SKILL_ATK_BLOCK (1 s) after a skill cast starts; it comes back by itself */
       P.face=Math.atan2(m.y-P.y,m.x-P.x);
@@ -520,7 +521,9 @@ function updatePlayer(dt){
     P.target=null;const m0=nearest(6000),an=m0?Math.atan2(m0.y-C,m0.x-C):Math.atan2(P.y-C,P.x-C);
     moveToward(C+Math.cos(an)*(TOWN+60),C+Math.sin(an)*(TOWN+60),4,dt,speed,'hub');
   }else if(auto&&P.tp<=0){
-    P.target=nearest(1000);if(!P.target&&curWorld===ARENA){let b=null,bd=1000;for(const q of foes()){const d=dist(q.x,q.y,P.x,P.y);if(d<bd){bd=d;b=q}}P.target=b}
+    P.target=nearest(STRIP?RF_HUNT_R:1000); /* v5_577 Rift: the reach covers a whole group (RF_HUNT_R) */
+    if(!P.target&&STRIP){const w=rfAutoGo();if(w)moveToward(w.x,w.y,w.s,dt,speed,'rfgo')} /* v5_577 group cleared: auto-hunt walks on to the next group (then the boss) */
+    if(!P.target&&curWorld===ARENA){let b=null,bd=1000;for(const q of foes()){const d=dist(q.x,q.y,P.x,P.y);if(d<bd){bd=d;b=q}}P.target=b}
   }
   if(P.target&&P.target.dead)P.target=null;
   if(!P.target)P.fatk=false; /* F attack mode ends when the target is gone or you walk away */
@@ -559,6 +562,8 @@ function updatePlayer(dt){
     if(P.dashT<=0){ring(P.x,P.y,58,'#bfe9ff');spark(P.x,P.y,'#e8f6ff',12,110,.4,3);P.dg=0}}
   const d=dist(P.x,P.y,C,C);
   if(d>RIM-20){P.x=C+(P.x-C)/d*(RIM-20);P.y=C+(P.y-C)/d*(RIM-20)}
+  if(STRIP){const gy0=stripGateY();if(gy0!==null&&P.y<gy0-2&&time-(P.gateMsgAt===undefined?-99:P.gateMsgAt)>4){P.gateMsgAt=time;say('Clear group '+((RF.gg|0)+1)+' first: the way on opens when every monster of it is down.','#ffc43d',4000)} /* v5_577 the gate */
+    const q=stripClamp(P.x,P.y);P.x=q.x;P.y=q.y} /* v5_575 a Rift run is a strip: walls, dashes and teleports all end inside it */
   /* v5_311 moving by hand during auto-hunt: no clamp while you walk; the zone where you stop becomes the new starting realm (silent, no prompt) */
   if(auto){if(P.arMvNow)P.arMoving=true;else if(P.arMoving){P.arMoving=false;autoAnchorNow()}}else P.arMoving=false;
   autoRealmClamp(); /* v5_283 auto-hunt stays within 1 zone of where it was started */
@@ -594,6 +599,7 @@ function updatePlayer(dt){
 function updateMonsters(dt){
   const town=inTown();
   if(curWorld!==ARENA){
+    if(bossWaveT>20){const qn=qBossNeed();if(qn&&[0,1,2,3].some(t=>(qn.m&(1<<t))&&!mons.some(m=>m.boss&&!m.dead&&m.name===BOSSES[t].n&&m.lvl>=qn.lv)))bossWaveT=20} /* v5_559 the quest needs a boss that is not here: the next wave comes within 20 s */
     bossWaveT-=dt;
     if(bossWaveT<=0){bossWaveT=BOSS_WAIT_MIN+rnd()*(BOSS_WAIT_MAX-BOSS_WAIT_MIN);spawnBossWave()}
     for(let i=mons.length-1;i>=0;i--){
@@ -799,20 +805,38 @@ function updateMisc(dt){
 }
 
 /* ---------- draw ---------- */
+/* v5_575 Rift strip: the outline path, the glowing wall + labels drawn over the ground (2D) */
+function stripPath2(ox,oy){ctx.beginPath();stripPts().forEach((p,k)=>k?ctx.lineTo(p[0]+ox,p[1]+oy):ctx.moveTo(p[0]+ox,p[1]+oy));ctx.closePath()}
+function stripDraw2(ox,oy){
+  const s=STRIP;
+  ctx.save();
+  ctx.fillStyle='rgba(197,139,255,.07)';
+  for(let k=0;k<s.g.length;k++)ctx.fillRect(C-s.w1+ox,C-s.g[k]-450+oy,s.w1*2,900); /* the ground of each monster group */
+  ctx.fillStyle='rgba(255,196,61,.08)';ctx.fillRect(C-s.w2+ox,C-s.y2+oy,s.w2*2,s.y2-s.y1);
+  ctx.strokeStyle='rgba(197,139,255,.9)';ctx.lineWidth=7;ctx.lineJoin='round';stripPath2(ox,oy);ctx.stroke();
+  ctx.fillStyle='rgba(232,224,202,.55)';ctx.font='700 30px Figtree,system-ui,sans-serif';ctx.textAlign='center';
+  ctx.fillText('START',C+ox,C-s.y0-40+oy);
+  for(let k=0;k<s.g.length;k++)ctx.fillText('GROUP '+(k+1),C+ox,C-s.g[k]-470+oy);
+  ctx.fillText('BOSS ARENA',C+ox,C-s.y1-60+oy);
+  ctx.restore();
+}
 function circle(x,y,r,fill){ctx.fillStyle=fill;ctx.beginPath();ctx.arc(x,y,r,0,6.2832);ctx.fill()}
 function drawWorld(){
   ctx.fillStyle='#0b0e11';ctx.fillRect(0,0,VW,VH);
   const ox=-cam.x,oy=-cam.y;
+  if(STRIP){ctx.save();stripPath2(ox,oy);ctx.clip()} /* v5_575 the ground is drawn only inside the strip */
   circle(C+ox,C+oy,RIM+30,'#1b1f26');
   for(let i=ZONES.length-1;i>=0;i--)circle(C+ox,C+oy,Math.min(RIM,ZONES[i].d),ZONES[i].fill);
   {ctx.save();ctx.beginPath();ctx.arc(C+ox,C+oy,RIM,0,6.2832);ctx.clip();ctx.globalCompositeOperation='multiply';ctx.fillStyle=pat2d(groundTile(curWorld),1.5,ox,oy);ctx.fillRect(0,0,VW,VH);ctx.restore()} /* v5_167 soil / grass / rock texture */
+  if(STRIP){ctx.restore();stripDraw2(ox,oy)}
   if(curWorld===ARENA){ctx.strokeStyle='rgba(255,90,70,.85)';ctx.lineWidth=8;ctx.beginPath();ctx.arc(C+ox,C+oy,RIM,0,6.2832);ctx.stroke()}
-  // town plaza
+  if(!STRIP){ // town plaza
   circle(C+ox,C+oy,TOWN,'#41413a');
   circle(C+ox,C+oy,TOWN-14,'#4b4a41');
   {ctx.save();ctx.beginPath();ctx.arc(C+ox,C+oy,TOWN-14,0,6.2832);ctx.clip();ctx.globalCompositeOperation='multiply';ctx.fillStyle=pat2d(plazaTile(),.6,ox,oy);ctx.fillRect(C+ox-TOWN,C+oy-TOWN,TOWN*2,TOWN*2);ctx.restore()} /* cobblestones */
   ctx.strokeStyle='rgba(232,224,202,.18)';ctx.lineWidth=2;ctx.beginPath();ctx.arc(C+ox,C+oy,TOWN-14,0,6.2832);ctx.stroke();
   ctx.strokeStyle='rgba(255,196,61,.35)';ctx.lineWidth=3;ctx.beginPath();ctx.arc(C+ox,C+oy,TOWN,0,6.2832);ctx.stroke();
+  }
   // decorations
   const dp=W[curWorld].dp||['#16241d','#1c2f25','#4d5258','#5d636a'];for(const d of deco){
     const x=d.x+ox,y=d.y+oy;
@@ -838,6 +862,7 @@ function drawWorld(){
     if(x<-b.hw-80||y<-b.hh-ex0-120||x>VW+b.hw+80||y>VH+b.hh+80)continue;
     drawB2(b,x,y,ex0);
   }
+  treDraw2(ox,oy); /* v5_567 treasure caches on the roofs */
   // sanctum buildings
   const px=C+ox,py=C+oy;
   ctx.save();ctx.translate(px,py);ctx.scale(1.5,1.5);ctx.translate(-px,-py);
@@ -1275,9 +1300,9 @@ function drawRemote(q){
   else{pb=q.pet&&q.pf&&q.pf.y<=q.y;if(pb)peerPetDraw2D(q);
   drawPlayerE(q,skinOf(q.sk));if(q.pet&&!pb)peerPetDraw2D(q)} /* v5_201 other players' pets */
   const ty=y-54-lf;
-  if(q.dead<=0)bar(x,ty,34,q.hp/q.mh,q.pvp?'#ff6a5a':'#34e6a4');
-  ctx.fillStyle=q.pvp?'#ff8a7a':PARTY.ids.has(q.id)?'#8ff0b0':'#bfe3ff';ctx.font='600 11px Figtree,system-ui,sans-serif';ctx.textAlign='center';
-  ctx.fillText((q.pvp?'\u2694 ':'')+'Lv'+q.lvl+' '+q.name,x,ty-4);
+  if(q.dead<=0)bar(x,ty,34,q.hp/q.mh,cwEnemy(q)?CW_RED:q.pvp?'#ff6a5a':'#34e6a4');
+  {const en=cwEnemy(q);ctx.fillStyle=en?CW_RED:q.pvp?'#ff8a7a':PARTY.ids.has(q.id)?'#8ff0b0':'#bfe3ff';ctx.font='600 11px Figtree,system-ui,sans-serif';ctx.textAlign='center';
+  const tx=(en||q.pvp?'\u2694 ':'')+'Lv'+q.lvl+' '+q.name;if(en){ctx.lineWidth=3;ctx.strokeStyle='rgba(0,0,0,.8)';ctx.strokeText(tx,x,ty-4)}ctx.fillText(tx,x,ty-4)}
   if(q.bub)drawBubble(x,ty-18,q);
   if(P.target===q){ctx.strokeStyle='#ff6a5a';ctx.lineWidth=2;ctx.setLineDash([5,4]);ctx.beginPath();ctx.ellipse(x,y+8,q.r+10,(q.r+10)*.45,0,0,6.2832);ctx.stroke();ctx.setLineDash([])}
   else if(P.sel===q){ctx.strokeStyle='#ffc2b8';ctx.lineWidth=2;ctx.beginPath();ctx.ellipse(x,y+8,q.r+10,(q.r+10)*.45,0,0,6.2832);ctx.stroke()}
@@ -1345,10 +1370,13 @@ function drawMini(){
   const MR=MINI_MAX?RIM:MINI_R,k=(S/2)/MR,cx=S/2,cy=S/2,ox=cx-P.x*k,oy=cy-P.y*k,wx=x=>ox+x*k,wy=y=>oy+y*k,R2=MR*MR;
   mctx.save();mctx.beginPath();mctx.arc(cx,cy,S/2-2,0,6.2832);mctx.clip();
   mctx.fillStyle='#12161b';mctx.fillRect(0,0,S,S);
+  if(STRIP){mctx.save();mctx.beginPath();stripPts().forEach((p,q)=>q?mctx.lineTo(wx(p[0]),wy(p[1])):mctx.moveTo(wx(p[0]),wy(p[1])));mctx.closePath();mctx.clip()} /* v5_575 the radar shows only the strip */
   mctx.fillStyle='#1b1f26';mctx.beginPath();mctx.arc(wx(C),wy(C),(RIM+30)*k,0,6.2832);mctx.fill();
-  ZONES.map(z=>[Math.min(RIM,z.d),z.fill]).reverse().concat([[TOWN,'#6b6a58']]).forEach(([r,c])=>{mctx.fillStyle=c;mctx.beginPath();mctx.arc(wx(C),wy(C),r*k,0,6.2832);mctx.fill()});
+  ZONES.map(z=>[Math.min(RIM,z.d),z.fill]).reverse().concat(STRIP?[]:[[TOWN,'#6b6a58']]).forEach(([r,c])=>{mctx.fillStyle=c;mctx.beginPath();mctx.arc(wx(C),wy(C),r*k,0,6.2832);mctx.fill()});
+  if(STRIP){mctx.restore();mctx.strokeStyle='#c58bff';mctx.lineWidth=2;mctx.beginPath();stripPts().forEach((p,q)=>q?mctx.lineTo(wx(p[0]),wy(p[1])):mctx.moveTo(wx(p[0]),wy(p[1])));mctx.closePath();mctx.stroke()}
   const near=(x,y)=>{const dx=x-P.x,dy=y-P.y;return dx*dx+dy*dy<=R2};
   for(const o of ores)if(o.cd<=0&&near(o.x,o.y)){mctx.fillStyle='#ffc43d';mctx.fillRect(wx(o.x)-2,wy(o.y)-2,4,4)}
+  try{treMini(wx,wy)}catch(e){} /* v5_567 */
   for(const m of mons){if(m.dead||!near(m.x,m.y))continue;if(m.boss){mctx.fillStyle='#ff9a9a';mctx.beginPath();mctx.arc(wx(m.x),wy(m.y),4.5,0,6.2832);mctx.fill()}else{mctx.fillStyle='#8fd8ff';mctx.fillRect(wx(m.x)-1.5,wy(m.y)-1.5,3,3)}}
   if(MP)for(const q of NET.peers.values()){if(!near(q.x,q.y))continue;mctx.fillStyle=PARTY.ids.has(q.id)?'#5fa8ff':'#ff3b3b';mctx.beginPath();mctx.arc(wx(q.x),wy(q.y),4.5,0,6.2832);mctx.fill()}
   mctx.save();mctx.translate(cx,cy);mctx.rotate(MODE3D&&window.THREE?Math.atan2(-Math.cos(camView.yaw),-Math.sin(camView.yaw)):P.face); /* v5_182 arrow = where the 3D camera looks (the camera orbits at (sin yaw, cos yaw) from you, so it looks along (-sin yaw, -cos yaw)); 2D mode keeps your facing */

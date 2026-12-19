@@ -124,6 +124,9 @@ func main() {
 	frs = loadFriends()
 	cls = loadClans() // v5_493
 	mkt = loadMarket() // v5_364
+	wbs = loadWB()     // v5_571 World Boss events (worldboss.go)
+	loadRift()         // v5_573 Raid Tickets of the Rift runs (rift.go)
+	lbs = loadLB()     // v5_570 weekly leaderboards (leaderboard.go)
 	hub := newHub()
 	theHub = hub
 	go hub.run()

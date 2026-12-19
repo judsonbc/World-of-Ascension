@@ -110,12 +110,14 @@ function cvClick0(e){
       else{P.sel=m;tapO=m;tapT=now}
       return}
   }
+  {const tc=trePick(e,wx,wy);if(tc){P.sel=null;treStart(tc);return}} /* v5_568 click / tap a treasure chest on a roof: opens it (5-10 s) */
   /* players: left click selects (above), right click attacks (contextmenu handler) */
   for(const o of ores){
     if(o.cd<=0&&dist(o.x,o.y,wx,wy)<50+ex){P.sel=null;P.task=o;P.target=null;P.mv=null;P.fol=null;P.mine=0;return}
   }
   /* v5_110 left click / single tap on the ground = move there. A ripple + a marker on the ground show the destination. */
   let gx=wx,gy=wy;if(MODE3D&&T3.r&&!w3){const h=skyHeading(e);if(!h)return;gx=P.x+h.x*600;gy=P.y+h.y*600}
+  if(STRIP){const q=stripClamp(gx,gy);gx=q.x;gy=q.y} /* v5_575 a Rift strip */
   {const dc=dist(gx,gy,C,C);if(dc>RIM-60){gx=C+(gx-C)/dc*(RIM-60);gy=C+(gy-C)/dc*(RIM-60)}} /* v5_312 the world-edge clamp now also applies to a normal ground click */ /* v5_276 clicked the sky / above the horizon: walk 600 units toward that direction */
   if(PHONE&&P.tapMove===false)return; /* v5_134 phone option 'Tap to move' is off: the joystick is the only way to walk (monsters, ore and the shop can still be tapped) */
   {const fd=freeDest(gx,gy);gx=fd.x;gy=fd.y} /* v5_466 clicked inside a building / solid: walk to the nearest spot outside it */
@@ -214,6 +216,7 @@ function nearestOre(){let best=null,bd=1e9;for(const o of ores){if(o.cd>0)contin
 function stopMine(msg){if(!amine)return;amine=false;amWait=false;$('bMine').classList.remove('on');if(msg)say(msg,'#8d9aa2')}
 function startMine(){ /* toggle: keeps walking to the next ready ore vein after each one is mined */
   if(amine){stopMine('Auto-mine off.');P.task=null;P.mine=0;return}
+  {const tc=treNearest();if(tc){treStart(tc);return}} /* v5_568 a treasure chest within reach: E / Mine opens it instead */
   amine=true;amWait=false;amT=0;$('bMine').classList.add('on');
   if(auto){auto=false;$('bAuto').classList.remove('on')}
   const best=nearestOre();

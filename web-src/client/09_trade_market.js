@@ -20,7 +20,7 @@ const trName=it=>{const q=GEAR.find(z=>z.k===it.slot);return gearName(q,it)};
 function trItemRow(it,right){
   const d=document.createElement('div');d.className='trit';
   const a=document.createElement('div');a.className='trin';const b=document.createElement('b');b.textContent=trName(it)+' (G'+it.g+')';b.style.color=it.set>0&&setOk(it.set)?SETS[it.set-1].c:it.col;
-  const s=document.createElement('small');s.textContent=statTxt(it.st,0,null);a.appendChild(b);a.appendChild(s);d.appendChild(a);if(right)d.appendChild(right);return d}
+  const s=document.createElement('small');s.textContent=statTxt(it.st,0,null);a.appendChild(b);a.appendChild(s);const lf=document.createElement('div');lf.className='trlf';lf.appendChild(mkIcon(it));lf.appendChild(a);d.appendChild(lf);if(right)d.appendChild(right);return d} /* v5_565 every item row shows the item's real icon (same SVG as the bag) */
 function trBtn(txt,fn,cls){const b=document.createElement('button');b.type='button';b.className='btn'+(cls?' '+cls:'');b.textContent=txt;b.addEventListener('click',e=>{e.stopPropagation();fn()});return b}
 const trOnline=()=>NET.on&&NET.joined;
 /* ---------------- the offer of this player ---------------- */
@@ -168,72 +168,152 @@ function boxApply(b){
 /* ---------------- market board ---------------- */
 function mktNet(m){
   switch(m.m){
-    case 'l':MK.list=Array.isArray(m.l)?m.l:[];MK.t0=Date.now()-0;MK.now=+m.now||0;mkRender();break;
+    case 'l':MK.list=Array.isArray(m.l)?m.l:[];MK.t0=Date.now()-0;MK.now=+m.now||0;try{mkTrack()}catch(e){}mkRender();break;
     case 'box':{
       MK.box=m.b||null;if(m.ak)MK.ackWait=false;
       if(MK.ackWait&&!m.ak&&Date.now()-MK.ackT>5000&&MK.lastAck){ /* v5_366 no answer yet: say it again (the server clamps to what is there) instead of collecting the same box a second time */
         if(MK.ackN<4){MK.ackN++;MK.ackT=Date.now();netSend({t:'mkt',m:'ack',tr:MK.lastAck})}else MK.ackWait=false}
       if(!MK.ackWait)boxApply(MK.box);mkRender();break}
-    case 'ok':if(m.k==='sell'){say('Item listed on the market.','#8ff0b0');MK.pend=null;MK.sellU=null;MK.tab='m'}else if(m.k==='buy'){say('Purchased! The item is on its way to your bag.','#8ff0b0');MK.pend=null}else if(m.k==='cancel')say('Listing cancelled. The item is in your delivery box.','#ffc43d');mkRender();break;
+    case 'ok':if(m.k==='sell'){say('Item listed on the market.','#8ff0b0');MK.pend=null;MK.sellU=null;MK.tab='m';netSend({t:'mkt',m:'list'})}else if(m.k==='buy'){say('Purchased! The item is on its way to your bag.','#8ff0b0');if(MK.pend){MK.hist.unshift({n:MK.pend.n,p:MK.pend.price,t:Date.now(),it:MK.pend.it||null});MK.hist.length=Math.min(MK.hist.length,50);mkSave('woa_mkhist',MK.hist)}MK.pend=null}else if(m.k==='cancel')say('Listing cancelled. The item is in your delivery box.','#ffc43d');mkRender();break;
     case 'err':{
       say(String(m.x||'Market error'),'#ff4b38',6000);
       if(MK.pend&&MK.pend.k==='buy'&&m.k==='buy'){P.coins=Math.min(2000000000,P.coins+MK.pend.price);save()} /* the purchase did not happen: the coins come back */
       if(m.k==='sell'||m.k==='buy')MK.pend=null;mkRender();break}
-    case 'sale':say(String(m.n)+' bought your item for '+trFmt(m.p)+' coins. The coins are in your delivery box.','#ffd27a',8000);mktBoxPoll();break;
+    case 'sale':try{mkSaleNote(m)}catch(e){}say(String(m.n)+' bought your item for '+trFmt(m.p)+' coins. The coins are in your delivery box.','#ffd27a',8000);mktBoxPoll();break;
   }}
+/* v5_565 SOLD LOG: the Settlement tab lists the items you sold. The server only says who paid how much, so the client remembers your own listings (MK.mine)
+   and logs a listing as sold when a 'sale' message matches its price, or when it vanishes from the list without being cancelled or expiring. Kept in this browser only. */
+function mkSoldAdd(id,it,p,n){if(MK.sold.some(x=>x.id===id))return;MK.sold.unshift({id:id,it:it||null,p:+p||0,n:String(n||''),t:Date.now()});MK.sold.length=Math.min(MK.sold.length,60);mkSave('woa_mksold',MK.sold)}
+function mkSaleNote(m){let hit=null;for(const id in MK.mine){const e=MK.mine[id];if(e.p===(+m.p||0)&&!MK.sold.some(x=>x.id===id)){hit=id;break}}
+  if(hit){mkSoldAdd(hit,MK.mine[hit].it,MK.mine[hit].p,m.n)}else mkSoldAdd('s'+Date.now(),null,m.p,m.n);
+  if(MK.tab==='x')mkRender()}
+function mkTrack(){const cur={};for(const l of MK.list)if(l&&l.o)cur[l.id]={it:l.it,p:l.p,e:l.e||0};
+  for(const id in MK.mine){if(cur[id])continue;const e=MK.mine[id];
+    if(MK.canc[id]||(e.e||0)<=(MK.now||0)+5||MK.sold.some(x=>x.id===id))continue; /* cancelled by you, expired, or already logged */
+    mkSoldAdd(id,e.it,e.p,'')}
+  MK.mine=cur;mkSave('woa_mkmine',cur)}
 function mkLeft(l){const s=Math.max(0,(l.e||0)-(MK.now||0)-Math.floor((Date.now()-MK.t0)/1000));return s>=3600?Math.floor(s/3600)+'h '+Math.floor(s%3600/60)+'m':Math.max(1,Math.floor(s/60))+'m'}
 function mkOpen(tab){if(!trOnline()){say('The market needs the multiplayer server.','#8d9aa2');return}if(tab)MK.tab=tab;$('mkt').hidden=false;netSend({t:'mkt',m:'list'});mkRender()}
 function mkClose(){$('mkt').hidden=true}
-function mkBuy(l){
+function mkBuy(l,it){
   if(MK.pend)return;if(P.coins<l.p){say('Not enough coins.','#ff4b38');return}
-  P.coins-=l.p;MK.pend={k:'buy',price:l.p};save();netSend({t:'mkt',m:'buy',tr:{id:l.id,p:l.p}});mkRender()}
+  P.coins-=l.p;MK.pend={k:'buy',price:l.p,n:it?trName(it)+' (G'+it.g+')':'Item',it:it?trOut(it):null};save();netSend({t:'mkt',m:'buy',tr:{id:l.id,p:l.p}});mkRender()}
 function mkSell(){
   const it=trQ(MK.sellU);if(!it||MK.pend)return;const p=Math.floor(+MK.price||0);
   if(p<1||p>1000000000){say('Enter a price from 1 to 1,000,000,000 coins.','#ff4b38');return}
   const A=bagArr(),i=A.indexOf(it);A.splice(i,1);MK.pend={k:'sell'};save();
   netSend({t:'mkt',m:'sell',tr:{it:trOut(it),p:p,h:MK.hrs}});if(!$('bag').hidden)try{renderBag()}catch(e){}mkRender()}
+/* v5_563 market polish: Search / Register / My listings / Settlement tabs, category sidebar, filter bar, grouped rows (lowest price + sale count) */
+const MK_CATS=[['Weapon',['wpn','wpn2']],['Armor',['robe','legs','boot','glove','belt']],['Accessory',['ear','ring','neck','brace']]];
+const mkLoad=k=>{try{return JSON.parse(localStorage.getItem(k)||'null')}catch(e){return null}},mkSave=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}};
+MK.sold=mkLoad('woa_mksold')||[];MK.mine=mkLoad('woa_mkmine')||{};MK.canc={};MK.cat='';MK.open={};MK.gmin='';MK.gmax='';MK.fav=mkLoad('woa_mkfav')||{};MK.favOnly=false;MK.hist=mkLoad('woa_mkhist')||[];MK.col='new';MK.dir=1;
+const mkEl=(t,c,x)=>{const e=document.createElement(t);if(c)e.className=c;if(x!=null)e.textContent=x;return e};
+const mkSlotName=k=>{const q=GEAR.find(z=>z.k===k);return q?q.n:k};
+const mkKey=it=>it.slot+'|'+it.g+'|'+it.r+'|'+(it.set|0);
+function mkIcon(it){ /* v5_565 the same item icon as the bag slot (rarity background + gear SVG + grade + SET tag) instead of a plain box with a letter */
+  const q=GEAR.find(z=>z.k===it.slot),rc=RAR[it.r]||RAR[0],d=mkEl('div','bslot mkbs '+(rc.cls||'rare'));
+  if(q&&ICONS[q.k])d.innerHTML=ICONS[q.k](rc.c);
+  d.appendChild(mkEl('span','q','G'+it.g));
+  if(it.set>0&&setOk(it.set)){const sg=mkEl('span','stg','SET');sg.style.background=SETS[it.set-1].c;d.appendChild(sg)}
+  return d}
+function mkCoin(n){const d=mkEl('span','mkprice');d.appendChild(mkEl('span','mkcoin'));d.appendChild(document.createTextNode(trFmt(n)));return d}
+function mkRows(){
+  let rows=MK.list.map(l=>({l:l,it:trSan(l.it)})).filter(x=>x.it&&!x.l.o);
+  return rows}
+function mkSearch(body){
+  const all=mkRows(),cnt={};for(const x of all)cnt[x.it.slot]=(cnt[x.it.slot]||0)+1;
+  const wrap=mkEl('div','mkwrap'),side=mkEl('div','mkside'),main=mkEl('div','mkmain');
+  const mk=(label,val,n,cls)=>{const b=mkEl('button','mkcat'+(cls?' '+cls:'')+(MK.cat===val?' on':''));b.type='button';b.appendChild(mkEl('span','',label));if(n!=null)b.appendChild(mkEl('em','',n));b.addEventListener('click',()=>{MK.cat=val;mkRender()});return b};
+  side.appendChild(mk('All items','',all.length));
+  for(const [g,ks] of MK_CATS){
+    const gn=ks.reduce((a,k)=>a+(cnt[k]||0),0),op=MK.cat===g||ks.includes(MK.cat);
+    side.appendChild(mk((op?'▾ ':'▸ ')+g,g,gn,'grp'));
+    if(op)for(const k of ks)side.appendChild(mk(mkSlotName(k),k,cnt[k]||0,'sub'))}
+  const fb=mkEl('div','mkfbar');
+  const q=mkEl('input');q.type='text';q.placeholder='Search item name or stat';q.value=MK.q;q.addEventListener('change',()=>{MK.q=q.value;mkRender()});
+  const gl=mkEl('span','mklbl','Grade');
+  const g1=mkEl('input','mknum');g1.type='number';g1.min=1;g1.placeholder='min';g1.value=MK.gmin;g1.addEventListener('change',()=>{MK.gmin=g1.value;mkRender()});
+  const g2=mkEl('input','mknum');g2.type='number';g2.min=1;g2.placeholder='max';g2.value=MK.gmax;g2.addEventListener('change',()=>{MK.gmax=g2.value;mkRender()});
+  const r=mkEl('select');for(const [v,t] of [['','All rarities']].concat(RAR.map((x,i)=>[String(i),x.n]))){const o=mkEl('option','',t);o.value=v;r.appendChild(o)}r.value=MK.rar;r.addEventListener('change',()=>{MK.rar=r.value;mkRender()});
+  fb.appendChild(q);fb.appendChild(gl);fb.appendChild(g1);fb.appendChild(g2);fb.appendChild(r);
+  fb.appendChild(trBtn('★ Favorites',()=>{MK.favOnly=!MK.favOnly;mkRender()},'sm'+(MK.favOnly?' pri':'')));
+  fb.appendChild(trBtn('Refresh',()=>netSend({t:'mkt',m:'list'}),'sm'));
+  fb.appendChild(trBtn('Reset',()=>{MK.q='';MK.rar='';MK.gmin='';MK.gmax='';MK.cat='';MK.favOnly=false;MK.col='new';MK.dir=1;mkRender()},'sm'));
+  main.appendChild(fb);
+  let rows=all;
+  if(MK.cat){const ks=MK_CATS.find(c=>c[0]===MK.cat);const set=ks?ks[1]:[MK.cat];rows=rows.filter(x=>set.includes(x.it.slot))}
+  const qq=MK.q.trim().toLowerCase();if(qq)rows=rows.filter(x=>(trName(x.it)+' '+statTxt(x.it.st,0,null)).toLowerCase().includes(qq));
+  if(MK.rar!=='')rows=rows.filter(x=>String(x.it.r)===MK.rar);
+  const lo=parseInt(MK.gmin)||0,hi=parseInt(MK.gmax)||1e9;rows=rows.filter(x=>x.it.g>=lo&&x.it.g<=hi);
+  if(MK.favOnly)rows=rows.filter(x=>MK.fav[mkKey(x.it)]);
+  const gm=new Map();for(const x of rows){const k=mkKey(x.it);let g=gm.get(k);if(!g){g={k:k,it:x.it,ls:[],lo:Infinity,id:0};gm.set(k,g)}g.ls.push(x);g.lo=Math.min(g.lo,x.l.p);g.id=Math.max(g.id,x.l.id)}
+  const gs=[...gm.values()];
+  const cmp={name:(a,b)=>trName(a.it).localeCompare(trName(b.it))||a.it.g-b.it.g,price:(a,b)=>a.lo-b.lo,count:(a,b)=>a.ls.length-b.ls.length,new:(a,b)=>b.id-a.id}[MK.col]||(()=>0);
+  gs.sort((a,b)=>cmp(a,b)*(MK.col==='new'?1:MK.dir));
+  const head=mkEl('div','mkhead');
+  for(const [c,t] of [['name','Item Name'],['price','Lowest Unit Price'],['count','Sale List']]){const h=mkEl('button','mkh'+(c==='name'?' l':''),t+(MK.col===c?(MK.dir>0?' ▲':' ▼'):''));h.type='button';h.addEventListener('click',()=>{if(MK.col===c)MK.dir=-MK.dir;else{MK.col=c;MK.dir=1}mkRender()});head.appendChild(h)}
+  main.appendChild(head);
+  const list=mkEl('div','mklist2');
+  if(!gs.length)list.appendChild(mkEl('div','trempty','No items match your search.'));
+  for(const g of gs){
+    const row=mkEl('div','mkrow'+(MK.open[g.k]?' open':''));
+    const star=mkEl('button','mkstar'+(MK.fav[g.k]?' on':''),MK.fav[g.k]?'★':'☆');star.type='button';
+    star.addEventListener('click',e=>{e.stopPropagation();if(MK.fav[g.k])delete MK.fav[g.k];else MK.fav[g.k]=1;mkSave('woa_mkfav',MK.fav);mkRender()});
+    row.appendChild(star);row.appendChild(mkIcon(g.it));
+    const nm=mkEl('div','mknm'),b=mkEl('b','',trName(g.it));b.style.color=g.it.set>0&&setOk(g.it.set)?SETS[g.it.set-1].c:g.it.col;nm.appendChild(b);nm.appendChild(mkEl('small','',RAR[g.it.r].n+' · Grade '+g.it.g));row.appendChild(nm);
+    row.appendChild(mkCoin(g.lo));row.appendChild(mkEl('span','mkcnt',g.ls.length));
+    row.addEventListener('click',()=>{MK.open[g.k]=!MK.open[g.k];mkRender()});list.appendChild(row);
+    if(MK.open[g.k]){
+      const sub=mkEl('div','mksub');
+      for(const x of g.ls.slice().sort((a,b)=>a.l.p-b.l.p)){
+        const btn=trBtn('Buy',()=>mkBuy(x.l,x.it),'pri sm');btn.disabled=!!MK.pend||P.coins<x.l.p;
+        const d=mkEl('div','mkoff');const inf=mkEl('div','mkinf');inf.appendChild(mkEl('span','',statTxt(x.it.st,0,null)));inf.appendChild(mkEl('small','','Seller: '+x.l.n+' · '+mkLeft(x.l)+' left'));
+        d.appendChild(inf);d.appendChild(mkCoin(x.l.p));d.appendChild(btn);sub.appendChild(d)}
+      list.appendChild(sub)}}
+  main.appendChild(list);wrap.appendChild(side);wrap.appendChild(main);body.appendChild(wrap)}
 function mkRender(){
-  const body=$('mkBody');if(!body||$('mkt').hidden)return;body.innerHTML='';
-  const tabs=document.createElement('div');tabs.className='nesttabs';
-  const boxN=MK.box?(MK.box.it||[]).length:0;
-  for(const [k,t] of [['b','Browse'],['s','Sell'],['m','My listings'],['x','Delivery box'+(boxHas(MK.box)?' *':'')]]){const b=trBtn(t,()=>{MK.tab=k;mkRender()},MK.tab===k?'pri':'');tabs.appendChild(b)}
-  body.appendChild(tabs);
-  const cn=document.createElement('div');cn.className='trline';cn.textContent='Your coins: '+trFmt(P.coins);body.appendChild(cn);
-  const list=document.createElement('div');list.className='mklist';
-  if(MK.tab==='b'){
-    const f=document.createElement('div');f.className='mkfilter';
-    const q=document.createElement('input');q.type='text';q.placeholder='Search...';q.value=MK.q;q.addEventListener('change',()=>{MK.q=q.value;mkRender()});f.appendChild(q);
-    const r=document.createElement('select');for(const [v,t] of [['','All rarities']].concat(RAR.map((x,i)=>[String(i),x.n]))){const o=document.createElement('option');o.value=v;o.textContent=t;r.appendChild(o)}r.value=MK.rar;r.addEventListener('change',()=>{MK.rar=r.value;mkRender()});f.appendChild(r);
-    const s=document.createElement('select');for(const [v,t] of [['new','Newest'],['lo','Price: low'],['hi','Price: high']]){const o=document.createElement('option');o.value=v;o.textContent=t;s.appendChild(o)}s.value=MK.sort;s.addEventListener('change',()=>{MK.sort=s.value;mkRender()});f.appendChild(s);
-    f.appendChild(trBtn('Refresh',()=>netSend({t:'mkt',m:'list'}),'sm'));body.appendChild(f);
-    let rows=MK.list.map(l=>({l:l,it:trSan(l.it)})).filter(x=>x.it&&!x.l.o);
-    const qq=MK.q.trim().toLowerCase();if(qq)rows=rows.filter(x=>(trName(x.it)+' '+statTxt(x.it.st,0,null)).toLowerCase().includes(qq));
-    if(MK.rar!=='')rows=rows.filter(x=>String(x.it.r)===MK.rar);
-    if(MK.sort==='lo')rows.sort((a,b)=>a.l.p-b.l.p);else if(MK.sort==='hi')rows.sort((a,b)=>b.l.p-a.l.p);
-    if(!rows.length){const e=document.createElement('div');e.className='trempty';e.textContent='Nothing for sale.';list.appendChild(e)}
-    for(const x of rows){
-      const btn=trBtn(trFmt(x.l.p)+' coins',()=>mkBuy(x.l),'pri sm');btn.disabled=!!MK.pend||P.coins<x.l.p;
-      const row=trItemRow(x.it,btn);const sm=document.createElement('small');sm.className='trsub';sm.textContent='Seller: '+x.l.n+' - '+mkLeft(x.l)+' left';row.firstChild.appendChild(sm);list.appendChild(row)}
-  }else if(MK.tab==='s'){
+  const body=$('mkBody');if(!body||$('mkt').hidden)return;const keep=body.querySelector('.mklist2'),sc=keep?keep.scrollTop:0;body.innerHTML='';
+  const top=mkEl('div','mktop');
+  const tabs=mkEl('div','mktabs');
+  for(const [k,t] of [['b','Search'],['s','Register Sales'],['m','My Listings'],['x','Settlement'+(boxHas(MK.box)?' •':'')],['h','Purchase History']]){const b=mkEl('button','mktab'+(MK.tab===k?' on':''),t);b.type='button';b.addEventListener('click',()=>{MK.tab=k;mkRender()});tabs.appendChild(b)}
+  top.appendChild(tabs);const cn=mkEl('div','mkcoins');cn.appendChild(mkEl('span','mkcoin'));cn.appendChild(document.createTextNode(trFmt(P.coins)));top.appendChild(cn);body.appendChild(top);
+  const list=mkEl('div','mklist');
+  if(MK.tab==='b'){mkSearch(body);const l2=body.querySelector('.mklist2');if(l2)l2.scrollTop=sc;return}
+  else if(MK.tab==='s'){
     const spare=bagArr().filter(it=>!it.bd);
-    if(!spare.length){const e=document.createElement('div');e.className='trempty';e.textContent='No spare gear in the bag to sell.';list.appendChild(e)}
+    list.className='mklist mkbig';
+    if(!spare.length)list.appendChild(mkEl('div','trempty','No spare gear in the bag to sell.'));
     for(const it of spare){const r=trItemRow(it,null);r.classList.add('click');if(MK.sellU===it.u)r.classList.add('sel');r.addEventListener('click',()=>{MK.sellU=it.u;mkRender()});list.appendChild(r)}
-    const f=document.createElement('div');f.className='mkfilter';
-    const p=document.createElement('input');p.type='number';p.min=1;p.placeholder='Price in coins';p.value=MK.price;p.addEventListener('input',()=>{MK.price=p.value});f.appendChild(p);
-    const h=document.createElement('select');for(const v of [6,24,72]){const o=document.createElement('option');o.value=v;o.textContent=v+' hours';h.appendChild(o)}h.value=MK.hrs;h.addEventListener('change',()=>{MK.hrs=+h.value});f.appendChild(h);
+    const f=mkEl('div','mkfilter');
+    const p=mkEl('input');p.type='number';p.min=1;p.placeholder='Price in coins';p.value=MK.price;p.addEventListener('input',()=>{MK.price=p.value});f.appendChild(p);
+    const h=mkEl('select');for(const v of [6,24,72]){const o=mkEl('option','',v+' hours');o.value=v;h.appendChild(o)}h.value=MK.hrs;h.addEventListener('change',()=>{MK.hrs=+h.value});f.appendChild(h);
     const go=trBtn('List item',mkSell,'pri');go.disabled=!MK.sellU||!!MK.pend;f.appendChild(go);body.appendChild(list);body.appendChild(f);return
   }else if(MK.tab==='m'){
+    list.className='mklist mkbig';
     const rows=MK.list.filter(l=>l.o).map(l=>({l:l,it:trSan(l.it)})).filter(x=>x.it);
-    if(!rows.length){const e=document.createElement('div');e.className='trempty';e.textContent='You have nothing listed.';list.appendChild(e)}
-    for(const x of rows){const row=trItemRow(x.it,trBtn('Cancel',()=>netSend({t:'mkt',m:'cancel',tr:{id:x.l.id}}),'sm'));const sm=document.createElement('small');sm.className='trsub';sm.textContent=trFmt(x.l.p)+' coins - '+mkLeft(x.l)+' left';row.firstChild.appendChild(sm);list.appendChild(row)}
+    if(!rows.length)list.appendChild(mkEl('div','trempty','You have nothing listed.'));
+    for(const x of rows){const row=trItemRow(x.it,trBtn('Cancel',()=>{MK.canc[x.l.id]=1;netSend({t:'mkt',m:'cancel',tr:{id:x.l.id}})},'sm'));const sm=mkEl('small','trsub',trFmt(x.l.p)+' coins - '+mkLeft(x.l)+' left');row.querySelector('.trin').appendChild(sm);list.appendChild(row)}
+  }else if(MK.tab==='h'){
+    list.className='mklist mkbig';
+    if(!MK.hist.length)list.appendChild(mkEl('div','trempty','No purchases yet on this device.'));
+    for(const h of MK.hist){const d=mkEl('div','trit');const lf=mkEl('div','trlf');const hi=h.it?trSan(h.it):null;if(hi)lf.appendChild(mkIcon(hi));const a=mkEl('div','trin');a.appendChild(mkEl('b','',h.n));a.appendChild(mkEl('small','',new Date(h.t).toLocaleString()));lf.appendChild(a);d.appendChild(lf);d.appendChild(mkCoin(h.p));list.appendChild(d)}
   }else{
+    list.className='mklist mkbig';
     const b=MK.box||{};
-    if(!boxHas(b)){const e=document.createElement('div');e.className='trempty';e.textContent='Your delivery box is empty. Sales, returned items and trades arrive here and are collected automatically.';list.appendChild(e)}
-    for(const bi of b.it||[]){const it=trSan(bi.it);if(it)list.appendChild(trItemRow(it,null))}
-    const sm=boxSum(b);
-    for(const [t,v] of [['Coins',sm.c],['Ore',sm.o],['Pet Eggs',sm.e]])if(v){const d=document.createElement('div');d.className='trline';d.textContent=t+': '+trFmt(v);list.appendChild(d)}
-    for(const k in sm.pt){const p=petParse(k);if(p.s>=0&&p.s<PET_SP.length){const d=document.createElement('div');d.className='trline';d.textContent=petName(p.s,p.c)+' x'+sm.pt[k];list.appendChild(d)}}
-    body.appendChild(list);if(boxHas(b)){const bt=document.createElement('div');bt.className='bagbtns';bt.appendChild(trBtn('Collect now',()=>boxApply(MK.box),'pri'));body.appendChild(bt)}return
+    if(boxHas(b)){
+      list.appendChild(mkEl('div','mkhd','Waiting in your delivery box'));
+      for(const bi of b.it||[]){const it=trSan(bi.it);if(it)list.appendChild(trItemRow(it,null))}
+      const sm=boxSum(b);
+      for(const [t,v] of [['Coins',sm.c],['Ore',sm.o],['Pet Eggs',sm.e]])if(v)list.appendChild(mkEl('div','trline',t+': '+trFmt(v)));
+      for(const k in sm.pt){const p=petParse(k);if(p.s>=0&&p.s<PET_SP.length)list.appendChild(mkEl('div','trline',petName(p.s,p.c)+' x'+sm.pt[k]))}}
+    list.appendChild(mkEl('div','mkhd','Sold items'));
+    if(!MK.sold.length)list.appendChild(mkEl('div','trempty','No sales logged on this device yet. Items you sell on the market appear here with their icon and price.'));
+    for(const sd of MK.sold){const it=sd.it?trSan(sd.it):null;const d=mkEl('div','trit');const lf=mkEl('div','trlf');
+      if(it)lf.appendChild(mkIcon(it));else lf.appendChild(mkEl('div','mkbs bslot cm'));
+      const a=mkEl('div','trin'),nb=mkEl('b','',it?trName(it)+' (G'+it.g+')':'Sold item');if(it)nb.style.color=it.set>0&&setOk(it.set)?SETS[it.set-1].c:it.col;a.appendChild(nb);
+      a.appendChild(mkEl('small','',(sd.n?'Sold to '+sd.n+' · ':'Sold · ')+new Date(sd.t).toLocaleString()));
+      lf.appendChild(a);d.appendChild(lf);d.appendChild(mkCoin(sd.p));list.appendChild(d)}
+    body.appendChild(list);if(boxHas(b)){const bt=mkEl('div','bagbtns');bt.appendChild(trBtn('Collect now',()=>boxApply(MK.box),'pri'));body.appendChild(bt)}return
   }
   body.appendChild(list)}
 /* ---------------- wiring ---------------- */

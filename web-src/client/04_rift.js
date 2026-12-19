@@ -1,0 +1,391 @@
+/* ---------- v5_573 RIFT RUNS (simple raid) + v5_574 RAID LOBBIES ----------
+   v5_574: Menu > Rift is now the "Raid Party" window: the rifts on the left (one per 20 boss levels), the open raids of the picked rift on the right (tap one to join, no approval by the
+   leader; Private asks for the password), "Create a Raid" (introduction, Public / Private / Clan, PS requirement) opens a lobby with 5 slots: the leader can kick, toggle Auto-Start and Start.
+   The window fits phones (landscape and portrait: own layout, no zoom). Server side: riftlobby.go. Messages: {"t":"rfo"} the list of open raids, {"t":"rfy"} your lobby.
+   An instanced boss run for a Rift party (up to 5 players, see 08_network_social.js partyCap) or a lone player. Menu > Rift (chat /rift): pick a rift, check the required PS and your
+   Raid Tickets, "Create a Raid" (the party leader starts it for the whole party, everybody spends 1 ticket). Inside, a HUD shows the boss HP, the time left and the top damage.
+   The server does everything (rift.go): the run is its own realm, the reward is the same {"t":"wbrw"} message as the World Boss reward. Protocol: see the top of rift.go. */
+const RF={on:false,n:'',hp:0,mx:0,e:0,tp:[],you:[0,0],gs:0,gg:0,gt:5,mn:false,res:0,list:[],tk:0,tkMax:3,got:false,sel:0,inRun:false,selInit:false,lobbies:[],lobGot:false,lob:null,rw:null,rs:null,view:'list',pwFor:null,cr:{tx:'',pv:0,pw:'',ps:0}};
+const rfEsc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+/* the server moves you into / out of a run by itself (a plain "world" message): put the player at the arrival spot of the new realm like arriveWorld() does */
+/* v5_575 where you stand up (arrival, after a death): in a Rift strip the start pad, or the last group you cleared; anywhere else the hub */
+function rfCp(){const s=STRIP;if(!s)return{x:C,y:C+110};const k=Math.min(RF.gs|0,s.g.length);return{x:C+(Math.random()*2-1)*180,y:k>0?C-s.g[k-1]:C-s.y0-110}}
+function rfArrive(){{const q=rfCp();P.x=q.x;P.y=q.y}P.target=null;P.mv=null;P.task=null;P.mine=0;P.pvpT=0;P.fol=null;stopMine();ring(P.x,P.y,110,'#ffffff');ring(P.x,P.y,70,'#c58bff');spark(P.x,P.y,'#ffffff',26,240,.8,3.2,100)}
+function rfNet(m){
+  switch(m.t){
+    case 'rfl':
+      RF.list=(m.r||[]).map(e=>({i:e[0]|0,n:String(e[1]),d:String(e[2]),w:e[3]|0,lv:e[4]|0,ps:e[5]|0,o:e[6]|0}));
+      RF.tk=m.tk|0;RF.tkMax=m.mx|0||3;RF.inRun=!!m.in;RF.got=true;
+      if(RF.sel>=RF.list.length)RF.sel=0;
+      if(!RF.selInit&&RF.list.length){RF.selInit=true;const ps=psVal();let b=0;RF.list.forEach((x,i)=>{if(x.ps<=ps)b=i});RF.sel=b;rfAskLobbies();rfScroll=true} /* first time: the best rift you qualify for */
+      rfRender();break;
+    case 'rfo':{ /* the open raids of one rift */
+      const d=RF.list[RF.sel];if(!d||(m.i|0)!==d.i)break;
+      RF.lobbies=(m.r||[]).map(e=>({id:e[0]|0,t:String(e[1]),ln:String(e[2]),ll:e[3]|0,n:e[4]|0,mx:e[5]|0||5,ps:e[6]|0,pv:e[7]|0}));RF.lobGot=true;
+      if(RF.view==='list')rfRender();break}
+    case 'rfy':{ /* your lobby, or none */
+      const was=!!RF.lob;
+      if(m.x){RF.lob=null;if(RF.view==='lobby')RF.view='list';RF.pwFor=null}
+      else{RF.lob={id:m.id|0,i:m.i|0,t:String(m.n||''),l:m.l|0,pv:m.pv|0,ps:m.ps|0,au:!!m.au,mx:m.mx|0||5,m:(m.m||[]).map(e=>({id:e[0]|0,n:String(e[1]),lv:e[2]|0,ps:e[3]|0,c:e[4]|0}))};RF.view='lobby';RF.pwFor=null}
+      if(m.note){if(RF_UI&&!RF_UI.hidden)rfToast(String(m.note));else say(String(m.note),'#8fd0ff',6000)}
+      if(RF.lob&&!was&&(!RF_UI||RF_UI.hidden))say('Raid lobby: '+RF.lob.t+' ('+RF.lob.m.length+'/'+RF.lob.mx+'). Open Menu > Rift to see it.','#8fd0ff',7000);
+      rfRender(1);break}
+    case 'rfd':
+      if(!RF.on){rfArrive();rfClose()}
+      RF.on=true;RF.res=0;RF.n=String(m.n||'Rift');RF.hp=+m.hp||0;RF.mx=+m.mx||0;RF.e=+m.e||0;
+      RF.tp=(m.tp||[]).map(e=>({n:String(e[0]),d:+e[1]||0}));RF.you=m.you||[0,0];RF.gs=m.gs|0;RF.gg=m.gg===undefined?RF.gs:(m.gg|0);RF.gt=m.gt|0||5;RF.mn=!!m.mn;
+      rfHud();break;
+    case 'rfr': /* the run is over: result window with your rewards, then you are taken out automatically */
+      RF.rs={ok:!!m.ok,n:String(m.n||'Rift'),lv:m.lv|0,ct:m.ct|0,end:Date.now()+(m.left|0)*1000,got:!!m.rw,pt:(m.pt||[]).map(e=>({n:String(e[0]),d:+e[1]||0,s:+e[2]||0,r:e[3]|0})),tab:0};
+      rfResult();break;
+    case 'rfe':
+      if(m.x){RF.on=false;RF.res=0;RF.gs=0;RF.gg=0;RF.mn=false;RF.rs=null;RF.rw=null;rfResClose();rfHud();rfArrive();break} /* taken out of the run (back in the world you came from) */
+      RF.res=m.ok?1:2;rfHud();break;
+  }
+}
+/* ---- v5_577 GATES + AUTO-HUNT in a Rift strip ----
+   The groups must be cleared in order: while group RF.gg (0-based, sent by the server as "gg") still has monsters, nobody walks north of its gate (riftGateY in riftstrip.go; STRIP.gm = margin
+   behind the group centre). stripGateY() is that line as a world y, or null when the way is open (no run / all 5 groups down). Auto-hunt reaches every monster of the group it stands in
+   (RF_HUNT_R: a group is 1360 wide x 900 deep, so two monsters can be 1630 apart) and, when nothing is left in reach, walks on to the next group and finally the boss (rfAutoGo). */
+const RF_HUNT_R=1700;
+function stripGateY(){if(!STRIP||!RF.on)return null;const k=RF.gg|0;return k<STRIP.g.length?C-STRIP.g[k]-STRIP.gm:null}
+function rfAutoGo(){ /* where auto-hunt walks when no monster is in reach: the centre of the first group that is not cleared, then the boss; s = how close it gets */
+  if(!STRIP||!RF.on||RF.res)return null;
+  const k=RF.gg|0;
+  return k<STRIP.g.length?{x:C,y:C-STRIP.g[k],s:120}:{x:C,y:C-STRIP.by+520,s:100};
+}
+/* ---- v5_577/578 MOVABLE + FOLDABLE HUD PANEL (used by the Rift panel here and the World Boss panel in 04_worldboss.js) ----
+   The panels sat at the top centre and covered the monster HP bars. Drag the title row anywhere (mouse or finger); the [-] button folds the panel into a small chip with only the title and the timer
+   ([+] opens it again). Position and folded / open are remembered in this browser under localStorage[key] = {x,y,m}. dragHudMake builds it once, dragHudSet fills it each update. */
+function dragHudPlace(h){ /* default = top centre; once moved = the saved spot, kept on screen */
+  const pos=h._pos;
+  if(!pos){h.style.left='50%';h.style.top='8px';h.style.transform='translateX(-50%)';return}
+  const w=h.offsetWidth||200,hh=h.offsetHeight||40;
+  h.style.transform='none';h.style.left=Math.round(Math.max(0,Math.min(innerWidth-Math.min(w,innerWidth),pos.x)))+'px';h.style.top=Math.round(Math.max(0,Math.min(innerHeight-Math.min(hh,innerHeight),pos.y)))+'px';
+}
+function dragHudMake(id,border,key,nameCol){
+  const h=document.createElement('div');h.id=id;h._pos=null;h._min=false;h._drag=null;
+  try{const o=JSON.parse(localStorage.getItem(key)||'null');if(o){if(typeof o.x==='number'&&typeof o.y==='number')h._pos={x:o.x,y:o.y};h._min=!!o.m}}catch(e){}
+  const save=()=>{try{localStorage.setItem(key,JSON.stringify({x:h._pos?h._pos.x:null,y:h._pos?h._pos.y:null,m:h._min}))}catch(e){}};
+  h.style.cssText='position:fixed;left:50%;top:8px;transform:translateX(-50%);z-index:30;width:min(92vw,360px);padding:6px 10px;border-radius:8px;background:rgba(14,18,24,.82);border:1px solid '+border+';font:600 11px var(--body);color:var(--paper);touch-action:none;user-select:none;-webkit-user-select:none';
+  h.innerHTML='<div class="dhh" style="display:flex;align-items:center;gap:6px;cursor:grab"><span style="color:#8d8aa0;font-size:13px;line-height:1">\u283f</span><b class="dhn" style="flex:1 1 auto;min-width:0;color:'+nameCol+';white-space:nowrap;overflow:hidden;text-overflow:ellipsis"></b><span class="dht"></span><button type="button" class="dhb" style="flex:0 0 auto;width:22px;height:20px;padding:0;border-radius:5px;border:1px solid #5b6478;background:#1d2230;color:'+nameCol+';font:700 14px/1 var(--body);cursor:pointer" title="Fold / open"></button></div><div class="dhc"></div>';
+  document.body.appendChild(h);
+  const hd=h.querySelector('.dhh'),bt=h.querySelector('.dhb');
+  bt.addEventListener('pointerdown',e=>e.stopPropagation());
+  bt.addEventListener('click',e=>{e.stopPropagation();h._min=!h._min;save();if(h._redraw)h._redraw()});
+  hd.addEventListener('pointerdown',e=>{if(e.button>0)return;const r=h.getBoundingClientRect();h._drag={id:e.pointerId,dx:e.clientX-r.left,dy:e.clientY-r.top};try{hd.setPointerCapture(e.pointerId)}catch(_){}hd.style.cursor='grabbing';e.preventDefault()});
+  hd.addEventListener('pointermove',e=>{const d=h._drag;if(!d||e.pointerId!==d.id)return;h._pos={x:e.clientX-d.dx,y:e.clientY-d.dy};dragHudPlace(h)});
+  const end=e=>{const d=h._drag;if(!d||e.pointerId!==d.id)return;h._drag=null;hd.style.cursor='grab';if(h._pos){const r=h.getBoundingClientRect();h._pos={x:r.left,y:r.top}}save()};
+  hd.addEventListener('pointerup',end);hd.addEventListener('pointercancel',end);
+  addEventListener('resize',()=>{if(!h.hidden)dragHudPlace(h)});
+  return h;
+}
+/* name = title when open, fullName ignored when folded (then just shortName); tag = html of the timer; body = html of the content; redraw = called when the fold button is pressed */
+function dragHudSet(h,shortName,fullName,tag,body,redraw,force){
+  h._redraw=redraw;
+  const nm=h.querySelector('.dhn'),tg=h.querySelector('.dht'),bt=h.querySelector('.dhb'),ct=h.querySelector('.dhc');
+  const nt=h._min?shortName:fullName;if(nm.textContent!==nt)nm.textContent=nt;
+  if(tg._s!==tag){tg._s=tag;tg.innerHTML=tag}
+  const bl=h._min?'+':'\u2013';if(bt.textContent!==bl){bt.textContent=bl;bt.title=h._min?'Open the panel':'Fold the panel (drag the title row to move it)'}
+  h.style.width=h._min?'auto':'min(92vw,360px)';ct.style.display=h._min?'none':'block';
+  if(ct._s!==body){ct._s=body;ct.innerHTML=body}
+  const m=h._min?1:0;
+  if(force||h._pl!==m||!h._c){h._pl=m;h._c=1;dragHudPlace(h)}
+}
+/* ---- HUD: boss HP bar, time left, top damage (only inside a run) ---- */
+function rfHud(force){
+  let h=$('rfHud');
+  if(!RF.on||!started){if(h)h.hidden=true;return}
+  if(!h)h=dragHudMake('rfHud','#c58bff','woa_rfhud','#d8b4ff');
+  h.hidden=false;
+  const pc=Math.max(0,Math.min(100,RF.mx>0?RF.hp/RF.mx*100:0)),left=Math.max(0,RF.e-Date.now()/1000);
+  const tag=RF.res===1?'<span style="color:#8ff0c4">CLEARED</span>':RF.res===2?'<span style="color:#ff9a6a">TIME UP</span>':Math.floor(left/60)+':'+String(Math.floor(left%60)).padStart(2,'0');
+  let s='<div style="height:9px;border-radius:5px;background:rgba(255,255,255,.12);overflow:hidden;margin:3px 0"><i style="display:block;height:100%;width:'+pc.toFixed(1)+'%;background:linear-gradient(90deg,#9b5cff,#ffc43d)"></i></div>'
+   +'<div style="display:flex;justify-content:space-between"><span>'+lbFmt(RF.hp)+' / '+lbFmt(RF.mx)+'</span><span>You: '+lbFmt(RF.you[0])+(RF.you[1]?' ('+'#'+RF.you[1]+')':'')+'</span></div>';
+  s+='<div style="margin-top:3px;color:#c9b6ff">Groups cleared '+RF.gs+'/'+RF.gt+(RF.mn?' \u00b7 boss minions are coming':(RF.gg<RF.gt?' \u00b7 clear group '+(RF.gg+1)+' to open the way':''))+'</div>'; /* v5_575 strip map progress; v5_577 which group holds the gate */
+  if(RF.tp.length)s+='<div style="margin-top:3px;color:#9aa7ae">'+RF.tp.map((e,i)=>(i+1)+'. '+rfEsc(e.n)+' '+lbFmt(e.d)).join(' \u00b7 ')+'</div>';
+  if(!RF.res)s+='<button type="button" class="rfleave" style="margin-top:5px;width:100%;min-height:26px;border-radius:6px;border:1px solid #c46a6a;background:linear-gradient(180deg,#7a3434,#53222a);color:var(--paper);font:600 11px var(--body);cursor:pointer">'+(Date.now()<rfLvT?'Tap again to leave (no reward)':'Leave raid')+'</button>'; /* v5_579 leave while the run is going */
+  dragHudSet(h,'RIFT','RIFT \u00b7 '+RF.n,tag,s,()=>rfHud(1),force);
+  const lb=h.querySelector('.rfleave');if(lb)rfLeaveBind(lb);
+}
+/* v5_579 LEAVE RAID during a run: two taps (the second within 4 s) send {t:'rift',m:'exit'}; the server takes you back to the world you came from. The Raid Ticket is not refunded and there is no reward. */
+let rfLvT=0;
+function rfLeaveBind(b){
+  b.onpointerdown=e=>e.stopPropagation();
+  b.onclick=e=>{e.stopPropagation();
+    if(Date.now()<rfLvT){rfLvT=0;netSend({t:'rift',m:'exit'});b.disabled=true;b.textContent='Leaving\u2026';return}
+    rfLvT=Date.now()+4000;b.textContent='Tap again to leave (no reward)';
+    setTimeout(()=>{if(b.isConnected&&!b.disabled&&Date.now()>=rfLvT)b.textContent='Leave raid'},4100)};
+}
+/* ---- window (v5_574: Raid Party) ---- */
+const RF_CSS=`
+#rfw.modal{padding:max(6px,env(safe-area-inset-top)) max(6px,env(safe-area-inset-right)) max(6px,env(safe-area-inset-bottom)) max(6px,env(safe-area-inset-left))}
+#rfw .rfwin{position:relative;width:min(960px,100%);height:min(600px,100%);display:flex;flex-direction:column;background:linear-gradient(180deg,#131c30,#0a0f1a);border:1px solid #2c4372;border-radius:10px;color:var(--paper);font:500 13px var(--body);overflow:hidden;box-sizing:border-box}
+#rfw .rfwin *{box-sizing:border-box}
+#rfw .rfhead{display:flex;align-items:center;gap:8px;padding:6px 8px 6px 12px;background:linear-gradient(180deg,#203253,#131c32);border-bottom:1px solid #2c4372;flex:0 0 auto;min-height:44px}
+#rfw .rfhead h2{margin:0;font:400 19px var(--display);letter-spacing:.05em;flex:1 1 auto;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#rfw .rfst{display:flex;gap:12px;font-size:12px;color:#9fb0c8;white-space:nowrap}#rfw .rfst b{color:#e8e0ca}
+#rfw .rfib{flex:0 0 auto;width:34px;height:34px;padding:0;border-radius:7px;border:1px solid #3a5586;background:#16233d;color:var(--paper);font:700 18px/1 var(--body);cursor:pointer}
+#rfw .rfb{flex:0 0 auto;min-height:36px;padding:6px 16px;border-radius:7px;border:1px solid #4b6aa3;background:linear-gradient(180deg,#27406e,#1a2c4d);color:var(--paper);font:600 14px var(--body);cursor:pointer;white-space:nowrap}
+#rfw .rfb.go{border-color:#5fcf9b;background:linear-gradient(180deg,#2f8a63,#1f604a)}#rfw .rfb.dg{border-color:#c46a6a;background:linear-gradient(180deg,#7a3434,#53222a)}
+#rfw .rfb:disabled,#rfw .rfib:disabled{opacity:.42;cursor:default}
+#rfw .rfbody{flex:1 1 auto;min-height:0;display:flex}
+#rfw .rfside{flex:0 0 31%;max-width:250px;min-width:128px;display:flex;flex-direction:column;overflow-y:auto;-webkit-overflow-scrolling:touch;border-right:1px solid #22345a;background:rgba(6,10,18,.5)}
+#rfw .rfside button{display:flex;align-items:center;justify-content:space-between;gap:6px;text-align:left;padding:9px 10px;border:0;border-bottom:1px solid rgba(80,110,160,.16);background:none;color:#c9d4e6;font:500 13px var(--body);cursor:pointer;flex:0 0 auto}
+#rfw .rfside button.on{background:linear-gradient(90deg,#27447c,rgba(39,68,124,.1));color:#fff;box-shadow:inset 3px 0 0 #6ea8ff}
+#rfw .rfside .lv{font-size:11px;color:#7f94b8;white-space:nowrap}#rfw .rfside .lk{color:#7f94b8}
+#rfw .rfside .op{min-width:16px;padding:0 4px;border-radius:9px;background:#e0a83a;color:#2a1a00;font:700 10px/16px var(--body);text-align:center}
+#rfw .rfmain{flex:1 1 auto;min-width:0;display:flex;flex-direction:column}
+#rfw .rfdesc{padding:6px 10px;font-size:11.5px;color:#9fb0c8;border-bottom:1px solid #22345a;display:flex;flex-wrap:wrap;gap:2px 12px}#rfw .rfdesc b{color:#e8e0ca}
+#rfw .rfcols,#rfw .rfrow{display:grid;grid-template-columns:minmax(0,1fr) 54px 74px 30px;gap:6px;align-items:center;padding:0 10px}
+#rfw .rfcols{min-height:28px;font-size:11px;color:#7f94b8;border-bottom:1px solid #22345a;background:rgba(10,16,30,.6)}#rfw .rfcols span+span,#rfw .rfrow>span+span{text-align:center}
+#rfw .rflist{flex:1 1 auto;min-height:0;overflow-y:auto;-webkit-overflow-scrolling:touch}
+#rfw .rfrow{width:100%;min-height:54px;padding-top:6px;padding-bottom:6px;border:0;border-bottom:1px solid rgba(80,110,160,.18);background:none;color:inherit;text-align:left;cursor:pointer;font:inherit}
+#rfw .rfrow:active{background:rgba(70,110,190,.2)}
+#rfw .rfrow .t{display:block;font-weight:600;font-size:13px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}#rfw .rfrow .s{display:block;font-size:11.5px;color:#d9b24a;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#rfw .rfrow .ps.ok{color:#5fe08c}#rfw .rfrow .ps.no{color:#ff7a7a}
+#rfw .rfempty{padding:22px 14px;text-align:center;color:#7f94b8;font-size:12.5px}
+#rfw .rffoot{flex:0 0 auto;display:flex;align-items:center;gap:8px;padding:6px 10px;border-top:1px solid #22345a;background:rgba(8,12,22,.7)}
+#rfw .rffoot .rfst{flex:1 1 auto;min-width:0;flex-wrap:wrap;gap:2px 12px;white-space:normal}
+#rfw .rfnote{margin:0;font-size:11.5px;color:#ff9a6a}
+#rfw .rfform{flex:1 1 auto;min-height:0;overflow-y:auto;-webkit-overflow-scrolling:touch;padding:10px;display:flex;flex-direction:column;gap:8px;max-width:520px;width:100%;margin:0 auto}
+#rfw .rfbox{border:1px solid #22345a;border-radius:8px;background:rgba(10,16,30,.55);padding:8px 10px;display:flex;flex-direction:column;gap:5px}
+#rfw .rfbox label,#rfw .rfbox .lb{font-size:12px;color:#9fb0c8}
+#rfw input[type=text],#rfw input[type=number],#rfw input[type=password]{width:100%;min-height:34px;padding:5px 9px;border-radius:6px;border:1px solid #2c4372;background:#0a1020;color:var(--paper);font:500 14px var(--body)}
+#rfw input:disabled{opacity:.4}
+#rfw .rfseg{display:flex;gap:6px;align-items:center;flex-wrap:wrap}
+#rfw .rfseg .sg{display:flex;border:1px solid #2c4372;border-radius:999px;overflow:hidden;flex:0 0 auto}
+#rfw .rfseg .sg button{padding:7px 14px;border:0;background:#0f1830;color:#9fb0c8;font:600 13px var(--body);cursor:pointer}#rfw .rfseg .sg button.on{background:#2d4f8c;color:#fff}
+#rfw .rfseg input{flex:1 1 100px;min-width:90px;width:auto}
+#rfw .rflob{flex:1 1 auto;min-height:0;display:flex;gap:10px;padding:8px 10px}
+#rfw .rfslots{flex:1 1 52%;min-width:0;display:flex;flex-direction:column;gap:6px;overflow-y:auto;-webkit-overflow-scrolling:touch}
+#rfw .rfslot{position:relative;flex:1 0 auto;min-height:48px;display:flex;align-items:center;gap:8px;padding:5px 10px;border:1px solid #2c4372;border-radius:8px;background:linear-gradient(90deg,rgba(40,66,118,.55),rgba(14,22,40,.6))}
+#rfw .rfslot.me{border-color:#6ea8ff}#rfw .rfslot.em{background:rgba(10,16,30,.45);border-style:dashed;color:#7f94b8}
+#rfw .rfslot .ic{flex:0 0 28px;text-align:center;font-size:19px}
+#rfw .rfslot .nm{flex:1 1 auto;min-width:0;display:flex;flex-direction:column;line-height:1.25}
+#rfw .rfslot .nm b{font-size:13px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}#rfw .rfslot .nm i{font-style:normal;font-size:11.5px;color:#d9b24a}
+#rfw .rfslot .tag{position:absolute;top:0;right:0;padding:1px 8px;border-radius:0 7px 0 7px;background:#2a8aa0;color:#fff;font:600 10px var(--body)}
+#rfw .rfslot .cr{color:#ffc43d}
+#rfw .rfslot .kk{flex:0 0 auto;min-height:30px;padding:3px 10px;font-size:12px;margin-top:10px}
+#rfw .rfinfo{flex:1 1 44%;min-width:0;display:flex;flex-direction:column;gap:6px;overflow-y:auto;-webkit-overflow-scrolling:touch}
+#rfw .rfban{padding:10px 12px;border-radius:8px;border:1px solid #2c4372;background:linear-gradient(90deg,rgba(60,40,30,.8),rgba(20,26,42,.8));display:flex;flex-direction:column;gap:2px}
+#rfw .rfban b{font-size:15px}#rfw .rfban span{font-size:12px;color:#b9c6dc}
+#rfw .rfrow2{display:flex;align-items:center;justify-content:space-between;gap:8px;font-size:13px}
+#rfw .rfsw{position:relative;width:52px;height:28px;border-radius:15px;border:1px solid #4b6aa3;background:#1a2438;cursor:pointer;padding:0;flex:0 0 auto}
+#rfw .rfsw i{position:absolute;top:3px;left:3px;width:20px;height:20px;border-radius:50%;background:#7f8da6;transition:left .15s}
+#rfw .rfsw.on{background:#2a7a58}#rfw .rfsw.on i{left:27px;background:#fff}#rfw .rfsw:disabled{opacity:.5;cursor:default}
+#rfw .rfchips{display:flex;flex-wrap:wrap;gap:5px}#rfw .rfchips span{padding:3px 8px;border-radius:999px;border:1px solid #2c4372;background:rgba(14,22,42,.7);font-size:11.5px;color:#c9d4e6}
+#rfw .rfacts{flex:0 0 auto;display:flex;gap:8px;margin-top:auto}#rfw .rfacts .rfb{flex:1 1 0}
+#rfw .rftoast{position:absolute;left:50%;top:46%;transform:translate(-50%,-50%);max-width:86%;padding:8px 18px;border-radius:8px;background:rgba(0,0,0,.82);color:#cfe6ff;font:600 14px var(--body);text-align:center;pointer-events:none;z-index:5;animation:rftIn .2s}
+@keyframes rftIn{from{opacity:0}to{opacity:1}}
+#rfw .rfpw{position:absolute;inset:0;z-index:4;display:flex;align-items:center;justify-content:center;background:rgba(3,6,12,.72);padding:12px}
+#rfw .rfpw>div{width:min(340px,100%);display:flex;flex-direction:column;gap:8px;padding:12px;border-radius:10px;border:1px solid #4b6aa3;background:#0f1830}
+#rfw .rfpw .rfseg{flex-wrap:nowrap}
+@media (orientation:landscape) and (max-height:520px){
+ #rfw .rfhead{min-height:36px;padding:3px 6px 3px 10px}#rfw .rfhead h2{font-size:16px}#rfw .rfib{width:30px;height:30px;font-size:16px}
+ #rfw .rfb{min-height:30px;padding:3px 12px;font-size:12.5px}#rfw .rfside button{padding:6px 8px;font-size:12px}
+ #rfw .rfrow{min-height:44px;padding-top:3px;padding-bottom:3px}#rfw .rfrow .t{font-size:12px}#rfw .rfrow .s{font-size:11px}
+ #rfw .rfdesc{padding:3px 8px;font-size:11px}#rfw .rffoot{padding:3px 8px}#rfw .rfcols{min-height:22px}
+ #rfw .rflob{padding:5px 8px;gap:8px}#rfw .rfslots{gap:4px}#rfw .rfslot{min-height:38px;padding:3px 8px}#rfw .rfslot .kk{min-height:26px;margin-top:8px}
+ #rfw .rfban{padding:6px 10px}#rfw .rfban b{font-size:13px}#rfw .rfinfo{gap:4px}#rfw .rfform{padding:6px;gap:5px}#rfw .rfbox{padding:5px 8px;gap:3px}
+ #rfw input[type=text],#rfw input[type=number],#rfw input[type=password]{min-height:28px;font-size:13px}#rfw .rfseg .sg button{padding:4px 12px;font-size:12px}
+}
+@media (max-width:640px) and (orientation:portrait){
+ #rfw .rfwin{height:100%}
+ #rfw .rfbody{flex-direction:column}
+ #rfw .rfside{flex:0 0 auto;max-width:none;min-width:0;flex-direction:row;overflow-x:auto;overflow-y:hidden;border-right:0;border-bottom:1px solid #22345a}
+ #rfw .rfside button{border-bottom:0;border-right:1px solid rgba(80,110,160,.16);white-space:nowrap;padding:10px 12px}#rfw .rfside button.on{box-shadow:inset 0 -3px 0 #6ea8ff;background:#27447c}
+ #rfw .rfcols,#rfw .rfrow{grid-template-columns:minmax(0,1fr) 44px 60px 24px;gap:4px;padding:0 8px}
+ #rfw .rflob{flex-direction:column;overflow-y:auto}#rfw .rfslots{flex:0 0 auto;overflow:visible}#rfw .rfinfo{flex:0 0 auto;overflow:visible}
+ #rfw .rfhead .rfst{display:none}#rfw .rffoot{flex-wrap:wrap}
+}
+@media (max-width:360px){#rfw .rfcols,#rfw .rfrow{grid-template-columns:minmax(0,1fr) 40px 52px 22px}#rfw .rfb{padding:6px 10px}}
+`;
+let RF_UI=null,rfScroll=false,rfToastT=0,rfPoll=0;
+const RF_CLS=['\u262f','\ud83d\udde1','\ud83d\udee1','\ud83c\udff9','\ud83d\udc3a'],RF_PRIV=['Public','Private','Clan'];
+function rfUi(){
+  if(RF_UI)return RF_UI;
+  const st=document.createElement('style');st.textContent=RF_CSS;document.head.appendChild(st);
+  const el=document.createElement('div');el.className='modal';el.id='rfw';el.hidden=true;
+  el.innerHTML='<div class="rfwin"><div class="rfhead"><h2 id="rfTitle">Raid Party</h2><div class="rfst" id="rfHs"></div><button class="rfib" id="rfRef" type="button" title="Refresh">\u21bb</button><button class="rfib" id="rfX" type="button" title="Close">\u2715</button></div><div class="rfbody" id="rfBody"></div></div>';
+  ($('wmap')?$('wmap').parentNode:document.body).appendChild(el);
+  el.addEventListener('pointerdown',e=>{if(e.target===el)rfClose()});
+  $('rfX').addEventListener('click',rfClose);
+  $('rfRef').addEventListener('click',()=>{netSend({t:'rift',m:'list'});rfAskLobbies()});
+  addEventListener('keydown',e=>{if(e.key==='Escape'&&!el.hidden){if(RF.pwFor||RF.view==='create'){RF.pwFor=null;if(RF.view==='create')RF.view='list';rfRender(1)}else rfClose()}});
+  RF_UI=el;return el;
+}
+function rfOpen(){
+  if(!started)return;
+  if(!(NET.on&&NET.joined)){say('Rift runs need the multiplayer server.','#8d9aa2');return}
+  const el=rfUi();$('menu').hidden=true;el.hidden=false;
+  if(RF.view==='create'&&!RF.lob)RF.view='list';
+  netSend({t:'rift',m:'list'});rfAskLobbies();rfRender(1);
+}
+function rfClose(){if(RF_UI)RF_UI.hidden=true}
+function rfAskLobbies(){const d=RF.list[RF.sel];if(d&&NET.on&&NET.joined)netSend({t:'rift',m:'lobbies',i:d.i})}
+function rfToast(t){
+  if(!RF_UI)return;const w=RF_UI.firstChild;let e=w.querySelector('.rftoast');
+  if(!e){e=document.createElement('div');e.className='rftoast';w.appendChild(e)}
+  e.textContent=t;clearTimeout(rfToastT);rfToastT=setTimeout(()=>{e.remove()},2800);
+}
+function rfPick(i){RF.sel=i;RF.lobbies=[];RF.lobGot=false;RF.pwFor=null;rfAskLobbies();rfRender()}
+function rfCreateOpen(){
+  const d=RF.list[RF.sel];if(!d)return;
+  RF.cr={tx:'Recruiting Raid',pv:0,pw:'',ps:d.ps};RF.view='create';rfRender(1);
+}
+function rfJoin(l,pw){
+  const ps=psVal();
+  if(ps<l.ps){rfToast('You need '+l.ps.toLocaleString()+' PS (yours: '+ps.toLocaleString()+')');return}
+  if(RF.tk<1){rfToast('No Raid Ticket left today');return}
+  if(l.pv===1&&pw===undefined){RF.pwFor=l;rfRender();return}
+  netSend({t:'rift',m:'join',i:l.id,name:pw||''});
+}
+const rfRow=(a,b)=>'<div class="rfrow2"><span>'+a+'</span><b>'+b+'</b></div>';
+function rfRender(force){
+  if(!RF_UI||RF_UI.hidden)return;
+  const b=$('rfBody'),title=$('rfTitle'),hs=$('rfHs');
+  if(!force&&RF.pwFor&&RF_UI.querySelector('.rfpw'))return; /* keep the password box while somebody types */
+  if(!RF.got){title.textContent='Raid Party';b.innerHTML='<div class="rfempty" style="flex:1">Loading\u2026</div>';return}
+  const ps=psVal(),d=RF.list[RF.sel];
+  if(!force&&RF.view==='create'&&$('rfTx')){hs.innerHTML='<span>PS <b>'+ps.toLocaleString()+'</b></span><span>Tickets <b>'+RF.tk+'/'+RF.tkMax+'</b></span>';return} /* never rebuild the form while somebody types in it */
+  const keep=[];b.querySelectorAll('.rfside,.rflist,.rfslots,.rfinfo,.rfform').forEach(e=>keep.push([e.className.split(' ')[0],e.scrollTop,e.scrollLeft]));
+  hs.innerHTML='<span>PS <b>'+ps.toLocaleString()+'</b></span><span>Tickets <b>'+RF.tk+'/'+RF.tkMax+'</b></span>';
+  let s='';
+  if(RF.view==='lobby'&&RF.lob)s=rfLobbyHtml(ps);
+  else if(RF.view==='create'&&d)s=rfCreateHtml(ps,d);
+  else s=rfListHtml(ps,d);
+  title.textContent=RF.view==='lobby'&&RF.lob?'Create a Raid':RF.view==='create'?'Create a Raid':'Raid Party';
+  b.innerHTML=s;
+  if(RF.pwFor&&RF.view==='list')rfPwHtml();
+  rfWire();
+  keep.forEach(([c,t,l])=>{const e=b.querySelector('.'+c);if(e){e.scrollTop=t;e.scrollLeft=l}});
+  if(rfScroll){rfScroll=false;const on=b.querySelector('.rfside .on');if(on)on.scrollIntoView({block:'center',inline:'center'})}
+}
+function rfListHtml(ps,d){
+  let s='<div class="rfside">';
+  RF.list.forEach((x,i)=>{s+='<button type="button" data-pick="'+i+'" class="'+(i===RF.sel?'on':'')+'"><span>'+rfEsc(x.n)+'</span><span style="display:flex;gap:5px;align-items:center">'+(x.o>0?'<span class="op">'+x.o+'</span>':'')+'<span class="lv">'+(x.ps>ps?'<span class="lk">\u{1F512}</span> ':'')+'Lv.'+x.lv+'</span></span></button>'});
+  s+='</div><div class="rfmain">';
+  if(d){
+    s+='<div class="rfdesc"><span><b>'+rfEsc(d.n)+'</b> \u00b7 Boss Lv.'+d.lv+'</span><span>Max players <b>5</b></span><span>Required PS <b style="color:'+(ps<d.ps?'#ff7a7a':'#5fe08c')+'">'+d.ps.toLocaleString()+'</b></span></div>'
+     +'<div class="rfcols"><span>Party Introduction</span><span>Members</span><span>PS Required</span><span></span></div><div class="rflist">';
+    if(!RF.lobGot)s+='<div class="rfempty">Loading\u2026</div>';
+    else if(!RF.lobbies.length)s+='<div class="rfempty">No open raids for '+rfEsc(d.n)+' yet.<br>Press <b>Create a Raid</b> and others can join you.</div>';
+    RF.lobbies.forEach((l,i)=>{const low=ps<l.ps;s+='<button type="button" class="rfrow" data-join="'+i+'"><span><span class="t">['+rfEsc(d.n)+'] '+rfEsc(l.t)+'</span><span class="s">Lv. '+l.ll+' '+rfEsc(l.ln)+'</span></span><span>\u{1F465} '+l.n+'/'+l.mx+'</span><span class="ps '+(low?'no':'ok')+'">'+l.ps.toLocaleString()+'</span><span title="'+RF_PRIV[l.pv]+'">'+(l.pv?'\u{1F512}':'<span style="opacity:.35">\u{1F513}</span>')+'</span></button>'});
+    s+='</div><div class="rffoot"><div class="rfst">'+(RF.inRun?'<span style="color:#ff9a6a">You are inside a run.</span>':ps<d.ps?'<span style="color:#ff7a7a">Your PS is too low for this rift.</span>':RF.tk<1?'<span style="color:#ff7a7a">No Raid Ticket left (refills 00:00 UTC).</span>':'<span>1 Raid Ticket is spent when the raid starts.</span>')+'</div><button class="rfb" id="rfNew" type="button"'+(RF.inRun||RF.tk<1||ps<d.ps?' disabled':'')+'>Create a Raid</button></div>';
+  }else s+='<div class="rfempty">No rifts.</div>';
+  return s+'</div>';
+}
+function rfPwHtml(){
+  const w=RF_UI.firstChild,l=RF.pwFor;if(!l)return;
+  const e=document.createElement('div');e.className='rfpw';
+  e.innerHTML='<div><b>'+rfEsc(l.t)+'</b><span style="font-size:12px;color:#9fb0c8">This raid is Private. Enter the password.</span><div class="rfseg"><input type="password" id="rfPwIn" maxlength="12" placeholder="Password" autocomplete="off"><button class="rfb go" id="rfPwGo" type="button">Join</button></div><button class="rfb" id="rfPwNo" type="button">Cancel</button></div>';
+  w.appendChild(e);
+  const go=()=>{const v=$('rfPwIn').value;if(!v)return;const lb=RF.pwFor;RF.pwFor=null;e.remove();netSend({t:'rift',m:'join',i:lb.id,name:v})};
+  $('rfPwGo').addEventListener('click',go);$('rfPwIn').addEventListener('keydown',ev=>{if(ev.key==='Enter')go()});
+  $('rfPwNo').addEventListener('click',()=>{RF.pwFor=null;e.remove()});
+  setTimeout(()=>{try{$('rfPwIn').focus()}catch(_){}},30);
+}
+function rfCreateHtml(ps,d){
+  const c=RF.cr,mine=Math.max(d.ps,ps);
+  return '<div class="rfform"><div class="rfbox"><div class="lb">Rift</div><b style="font-size:15px">'+rfEsc(d.n)+' <span style="font-weight:500;color:#9fb0c8;font-size:12px">Boss Lv.'+d.lv+'</span></b></div>'
+   +'<div class="rfbox"><label for="rfTx">Raid Introduction</label><input type="text" id="rfTx" maxlength="28" value="'+rfEsc(c.tx)+'"></div>'
+   +'<div class="rfbox"><div class="lb">Privacy Settings</div><div class="rfseg"><div class="sg">'+RF_PRIV.map((n,i)=>'<button type="button" data-pv="'+i+'" class="'+(c.pv===i?'on':'')+'">'+n+'</button>').join('')+'</div><input type="text" id="rfPw" maxlength="12" placeholder="'+(c.pv===1?'Password':c.pv===2?'Clan mates only':'Anyone can join')+'" value="'+rfEsc(c.pw)+'"'+(c.pv===1?'':' disabled')+'></div></div>'
+   +'<div class="rfbox"><label for="rfPs">PS Requirement <span style="color:#7f94b8">(min '+d.ps.toLocaleString()+', max your PS '+ps.toLocaleString()+')</span></label><input type="number" id="rfPs" inputmode="numeric" min="'+d.ps+'" max="'+mine+'" value="'+c.ps+'"></div>'
+   +'<div class="rfrow2" style="gap:8px"><button class="rfb" id="rfBack" type="button" style="flex:1">Back</button><button class="rfb go" id="rfMk" type="button" style="flex:2">Create a Raid</button></div></div>';
+}
+function rfLobbyHtml(ps){
+  const L=RF.lob,d=RF.list.find(x=>x.i===L.i)||RF.list[0]||{n:'Rift',lv:0,ps:0},lead=L.l===NET.id,me=NET.id;
+  let sl='<div class="rfslots">';
+  for(let i=0;i<L.mx;i++){
+    const m=L.m[i];
+    if(!m){sl+='<div class="rfslot em"><span class="ic" style="font-size:16px">All</span><span class="nm"><b style="font-weight:500">Any</b></span><span style="font-size:22px;color:#6f86ad">+</span></div>';continue}
+    sl+='<div class="rfslot'+(m.id===me?' me':'')+'">'+(m.id===me?'<span class="tag">My Character</span>':'')+'<span class="ic">'+(m.id===L.l?'<span class="cr">\u265b</span>':RF_CLS[m.c]||'')+'</span><span class="nm"><b>'+rfEsc(m.n)+'</b><i>Lv. '+m.lv+' \u00b7 PS '+m.ps.toLocaleString()+'</i></span>'
+     +(lead&&m.id!==me?'<button type="button" class="rfb dg kk" data-kick="'+m.id+'">Kick</button>':'')+'</div>';
+  }
+  sl+='</div>';
+  const full=L.m.length>=L.mx;
+  return '<div class="rflob">'+sl+'<div class="rfinfo"><div class="rfban"><b>'+rfEsc(L.t)+'</b><span>'+rfEsc(d.n)+' \u00b7 Boss Lv.'+d.lv+' \u00b7 '+RF_PRIV[L.pv]+'</span><span>Required PS <b style="color:#e8e0ca">'+L.ps.toLocaleString()+'</b></span></div>'
+   +rfRow('My Tickets',RF.tk+'/'+RF.tkMax)
+   +'<div class="rfrow2"><span>Auto-Start When Party Is Full</span><button type="button" class="rfsw'+(L.au?' on':'')+'" id="rfAuto"'+(lead?'':' disabled')+'><i></i></button></div>'
+   +'<div class="lb" style="font-size:12px;color:#9fb0c8">Available Rewards</div><div class="rfchips"><span>Coins</span><span>Ore</span><span>Potions</span><span>Home Scrolls</span><span>Pet Eggs</span><span>Gear (top damage)</span></div>'
+   +'<div style="font-size:11.5px;color:#7f94b8">'+(lead?'Anyone who fits can join without your approval. You can kick players.':'The leader starts the raid when ready.')+'</div>'
+   +'<div class="rfacts"><button class="rfb" id="rfLeave" type="button">Leave</button><button class="rfb go" id="rfStart" type="button"'+(lead?'':' disabled')+'>Start'+(lead&&!full?'':'')+'</button></div></div></div>';
+}
+function rfWire(){
+  const b=$('rfBody');
+  b.querySelectorAll('[data-pick]').forEach(e=>e.addEventListener('click',()=>rfPick(+e.getAttribute('data-pick'))));
+  b.querySelectorAll('[data-join]').forEach(e=>e.addEventListener('click',()=>{const l=RF.lobbies[+e.getAttribute('data-join')];if(l)rfJoin(l)}));
+  const nw=$('rfNew');if(nw)nw.addEventListener('click',rfCreateOpen);
+  b.querySelectorAll('[data-kick]').forEach(e=>e.addEventListener('click',()=>netSend({t:'rift',m:'kick',i:+e.getAttribute('data-kick')})));
+  const lv=$('rfLeave');if(lv)lv.addEventListener('click',()=>netSend({t:'rift',m:'leave'}));
+  const sg=$('rfStart');if(sg)sg.addEventListener('click',()=>netSend({t:'rift',m:'start'}));
+  const au=$('rfAuto');if(au)au.addEventListener('click',()=>netSend({t:'rift',m:'auto',on:RF.lob&&RF.lob.au?0:1}));
+  if(RF.view==='create'){
+    const d=RF.list[RF.sel],c=RF.cr,sync=()=>{c.tx=$('rfTx').value;c.pw=$('rfPw').value;c.ps=Math.floor(+$('rfPs').value)||0};
+    $('rfTx').addEventListener('input',sync);$('rfPw').addEventListener('input',sync);$('rfPs').addEventListener('input',sync);
+    b.querySelectorAll('[data-pv]').forEach(e=>e.addEventListener('click',()=>{sync();c.pv=+e.getAttribute('data-pv');rfRender(1)}));
+    $('rfBack').addEventListener('click',()=>{RF.view='list';rfRender(1)});
+    $('rfMk').addEventListener('click',()=>{sync();const ps=psVal();
+      if(c.pv===1&&!c.pw){rfToast('Type a password for a Private raid');return}
+      netSend({t:'rift',m:'create',i:d.i,tx:c.tx,w:c.pv,name:c.pw,ps:Math.min(Math.max(c.ps,d.ps),Math.max(d.ps,ps))})});
+  }
+}
+let rfT=0;
+function rfTick(dt){
+  rfT+=dt;if(rfT<1)return;rfT=0;
+  if(RF.on)rfHud();
+  if(RF.rs)rfResTick();
+  if(RF_UI&&!RF_UI.hidden&&RF.view==='list'&&!RF.pwFor&&++rfPoll>=3){rfPoll=0;rfAskLobbies();netSend({t:'rift',m:'list'})} /* the open raids refresh by themselves every 3 s */
+}
+function rfCmd(){rfOpen()}
+
+/* ---- result window (v5_574): Success / Failed, clear time, your rewards, Party Rewards (damage of everybody), OK = leave now, otherwise you are moved out when the countdown ends ---- */
+const RES_CSS=`#rfRes{position:fixed;inset:0;z-index:60;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;padding:max(8px,env(safe-area-inset-top)) max(10px,env(safe-area-inset-right)) max(8px,env(safe-area-inset-bottom)) max(10px,env(safe-area-inset-left));background:radial-gradient(ellipse at 50% 30%,rgba(20,40,80,.92),rgba(3,6,12,.96));color:var(--paper);font:500 13px var(--body);text-align:center;box-sizing:border-box;overflow-y:auto}
+#rfRes .bn{width:min(640px,100%);padding:12px 8px;border-top:1px solid #6ea8ff;border-bottom:1px solid #6ea8ff;background:linear-gradient(90deg,transparent,rgba(40,90,180,.55),transparent)}
+#rfRes .bn b{display:block;font:400 26px var(--display);letter-spacing:.06em}#rfRes .bn span{font-size:17px;color:#cfe0ff}#rfRes .bn.bad b{color:#ff9a6a}
+#rfRes h3{margin:2px 0 0;font:600 19px var(--body);color:#5aa0e0}
+#rfRes .st{display:flex;flex-wrap:wrap;justify-content:center;gap:2px 16px;font-size:12.5px;color:#cfd8e8}#rfRes .st b{color:#7fe08c}
+#rfRes .gr{width:min(640px,100%);flex:1 1 auto;min-height:60px;max-height:42vh;overflow-y:auto;display:flex;flex-wrap:wrap;gap:6px;justify-content:center;align-content:flex-start;padding:8px 0;border-top:1px solid rgba(110,168,255,.25);border-bottom:1px solid rgba(110,168,255,.25)}
+#rfRes .it{min-width:84px;padding:7px 10px;border-radius:8px;border:1px solid #3a5586;background:linear-gradient(180deg,#1a2a4a,#101a30);display:flex;flex-direction:column;gap:1px}
+#rfRes .it i{font-style:normal;font-size:11px;color:#9fb0c8}#rfRes .it b{font-size:15px}#rfRes .it.gear{border-color:#d9b24a}
+#rfRes .pt{width:min(640px,100%);display:flex;flex-direction:column;gap:3px;text-align:left}
+#rfRes .pt div{display:grid;grid-template-columns:26px 1fr auto auto;gap:8px;padding:5px 8px;border-radius:6px;background:rgba(20,32,60,.7);font-size:12.5px}#rfRes .pt div.me{outline:1px solid #6ea8ff}
+#rfRes .cd{font-size:12.5px;color:#cfd8e8}#rfRes .cd b{color:#fff}
+#rfRes .bt{display:flex;gap:10px;width:min(560px,100%)}
+#rfRes .bt button{flex:1;min-height:42px;padding:8px 10px;border-radius:999px;font:600 15px var(--body);color:var(--paper);cursor:pointer;border:1px solid #4b9fd0;background:linear-gradient(180deg,#1d3c5e,#10243c)}#rfRes .bt button.ok{border-color:#d9b24a;color:#ffd98a;background:linear-gradient(180deg,#4a3418,#2a1c0c)}
+@media (orientation:landscape) and (max-height:520px){#rfRes{gap:4px;padding-top:4px;padding-bottom:4px}#rfRes .bn{padding:4px}#rfRes .bn b{font-size:20px}#rfRes .bn span{font-size:14px}#rfRes h3{font-size:15px}#rfRes .gr{max-height:34vh;padding:4px 0}#rfRes .it{padding:4px 8px}#rfRes .bt button{min-height:34px;font-size:13px}}`;
+const rfFmtT=s=>Math.floor(s/60)+'min '+String(s%60).padStart(2,'0')+'sec';
+function rfResClose(){const e=$('rfRes');if(e)e.remove()}
+function rfResult(){
+  const R=RF.rs;if(!R)return;
+  rfClose();
+  let e=$('rfRes');
+  if(!e){
+    if(!$('rfResCss')){const st=document.createElement('style');st.id='rfResCss';st.textContent=RES_CSS;document.head.appendChild(st)}
+    e=document.createElement('div');e.id='rfRes';document.body.appendChild(e);
+  }
+  const rw=RF.rw,r=rw&&rw.r,chips=[];
+  if(r){
+    if(r.c)chips.push(['Coins','+'+r.c.toLocaleString()]);if(r.o)chips.push(['Ore','+'+r.o.toLocaleString()]);if(r.p)chips.push(['Potions','x'+r.p]);
+    if(r.tp)chips.push(['Home Scrolls','x'+r.tp]);if(r.e)chips.push(['Pet Eggs','x'+r.e]);const gn=(r.g>=0?1:0)+(r.gl?r.gl.length:0);if(gn)chips.push(['Gear',gn+' piece'+(gn>1?'s':''),1]);
+  }
+  const me=NET.name,mine=R.pt.find(x=>x.n===me);
+  let body='';
+  if(R.tab===1){
+    body='<div class="pt">'+(R.pt.length?R.pt.map(x=>'<div'+(x.n===me?' class="me"':'')+'><span>#'+x.r+'</span><span>'+rfEsc(x.n)+'</span><span>'+lbFmt(x.d)+'</span><span>'+x.s+'%</span></div>').join(''):'<div><span></span><span>Nobody dealt damage.</span></div>')+'</div>';
+  }else{
+    body='<div class="gr">'+(chips.length?chips.map(c=>'<div class="it'+(c[2]?' gear':'')+'"><i>'+c[0]+'</i><b>'+rfEsc(c[1])+'</b></div>').join(''):'<div style="align-self:center;color:#9fb0c8">'+(R.got?'Reward received.':R.ok?'No reward: you dealt too little damage (under 2% of the total).':'No reward this time.')+'</div>')+'</div>';
+  }
+  e.innerHTML='<div class="bn'+(R.ok?'':' bad')+'"><b>'+(R.ok?'Success':'Failed')+'</b><span>'+rfEsc(R.n)+'</span></div><h3>'+(R.tab===1?'Party Rewards':'Raid Rewards')+'</h3>'
+   +'<div class="st"><span>Clear Time: <b>'+rfFmtT(R.ct)+'</b></span>'+(mine?'<span>Your damage: <b>'+lbFmt(mine.d)+'</b> ('+mine.s+'%)</span>':'')+'</div>'+body
+   +'<div class="cd" id="rfCd"></div><div class="bt"><button type="button" id="rfRP">'+(R.tab===1?'My Rewards':'Party Rewards')+'</button><button type="button" class="ok" id="rfRO">OK</button></div>';
+  $('rfRP').addEventListener('click',()=>{R.tab=R.tab?0:1;rfResult()});
+  $('rfRO').addEventListener('click',()=>{netSend({t:'rift',m:'exit'});$('rfRO').disabled=true});
+  rfResTick();
+}
+function rfResTick(){
+  const R=RF.rs,c=$('rfCd');if(!R||!c)return;
+  const s=Math.max(0,Math.ceil((R.end-Date.now())/1000));
+  c.innerHTML='<b>'+s+'sec</b>, you will be moved to your previous location.';
+}

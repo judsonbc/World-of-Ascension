@@ -15,6 +15,8 @@ PLAYER DATA / UPDATING: all accounts, levels and gear are in a separate data fol
 FILES
   main.go static.go ws.go    server start-up, static files (everything in web/ is embedded), websocket
   game.go                    world, monsters, PvP rules + damage, chat commands, message handling
+  worldboss.go               (v5_571) World Boss events every 4 h, individual rewards, shared locking chests, data/worldboss.json
+  leaderboard.go             (v5_570) weekly Level / Boss damage / Arena wins boards, saved in data/leaderboard.json
   party.go friends.go clans.go  parties, friends, clans     accounts.go mail.go offline.go coupons.go   accounts / mail / whispers / coupons
   web/index.html             markup + CSS only
   web-src/client/*.js        SOURCE of the client game, 10 parts: 01_core (constants, classes, skills, player, world) 02_combat 03_items_forge_bag 04_input_wardrobe 05_render2d 06_render3d 07_hud 08_network_social 09_chat_ui 10_main_loop  (+ 03_pets: pet eggs, hatching, combining; 03_quests: quests, quest NPCs, world locks)
@@ -44,8 +46,14 @@ CLASSES (passives; skills are in web/game.js: CLB, CLS_GEN, NB_T, SKILLS)
   Every class: 3 starters at level 1, then a new skill every 5 levels (200 per class). Switch class in the Skill Book (K).
   SIGNATURE SKILLS (v5_160): every class also gets a unique skill with its own mechanic at Lv 25 / 50 / 100 / 200 / 300 / 500 / 750 / 1000 (40 in all, SIGD in web/game.js). Details: CHANGELOG.txt, top of v5_160.
 
-PARTY (up to 4)  /invite /accept /decline /leave /kick /leader /disband
+PARTY: Rift party (simple raid) up to 5 players, Dungeon party (boss raid) up to 15 players (v5_572)
+  /invite name [rift|dungeon]  /accept /decline /leave /kick /leader /disband  /ptype rift|dungeon (leader switches the type)
   Heals heal nearby party mates for half; War Cry / Might share half their ATK buff; Iron Guardian War Cry taunts monsters.
+
+RIFT RUNS (v5_573, lobbies v5_574)  Menu > Rift or /rift = the "Raid Party" window. 65 rifts, one per 20 boss levels (Lv 20 ... 900, 1020 ... 1400). Instanced boss run for up to 5 players. Needs the PS shown and 1 Raid Ticket per member (3 a day).
+  Create a Raid opens a lobby that is listed under its rift: anybody who fits joins by tapping it (no approval; Private = password, Clan = clan mates), the leader can kick, set Auto-Start and press Start. Kill the boss within 10 minutes; the reward depends on your damage share.
+  v5_575: a run is played on its own STRIP map: 5 monster groups of 24 (levels climbing to nearly the boss level), then the boss arena; DEF raised for a team of 5, big boss HP, minions keep appearing round the fighting boss (riftstrip.go).
+  Files: rift.go (rifts, run), riftstrip.go (strip map), riftlobby.go (lobbies), rift_test.go, web-src/client/04_rift.js (window, fits phones), data/rift.json (tickets).
 
 PVP
   Modes: Peaceful / Lawful / Hostile / Carnal (rule table: pvpCanHit in game.go = pvpRule in web/game.js). The safe hub is no-PvP.

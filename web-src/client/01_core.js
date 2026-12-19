@@ -57,6 +57,14 @@ const SCENERY_N=1950*5; /* scatter props per world (1500*MAP_K before v5_257); M
 const RING_MONS=[300,400,500,600,700,800,900,1000,300]; /* monsters per ring 1-9; must equal ringMons in game.go */
 const MAP_K=5,WORLD=6400*MAP_K,C=WORLD/2,TOWN=400,MAXLV=1000,FORGE_MAX=100;
 let RIM=3080*MAP_K; /* current map radius: the Colosseum swaps in ARENA_R */
+/* v5_575 RIFT STRIP MAP: a Rift run is a long strip (start pad, 5 monster groups, boss arena), not the round world. The server sends its shape in the 'world' message ("strip", see riftStripShape in riftstrip.go);
+   STRIP is null in every normal world. All numbers are offsets from the hub centre C ("north" = smaller y): w1 corridor half width, w2 arena half width, y0 start edge, y1 corridor end / arena start, y2 far wall, g group centres, by boss. */
+let STRIP=null;
+function stripSet(s){STRIP=s?{w1:+s.w1,w2:+s.w2,y0:+s.y0,y1:+s.y1,y2:+s.y2,g:(s.g||[]).map(Number),by:+s.by,gm:+s.gm||600}:null}
+function stripIn(x,y,m){m=m||0;const dx=Math.abs(x-C);return y<=C-STRIP.y0+m&&y>=C-STRIP.y2-m&&dx<=(y<C-STRIP.y1?STRIP.w2:STRIP.w1)+m}
+function stripClamp(x,y){let yy=clamp(y,C-STRIP.y2,C-STRIP.y0);const gy=stripGateY();if(gy!==null&&yy<gy)yy=gy; /* v5_577 the gate of the first group that is not cleared (stripGateY in 04_rift.js) */
+  const w=yy<C-STRIP.y1?STRIP.w2:STRIP.w1;return{x:clamp(x,C-w,C+w),y:yy}} /* keep equal to riftPlayerClamp in riftstrip.go */
+function stripPts(){const s=STRIP;return[[C-s.w1,C-s.y0],[C-s.w1,C-s.y1],[C-s.w2,C-s.y1],[C-s.w2,C-s.y2],[C+s.w2,C-s.y2],[C+s.w2,C-s.y1],[C+s.w1,C-s.y1],[C+s.w1,C-s.y0]]}
 const GAME_VERSION='__VERSION__'; /* v5_444 filled in by tools/build_client.js from the file VERSION (the same number as in the zip name) */
 (function(){try{const mk=()=>{const e=document.createElement('div');e.id='verTag';e.textContent=GAME_VERSION;e.style.cssText='position:fixed;right:8px;bottom:3px;z-index:101;font:600 10px/1 Figtree,Arial,sans-serif;letter-spacing:.04em;color:#ffc43d;opacity:.55;pointer-events:none;text-shadow:0 1px 2px #000;user-select:none';document.body.appendChild(e)};if(document.body)mk();else document.addEventListener('DOMContentLoaded',mk)}catch(e){}})();
 const NW=16,ARENA=0,ARENA_R=2250; /* World 0 (Arena) is the PvP arena, worlds 1-15 are the hunting worlds; keep equal to arenaWi / arenaR in game.go */
@@ -713,7 +721,7 @@ function monsterAt(x,y,boss,blv){
   const d=dist(x,y,C,C);
   let z=0;while(z<8&&d>=ZD[z])z++; /* v5_403 ring by the scaled ring distances (was the unscaled 600/900/..., which put every monster past 3000 units in the last ring); same as newMon in game.go */
   const t=TYPES[boss?(boss.ti!==undefined?boss.ti:BOSSES.indexOf(boss)):z];
-  const lvl=boss?(blv||boss.lvl):levelAt(d);
+  const lvl=blv||(boss?boss.lvl:levelAt(d)); /* v5_575 a level sent by the server wins (the Rift strip groups); normal worlds send none for normal monsters */
   const k=(boss?12:1)*(lvl>300?1+(lvl-300)*.02:1);
   return {x,y,hx:x,hy:y,t,lvl,boss:!!boss,name:boss?boss.n:t.n,col:boss?boss.c:t.c,
     r:boss?30:t.r,spd:boss?t.s*.8:t.s,
@@ -739,8 +747,9 @@ function announceBosses(list){
 }
 function spawnBossWave(){
   const alive=mons.filter(m=>m.boss&&!m.dead).length,n=Math.min(1+Math.floor(rnd()*BOSS_MAX),BOSS_MAX-alive),w=W[curWorld],out=[];
-  for(let k=0;k<n;k++){
-    const a=rnd()*Math.PI*2,d=700+rnd()*(RIM-340-700),bi=Math.floor(rnd()*BOSSES.length),lo=Math.max(w.lo,qBossMin(bi)),lv=lo+Math.floor(rnd()*(w.hi-lo+1));
+  const qn=qBossNeed(),qw=[];if(qn)for(let t=0;t<BOSSES.length;t++)if((qn.m&(1<<t))&&!mons.some(m=>m.boss&&!m.dead&&m.name===BOSSES[t].n&&m.lvl>=qn.lv))qw.push(t); /* v5_559 the bosses the quest needs come first, at the quest level */
+  for(let k=0;k<Math.max(n,qw.length);k++){
+    const a=rnd()*Math.PI*2,d=700+rnd()*(RIM-340-700),bi=k<qw.length?qw[k]:Math.floor(rnd()*BOSSES.length),lo=Math.max(w.lo,qBossMin(bi)),lv=lo+Math.floor(rnd()*(w.hi-lo+1));
     const m=monsterAt(C+Math.cos(a)*d,C+Math.sin(a)*d,BOSSES[bi],lv);
     m.life=BOSS_LIFE;mons.push(m);out.push(m);
   }
@@ -764,9 +773,9 @@ function groupMonsters(list){
 }
 function pullPack(m){for(const o of (m.grp||[]))if(o!==m&&!o.dead&&o.state==='idle')o.state='chase'}
 let worldGen=0;
-function buildWorld(i,spawn){
+function buildWorld(i,spawn,strip){
   worldGen++;P.sel=null;
-  setWorld(i);
+  setWorld(i);stripSet(strip); /* v5_575 a Rift run passes its strip shape, every other world clears it */
   mons.length=0;ores.length=0;items.length=0;projs.length=0;fx.length=0;tele.length=0;P.pend=null;texts.length=0;deco.length=0;parts.length=0;beams.length=0;delayed.length=0;
   const R2=rngSeed(20261101+i*7919);
   for(let k=0;k<9;k++){ /* fixed monster count per ring, even per AREA inside each ring (keep equal to ringMons in game.go) */
@@ -789,23 +798,33 @@ function buildWorld(i,spawn){
   }else if(i!==ARENA)bossWaveT=4+rnd()*16; /* solo: bosses arrive in random waves (see spawnBossWave) */
   for(let n=0;n<80*MAP_K;n++){
     const a=R2()*Math.PI*2,d=400+R2()*(RIM-500);
-    if(i!==ARENA)ores.push({x:C+Math.cos(a)*d,y:C+Math.sin(a)*d,cd:0});
+    if(i!==ARENA&&!STRIP)ores.push({x:C+Math.cos(a)*d,y:C+Math.sin(a)*d,cd:0}); /* v5_575 no ore veins in a Rift strip */
   }
   for(let n=0;n<(i===ARENA?0:SCENERY_N);n++){ /* v5_444 the new Arena has no scatter props at all */ /* v5_257 scenery density +30%: 1500 -> 1950 per map-k. Nothing else draws from R2() after this loop, so every old prop keeps its place and the extra 30% are appended */
     const a=R2()*Math.PI*2,d=Math.sqrt(R2())*RIM;
     if(d<TOWN+40)continue; /* v5_260 the Arena keeps exactly ARENA_PROPS (600) props: every 12th candidate until the cap (v5_259 kept 1 in 8, about 1,200) */
     const k=Math.floor(R2()*54),x=C+Math.cos(a)*d,y=C+Math.sin(a)*d,r=R2(); /* same 4 draws as before */
+    if(STRIP&&!stripIn(x,y,-60))continue; /* v5_575 a Rift strip keeps only the props that stand inside it (the strip gets its own props below) */
     const big=(Math.imul(n,2654435761)>>>0)%100<SCENERY_BIG;
     if(big&&d<TOWN+360)continue; /* v5_407 no BIG props (trees, boulders ...) within 360 of the hub's edge: a giant tree could stand right between the start camera and the hub. The 4 draws above are already made, so every other prop keeps its place. */
     deco.push({k,x,y,s:big?1.6+r*.6:.7+r*.4}); /* v5_258 two sizes: SMALL .7-1.1, BIG 1.6-2.2 (about double), picked by a hash of n so no extra random draw */
   }
-  genVillages(i,rngSeed(55555+i*104729));
+  if(STRIP){ /* v5_575 extra props for the strip (it is a small part of the round world, which would leave it bare): big ones only along the walls so the middle lane stays open */
+    const RS=rngSeed(777+i*31);
+    for(let n=0;n<1400;n++){
+      const y=C-STRIP.y0-RS()*(STRIP.y2-STRIP.y0),w=y<C-STRIP.y1?STRIP.w2:STRIP.w1,x=C+(RS()*2-1)*(w-70),k=Math.floor(RS()*54),r=RS();
+      if(Math.abs(y-(C-STRIP.by))<260&&Math.abs(x-C)<260)continue;
+      const big=Math.abs(x-C)>w-380&&r>.45;
+      deco.push({k,x,y,s:big?1.6+r*.6:.7+r*.4});
+    }
+    bld.length=0;
+  }else genVillages(i,rngSeed(55555+i*104729));
   buildDecoGrid();buildBldGrid();
 }
 buildWorld(1);
 
 /* ---------- helpers ---------- */
-var CP={log:[],cur:'all',th:new Map(),un:{world:0,sys:0,party:0},who:new Map(),raf:0,stick:true};
+var CP={log:[],cur:'all',th:new Map(),un:{world:0,sys:0,party:0,clan:0},who:new Map(),raf:0,stick:true};
 /* feed(): the floating text over the game. say(): feed + a line in the chat window's System tab. */
 function feed(t,col,ms){
   ms=ms||6000;
@@ -907,7 +926,7 @@ document.addEventListener('visibilitychange',()=>{if(document.hidden)saveNow()})
 window.addEventListener('pagehide',saveNow);window.addEventListener('beforeunload',saveNow);
 function save(){
   if(!AUTH.ok)return;
-  const str=JSON.stringify({v:2,pm:PVPLVL,ts:Date.now(),gv:GEAR_VER,sv:AUTH.ver===null?undefined:AUTH.ver,lvl:P.lvl,exp:P.exp,coins:P.coins,ore:P.ore,wlv:P.wlv,alv:P.alv,wv:2,wi:curWorld===ARENA?1:curWorld,eq:EQ,as:AUTOSK.map(x=>x?1:0),sk:SKIN,lkv:2,lk:LOOKS.map((v,i)=>i===P.cls?SKIN:v),gear:P.gear,bag:bagArr(),pots:P.pots,wh:whArr(),eg:P.eggs|0,pt:P.pets,sp:P.pet||'',fb:P.fightBack?1:0,tm:P.tapMove?1:0,js:P.joySmall?1:0,mk:1,sg:1,q:qSave(),wp:wpSave(),wx:wpxSave(),ac:achSave(),cl:P.cls,cs:CLS_STORE.map(x=>x?{e:x.e,a:x.a.map(y=>y?1:0)}:null),ap:P.autoPot?1:0,ah:P.apHp,aq:P.apQi});
+  const str=JSON.stringify({v:2,pm:PVPLVL,ts:Date.now(),gv:GEAR_VER,sv:AUTH.ver===null?undefined:AUTH.ver,lvl:P.lvl,exp:P.exp,coins:P.coins,ore:P.ore,wlv:P.wlv,alv:P.alv,wv:2,wi:curWorld===ARENA?1:curWorld,eq:EQ,as:AUTOSK.map(x=>x?1:0),sk:SKIN,lkv:2,lk:LOOKS.map((v,i)=>i===P.cls?SKIN:v),gear:P.gear,bag:bagArr(),pots:P.pots,wh:whArr(),eg:P.eggs|0,pt:P.pets,sp:P.pet||'',fb:P.fightBack?1:0,tm:P.tapMove?1:0,js:P.joySmall?1:0,mk:1,sg:1,q:qSave(),wp:wpSave(),wx:wpxSave(),tr:treSave(),ac:achSave(),dq:dqSave(),cl:P.cls,cs:CLS_STORE.map(x=>x?{e:x.e,a:x.a.map(y=>y?1:0)}:null),ap:P.autoPot?1:0,ah:P.apHp,aq:P.apQi});
   try{localStorage.setItem(saveKey(),str)}catch(e){}
   cloudPush(str);
   netInfo();
@@ -923,7 +942,7 @@ function load(){
     P.bag=parseGear(s.bag,200);P.wh=parseGear(s.wh,WH_CAP);P.eggs=clamp(s.eg|0,0,99999);P.pets=parsePets(s.pt);P.pet=petLoad(s.sp);P.pf=null;
     PVPLVL=clamp(s.pm|0,0,3);
     if(s.pots)P.pots={hp:clamp(s.pots.hp|0,0,9999),qi:clamp(s.pots.qi|0,0,9999),tp:clamp(s.pots.tp|0,0,9999),ck:clamp(s.pots.ck|0,0,9999)};P.autoPot=s.ap!==0;P.apHp=clamp((s.ah|0)||35,5,95);P.apQi=clamp((s.aq|0)||20,5,95);P.fightBack=s.fb!==0;P.tapMove=s.tm!==0;P.joySmall=s.js===1;applyJoySize();
-    wpLoad(s.wp);wpxLoad(s.wx);achLoad(s.ac); /* v5_469 waypoints, v5_470 bought waypoints */
+    wpLoad(s.wp);wpxLoad(s.wx);treLoad(s.tr);achLoad(s.ac);dqLoad(s.dq); /* v5_469 waypoints, v5_470 bought waypoints */
     qLoad(s); /* v5_384 quests: before the saved world is checked against the world locks */
     let wi=s.wi|0;if(s.wv!==2&&wi<=10)wi++; /* older saves: world numbers started at 0 for Ashen Reach */
     wi=clamp(wi,0,NW-1);if(wi===ARENA)wi=1;if(!worldOpen(wi))wi=1;if(wi!==curWorld)buildWorld(wi);

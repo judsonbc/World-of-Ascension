@@ -35,7 +35,7 @@ Q(1,{tag:'Hollow Seal',name:'The Hollow Seal',giver:'Gatewarden Ren',smith:'Forg
  steps:[
   {k:'collect',mons:[6],n:15,p:.3,item:'Road Token',to:'ren',done:[['Hero','“The roads are clear. Here are the Road Tokens.”'],['Gatewarden Ren','“The roads are ours again. Now the seal itself: its three fragments are held by the lords of this land. Forgemaster Hua will forge them into a key.”']],say:'With their king fallen, the {mons} of {zones} have claimed the high roads of his land. Prove you can hold them: bring me <b>{n} {items}</b>.'},
   {k:'frags',bosses:[0,1,2],noun:'fragments',items:['Mist Fang','Rho’s Seal','Gor’s Stone Heart'],to:'hua',cost:qc(1,1,1),make:'Hollow Key',verb:'Forge',done:[['Hero','“I have the three fragments.”'],['Forgemaster Hua','“Mist Fang, Rho’s Seal and Gor’s Stone Heart. Give me a moment at the anvil... There. The Hollow Key. It will carry you as far as the Emperor, and no further.”']],say:'Now the seal itself. Its three fragments are held by the three lords of this land: {bosses}. Hunt them (watch the minimap), even Rho, whose fragment is not the Key-Stone you already took, and take the fragments to {smith} at the Lotus Forge.'},
-  {k:'boss',boss:3,item:'Emperor’s Sigil',to:'ren',done:[['Hero','“The Hollow Emperor has fallen. I have his sigil.”'],['Gatewarden Ren','“Then the seal is broken, hero. The way to {next} is open. Walk through the gate whenever you are ready.”']],say:'The key is forged. Cross to the far rim and slay <b>{boss}</b>. A party of up to four is wise.'}]});
+  {k:'boss',boss:3,item:'Emperor’s Sigil',to:'ren',done:[['Hero','“The Hollow Emperor has fallen. I have his sigil.”'],['Gatewarden Ren','“Then the seal is broken, hero. The way to {next} is open. Walk through the gate whenever you are ready.”']],say:'The key is forged. Cross to the far rim and slay <b>{boss}</b>. A Rift party of up to five is wise.'}]});
 Q(2,{tag:'Warlord’s Tithe',name:'The Warlord’s Tithe',giver:'Marshal Kessa',smith:'Armorer Brann',title:'Tithebreaker',fin:'Claim the road',
  intro:'The warlords of this land keep the road to {next} shut and charge a tithe in blood. Break their hold and I will open it.',
  outro:'The tithe is paid in full and the warlords are broken. The road to {next} lies open.',
@@ -176,6 +176,9 @@ function qLive(s){
   return [Math.min(n,s.n),s.n];
 }
 const qMons=(d,s)=>s.mons.map(i=>W[d.w].m[i]),qZones=(d,s)=>(s.zones||s.mons).map(i=>W[d.w].z[i]),qBosses=(d,s)=>s.bosses.map(i=>W[d.w].b[i][0]);
+/* v5_561 QUEST BOSS LEVEL RANGE: a quest boss must be between qBossLo(d) and the world's top level, never only the top level. It is the quest's level, but at least 20 levels below the world's top (World 3: Lv 130-150, not 150+; World 4: 180-200). The player's own level to start the quest (minLv) is unchanged. */
+const qBossLo=d=>Math.max(W[d.w].lo,Math.min(d.minLv,W[d.w].hi-20));
+const qBossTxt=d=>qBossLo(d)>=W[d.w].hi?'Lv '+W[d.w].hi:'Lv '+qBossLo(d)+'-'+W[d.w].hi;
 const qNm=(d,k)=>k==='ren'?d.giver:d.smith;
 function qStepDone(s,a){switch(s.k){case 'collect':case 'mine':case 'egg':case 'hatch':return a.tk>=s.n;case 'hunt':return a.tk>=s.n&&(a.tk2|0)>=s.m;case 'frags':case 'scout':return qBits(a.fr)>=qNeed(s);case 'boss':return !!a.sg;case 'pet':case 'forge':case 'gear':{if(a.dv)return true;const l=qLive(s);return l[0]>=l[1]}default:return true}}
 const qTitle=()=>{let t='';for(let w=1;w<=QLAST+1;w++){const d=QDEF[w],sd=SDEF[w];if(d&&qDone(w))t=d.title;else if(sd&&qChainDone(w))t=sd.title}return t}; /* v5_392 chapter titles count too */
@@ -229,8 +232,8 @@ function qGot(txt){say(txt,'#9fe8c8',5000);pop(P.x,P.y-46,txt,'#9fe8c8',12);bagL
 function qKill(m){
   const a=qAny();if(!a||curWorld!==a.w)return;
   const d=qDef(a),s=qStep(a);if(!s)return;
-  if(m.boss&&(s.k==='frags'?qBosses(d,s).includes(m.name):s.k==='boss'&&m.name===W[d.w].b[s.boss][0])&&m.lvl<d.minLv){ /* v5_401 a quest boss must be at least the quest's level (random-wave bosses come in every level of the world) */
-    if(!(s.k==='frags'&&(a.fr&(1<<qBosses(d,s).indexOf(m.name))))&&!(s.k==='boss'&&a.sg))say(m.name+' (Lv '+m.lvl+') is too weak for this quest. Find one of Lv '+d.minLv+' or higher.','#ff9a6a',6000);
+  if(m.boss&&(s.k==='frags'?qBosses(d,s).includes(m.name):s.k==='boss'&&m.name===W[d.w].b[s.boss][0])&&m.lvl<qBossLo(d)){ /* v5_401 / v5_561 a quest boss must be at least the quest's level (random-wave bosses come in every level of the world) */
+    if(!(s.k==='frags'&&(a.fr&(1<<qBosses(d,s).indexOf(m.name))))&&!(s.k==='boss'&&a.sg))say(m.name+' (Lv '+m.lvl+') is too weak for this quest. Find one of '+qBossTxt(d)+'.','#ff9a6a',6000);
     return;
   }
   if(s.k==='collect'&&!m.boss&&a.tk<s.n&&qMons(d,s).includes(m.name)){
@@ -253,12 +256,22 @@ function qKill(m){
   }else return;
   saveSoon();qHud();if(QUI&&!QUI.el.hidden)qRender();
 }
+/* v5_559 QUEST BOSS WAIT: the boss types (bit mask, types 0-3) the current quest step still needs in this world and their level (the quest level, at most the world's top level): {m,lv} or null. Solo waves (spawnBossWave) and the server (net message 'qb') bring them first and soon. */
+function qBossNeed(){
+  const a=qAny();if(!a||a.w!==curWorld)return null;
+  const d=qDef(a),s=qStep(a);if(!s)return null;
+  let m=0;
+  if(s.k==='boss'){if(!a.sg)m|=1<<s.boss}
+  else if(s.k==='frags')s.bosses.forEach((b,i)=>{if(!(a.fr&(1<<i)))m|=1<<b});
+  return m?{m,lv:Math.min(qBossLo(d),W[curWorld].hi)}:null}
+let qbKey='';
+function qbSend(force){const n=(MP&&NET.on&&NET.joined)?qBossNeed():null,k=n?n.m+':'+n.lv:'0';if(!force&&k===qbKey)return;qbKey=k;if(MP&&NET.on&&NET.joined)netSend({t:'qb',on:n?n.m:0,lv:n?n.lv:0})}
 /* v5_402 a random boss wave never brings a quest boss below the quest's level: the lowest level a boss of type bi may spawn at while this world's quest hunts it (0 = no limit) */
 function qBossMin(bi){
   const a=qAny();if(!a||a.w!==curWorld)return 0;
   const d=qDef(a),s=qStep(a);if(!s)return 0;
   const hit=s.k==='boss'?(s.boss===bi&&!a.sg):s.k==='frags'?(s.bosses.includes(bi)&&!(a.fr&(1<<s.bosses.indexOf(bi)))):false;
-  return hit?Math.min(d.minLv,W[curWorld].hi):0;
+  return hit?Math.min(qBossLo(d),W[curWorld].hi):0;
 }
 /* v5_394 counters of the new kinds: qCount('mine'|'egg'|'hatch', n) from the mining code, giveEgg and hatchEggs. Mining and egg catching count in the quest's world only. */
 function qCount(kind,n){
@@ -318,6 +331,7 @@ function qMark(n){ /* '!' = a quest to take, '?' = something to hand in / forge 
 }
 function qHud(){
   const hud=$('hud');if(!hud)return;
+  try{qbSend()}catch(e){}
   let el=$('qTrack');
   if(!el){el=document.createElement('div');el.id='qTrack';el.className='tx';el.title='Quest log (J)';
     el.style.cssText='position:absolute;left:calc(10*var(--u));top:calc(118*var(--u));width:calc(214*var(--u));font:600 calc(10.5*var(--u)) var(--body,sans-serif);color:#ffc43d;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;pointer-events:auto;cursor:pointer;text-shadow:0 1px 2px #000';
@@ -395,8 +409,8 @@ function qRows(d,s,a,i){
     out.push([(s.item?qPlu(s.item)+' · ':'Slay · ')+mons+' ('+zn+')',past,past?'done':cur?a.tk+'/'+s.n:'0/'+s.n])
   }else if(s.k==='frags'){
     if(s.bosses.length>qNeed(s))out.push(['Any '+qNeed(s)+' of '+s.bosses.length+' '+(s.noun||'trophies'),past,past?'done':cur?qBits(a.fr)+'/'+qNeed(s):''])
-    s.bosses.forEach((b,j)=>out.push([s.items[j]+' · '+W[d.w].b[b][0]+' (Lv '+d.minLv+'+)',past||(cur&&!!(a.fr&(1<<j))),past?'used':(cur&&(a.fr&(1<<j)))?'held':'—']))
-  }else if(s.k==='boss')out.push([s.item+' · '+W[d.w].b[s.boss][0]+' (Lv '+d.minLv+'+)',past||(cur&&!!a.sg),past?'done':(cur&&a.sg)?'held':'—']);
+    s.bosses.forEach((b,j)=>out.push([s.items[j]+' · '+W[d.w].b[b][0]+' ('+qBossTxt(d)+')',past||(cur&&!!(a.fr&(1<<j))),past?'used':(cur&&(a.fr&(1<<j)))?'held':'—']))
+  }else if(s.k==='boss')out.push([s.item+' · '+W[d.w].b[s.boss][0]+' ('+qBossTxt(d)+')',past||(cur&&!!a.sg),past?'done':(cur&&a.sg)?'held':'—']);
   else if(s.k==='scout')s.zones.forEach((z,j)=>out.push(['Scout '+W[d.w].z[z],past||(cur&&!!(a.fr&(1<<j))),past?'done':(cur&&(a.fr&(1<<j)))?'seen':'—']));
   else if(s.k==='hunt'){const dn=past||(cur&&qStepDone(s,a));out.push(['Kill '+qList(qMons(d,s)),past||(cur&&a.tk>=s.n),past?'done':cur?a.tk+'/'+s.n:'0/'+s.n]);out.push(['Collect '+qPlu(s.item),past||(cur&&(a.tk2|0)>=s.m),past?'done':cur?(a.tk2|0)+'/'+s.m:'0/'+s.m])}
   else if(s.k==='mine'||s.k==='egg'||s.k==='hatch')out.push([({mine:'Mine ore veins',egg:'Catch Pet Eggs (boss drops)',hatch:s.sp?'Hatch special pets':'Hatch eggs in the Pet Nest'})[s.k],past,past?'done':cur?a.tk+'/'+s.n:'0/'+s.n]);

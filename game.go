@@ -209,6 +209,8 @@ type Mon struct {
 	r, spd    float64
 	lvl       int
 	boss      bool
+	wb        bool    // v5_571 this boss is the World Boss (worldboss.go): no leash, no healing, no vanishing
+	rift      bool    // v5_573 this boss is the boss of a Rift run (rift.go): no leash, no healing, no vanishing
 	bi        int     // boss type index 0-3, or -1
 	life      float64 // seconds a live boss has left before it vanishes
 	hp, maxhp float64
@@ -224,9 +226,17 @@ type Mon struct {
 	atkFlag   bool
 	dmgBy     map[int]*Player
 	grp       []*Mon // v5_281 pack: the (up to) 3 normal monsters that fight together, this one included; nil for bosses
+	noresp    bool   // v5_575 Rift strip: once dead it stays dead (group monsters, boss minions)
+	rg        int    // v5_575 Rift strip: monster group 1..riftGroups it belongs to, 0 = none (boss, minions)
+	minion    bool   // v5_575 Rift strip: a boss minion (summoned around the boss during the boss fight)
 }
 
 func newMon(wi int, id int, x, y float64, bi int, blvl int) *Mon {
+	return newMonLv(wi, id, x, y, bi, blvl, 0)
+}
+
+// newMonLv (v5_575): like newMon, and fl > 0 sets the level of a NORMAL monster by hand (the Rift strip: its monster groups climb from a low to a high level along the way).
+func newMonLv(wi int, id int, x, y float64, bi int, blvl int, fl int) *Mon {
 	var w worldDef
 	zd, rim, spdTier := zoneD, rimR, float64(wi)
 	if wi == arenaWi {
@@ -253,6 +263,9 @@ func newMon(wi int, id int, x, y float64, bi int, blvl int) *Mon {
 		}
 		f := clampF((d-300)/(rim-340), 0, 1)
 		lvl = w.lo + int(math.Round(f*float64(w.hi-w.lo)))
+		if fl > 0 {
+			lvl = fl
+		}
 	}
 	k := 1.0
 	if boss {
@@ -323,17 +336,21 @@ type Player struct {
 	pvpWinD   float64 // PvP damage taken inside it
 	wasDead   bool
 	warnAt    time.Time
+	qbMask    int  // v5_559 boss types (bit = type 0-3) this player's quest needs right now, sent by the client ("qb"); see Realm.questBossWants
+	qbLv      int  // v5_559 ... and the lowest level such a boss must have (the quest level)
 	pvpLvl    int  // v5_158 PvP mode: 0 Peaceful, 1 Lawful, 2 Hostile, 3 Carnal (see pvpCanHit)
 	pkAt      map[int]float64
 	kills     int
 
 	lastFr time.Time // last friend action (see friends.go)
 	lastCl time.Time // last clan action (see clans.go)
+	lastLb time.Time // v5_570 last leaderboard request (leaderboard.go)
 
 	tauntAt float64 // v5_159 hub clock of the last taunt
 	pbuffAt float64 // v5_159 hub clock of the last shared party buff
 
 	party *Party       // nil when not in a party (see party.go)
+	lobby *riftLobby   // v5_574 the Rift raid lobby this player is in (riftlobby.go), nil = none
 
 	trade    *Trade    // v5_364 the open direct trade window, if any (see trade.go)
 	tinvFrom *Player   // v5_364 who invited us to trade (until tinvT + tradeReqTTL)
@@ -406,6 +423,8 @@ func (p *Player) info() PInfo {
 
 type Realm struct {
 	wi      int
+	key     int      // v5_573 key in Hub.realms: the world number for the worlds, riftKeyBase+n for a Rift run (rift.go)
+	rift    *riftRun // v5_573 non-nil = an instanced Rift run: no monster waves, one boss
 	mons    []*Mon
 	oreCd   []float64
 	players map[int]*Player
@@ -413,7 +432,7 @@ type Realm struct {
 }
 
 func newRealm(wi int) *Realm {
-	r := &Realm{wi: wi, players: map[int]*Player{}, oreCd: make([]float64, nOre)}
+	r := &Realm{wi: wi, key: wi, players: map[int]*Player{}, oreCd: make([]float64, nOre)}
 	if wi == arenaWi {
 		// the Colosseum has no monsters: players only
 		return r
@@ -468,6 +487,35 @@ func (r *Realm) spawnWave() {
 	w := worldDefs[r.wi]
 	n := 1 + rand.Intn(maxBosses)
 	var out []interface{}
+	// v5_559 first the bosses the players' quests need (right type AND at least the quest level, capped at the world's top level): a quest boss of Lv 150 had a 1 in 200 chance per spawn
+	for _, q := range r.questBossWants() {
+		var slot *Mon
+		for _, m := range r.mons { // a free (dead) boss slot, else a healthy boss nobody needs (never one in a fight)
+			if m.boss && m.dead {
+				slot = m
+				break
+			}
+		}
+		if slot == nil {
+			for _, m := range r.mons {
+				if m.boss && !m.wb && !m.dead && m.hp >= m.maxhp && !r.questBossKeep(m) {
+					slot = m
+					break
+				}
+			}
+		}
+		if slot == nil {
+			break
+		}
+		a := rand.Float64() * math.Pi * 2
+		d := 700 + rand.Float64()*(rimR-340-700)
+		id := slot.id
+		*slot = *newMon(r.wi, id, worldCentre+math.Cos(a)*d, worldCentre+math.Sin(a)*d, q[0], q[1])
+		out = append(out, slot.entry())
+		if n > 0 {
+			n--
+		}
+	}
 	for _, m := range r.mons {
 		if n == 0 {
 			break
@@ -485,6 +533,67 @@ func (r *Realm) spawnWave() {
 	if len(out) > 0 {
 		r.sendAll(jsonBytes(map[string]interface{}{"t": "bs", "b": out}), nil)
 	}
+}
+
+// questBossWants (v5_559): [type, level] of every boss a joined player's quest needs that is not alive yet at that level. One entry per missing boss:
+// 1 boss per type, up to 3 when many players (25 per extra boss) need the same type, so a crowd is not stuck waiting for one boss at a time.
+// A player can only ask for a level up to his own (a quest never needs more), so nobody can fill a world with top-level bosses by sending a fake need.
+func (r *Realm) questBossWants() [][2]int {
+	if r.wi == arenaWi {
+		return nil
+	}
+	w := worldDefs[r.wi]
+	need := map[int]int{}
+	cnt := map[int]int{}
+	for _, p := range r.players {
+		if !p.joined || p.gone || p.qbMask == 0 {
+			continue
+		}
+		lv := clampI(p.qbLv, w.lo, w.hi)
+		if lv > p.lv {
+			continue
+		}
+		for t := 0; t < 4; t++ {
+			if p.qbMask&(1<<t) != 0 {
+				cnt[t]++
+				if lv > need[t] {
+					need[t] = lv
+				}
+			}
+		}
+	}
+	var out [][2]int
+	for t := 0; t < 4; t++ {
+		lv, ok := need[t]
+		if !ok {
+			continue
+		}
+		want := 1 + cnt[t]/25
+		if want > 3 {
+			want = 3
+		}
+		have := 0
+		for _, m := range r.mons {
+			if m.boss && !m.dead && m.bi == t && m.lvl >= lv {
+				have++
+			}
+		}
+		for ; have < want; have++ {
+			out = append(out, [2]int{t, lv})
+		}
+	}
+	return out
+}
+
+// questBossKeep: this live boss is one a player's quest needs (right type and level), so a quest-boss spawn must not replace it.
+func (r *Realm) questBossKeep(m *Mon) bool {
+	w := worldDefs[r.wi]
+	for _, p := range r.players {
+		if p.joined && !p.gone && p.qbMask&(1<<uint(m.bi&3)) != 0 && clampI(p.qbLv, w.lo, w.hi) <= p.lv && m.lvl >= clampI(p.qbLv, w.lo, w.hi) {
+			return true
+		}
+	}
+	return false
 }
 
 // groupMons (v5_281) splits one ring's monsters into packs of 3 without moving anyone: each still stands on its own spawn spot.
@@ -550,6 +659,10 @@ func (r *Realm) sendNear(x, y, rad float64, b []byte, except *Player) {
 
 func (r *Realm) simMon(m *Mon, dt float64) {
 	m.atkFlag = false
+	if r.rift != nil && r.rift.done { // v5_575 the run is over: nothing fights any more
+		m.state, m.target = 0, nil
+		return
+	}
 	if m.boss {
 		// bosses never respawn in place: random waves bring new ones (Realm.spawnWave)
 		if m.dead {
@@ -564,6 +677,9 @@ func (r *Realm) simMon(m *Mon, dt float64) {
 		}
 	}
 	if m.dead {
+		if m.noresp {
+			return
+		}
 		m.respawn -= dt
 		if m.respawn <= 0 {
 			m.dead = false
@@ -578,7 +694,7 @@ func (r *Realm) simMon(m *Mon, dt float64) {
 	if m.state == 1 {
 		t := m.target
 		if t == nil || t.gone || t.realm != r || !t.hunted() ||
-			dist(t.x, t.y, m.x, m.y) > leashLose(m.boss) || dist(m.x, m.y, m.hx, m.hy) > leashHome(m.boss) {
+			(!(m.wb || m.rift) && (dist(t.x, t.y, m.x, m.y) > leashLose(m.boss) || dist(m.x, m.y, m.hx, m.hy) > leashHome(m.boss))) {
 			m.state = 2
 			m.target = nil
 		}
@@ -624,7 +740,9 @@ func (r *Realm) simMon(m *Mon, dt float64) {
 			m.x += dx / d * m.spd * 1.4 * dt
 			m.y += dy / d * m.spd * 1.4 * dt
 		}
-		m.hp = math.Min(m.maxhp, m.hp+m.maxhp*.2*dt)
+		if !m.wb && !m.rift {
+			m.hp = math.Min(m.maxhp, m.hp+m.maxhp*.2*dt)
+		}
 	} else if m.state == 1 {
 		t := m.target
 		dp := dist(t.x, t.y, m.x, m.y)
@@ -780,7 +898,7 @@ func (r *Realm) worldMsg() []byte {
 		b = af(b, m.hp, 0)
 		b = append(b, ',')
 		b = ai(b, dead)
-		if m.boss {
+		if m.boss || r.rift != nil { // v5_575 a Rift strip sends every monster's own level (its groups climb from low to high)
 			b = append(b, ',')
 			b = ai(b, m.lvl)
 		}
@@ -810,6 +928,10 @@ func (r *Realm) worldMsg() []byte {
 		}
 	}
 	b = append(b, jsonBytes(ps)...)
+	if r.rift != nil { // v5_575 the strip map: the client draws and clamps to this shape instead of the round world
+		b = append(b, `,"strip":`...)
+		b = append(b, jsonBytes(riftStripShape())...)
+	}
 	b = append(b, '}')
 	return b
 }
@@ -842,6 +964,9 @@ type Hub struct {
 
 	parties   map[int]*Party
 	nextParty int
+	nextRift  int // v5_573 counter for the keys of Rift run realms
+	lobbies   map[int]*riftLobby // v5_574 open Rift raid lobbies (riftlobby.go)
+	nextLobby int
 }
 
 func newHub() *Hub {
@@ -916,6 +1041,10 @@ func (h *Hub) step(dt float64, tick int) {
 	extra := tick%tickHz == 0
 	if extra {
 		h.clanWarTick() // v5_557 Clan War: wars go live / end
+		h.wbTick()      // v5_571 World Boss: schedule, chests, damage broadcast
+		h.riftTick()    // v5_573 Rift runs: timeout, closing, HUD numbers
+		h.riftLobbySweep() // v5_574 idle raid lobbies are closed
+		h.lbTick()      // v5_570 Leaderboards: the new week starts on Monday 00:00 UTC
 		h.tradeTick(tm) // v5_364
 		_, online := h.counts()
 		statOnline.Store(int32(online)) // read by /api/status (directory.go)
@@ -929,7 +1058,10 @@ func (h *Hub) step(dt float64, tick int) {
 				r.oreCd[i] -= dt
 			}
 		}
-		if r.wi != arenaWi {
+		if r.wi != arenaWi && r.rift == nil { // v5_573 a Rift run has no boss waves
+			if extra && r.bossT > 20 && len(r.questBossWants()) > 0 {
+				r.bossT = 20 // v5_559 a quest needs a boss that is not here: the next wave comes within 20 s
+			}
 			if r.bossT -= dt; r.bossT <= 0 {
 				r.bossT = bossWaitMin + rand.Float64()*(bossWaitMax-bossWaitMin)
 				r.spawnWave()
@@ -1035,6 +1167,7 @@ func (h *Hub) leaveRealm(p *Player) {
 	}
 	delete(r.players, p.id)
 	p.realm = nil
+	h.riftPartyOut(p, r) // v5_580 leaving a Rift run (any way) takes you out of the raid party
 	p.lastHitBy, p.wasDead = 0, false
 	for _, m := range r.mons {
 		if m.target == p {
@@ -1046,7 +1179,7 @@ func (h *Hub) leaveRealm(p *Player) {
 		r.sendAll([]byte(`{"t":"pl","id":`+itoa(p.id)+`}`), nil)
 	}
 	if len(r.players) == 0 {
-		delete(h.realms, r.wi) // empty worlds are dropped and rebuilt fresh on the next visit
+		delete(h.realms, r.key) // empty worlds are dropped and rebuilt fresh on the next visit (v5_573 key: also Rift runs)
 	}
 }
 
@@ -1057,12 +1190,21 @@ func (h *Hub) enterRealm(p *Player, wi int) {
 		r = newRealm(wi)
 		h.realms[wi] = r
 	}
+	h.placeIn(p, r)
+}
+
+// placeIn (v5_573, was the second half of enterRealm) puts p into realm r: a world or a Rift run.
+func (h *Hub) placeIn(p *Player, r *Realm) {
 	p.realm = r
 	p.x, p.y = worldCentre, worldCentre+110
+	if r.rift != nil {
+		p.x, p.y = riftStripStart() // v5_575 the start of the strip
+	}
 	p.fl = 0
 	r.players[p.id] = p
 	p.joined = true
 	p.send(r.worldMsg())
+	h.wbJoin(p) // v5_571
 	r.sendAll(jsonBytes(map[string]interface{}{"t": "pj", "p": p.info()}), p)
 	h.partyRejoin(p) // v5_316 a seat kept for this account (after a disconnect) is taken back
 }
@@ -1072,6 +1214,7 @@ func (h *Hub) onLeave(p *Player) {
 		return
 	}
 	h.leaveRealm(p)
+	h.riftLobbyLeave(p, "") // v5_574 a Rift raid lobby is left at once (no kept seat)
 	h.partyDrop(p) // v5_316 keeps the party seat for partyGraceSecs instead of leaving the party at once
 	p.inv = nil
 	p.gone = true
@@ -1117,6 +1260,9 @@ func (h *Hub) onPlayerDown(p *Player) {
 	}
 	k.pkAt[p.id] = now
 	k.kills++
+	if bounty > 0 && r.wi == arenaWi {
+		lbs.addWin(k) // v5_570 Leaderboards: Arena win
+	}
 	if bounty > 0 {
 		h.clanWarKill(k, p) // v5_557 Clan War: a PvP kill scores for the killer's clan when their clans are at war
 	}
@@ -1264,6 +1410,8 @@ func (h *Hub) onMsg(p *Player, raw []byte) {
 		}
 		h.friendOnline(p)
 		h.clanOnline(p)
+		lbs.noteLevel(p.email, p.name, p.lv) // v5_570
+		h.wbOnline(p)                         // v5_571 rewards that waited for this account
 		return
 	}
 	r := p.realm
@@ -1285,6 +1433,9 @@ func (h *Hub) onMsg(p *Player, raw []byte) {
 				x = worldCentre + (x-worldCentre)/d*(arenaR-20)
 				y = worldCentre + (y-worldCentre)/d*(arenaR-20)
 			}
+		}
+		if r.rift != nil { // v5_575 a Rift run is a strip: pull back inside it
+			x, y = riftPlayerClamp(r.rift, x, y) // v5_577 also stops at the gate of the first group that is not cleared
 		}
 		p.x, p.y = x, y
 		p.face = clampF(in.F, -7, 7)
@@ -1310,6 +1461,7 @@ func (h *Hub) onMsg(p *Player, raw []byte) {
 		p.send(jsonBytes(map[string]interface{}{"t": "wl", "ps": ps}))
 	case "i":
 		if h.applyInfo(p, &in) {
+			lbs.noteLevel(p.email, p.name, p.lv) // v5_570
 			r.sendAll(jsonBytes(map[string]interface{}{"t": "pi", "p": p.info()}), p)
 		}
 	case "hit":
@@ -1328,6 +1480,15 @@ func (h *Hub) onMsg(p *Player, raw []byte) {
 		if d > 1e12 {
 			d = 1e12
 		}
+		if m.boss && m.hp > 0 {
+			lbs.addBoss(p, math.Min(d, m.hp)) // v5_570 Leaderboards: boss damage, never more than the boss had left
+			if m.wb {
+				h.wbAddDmg(p, math.Min(d, m.hp)) // v5_571 World Boss damage table
+			}
+			if m.rift {
+				h.riftAddDmg(r, p, math.Min(d, m.hp)) // v5_573 Rift run damage table
+			}
+		}
 		m.hp -= d
 		if m.dmgBy == nil {
 			m.dmgBy = map[int]*Player{}
@@ -1343,10 +1504,22 @@ func (h *Hub) onMsg(p *Player, raw []byte) {
 		r.sendNear(m.x, m.y, 1500, []byte(`{"t":"h","i":`+itoa(m.id)+`,"d":`+strconv.FormatFloat(math.Round(d), 'f', 0, 64)+`,"c":`+itoa(clampI(in.Cr, 0, 1))+`}`), p)
 		if m.hp <= 0 {
 			r.kill(m, p)
+			if m.wb {
+				h.wbKilled(m) // v5_571
+			}
+			if m.rift {
+				h.riftKilled(r, m) // v5_573
+			} else if r.rift != nil {
+				h.riftMonDown(r, m) // v5_575 a group monster / minion of the strip fell
+			}
 		}
 	case "pvpm":
 		// v5_158 PvP mode: 0 Peaceful, 1 Lawful, 2 Hostile, 3 Carnal (the client sends it in "on"; see pvpCanHit). Everything is checked per hit, there is no timer.
 		p.pvpLvl = clampI(in.On, 0, 3)
+	case "qb":
+		// v5_559 QUEST BOSS: the quest of this player needs a boss of these types (bit mask in "on", types 0-3) of at least level "lv". The next wave brings it (Realm.spawnWave) and comes soon (Realm.questBossWants).
+		p.qbMask = in.On & 15
+		p.qbLv = clampI(in.Lv, 0, 400)
 	case "pvp":
 		// v5_158 the old right-click flag is gone (modes replace it); older clients are ignored
 	case "phit":
@@ -1393,6 +1566,7 @@ func (h *Hub) onMsg(p *Player, raw []byte) {
 		cr := itoa(clampI(in.Cr, 0, 1))
 		ds := strconv.FormatFloat(fd, 'f', 0, 64)
 		q.lastHitBy, q.lastHitT = p.id, h.clock()
+		h.wbHit(q) // v5_571 a hit on somebody who is opening a World Boss chest releases it
 		q.send([]byte(`{"t":"phurt","d":` + ds + `,"i":` + itoa(p.id) + `,"c":` + cr + `}`))
 		p.send([]byte(`{"t":"pdm","v":` + itoa(q.id) + `,"d":` + ds + `,"c":` + cr + `}`))
 		ph := []byte(`{"t":"ph","v":` + itoa(q.id) + `,"d":` + ds + `,"c":` + cr + `}`)
@@ -1451,6 +1625,14 @@ func (h *Hub) onMsg(p *Player, raw []byte) {
 		h.onTrade(p, &in)
 	case "mkt": // v5_364
 		h.onMarket(p, &in)
+	case "wbc": // v5_571 World Boss chests
+		h.onWBChest(p, &in)
+	case "wb":
+		p.send(h.wbStateMsg())
+	case "rift": // v5_573 Rift runs
+		h.onRift(p, &in)
+	case "lb": // v5_570
+		h.lbSend(p)
 	case "pg":
 		// latency probe: echo the client's timestamp straight back
 		p.send([]byte(`{"t":"pg","i":` + itoa(in.I) + `}`))
@@ -1494,7 +1676,7 @@ func (h *Hub) onMsg(p *Player, raw []byte) {
 		}
 	case "world":
 		wi := clampI(in.W, 0, len(worldDefs)-1)
-		if wi == r.wi {
+		if wi == r.wi && r.rift == nil { // v5_573 from inside a Rift run the same world number means "leave the run"
 			p.send(r.worldMsg())
 			return
 		}
@@ -1696,6 +1878,10 @@ func (h *Hub) command(p *Player, r *Realm, line string) {
 			}
 		}
 		p.sysMsg("Removed " + itoa(n) + " boss(es) from this world.")
+	case "worldboss", "wb":
+		h.wbCommand(p, f)
+	case "rifttickets", "rifttix": // v5_576 testing: refill Raid Tickets
+		h.riftTicketCommand(p, f)
 	case "who":
 		var names []string
 		for _, q := range h.players {
@@ -1758,11 +1944,17 @@ func leashHome(boss bool) float64 {
 //
 // A Peaceful victim can be attacked by Hostile / Carnal players. No cooldowns, penalties, zones or clans yet (the safe hub is still no-PvP, checked by the caller).
 func pvpCanHit(a, b *Player) bool {
-	if a.pvpLvl <= 0 || sameParty(a, b) {
+	if sameParty(a, b) {
 		return false
 	}
-	if areWarEnemies(a, b) { // v5_557 clans at war can attack each other in any mode but Peaceful
+	if theHub != nil && theHub.wbHolds(b) { // v5_571 somebody opening a World Boss chest can be hit by anybody (not his party) in every mode
 		return true
+	}
+	if areWarEnemies(a, b) { // v5_557 clans at war can attack each other in EVERY mode, Peaceful included (v5_558)
+		return true
+	}
+	if a.pvpLvl <= 0 {
+		return false
 	}
 	if a.pvpLvl >= 3 {
 		return true

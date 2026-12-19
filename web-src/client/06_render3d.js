@@ -3,7 +3,7 @@ let MODE3D=true;try{MODE3D=localStorage.getItem('al3d')!=='0'}catch(e){}
 const PRS=[1,1.15,1.3,1.5]; /* phone render scale steps (was a fixed 0.85); auto-lowered if the phone cannot hold ~45 fps */
 const prWant=()=>LOW?Math.min(PRS[T3.lv],Math.max(1,window.devicePixelRatio||1))*(PQ.lock&&PQ.rs?PQ.rs:1):T3.pr0; /* very low: render at 0.5x resolution */
 const ZOOM_MIN=.22; /* v5_319 closest camera (was .55): camera distance = 497 x zoom */
-const T3={r:null,fr:0,zoom:1,mp:new Map(),rp:new Map(),it:new Map(),or:new Map(),pj:new Map(),built:-1,cc:{}};let G3,hfn=()=>0;
+const T3={r:null,fr:0,zoom:1,mp:new Map(),rp:new Map(),it:new Map(),or:new Map(),tc:new Map(),pj:new Map(),built:-1,cc:{}};let G3,hfn=()=>0;
 /* v5_404 WIND: trees, bushes, grass, ferns, reeds and flowers sway. One shared clock (WIND3D.value, seconds) and one vertex-shader snippet used by the primitive plants (here), the grass tufts on the trail
    (05_terrain3d.js) and the real tree models (web/trees3d.js). The wind blows one way (WIND3D.dir) in slow gusts that travel across the land (phase from the instance's world position), so a whole
    meadow ripples instead of every plant wobbling on its own. The bend grows with the square of the height (roots stay put, tips move) and is worked out in WORLD units and turned back into the
@@ -164,6 +164,24 @@ function arenaScene3(wg,w){
    for(let k=0;k<64;k++){const a=k/64*PI*2;du.position.set(Math.cos(a)*(R+30),115,Math.sin(a)*(R+30));du.rotation.set(0,-a+PI/2,0);du.updateMatrix();im.setMatrixAt(k,du.matrix)}
    im.instanceMatrix.needsUpdate=true;im.frustumCulled=false;wg.add(im)}
 }
+/* v5_575 Rift strip (3D): a glowing wall along the edge (one instanced plane per 300 units, standing on the terrain) and pillars that mark the start, each monster group and the boss arena. Local coordinates = world - C. */
+function stripScene3(wg){
+  const PI=Math.PI,pts=stripPts(),s=STRIP,SEG=300;
+  const wm=new THREE.MeshBasicMaterial({color:0xc58bff,transparent:true,opacity:.26,depthWrite:false,side:THREE.DoubleSide});
+  const segs=[];
+  for(let k=0;k<pts.length;k++){
+    const a=pts[k],b=pts[(k+1)%pts.length],L=Math.hypot(b[0]-a[0],b[1]-a[1]),n=Math.max(1,Math.round(L/SEG)),ang=-Math.atan2(b[1]-a[1],b[0]-a[0]);
+    for(let q=0;q<n;q++){const t=(q+.5)/n;segs.push([a[0]+(b[0]-a[0])*t-C,a[1]+(b[1]-a[1])*t-C,ang,L/n])}
+  }
+  const wall=new THREE.InstancedMesh(new THREE.PlaneGeometry(1,300),wm,segs.length),du=new THREE.Object3D();
+  segs.forEach((e,k)=>{du.position.set(e[0],hfn(e[0],e[1])+110,e[1]);du.rotation.set(0,e[2],0);du.scale.set(e[3],1,1);du.updateMatrix();wall.setMatrixAt(k,du.matrix)});
+  wall.instanceMatrix.needsUpdate=true;wall.frustumCulled=false;wg.add(wall);
+  const spots=[[-s.w1,-s.y0],[s.w1,-s.y0],[-s.w2,-s.y1],[s.w2,-s.y1]];
+  for(const g of s.g){spots.push([-s.w1,-g-450],[s.w1,-g-450],[-s.w1,-g+450],[s.w1,-g+450])}
+  const pm=new THREE.MeshBasicMaterial({color:0xc58bff}),pil=new THREE.InstancedMesh(new THREE.BoxGeometry(14,260,14),pm,spots.length);
+  spots.forEach((e,k)=>{du.position.set(e[0],hfn(e[0],e[1])+120,e[1]);du.rotation.set(0,0,0);du.scale.set(1,1,1);du.updateMatrix();pil.setMatrixAt(k,du.matrix)});
+  pil.instanceMatrix.needsUpdate=true;pil.frustumCulled=false;wg.add(pil);
+}
 function rebuild3(){
   T3.hg=null;T3.gu=null;T3.liq=null;
   if(T3.world){T3.sc.remove(T3.world);T3.world.traverse(o=>{if(o.geometry&&o.geometry.dispose&&!(o.geometry.userData&&o.geometry.userData.keep)&&!Object.values(G3).includes(o.geometry))o.geometry.dispose()})}
@@ -173,12 +191,12 @@ function rebuild3(){
   const GS=gStats(i),wl=GS.wl; /* v5_261 water level + height statistics of this world */
   const S=RIM+120,N=LOW?(PQ.lock?PQ.terr:150):360,geo=new THREE.PlaneGeometry(S*2,S*2,N,N).rotateX(-Math.PI/2),pos=geo.attributes.position,col=new Float32Array(pos.count*3),zc=ZONES.map(z=>new THREE.Color(z.fill)),tc=new THREE.Color();
   const wh=new THREE.Color(1,1,1); /* v5_261 vertex colour is now only a gentle zone tint + height shading; the real surfaces (grass, soil, rock ...) come from the ground shader */
-  for(let k=0;k<pos.count;k++){const x=pos.getX(k),z=pos.getZ(k),d=Math.hypot(x,z);let h=hfn(x,z);if(d>RIM+40)h=-70;else if(wl>-1e4&&h<wl-14)h=wl-14; /* lake beds are at most 14 deep so nobody disappears under water */
+  for(let k=0;k<pos.count;k++){const x=pos.getX(k),z=pos.getZ(k),d=Math.hypot(x,z),out=d>RIM+40||(STRIP&&!stripIn(x+C,z+C,60));let h=hfn(x,z);if(out)h=-70;else if(wl>-1e4&&h<wl-14)h=wl-14; /* v5_575 out = beyond the rim, or outside the Rift strip: the dark pit */ /* lake beds are at most 14 deep so nobody disappears under water */
     pos.setY(k,h);
     let c=zc[zc.length-1];for(let q=0;q<ZONES.length;q++)if(d<=ZONES[q].d){c=zc[q];break}
     tc.copy(c);tc.multiplyScalar(1/Math.max(.04,.3*tc.r+.59*tc.g+.11*tc.b));tc.lerp(wh,.62);
     tc.multiplyScalar(clamp(.92+h*.0016+Math.sin(x*.05)*Math.cos(z*.05)*.025,.72,1.14));
-    if(d>RIM+40)tc.set('#05070a');
+    if(out)tc.set('#05070a');
     col[k*3]=tc.r;col[k*3+1]=tc.g;col[k*3+2]=tc.b}
   {const hh=new Float32Array(pos.count);for(let k=0;k<pos.count;k++)hh[k]=pos.getY(k);T3.hg={S,N,c:2*S/N,h:hh}}
   geo.setAttribute('color',new THREE.BufferAttribute(col,3));geo.computeVertexNormals();
@@ -188,10 +206,11 @@ function rebuild3(){
    T3.pz.repeat.set(1,1);
    const pg=new THREE.CircleGeometry(TOWN-1,72).rotateX(-Math.PI/2),pu=pg.attributes.uv,pp=pg.attributes.position;for(let k=0;k<pu.count;k++)pu.setXY(k,pp.getX(k)/150,pp.getZ(k)/150); /* cobble = 150 world units */
    const pl=new THREE.Mesh(pg,new THREE.MeshLambertMaterial({color:'#b7b3a3',map:T3.pz,polygonOffset:true,polygonOffsetFactor:-2,polygonOffsetUnits:-2}));
-   pl.position.y=.7;wg.add(pl)} /* v5_167 cobblestone plaza */
-  addLiquid(wg,GS.K,wl); /* v5_261 lakes / sea / lava in the basins (the old flat sea plane was tied to the wrong terrain index) */
-  try{addTrailProps(wg,i,wl)}catch(e){console.warn('trail props',e)} /* v5_261b stones + grass tufts on the trail */
+   pl.position.y=.7;if(!STRIP)wg.add(pl)} /* v5_167 cobblestone plaza (v5_575 none in a Rift strip) */
+  if(!STRIP)addLiquid(wg,GS.K,wl); /* v5_261 lakes / sea / lava in the basins (the old flat sea plane was tied to the wrong terrain index) */
+  try{if(!STRIP)addTrailProps(wg,i,wl)}catch(e){console.warn('trail props',e)} /* v5_261b stones + grass tufts on the trail */
   T3.hub=AL3D.buildHub(w.acc,TOWN/1.5);T3.hub.scale.set(1.5,1.5,1.5);wg.add(T3.hub);
+  if(STRIP){T3.hub.visible=false;stripScene3(wg)} /* v5_575 no hub in a Rift strip; walls + pillars instead */
   const dp=w.dp||['#16241d','#1c2f25','#4d5258','#5d636a'],kp=AL3D.kit(kitOf(i),dp,w.acc),dm=new THREE.MeshLambertMaterial({vertexColors:true});
   const wkit=kitOf(i);
   for(let k=0;k<DECO_N;k++)try{const list=deco.filter((d,ix)=>d.k===k&&(!LOW||ix%3===0)&&(wl<-1e4||gh3(d.x,d.y)>wl+1)),du=new THREE.Object3D(),c=new THREE.Color();
@@ -489,6 +508,7 @@ function render3D(){
     peerPets3(rpl===NONE?NONE:rpl); /* v5_201 other players' pets */
     {const rg=((LOW?650:900)+(LOW?200:300)*T3.zoom)*(PQ.lock?PQ.mon:1);sync3(T3.mp,mons,mkMon,updMon,m=>(!m.dead||m.dieT>0)&&Math.abs(m.x-P.x)<rg+(T3.mp.has(m)?150:0)&&Math.abs(m.y-P.y)<rg-100+(T3.mp.has(m)?150:0))}
     sync3(T3.or,ores,()=>AL3D.makeOre(),(q,o)=>q.position.set(o.x-C,gh3(o.x,o.y),o.y-C),o=>o.cd<=0&&Math.abs(o.x-P.x)<(LOW?900:1400)+(T3.or.has(o)?150:0)&&Math.abs(o.y-P.y)<(LOW?850:1300)+(T3.or.has(o)?150:0));
+    sync3(T3.tc,TRE.gen===worldGen?TRE.list:[],t=>AL3D.makeChest(t.rar),(q,t)=>{q.position.set(t.x-C,gh3(t.x,t.y)+t.z+2,t.y-C);AL3D.animChest(q,time,TRE.op&&TRE.op.t===t?TRE.op.el/TRE.op.dur:0)},t=>!t.found&&Math.abs(t.x-P.x)<(LOW?1000:1600)&&Math.abs(t.y-P.y)<(LOW?950:1500)); /* v5_567 treasure caches */
     sync3(T3.it,items,it=>AL3D.makeItem(it.k,it.slot,it.col),(q,it)=>{q.position.set(it.x-C,gh3(it.x,it.y)+14+Math.sin(it.t*5)*3,it.y-C);AL3D.animItem(q,it,time)});
     sync3(T3.pj,projs,p=>AL3D.makeProj(p.col),(q,p)=>{q.position.set(p.x-C,gh3(p.x,p.y)+22,p.y-C);q.rotation.y=Math.atan2(p.vx,p.vy);q.scale.setScalar(p.sc||1)});
     let n=0;for(const f of fx){if(n>=T3.rings.length||(PQ.lock&&n>=PQ.rings))break;const m=T3.rings[n++],k=Math.min(1,f.t/f.max),R=Math.max(1,f.r*(.3+.7*Math.min(1,k*1.4))),pa=m.geometry.attributes.position.array;m.visible=true;
@@ -517,8 +537,8 @@ function render3D(){
     if(inTown()){const s=proj3(NPC.x,NPC.y,56);if(s){ctx.fillStyle='#000';ctx.fillText('Potion Merchant \u00b7 N',s.x+1,s.y+1);ctx.fillStyle='#ffc43d';ctx.fillText('Potion Merchant \u00b7 N',s.x,s.y)}}
     qLabels3(); /* v5_384 quest NPC names + ! / ? marks */
     if(MP)for(const q of NET.peers.values()){if(Math.hypot(q.x-P.x,q.y-P.y)>1400)continue;const s=proj3(q.x,q.y,60);if(!s)continue;
-      if(q.dead<=0){ctx.fillStyle='rgba(0,0,0,.6)';ctx.fillRect(s.x-17,s.y+2,34,5);ctx.fillStyle=q.pvp?'#ff6a5a':'#34e6a4';ctx.fillRect(s.x-17,s.y+2,34*clamp(q.hp/q.mh,0,1),5)}
-      ctx.font='600 11px Figtree,system-ui,sans-serif';ctx.fillStyle=q.pvp?'#ff8a7a':PARTY.ids.has(q.id)?'#8ff0b0':'#bfe3ff';ctx.fillText((q.pvp?'\u2694 ':'')+'Lv'+q.lvl+' '+q.name,s.x,s.y-3);if(q.bub)drawBubble(s.x,s.y-18,q)}
+      if(q.dead<=0){ctx.fillStyle='rgba(0,0,0,.6)';ctx.fillRect(s.x-17,s.y+2,34,5);ctx.fillStyle=cwEnemy(q)?CW_RED:q.pvp?'#ff6a5a':'#34e6a4';ctx.fillRect(s.x-17,s.y+2,34*clamp(q.hp/q.mh,0,1),5)}
+      ctx.font='600 11px Figtree,system-ui,sans-serif';{const en=cwEnemy(q);ctx.fillStyle=en?CW_RED:q.pvp?'#ff8a7a':PARTY.ids.has(q.id)?'#8ff0b0':'#bfe3ff';const tx=(en||q.pvp?'\u2694 ':'')+'Lv'+q.lvl+' '+q.name;if(en){ctx.lineWidth=3;ctx.strokeStyle='rgba(0,0,0,.8)';ctx.strokeText(tx,s.x,s.y-3)}ctx.fillText(tx,s.x,s.y-3)}if(q.bub)drawBubble(s.x,s.y-18,q)}
     if(P.bub){const s=proj3(P.x,P.y,60);if(s)drawBubble(s.x,s.y-6,P)}
     let lf='';for(const t of texts){const s=proj3(t.x,t.y,30);if(!s)continue;ctx.globalAlpha=Math.max(0,1-t.t);const nf='700 '+t.size+'px Figtree,system-ui,sans-serif';if(nf!==lf){ctx.font=nf;lf=nf}ctx.fillStyle='#000';ctx.fillText(t.txt,s.x+1,s.y+1);ctx.fillStyle=t.col;ctx.fillText(t.txt,s.x,s.y)}
     ctx.globalAlpha=1;

@@ -23,6 +23,8 @@ const ACH_LIST=[
   {id:'w3',n:'World Explorer',d:'Discover every realm waypoint in all '+(NW-1)+' worlds',g:(NW-1)*ZD.length,v:achWpAll,t:'Explorer of All Worlds',r:[200000,30]},
   {id:'x1',n:'Pathfinder',d:'Buy a waypoint',g:1,v:()=>ACH.wx,t:'Pathfinder',r:[1000,5]},
   {id:'x2',n:'Waymaker',d:'Buy 15 waypoints',g:15,v:()=>ACH.wx,t:'Waymaker',r:[20000,10]},
+  {id:'t1',n:'Roofwalker',d:'Open 5 hidden treasure caches',g:5,v:()=>treTotal(),t:'Roofwalker',r:[3000,5]},
+  {id:'t2',n:'Treasure Hunter',d:'Open 50 hidden treasure caches',g:50,v:()=>treTotal(),t:'Treasure Hunter',r:[40000,10]},
   {id:'f1',n:'Swiftstep',d:'Fast travel 25 times',g:25,v:()=>ACH.ft,t:'Swiftstep',r:[2000,5]},
   {id:'f2',n:'Windwalker',d:'Fast travel 250 times',g:250,v:()=>ACH.ft,t:'Windwalker',r:[20000,10]},
   {id:'c1',n:'Coin Collector',d:'Earn 100,000 coins from monsters',g:1e5,v:()=>ACH.ce,t:'Coin Collector',r:[5000,5]},
@@ -87,10 +89,11 @@ function achLoad(o){
   if(typeof o.t==='string'&&ACH.d[o.t])ACH.t=o.t;
 }
 /* events from the rest of the game */
-function achKill(m){ACH.k++;if(m&&m.boss)ACH.b++}
+function achKill(m){ACH.k++;dqCount('kill');if(m&&m.boss){ACH.b++;dqCount('boss')}}
 function achCoins(n){ACH.ce+=n}
 function achCombineFail(c){if(c>=0&&c<6)ACH.cfc[c]++} /* a failed pet combine of two Class c pets (0 = F) */
-function achCount(k,n){ACH[k]=(ACH[k]||0)+(n===undefined?1:n)}
+const DQ_ACH={fs:'forge',eh:'hatch',ft:'ft',om:'mine'}; /* v5_568 achievement counters that also feed daily / weekly quests (a mined vein counts once, whatever the ore amount) */
+function achCount(k,n){ACH[k]=(ACH[k]||0)+(n===undefined?1:n);if(DQ_ACH[k])dqCount(DQ_ACH[k],k==='om'?1:n)}
 /* claim: pays the reward and unlocks the title */
 function achClaim(id,quiet){
   const a=achById(id);if(!a||!achReady(a))return false;
@@ -147,8 +150,11 @@ function achUi(){
 function achOpen(){if(!started)return;const el=achUi();$('menu').hidden=true;el.hidden=false;achRender()}
 function achClose(){if(ACH_UI)ACH_UI.hidden=true}
 /* v5_484 orange number on the Menu button = achievements ready to claim (same badge as the Online button; hidden at 0) */
-function achBadge(){let n=0;for(const a of ACH_LIST)if(achReady(a))n++;const t=n>99?'99+':String(n),d=n?'':'none',tt=n?n+' achievement'+(n>1?'s':'')+' ready to claim':'';
-  for(const id of ['gearN','achN']){const b=$(id);if(!b)continue;if(b.textContent!==t)b.textContent=t;if(b.style.display!==d)b.style.display=d;b.title=tt}}
+function achBadge(){let n=0;for(const a of ACH_LIST)if(achReady(a))n++;
+  const q=dqReady(); /* v5_568 the Menu button badge also counts daily rewards ready; the Achievements item counts achievements only */
+  for(const [id,c,tt] of [['achN',n,n+' achievement'+(n>1?'s':'')+' ready to claim'],['gearN',n+q,(n+q)+' reward'+(n+q>1?'s':'')+' ready to claim']]){
+    const b=$(id);if(!b)continue;const t=c>99?'99+':String(c),d=c?'':'none';
+    if(b.textContent!==t)b.textContent=t;if(b.style.display!==d)b.style.display=d;b.title=c?tt:''}}
 function achRender(){
   achBadge();
   if(!ACH_UI||ACH_UI.hidden)return;
