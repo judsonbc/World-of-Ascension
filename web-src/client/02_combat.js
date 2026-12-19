@@ -171,6 +171,32 @@ function skillReach(t,tr,mel,mr){if(SIGR[t])return[SIGR[t],0];switch(t){
    {k:'a',x,y,ang,r,h} fan (h = half angle). useSkill pushes them into tele[] when the cast succeeds; drawn in 2D (draw loop) and 3D (T3.tl pool). Off switch: localStorage woa_tele='0'. */
 const TELE_ON=(()=>{try{return localStorage.getItem('woa_tele')!=='0'}catch(e){return true}})();
 /* v5_349 is unit q (monster / player) inside one of the shown shapes (circle / lane / fan), counting its radius? */
+/* v5_588 RAID BOSS SKILLS: the server announces a boss AoE ("bsk": circles + wind-up). btele[] holds the rings. They look NOTHING like a player skill (red, flashing, plain edge):
+   violet floor, an amber disc that grows from the middle to the edge (= time until the hit), and two toothed GEAR rings turning in opposite directions. When the time is up the hit lands (the server sends "bhit" to everybody inside). */
+const bskRec=new Map(); /* cast id -> its circles, kept ~4 s so a "bhit" can be checked against where I stand now */
+function gearPath(c,r,n,d,rot){ /* closed outline of a gear: n teeth of height d on a circle of radius r, centre 0,0 */
+  c.beginPath();const s=6.2832/n;
+  for(let i=0;i<n;i++){const a=rot+i*s,P4=[[a,r],[a+s*.12,r+d],[a+s*.38,r+d],[a+s*.5,r]];
+    for(let j=0;j<4;j++){const q=P4[j],x=Math.cos(q[0])*q[1],y=Math.sin(q[0])*q[1];if(i===0&&j===0)c.moveTo(x,y);else c.lineTo(x,y)}}
+  c.closePath()}
+function bossTeleImpact(e){ /* the moment a boss ring ends */
+  ring(e.x,e.y,e.r,'#ffb02e','whirl');spark(e.x,e.y,'#ffb02e',24,e.r*1.2,.5,3);
+  if(dist(e.x,e.y,P.x,P.y)<e.r+700)shake=Math.max(shake,.55)}
+function bossTeleStep(dt){for(let i=btele.length-1;i>=0;i--){const e=btele[i];e.t+=dt;if(e.t>=e.max){bossTeleImpact(e);btele.splice(i,1)}}
+  if(bskRec.size>12){const now=performance.now();for(const [k,v] of bskRec)if(now-v.at>4000)bskRec.delete(k)}}
+function bossTeleDraw2D(ox,oy){
+  if(!btele.length)return;
+  ctx.save();ctx.globalCompositeOperation='source-over';ctx.lineJoin='round';
+  for(const e of btele){
+    const k=Math.min(1,e.t/e.max),env=Math.min(1,e.t*6),pl=.5+.5*Math.sin(e.t*9+k*10),tn=Math.max(12,Math.round(e.r/7)),td=Math.max(7,e.r*.07);
+    ctx.save();ctx.translate(e.x+ox,e.y+oy);
+    ctx.globalAlpha=env*(.17+.07*pl);ctx.fillStyle='#7a2cff';ctx.beginPath();ctx.arc(0,0,e.r,0,6.2832);ctx.fill();
+    ctx.globalAlpha=env*(.26+.14*k);ctx.fillStyle='#ffb02e';ctx.beginPath();ctx.arc(0,0,Math.max(1,e.r*k),0,6.2832);ctx.fill();
+    ctx.globalAlpha=env*.95;
+    gearPath(ctx,e.r,tn,td,e.t*.9);ctx.lineWidth=5;ctx.strokeStyle='#2b1346';ctx.stroke();ctx.lineWidth=2.4;ctx.strokeStyle='#ffc43d';ctx.stroke();
+    gearPath(ctx,e.r*.72,Math.max(8,Math.round(tn*.6)),td*.8,-e.t*1.3+.3);ctx.lineWidth=4;ctx.strokeStyle='#2b1346';ctx.stroke();ctx.lineWidth=2;ctx.strokeStyle='#ff8a2d';ctx.stroke();
+    ctx.restore()}
+  ctx.restore()}
 function teleClearOwn(){for(let i=tele.length-1;i>=0;i--)if(tele[i].own)tele.splice(i,1)} /* v5_352 tele[] also holds other players' areas: a cast / dodge / death only clears MY entries */
 function teleCovers(q){const S=P.teleOn;if(!S)return true;
   for(const e of S){

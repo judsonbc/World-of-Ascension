@@ -60,7 +60,7 @@ let RIM=3080*MAP_K; /* current map radius: the Colosseum swaps in ARENA_R */
 /* v5_575 RIFT STRIP MAP: a Rift run is a long strip (start pad, 5 monster groups, boss arena), not the round world. The server sends its shape in the 'world' message ("strip", see riftStripShape in riftstrip.go);
    STRIP is null in every normal world. All numbers are offsets from the hub centre C ("north" = smaller y): w1 corridor half width, w2 arena half width, y0 start edge, y1 corridor end / arena start, y2 far wall, g group centres, by boss. */
 let STRIP=null;
-function stripSet(s){STRIP=s?{w1:+s.w1,w2:+s.w2,y0:+s.y0,y1:+s.y1,y2:+s.y2,g:(s.g||[]).map(Number),by:+s.by,gm:+s.gm||600}:null}
+function stripSet(s){STRIP=s?{w1:+s.w1,w2:+s.w2,y0:+s.y0,y1:+s.y1,y2:+s.y2,g:(s.g||[]).map(Number),by:+s.by,gm:+s.gm||600,mg:s.mg===undefined?-1:+s.mg}:null} /* v5_586 mg = group with the medium boss of a Dungeon (-1 none) */
 function stripIn(x,y,m){m=m||0;const dx=Math.abs(x-C);return y<=C-STRIP.y0+m&&y>=C-STRIP.y2-m&&dx<=(y<C-STRIP.y1?STRIP.w2:STRIP.w1)+m}
 function stripClamp(x,y){let yy=clamp(y,C-STRIP.y2,C-STRIP.y0);const gy=stripGateY();if(gy!==null&&yy<gy)yy=gy; /* v5_577 the gate of the first group that is not cleared (stripGateY in 04_rift.js) */
   const w=yy<C-STRIP.y1?STRIP.w2:STRIP.w1;return{x:clamp(x,C-w,C+w),y:yy}} /* keep equal to riftPlayerClamp in riftstrip.go */
@@ -528,7 +528,7 @@ function loadLooks(s){
 }
 
 /* ---------- world ---------- */
-const mons=[],ores=[],items=[],projs=[],fx=[],tele=[],texts=[],deco=[],delayed=[],bld=[];
+const mons=[],ores=[],items=[],projs=[],fx=[],tele=[],btele=[],texts=[],deco=[],delayed=[],bld=[];
 /* v5_168 spatial grid of the scenery (trees, rocks, crystals, ruin blocks ...) so the player can collide with it: cell -> list of indexes into deco */
 let DG=new Map();
 /* v5_171 VILLAGES: every world has villages of houses, halls and watchtowers (bld). b = {x,y,hw,hh (half sizes), t (0 house, 1 hall, 2 watchtower), wh (wall height drawn),

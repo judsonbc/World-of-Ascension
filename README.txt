@@ -55,6 +55,9 @@ RIFT RUNS (v5_573, lobbies v5_574)  Menu > Rift or /rift = the "Raid Party" wind
   v5_575: a run is played on its own STRIP map: 5 monster groups of 24 (levels climbing to nearly the boss level), then the boss arena; DEF raised for a team of 5, big boss HP, minions keep appearing round the fighting boss (riftstrip.go).
   Files: rift.go (rifts, run), riftstrip.go (strip map), riftlobby.go (lobbies), rift_test.go, web-src/client/04_rift.js (window, fits phones), data/rift.json (tickets).
 
+DUNGEON RAIDS (v5_586)  Menu > Rift > Dungeon tab, or /dungeon. The big brother of the Rift: 26 dungeons, one per 50 boss levels (Lv 50 ... 900, 1050 ... 1400), up to 15 players (a Dungeon party), 7 groups of 42 monsters, a MEDIUM BOSS in the middle group (group 4) that must fall before that group counts as cleared,
+  a much bigger final boss, 45 minutes, and bigger rewards (top 5 damage, last hit, medium boss bonus, first clear). Same lobbies / invites / tickets as the Rifts (one Raid Ticket, 3 a day). Code: the same files as the Rift (rift.go dg* constants, riftstrip.go dgGeo, riftlobby.go, dungeon_test.go).
+
 PVP
   Modes: Peaceful / Lawful / Hostile / Carnal (rule table: pvpCanHit in game.go = pvpRule in web/game.js). The safe hub is no-PvP.
   Server checks: mode, reach per class (pvpHitRange + slack), hit tokens, per-hit cap, defence curve, level compression.

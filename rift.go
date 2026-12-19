@@ -18,10 +18,16 @@ package main
 // v5_575 STRIP MAP (riftstrip.go): the run is no longer played on the round world: it is a long strip with 5 monster groups of 24 (levels climbing to near the boss level), then the boss arena.
 //   Monster / boss DEF and boss HP are raised for a team of 5, and minions keep appearing round the fighting boss. Mons index 0 is still the boss.
 //
+// v5_586 DUNGEON RAIDS: the same machinery with its own list of 26 dungeons (one for every 50 boss levels: Lv 50 ... 900, 1050 ... 1400), up to 15 players, 7 groups of 42 monsters,
+//   a MEDIUM BOSS in the middle group (the 4th: it must fall before that group counts as cleared), a bigger final boss (HP x20 + 45% per extra player, bigger body, +25% ATK),
+//   45 minutes and much bigger rewards (dgIndMul ... dgTopBonus: top 5 damage, last hit, medium-boss bonus, first clear). A Dungeon is a riftDef with dg = true, listed AFTER the 65 rifts
+//   in riftDefs, so lobbies / invites / tickets all work unchanged (the Raid Ticket is shared with the Rifts). Tune everything in the dg* constants below and in dgGeo (riftstrip.go).
+//
 // Client -> server: {"t":"rift","m":"list"}                                   the rifts + your tickets
 //                   {"t":"rift","m":"lobbies","i":riftIndex}                  the open lobbies of one rift
 //                   lobby messages: see the top of riftlobby.go
 // Server -> client: {"t":"rfl","r":[[i,name,desc,world,bossLv,needPS,openLobbies]..],"tk":tickets,"mx":max,"in":0|1}   list + your tickets
+//                   v5_586 the rows of "rfl" also hold [8] = 1 for a Dungeon and [9] = max players, v5_587 [10] = the first-clear reward {c,o,p,tp,e,gl}; "rfd" also has "dg" (1 = Dungeon), "mb" (medium boss: 0 none, 1 alive, 2 down), "mg" (its group index)
 //                   {"t":"rfd","n":name,"hp","mx","e":endUnix,"tp":[[name,dmg]..3],"you":[dmg,rank]}      to the players inside, every 2 s (the HUD)
 //                   {"t":"rfe","ok":0|1,"x":0|1}  run over (x = 1: you were taken out, hide the HUD)       {"t":"wbn",...} banners / chat notes (same as the World Boss)
 //                   {"t":"wbrw",...} the reward (same message as the World Boss reward)
@@ -38,7 +44,8 @@ import (
 )
 
 const (
-	riftTicketMax  = 3
+	riftTicketMax  = 3 // v5_588 Rift Tickets per UTC day
+	dungeonTicketMax = 1 // v5_588 Dungeon Tickets per UTC day (a Dungeon has its OWN ticket, it no longer uses the Rift ticket)
 	riftDur        = 30 * 60 // seconds to clear the 5 groups and kill the boss (v5_575: was 10 minutes for the boss alone)
 	riftLinger     = 30      // seconds the result window stays before everybody is taken out automatically (OK leaves at once)
 	riftLingerFail = 15      // ... after time ran out
@@ -49,6 +56,37 @@ const (
 	riftItemMul    = 2       // v5_580 ... potions, Home Scrolls and Pet Eggs x this
 	riftBossDist   = 600.0   // the boss stands this far north of the arrival point (the hub side of every world is free of monsters up to 500)
 	riftKeyBase    = 1000    // map keys of the instanced realms in Hub.realms (worlds use 0 .. len(worldDefs)-1)
+)
+
+// v5_586 DUNGEON RAID numbers. Everything is tuned here (and dgGeo in riftstrip.go).
+const (
+	dgMaxLobby       = 15
+	dgLvlStep        = 50      // one dungeon for every 50 boss levels
+	dgPSMul          = 1.5     // required PS = the gearless PS of the boss level x this (a Rift: riftPSMul 1.3)
+	dgDur            = 45 * 60 // seconds to clear 7 groups, the medium boss and the final boss
+	dgGroups         = 7
+	dgGroupSize      = 42 // monsters per group (a Rift: 24) = 294 monsters on the way
+	dgMinionSlot     = 60
+	dgHpBase         = 20.0 // final boss HP = a normal boss x this x (1 + dgHpPerHead per extra player): 15 players = x146 (a Rift boss with 5 players: x41)
+	dgHpPerHead      = 0.45
+	dgMidHpBase      = 6.0 // medium boss HP = a normal boss x this x (1 + dgHpPerHead per extra player): 15 players = x44
+	dgMidFrac        = 0.72
+	dgBossR          = 46.0 // body radius of the final boss (a normal boss: 30)
+	dgMidR           = 36.0 // ... of the medium boss
+	dgBossAtk        = 1.25 // final boss ATK x this
+	dgMonDefPerHead  = 0.08 // monster DEF x (1 + this per extra player): 15 players = x2.1
+	dgBossDefPerHead = 0.10 // boss / medium boss DEF x (1 + this per extra player): 15 players = x2.4
+	dgIndMul         = 5.0  // INDIVIDUAL reward: coins and ore = the World Boss table x this (a Rift: 3)
+	dgItemMul        = 3    // ... potions, Home Scrolls and Pet Eggs x this (a Rift: 2)
+)
+
+// v5_586 Dungeon bonuses (see riftBonus below): TOP 5 by damage, LAST HIT, the MEDIUM BOSS bonus (paid to everybody who hit the medium boss and fought the final boss; coins / ore also when
+// time runs out, the items only when the final boss died) and the FIRST CLEAR of a dungeon.
+var (
+	dgTopBonus     = [5]riftBonus{{3.0, 16, 3, 4, 3}, {2.0, 10, 2, 3, 3}, {1.4, 8, 2, 2, 2}, {1.0, 6, 1, 2, 2}, {0.7, 4, 1, 1, 2}}
+	dgLastHitBonus = riftBonus{1.5, 10, 2, 3, 3}
+	dgMidBonus     = riftBonus{0.6, 4, 1, 1, 1}
+	dgFirstClear   = riftBonus{coin: 5.0, pots: 25, scrolls: 5, eggs: 6, gear: 3}
 )
 
 // riftBonus is an EXTRA reward on top of the individual one, paid only when the boss was killed.
@@ -71,17 +109,30 @@ var (
 // individual = coins / ore x riftIndMul, potions / scrolls / eggs x riftItemMul, a gear piece from tier 2 (Rare) and tier 3 (Epic); plus the top-3 and last-hit bonuses
 // above. Everything is ONE reward message ({"t":"wbrw"}) so the result window shows it all. A boss that was not killed pays only the (bigger) coins and ore.
 func riftRewardFor(wi, tier, rank int, lastHit, killed bool) *wbRew {
+	return riftRewardForD(false, wi, tier, rank, lastHit, killed, false)
+}
+
+// riftRewardForD (v5_586): riftRewardFor for a Rift (dg false) or a Dungeon Raid (dg true: bigger multipliers, top 5, bigger last hit). mid = the player hit the medium boss (Dungeon only).
+func riftRewardForD(dg bool, wi, tier, rank int, lastHit, killed, mid bool) *wbRew {
+	indMul, itemMul, tops, lastB := riftIndMul, riftItemMul, riftTopBonus[:], riftLastHitBonus
+	if dg {
+		indMul, itemMul, tops, lastB = dgIndMul, dgItemMul, dgTopBonus[:], dgLastHitBonus
+	}
 	rw := wbRewardFor(wi, tier, false, false, killed)
 	rw.G = -1
-	rw.C = int64(math.Round(float64(rw.C) * riftIndMul))
-	rw.O = int64(math.Round(float64(rw.O) * riftIndMul))
+	rw.C = int64(math.Round(float64(rw.C) * indMul))
+	rw.O = int64(math.Round(float64(rw.O) * indMul))
+	c0, o0 := float64(rw.C), float64(rw.O) // the extras are a fraction of the individual part, not of each other
+	if dg && mid { // the medium boss pays coins and ore whatever happens to the final boss
+		rw.C += int64(math.Round(c0 * dgMidBonus.coin))
+		rw.O += int64(math.Round(o0 * dgMidBonus.coin))
+	}
 	if !killed {
 		return rw
 	}
-	rw.P *= riftItemMul
-	rw.TP *= riftItemMul
-	rw.E *= riftItemMul
-	c0, o0 := float64(rw.C), float64(rw.O) // the extras are a fraction of the individual part, not of each other
+	rw.P *= itemMul
+	rw.TP *= itemMul
+	rw.E *= itemMul
 	var gear []int
 	switch {
 	case tier >= 3:
@@ -89,19 +140,24 @@ func riftRewardFor(wi, tier, rank int, lastHit, killed bool) *wbRew {
 	case tier >= 2:
 		gear = append(gear, 1)
 	}
-	add := func(b riftBonus) {
-		rw.C += int64(math.Round(c0 * b.coin))
-		rw.O += int64(math.Round(o0 * b.coin))
+	add := func(b riftBonus, coins bool) {
+		if coins {
+			rw.C += int64(math.Round(c0 * b.coin))
+			rw.O += int64(math.Round(o0 * b.coin))
+		}
 		rw.P += b.pots
 		rw.TP += b.scrolls
 		rw.E += b.eggs
 		gear = append(gear, b.gear)
 	}
-	if rank >= 1 && rank <= 3 {
-		add(riftTopBonus[rank-1])
+	if rank >= 1 && rank <= len(tops) {
+		add(tops[rank-1], true)
 	}
 	if lastHit {
-		add(riftLastHitBonus)
+		add(lastB, true)
+	}
+	if dg && mid {
+		add(dgMidBonus, false) // its coins were added above
 	}
 	rw.GL = gear
 	return rw
@@ -122,15 +178,68 @@ func (t *riftTicket) cleared(lvl int) bool {
 }
 
 // riftFirstClearAdd adds the first-clear reward to rw.
-func riftFirstClearAdd(rw *wbRew, wi int) {
+func riftFirstClearAdd(rw *wbRew, wi int) { riftFirstClearAddD(false, rw, wi) }
+
+// riftFirstClearAddD (v5_586): the first-clear reward of a Rift or of a Dungeon (dgFirstClear, dgIndMul).
+func riftFirstClearAddD(dg bool, rw *wbRew, wi int) {
 	ref := wbRewardFor(wi, 3, false, false, true)
-	b := riftFirstClear
-	rw.C += int64(math.Round(float64(ref.C) * riftIndMul * b.coin))
-	rw.O += int64(math.Round(float64(ref.O) * riftIndMul * b.coin))
+	b, mul := riftFirstClear, riftIndMul
+	if dg {
+		b, mul = dgFirstClear, dgIndMul
+	}
+	rw.C += int64(math.Round(float64(ref.C) * mul * b.coin))
+	rw.O += int64(math.Round(float64(ref.O) * mul * b.coin))
 	rw.P += b.pots
 	rw.TP += b.scrolls
 	rw.E += b.eggs
 	rw.GL = append(rw.GL, b.gear)
+}
+
+// riftRewRow (v5_587): one paid reward as a compact row for the result window: [coins, ore, potions, scrolls, eggs, [gear rarity floors]].
+func riftRewRow(w *wbRew) []interface{} {
+	gl := w.GL
+	if gl == nil {
+		gl = []int{}
+	}
+	return []interface{}{w.C, w.O, w.P, w.TP, w.E, gl}
+}
+
+// riftRewardView (v5_587): every other reward of a Rift / Dungeon for the Raid window, as compact rows [coins, ore, potions, scrolls, eggs, [gear rarity floors]]:
+//   [damage reward, [top damage #1.. rows], last hit, medium boss (a Dungeon only, else null)].
+// The damage reward is the best damage-share tier (3); the bonuses are the extras of that player (a fraction of his own coins / ore, so "up to").
+func riftRewardView(d riftDef) []interface{} {
+	ind := riftRewardForD(d.dg, d.wi, 3, 0, false, true, false)
+	c0, o0 := float64(ind.C), float64(ind.O)
+	row := func(c, o int64, p, tp, e int, gl []int) []interface{} {
+		if gl == nil {
+			gl = []int{}
+		}
+		return []interface{}{c, o, p, tp, e, gl}
+	}
+	bon := func(b riftBonus) []interface{} {
+		return row(int64(math.Round(c0*b.coin)), int64(math.Round(o0*b.coin)), b.pots, b.scrolls, b.eggs, []int{b.gear})
+	}
+	tops, lastB := riftTopBonus[:], riftLastHitBonus
+	if d.dg {
+		tops, lastB = dgTopBonus[:], dgLastHitBonus
+	}
+	var ts []interface{}
+	for _, b := range tops {
+		ts = append(ts, bon(b))
+	}
+	var mid interface{}
+	if d.dg {
+		mid = bon(dgMidBonus)
+	}
+	return []interface{}{row(ind.C, ind.O, ind.P, ind.TP, ind.E, ind.GL), ts, bon(lastB), mid}
+}
+
+// riftFirstClearView (v5_587): the exact first-clear reward of a Rift or Dungeon (coins, ore, potions, scrolls, eggs, gear rarity floors), for the list window and the lobby.
+// Same numbers riftFirstClearAddD pays, so what the window shows is what the result window gives.
+func riftFirstClearView(d riftDef) *wbRew {
+	rw := &wbRew{G: -1}
+	riftFirstClearAddD(d.dg, rw, d.wi)
+	return rw
 }
 
 type riftDef struct {
@@ -139,6 +248,43 @@ type riftDef struct {
 	lvl        int // boss level (kept inside the world's level range by newMon)
 	bi         int // boss type 0-3 of that world
 	ps         int // required PS of every member
+	dg         bool // v5_586 a Dungeon Raid (15 players, 7 groups + a medium boss) instead of a Rift
+}
+
+func (d *riftDef) maxN() int {
+	if d.dg {
+		return dgMaxLobby
+	}
+	return riftMaxLobby
+}
+
+func (d *riftDef) dur() int {
+	if d.dg {
+		return dgDur
+	}
+	return riftDur
+}
+
+func (d *riftDef) geo() *stripGeo {
+	if d.dg {
+		return dgGeo
+	}
+	return riftGeo
+}
+
+// clrKey: the number kept in riftTicket.Clr for a first clear. A Dungeon uses the NEGATIVE boss level, because a Rift and a Dungeon can have the same level (Lv 100, 200 ...).
+func (d *riftDef) clrKey() int {
+	if d.dg {
+		return -d.lvl
+	}
+	return d.lvl
+}
+
+func (d *riftDef) kind() string {
+	if d.dg {
+		return "Dungeon"
+	}
+	return "Rift"
 }
 
 // riftNames: 65 names, one per rift, from the lowest boss level up (Lv 20, 40 ... 900, 1020 ... 1400).
@@ -210,12 +356,51 @@ func buildRiftDefs() []riftDef {
 		if k < len(riftNames) {
 			name = riftNames[k]
 		}
-		out = append(out, riftDef{name, riftDescs[k%len(riftDescs)], wi, lvl, k % 4, riftPSFor(lvl)})
+		out = append(out, riftDef{name: name, desc: riftDescs[k%len(riftDescs)], wi: wi, lvl: lvl, bi: k % 4, ps: riftPSFor(lvl)})
 	}
 	return out
 }
 
-var riftDefs = buildRiftDefs()
+// dgNames: 26 names, one per dungeon from the lowest boss level up (Lv 50, 100 ... 900, 1050 ... 1400).
+var dgNames = []string{
+	"Bonehollow Stronghold", "Mireglass Warren", "Ashen Undercroft", "Gravewind Bastion", "Sunless Foundry", "Thornmaw Depths",
+	"Ironveil Garrison", "Cindercrown Vaults", "Hollowtide Citadel", "Wraithspire Keep", "Blightmarrow Fortress", "Duskfang Labyrinth",
+	"Stormcleft Bulwark", "Emberwake Catacombs", "Voidroot Sanctum", "Nightglass Redoubt", "Frostbane Ziggurat", "Skyrend Bastille",
+	"Obsidian Maw", "Starfall Gauntlet", "Gloamthrone Palace", "Rimeheart Cathedral", "Ruinbloom Spire", "Sundering Halls",
+	"Godless Citadel", "The Last Bulwark",
+}
+
+var dgDescs = []string{
+	"A fortress built for a whole warband. Bring fifteen, fight through seven groups and a warlord, then face what he guards.",
+	"The halls go on and on. Halfway down a captain holds the road, and behind him something much older waits.",
+	"No small party has come back from here. Gather a raid, break the middle guard and bring down the master of the keep.",
+	"Seven gates, one captain in the middle, and a ruler at the end who has never been beaten.",
+}
+
+// buildDungeonDefs (v5_586): one Dungeon Raid for every dgLvlStep boss levels; a level in the Arena band (901-1000) has no monster world and is skipped.
+func buildDungeonDefs() []riftDef {
+	var out []riftDef
+	for lvl := dgLvlStep; lvl <= worldDefs[len(worldDefs)-1].hi; lvl += dgLvlStep {
+		wi := riftWorldFor(lvl)
+		if wi < 0 {
+			continue
+		}
+		k := len(out)
+		name := "Dungeon Lv " + itoa(lvl)
+		if k < len(dgNames) {
+			name = dgNames[k]
+		}
+		ps := int(math.Round(riftGearlessPS(lvl)*dgPSMul/100)) * 100
+		if float64(ps) >= 100000 {
+			ps = int(math.Round(riftGearlessPS(lvl)*dgPSMul/1000)) * 1000
+		}
+		out = append(out, riftDef{name: name, desc: dgDescs[k%len(dgDescs)], wi: wi, lvl: lvl, bi: k % 4, ps: ps, dg: true})
+	}
+	return out
+}
+
+// riftDefs: the 65 rifts first (the indexes the clients already know), then the dungeons.
+var riftDefs = append(buildRiftDefs(), buildDungeonDefs()...)
 
 type riftDmg struct {
 	name, email string
@@ -236,7 +421,9 @@ type riftRun struct {
 	party   *Party // v5_580 the raid party made at Start (nil for a solo run): leaving the raid / the end of the raid takes you out of it
 	tp      int
 	// v5_575 strip map
-	cleared [riftGroups]bool // monster groups wiped out
+	cleared [riftGroupsMax]bool // monster groups wiped out
+	midBy   map[int]bool       // v5_586 Dungeon: players who hit the medium boss
+	midDead bool               // v5_586 the medium boss fell
 	stage   int              // how many
 	minOn   bool             // the boss is fighting: minions come
 	minAt   time.Time        // next minion wave
@@ -247,6 +434,8 @@ type riftRun struct {
 type riftTicket struct {
 	N   int   `json:"n"`
 	Day int64 `json:"d"` // UTC day number of the last refill
+	DN  int   `json:"dn"` // v5_588 Dungeon Tickets left today
+	DD  int64 `json:"dd"` // v5_588 UTC day number of the last Dungeon Ticket refill (old records have 0 = refilled on first use)
 	Clr []int `json:"c,omitempty"` // v5_581 boss levels of the rifts this account has cleared (the FIRST CLEAR reward was paid for them)
 }
 
@@ -292,7 +481,7 @@ func riftGet(p *Player) *riftTicket {
 	today := time.Now().Unix() / 86400
 	t := riftTix[k]
 	if t == nil {
-		t = &riftTicket{N: riftTicketMax, Day: today}
+		t = &riftTicket{N: riftTicketMax, Day: today, DN: dungeonTicketMax, DD: today}
 		riftTix[k] = t
 	}
 	if t.Day < today {
@@ -301,7 +490,40 @@ func riftGet(p *Player) *riftTicket {
 		}
 		t.Day = today
 	}
+	if t.DD < today { // v5_588 the Dungeon Ticket refills on its own day number
+		if t.DN < dungeonTicketMax {
+			t.DN = dungeonTicketMax
+		}
+		t.DD = today
+	}
 	return t
+}
+
+// have: how many tickets of the right kind are left (dg = a Dungeon Ticket, otherwise a Rift Ticket).
+func (t *riftTicket) have(dg bool) int {
+	if dg {
+		return t.DN
+	}
+	return t.N
+}
+
+// spend uses one ticket of the right kind.
+func (t *riftTicket) spend(dg bool) {
+	if dg {
+		if t.DN > 0 {
+			t.DN--
+		}
+	} else if t.N > 0 {
+		t.N--
+	}
+}
+
+// ticketName: the ticket a raid of this kind costs.
+func ticketName(dg bool) string {
+	if dg {
+		return "Dungeon Ticket"
+	}
+	return "Rift Ticket"
 }
 
 /* ---------------------------------------------------------------- messages */
@@ -322,13 +544,13 @@ func (h *Hub) riftSendList(p *Player) {
 	open := h.riftOpenCounts(p)
 	var rs [][]interface{}
 	for i, d := range riftDefs {
-		rs = append(rs, []interface{}{i, d.name, d.desc, d.wi, d.lvl, d.ps, open[i], b2i(!riftGet(p).cleared(d.lvl))}) // v5_581 [7] = 1: the first-clear reward is still open
+		rs = append(rs, []interface{}{i, d.name, d.desc, d.wi, d.lvl, d.ps, open[i], b2i(!riftGet(p).cleared(d.clrKey())), b2i(d.dg), d.maxN(), riftFirstClearView(d), riftRewardView(d)}) // v5_581 [7] = 1: the first-clear reward is still open; v5_586 [8] Dungeon, [9] max players; v5_587 [10] the first-clear reward itself (a wbRew: c, o, p, tp, e, gl), [11] riftRewardView (the other rewards)
 	}
 	inRun := 0
 	if p.realm != nil && p.realm.rift != nil {
 		inRun = 1
 	}
-	p.send(jsonBytes(map[string]interface{}{"t": "rfl", "r": rs, "tk": riftGet(p).N, "mx": riftTicketMax, "in": inRun}))
+	p.send(jsonBytes(map[string]interface{}{"t": "rfl", "r": rs, "tk": riftGet(p).N, "mx": riftTicketMax, "dk": riftGet(p).DN, "dm": dungeonTicketMax, "in": inRun}))
 }
 
 func (h *Hub) riftNote(r *Realm, msg, col string) {
@@ -349,8 +571,8 @@ func riftCheckTeam(d *riftDef, psNeed int, team []*Player) string {
 			return q.name + " is dead."
 		case q.ps < psNeed:
 			return q.name + " needs " + itoa(psNeed) + " PS for " + d.name + " (PS " + itoa(q.ps) + ")."
-		case riftGet(q).N < 1:
-			return q.name + " has no Raid Ticket left today."
+		case riftGet(q).have(d.dg) < 1:
+			return q.name + " has no " + ticketName(d.dg) + " left today."
 		}
 	}
 	return ""
@@ -360,23 +582,31 @@ func riftCheckTeam(d *riftDef, psNeed int, team []*Player) string {
 func (h *Hub) riftLaunch(d *riftDef, team []*Player, party *Party) {
 	h.nextRift++
 	key := riftKeyBase + h.nextRift
-	run := &riftRun{def: d, start: time.Now(), end: time.Now().Add(riftDur * time.Second), back: map[int]int{}, dmg: map[int]*riftDmg{}, party: party}
+	run := &riftRun{def: d, start: time.Now(), end: time.Now().Add(time.Duration(d.dur()) * time.Second), back: map[int]int{}, dmg: map[int]*riftDmg{}, party: party}
 	r := &Realm{wi: d.wi, key: key, rift: run, players: map[int]*Player{}, oreCd: make([]float64, nOre), bossT: 1e18}
 	r.mons = riftStripMons(d, len(team)) // v5_575 the strip map: boss (index 0), 5 groups, minion slots
 	boss := r.mons[0]
 	h.realms[key] = r
 	for _, q := range team {
-		riftGet(q).N--
+		riftGet(q).spend(d.dg) // v5_588 a Rift costs a Rift Ticket, a Dungeon a Dungeon Ticket
 		run.back[q.id] = q.realm.wi
 		h.leaveRealm(q)
 		h.placeIn(q, r)
 	}
 	riftSave()
 	for _, q := range team {
-		q.sysMsg("Rift run: " + d.name + " (boss Lv " + itoa(boss.lvl) + "). Fight through the 5 monster groups and defeat the boss within " + itoa(riftDur/60) + " minutes. 1 Raid Ticket spent.")
+		if d.dg {
+			q.sysMsg("Dungeon Raid: " + d.name + " (boss Lv " + itoa(boss.lvl) + "). Fight through the " + itoa(dgGroups) + " monster groups (the medium boss guards group " + itoa(d.geo().mid+1) + "), then defeat the boss within " + itoa(d.dur()/60) + " minutes. 1 Dungeon Ticket spent.")
+		} else {
+			q.sysMsg("Rift run: " + d.name + " (boss Lv " + itoa(boss.lvl) + "). Fight through the 5 monster groups and defeat the boss within " + itoa(d.dur()/60) + " minutes. 1 Rift Ticket spent.")
+		}
 		h.riftSendList(q)
 	}
-	h.riftNote(r, "RIFT: "+d.name+"! Clear the 5 groups, then defeat the boss within "+itoa(riftDur/60)+" minutes.", "#c58bff")
+	if d.dg {
+		h.riftNote(r, "DUNGEON: "+d.name+"! Clear the "+itoa(dgGroups)+" groups, beat the medium boss in group "+itoa(d.geo().mid+1)+", then defeat the boss within "+itoa(d.dur()/60)+" minutes.", "#ff9a4a")
+	} else {
+		h.riftNote(r, "RIFT: "+d.name+"! Clear the 5 groups, then defeat the boss within "+itoa(d.dur()/60)+" minutes.", "#c58bff")
+	}
 	h.riftDamageMsgs(r, boss)
 	h.broadcastOnline()
 }
@@ -423,6 +653,17 @@ func (run *riftRun) ranked() []riftRank {
 	return rk
 }
 
+// midState: 0 = no medium boss in this run, 1 = it stands, 2 = it fell.
+func (run *riftRun) midState() int {
+	switch {
+	case run.geo().mid < 0:
+		return 0
+	case run.midDead:
+		return 2
+	}
+	return 1
+}
+
 func (h *Hub) riftDamageMsgs(r *Realm, m *Mon) {
 	run := r.rift
 	rk := run.ranked()
@@ -439,7 +680,7 @@ func (h *Hub) riftDamageMsgs(r *Realm, m *Mon) {
 		if e := run.dmg[p.id]; e != nil {
 			my = e.d
 		}
-		p.send(jsonBytes(map[string]interface{}{"t": "rfd", "n": run.def.name, "hp": math.Round(m.hp), "mx": math.Round(m.maxhp), "e": run.end.Unix(), "tp": tp, "you": []interface{}{math.Round(my), rank[p.id]}, "gs": run.stage, "gg": riftFirstOpen(run), "gt": riftGroups, "mn": b2i(run.minOn)}))
+		p.send(jsonBytes(map[string]interface{}{"t": "rfd", "n": run.def.name, "hp": math.Round(m.hp), "mx": math.Round(m.maxhp), "e": run.end.Unix(), "tp": tp, "you": []interface{}{math.Round(my), rank[p.id]}, "gs": run.stage, "gg": riftFirstOpen(run), "gt": run.geo().groups, "mn": b2i(run.minOn), "dg": b2i(run.def.dg), "mb": run.midState(), "mg": run.geo().mid}))
 	}
 }
 
@@ -450,6 +691,9 @@ func (h *Hub) riftFinish(r *Realm, killed bool) {
 		return
 	}
 	run.done, run.ok = true, killed
+	for _, mo := range r.mons { // v5_588 no skill lands after the run is over
+		r.bossCastsClear(mo)
+	}
 	h.riftClearField(r) // v5_575 the groups / minions that are left vanish
 	if killed {
 		run.closeAt = time.Now().Add(riftLinger * time.Second)
@@ -463,7 +707,13 @@ func (h *Hub) riftFinish(r *Realm, killed bool) {
 	}
 	names := ""
 	got := map[int]bool{}
+	rews := map[int]*wbRew{} // v5_587 what each player got (shown to everybody in the result window)
+	topOf := map[int]int{}   // v5_587 the top damage place (1..) of a player who got the top bonus
 	saveTix := false // v5_581 a first clear was recorded: rift.json is saved once after the loop
+	tops := riftTopBonus[:]
+	if run.def.dg {
+		tops = dgTopBonus[:] // v5_586 a Dungeon pays its top 5
+	}
 	nth := 0 // v5_580 place among the players who are still inside (a player who left does not take a top-3 place)
 	for i, x := range rk {
 		if i < 3 {
@@ -479,13 +729,14 @@ func (h *Hub) riftFinish(r *Realm, killed bool) {
 		share := x.e.d / run.total
 		nth++
 		rank := 0 // v5_580 1..3 = one of the top 3 damage dealers (still inside) of a killed boss
-		if killed && nth <= 3 {
+		if killed && nth <= len(tops) {
 			rank = nth
 		}
 		lastHit := killed && x.id == run.lastID
 		tk := riftGet(q)
-		first := killed && x.e.d > 0 && !tk.cleared(run.def.lvl) // v5_581 first clear of this rift on this account
-		if share < riftMinShare && rank == 0 && !lastHit && !first { // the top 3, the last hit and a first clear are paid whatever the share
+		first := killed && x.e.d > 0 && !tk.cleared(run.def.clrKey()) // v5_581 first clear of this rift on this account (v5_586 a Dungeon has its own key)
+		mid := run.def.dg && run.midBy[x.id]                           // v5_586 hit the medium boss
+		if share < riftMinShare && rank == 0 && !lastHit && !first && !mid { // the top 3 (5), the last hit, a first clear and the medium boss are paid whatever the share
 			continue
 		}
 		rel := share * crew // 1.0 = an equal share of the damage
@@ -498,14 +749,14 @@ func (h *Hub) riftFinish(r *Realm, killed bool) {
 		case rel >= 0.6:
 			tier = 1
 		}
-		rw := riftRewardFor(run.def.wi, tier, rank, lastHit, killed)
+		rw := riftRewardForD(run.def.dg, run.def.wi, tier, rank, lastHit, killed, mid)
 		if first {
-			riftFirstClearAdd(rw, run.def.wi)
-			tk.Clr = append(tk.Clr, run.def.lvl)
+			riftFirstClearAddD(run.def.dg, rw, run.def.wi)
+			tk.Clr = append(tk.Clr, run.def.clrKey())
 			saveTix = true
 		}
 		if killed {
-			rw.N = "Rift cleared: " + run.def.name
+			rw.N = run.def.kind() + " cleared: " + run.def.name
 			if first {
 				rw.N += " (FIRST CLEAR bonus)"
 			}
@@ -515,11 +766,16 @@ func (h *Hub) riftFinish(r *Realm, killed bool) {
 			if lastHit {
 				rw.N += " (Last hit bonus)"
 			}
+			if mid {
+				rw.N += " (Medium boss bonus)"
+			}
 		} else {
-			rw.N = "Rift: time ran out, thanks for fighting"
+			rw.N = run.def.kind() + ": time ran out, thanks for fighting"
 		}
 		q.send(wbRewMsg(rw))
 		got[x.id] = true
+		rews[x.id] = rw
+		topOf[x.id] = rank
 	}
 	if saveTix {
 		riftSave()
@@ -531,15 +787,19 @@ func (h *Hub) riftFinish(r *Realm, killed bool) {
 		if run.total > 0 {
 			sh = math.Round(x.e.d/run.total*1000) / 10
 		}
-		party = append(party, []interface{}{x.e.name, math.Round(x.e.d), sh, i + 1})
+		var rr interface{} // v5_587 [4] this player's reward [coins, ore, potions, scrolls, eggs, [gear rarity floors]] (null = none), [5] top damage bonus place (0 = none), [6] 1 = made the last hit
+		if w := rews[x.id]; w != nil {
+			rr = riftRewRow(w)
+		}
+		party = append(party, []interface{}{x.e.name, math.Round(x.e.d), sh, i + 1, rr, topOf[x.id], b2i(killed && x.id == run.lastID)})
 	}
 	left := riftLinger
 	if !killed {
 		left = riftLingerFail
 	}
 	ct := int(time.Since(run.start).Seconds())
-	if ct > riftDur {
-		ct = riftDur
+	if ct > run.def.dur() {
+		ct = run.def.dur()
 	}
 	for _, q := range r.players {
 		rw := 0
@@ -553,9 +813,9 @@ func (h *Hub) riftFinish(r *Realm, killed bool) {
 		q.send(jsonBytes(map[string]interface{}{"t": "rfr", "ok": ok, "n": run.def.name, "lv": run.def.lvl, "ct": ct, "left": left, "rw": rw, "pt": party}))
 	}
 	if killed {
-		h.riftNote(r, "RIFT CLEARED! "+run.def.name+" is done. Top damage: "+names+". You will be taken back in "+itoa(riftLinger)+" seconds.", "#ffd24a")
+		h.riftNote(r, strings.ToUpper(run.def.kind())+" CLEARED! "+run.def.name+" is done. Top damage: "+names+". You will be taken back in "+itoa(riftLinger)+" seconds.", "#ffd24a")
 	} else {
-		h.riftNote(r, "The Rift is lost: time ran out. Taking you back in a moment.", "#ff9a6a")
+		h.riftNote(r, "The "+run.def.kind()+" is lost: time ran out. Taking you back in a moment.", "#ff9a6a")
 	}
 	ok := 0
 	if killed {
@@ -674,7 +934,19 @@ func b2i(b bool) int {
 //   A number alone ("/rifttickets 10") sets your own.
 func (h *Hub) riftTicketCommand(p *Player, f []string) {
 	who, n := "", riftTicketMax
+	dg := strings.HasPrefix(strings.ToLower(f[0]), "dungeon") || strings.HasPrefix(strings.ToLower(f[0]), "/dungeon") // v5_588 /dungeontickets
 	for _, a := range f[1:] {
+		if la := strings.ToLower(a); la == "dungeon" || la == "dg" { // v5_588 "/rifttickets dungeon 5"
+			dg = true
+		}
+	}
+	if dg {
+		n = dungeonTicketMax
+	}
+	for _, a := range f[1:] {
+		if la := strings.ToLower(a); la == "dungeon" || la == "dg" {
+			continue
+		}
 		if v, err := strconv.Atoi(a); err == nil {
 			n = clampI(v, 0, 99)
 		} else {
@@ -700,12 +972,16 @@ func (h *Hub) riftTicketCommand(p *Player, f []string) {
 		targets = []*Player{q}
 	}
 	for _, q := range targets {
-		riftGet(q).N = n
+		if dg {
+			riftGet(q).DN = n
+		} else {
+			riftGet(q).N = n
+		}
 		h.riftSendList(q)
 		if q != p {
-			q.sysMsg("An admin set your Raid Tickets to " + itoa(n) + ".")
+			q.sysMsg("An admin set your " + ticketName(dg) + "s to " + itoa(n) + ".")
 		}
 	}
 	riftSave()
-	p.sysMsg("Raid Tickets set to " + itoa(n) + " for " + itoa(len(targets)) + " player(s).")
+	p.sysMsg(ticketName(dg) + "s set to " + itoa(n) + " for " + itoa(len(targets)) + " player(s).")
 }

@@ -552,13 +552,24 @@ function netMsg(m){
       }
       break}
     case 'rcl':{ /* v5_575 Rift run over: the groups / minions that are left vanish (no reward) */
-      for(const o of mons)if(!o.boss&&!o.dead){o.dead=true;o.dieT=.5;o.respawn=1e9;o.pend=false;if(P.target===o)P.target=null;if(P.sel===o)P.sel=null}
+      for(let k=1;k<mons.length;k++){const o=mons[k];if(o&&!o.dead){o.dead=true;o.dieT=.5;o.respawn=1e9;o.pend=false;if(P.target===o)P.target=null;if(P.sel===o)P.sel=null}}  /* v5_586 index 0 is the final boss; the medium boss of a Dungeon vanishes too */
       break}
     case 'bx':{const o=monAt(m.i);if(o&&!o.dead){o.dead=true;o.dieT=0;o.respawn=1e9;o.pend=false;if(P.target===o)P.target=null;say(o.name+' (Lv '+o.lvl+') has vanished.','#8d9aa2')}break}
     case 'hurt':if(MP&&P.dead<=0&&!inTown()){const o=monAt(m.i); /* v5_340 the hub is safe: a hit the server sent before it learned you were in the hub (slow link) is ignored */
       if(overSolid())break; /* v5_383 up on a roof / platform: ground monsters (the server's included) cannot reach you */
       if(o&&!monCanReach(o))break; /* v5_382 the server does not know the buildings: its monster may stand inside one (next to you / under your feet) while the one you SEE is held outside by the wall. No reach on screen = no hit. */
       if(o)o.atkT=.25;hurtPlayer(Math.max(1,m.d|0),false,o?o.lvl:P.lvl,o);retaliate(o)}break;
+    case 'bsk':if(MP){ /* v5_588 a raid boss starts a skill: gear rings on the ground, then the hit */
+      const id=m.id|0,w=Math.max(.5,Math.min(5,+m.w||2)),zs=[];
+      for(const q of (Array.isArray(m.z)?m.z.slice(0,8):[])){if(!Array.isArray(q))continue;const x=+q[0],y=+q[1],r=+q[2];if(!isFinite(x)||!isFinite(y)||!isFinite(r))continue;zs.push([x,y,clamp(r,30,600)])}
+      for(const q of zs)if(btele.length<10)btele.push({x:q[0],y:q[1],r:q[2],t:0,max:w,id});
+      bskRec.set(id,{z:zs,at:performance.now()});
+      const o=monAt(m.i);if(o&&!o.dead)pop(o.x,o.y-o.r-34,String(m.n||'Skill').slice(0,24),'#ffb02e',15)}break;
+    case 'bhit':if(MP&&P.dead<=0&&!inTown()){ /* v5_588 the ring landed on me: dodged on MY screen = no hit */
+      if(overSolid())break;const rec=bskRec.get(m.id|0);
+      if(rec&&!rec.z.some(q=>dist(P.x,P.y,q[0],q[1])<q[2]+24))break;
+      const o=monAt(m.i);if(o)o.atkT=.25;hurtPlayer(Math.max(1,m.d|0),false,o?o.lvl:P.lvl,o)}break;
+    case 'bskc':btele.length=0;break;
     case 'o':if(ores[m.i])ores[m.i].cd=+m.cd||30;break;
     case 'pj':{const i=m.p;if(i&&i.id!==NET.id&&MP){NET.peers.set(i.id,mkPeer(i));say(String(i.n)+' entered the world.','#34e6a4')}break}
     case 'pl':{const q=NET.peers.get(m.id);if(q){NET.peers.delete(m.id);say(q.name+' left.','#8d9aa2');if(PG.id===m.id)pgClose()}break}

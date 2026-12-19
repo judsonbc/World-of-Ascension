@@ -9,12 +9,15 @@ import (
 )
 
 func TestRiftDefs(t *testing.T) {
-	if len(riftDefs) != len(riftNames) {
-		t.Fatalf("%d rifts but %d names", len(riftDefs), len(riftNames))
+	if len(riftDefs) <= len(riftNames) {
+		t.Fatalf("%d defs but %d rift names (the dungeons come after the rifts)", len(riftDefs), len(riftNames))
 	}
 	seen := map[string]bool{}
 	prevPS, prevLv := 0, 0
-	for i, d := range riftDefs {
+	for i, d := range riftDefs[:len(riftNames)] { // v5_586 the 65 rifts; the dungeons are checked in dungeon_test.go
+		if d.dg {
+			t.Fatalf("def %d is a dungeon among the rifts", i)
+		}
 		if seen[d.name] {
 			t.Errorf("duplicate name %s", d.name)
 		}
@@ -31,7 +34,8 @@ func TestRiftDefs(t *testing.T) {
 		}
 		prevPS, prevLv = d.ps, d.lvl
 	}
-	t.Logf("%d rifts, first %s Lv%d PS%d, last %s Lv%d PS%d", len(riftDefs), riftDefs[0].name, riftDefs[0].lvl, riftDefs[0].ps, riftDefs[len(riftDefs)-1].name, riftDefs[len(riftDefs)-1].lvl, riftDefs[len(riftDefs)-1].ps)
+	n := len(riftNames)
+	t.Logf("%d rifts, first %s Lv%d PS%d, last %s Lv%d PS%d", n, riftDefs[0].name, riftDefs[0].lvl, riftDefs[0].ps, riftDefs[n-1].name, riftDefs[n-1].lvl, riftDefs[n-1].ps)
 }
 
 func riftTestPlayer(h *Hub, name string, ps int) *Player {
@@ -39,7 +43,7 @@ func riftTestPlayer(h *Hub, name string, ps int) *Player {
 	p := &Player{id: h.nextID, name: name, out: make(chan []byte, 256), joined: true, ps: ps, lv: 100, email: name + "@x"}
 	p.realm = &Realm{wi: 3}
 	h.players[p.id] = p
-	riftTix[riftKey(p)] = &riftTicket{N: 3, Day: 1 << 40}
+	riftTix[riftKey(p)] = &riftTicket{N: 3, Day: 1 << 40, DN: 1, DD: 1 << 40}
 	return p
 }
 
@@ -141,7 +145,7 @@ func TestRiftLobbyStart(t *testing.T) {
 		p := wbTestPlayer(h, len(h.players)+1, name, w)
 		p.ps = ps
 		p.lv = 130
-		riftTix[riftKey(p)] = &riftTicket{N: 3, Day: 1 << 40}
+		riftTix[riftKey(p)] = &riftTicket{N: 3, Day: 1 << 40, DN: 1, DD: 1 << 40}
 		return p
 	}
 	d := riftDefs[5]
@@ -191,7 +195,7 @@ func TestRiftResultExit(t *testing.T) {
 	mk := func(name string) *Player {
 		p := wbTestPlayer(h, len(h.players)+1, name, w)
 		p.ps, p.lv = d.ps, 130
-		riftTix[riftKey(p)] = &riftTicket{N: 3, Day: 1 << 40}
+		riftTix[riftKey(p)] = &riftTicket{N: 3, Day: 1 << 40, DN: 1, DD: 1 << 40}
 		return p
 	}
 	a, b := mk("A"), mk("B")
@@ -235,7 +239,7 @@ func TestRiftStripMap(t *testing.T) {
 	mk := func(name string) *Player {
 		p := wbTestPlayer(h, len(h.players)+1, name, w)
 		p.ps, p.lv = d.ps, d.lvl
-		riftTix[riftKey(p)] = &riftTicket{N: 3, Day: 1 << 40}
+		riftTix[riftKey(p)] = &riftTicket{N: 3, Day: 1 << 40, DN: 1, DD: 1 << 40}
 		return p
 	}
 	team := []*Player{mk("A"), mk("B"), mk("C"), mk("D"), mk("E")}
@@ -419,7 +423,7 @@ func TestRiftStripSim(t *testing.T) {
 	d := &riftDefs[10]
 	p := wbTestPlayer(h, 1, "Solo", w)
 	p.ps, p.lv = d.ps, d.lvl
-	riftTix[riftKey(p)] = &riftTicket{N: 3, Day: 1 << 40}
+	riftTix[riftKey(p)] = &riftTicket{N: 3, Day: 1 << 40, DN: 1, DD: 1 << 40}
 	h.riftLaunch(d, []*Player{p}, nil)
 	r := p.realm
 	var m map[string]interface{}
@@ -576,7 +580,7 @@ func TestRiftLeaveMidRun(t *testing.T) {
 	mk := func(name string) *Player {
 		p := wbTestPlayer(h, len(h.players)+1, name, w)
 		p.ps, p.lv = d.ps, 130
-		riftTix[riftKey(p)] = &riftTicket{N: 3, Day: 1 << 40}
+		riftTix[riftKey(p)] = &riftTicket{N: 3, Day: 1 << 40, DN: 1, DD: 1 << 40}
 		return p
 	}
 	a, b := mk("A"), mk("B")
@@ -634,7 +638,7 @@ func TestRiftRaidPartyLeave(t *testing.T) {
 	mk := func(name string) *Player {
 		p := wbTestPlayer(h, len(h.players)+1, name, w)
 		p.ps, p.lv = d.ps, 130
-		riftTix[riftKey(p)] = &riftTicket{N: 3, Day: 1 << 40}
+		riftTix[riftKey(p)] = &riftTicket{N: 3, Day: 1 << 40, DN: 1, DD: 1 << 40}
 		return p
 	}
 	a, b, c := mk("A"), mk("B"), mk("C")
@@ -774,7 +778,7 @@ func TestRiftTop3LastHitPaid(t *testing.T) {
 	mk := func(name string) *Player {
 		p := wbTestPlayer(h, len(h.players)+1, name, w)
 		p.ps, p.lv = d.ps, 130
-		riftTix[riftKey(p)] = &riftTicket{N: 3, Day: 1 << 40}
+		riftTix[riftKey(p)] = &riftTicket{N: 3, Day: 1 << 40, DN: 1, DD: 1 << 40}
 		return p
 	}
 	a, b, c, e := mk("A"), mk("B"), mk("C"), mk("E")
@@ -818,7 +822,7 @@ func TestRiftFirstClear(t *testing.T) {
 	mk := func(name string) *Player {
 		p := wbTestPlayer(h, len(h.players)+1, name, w)
 		p.ps, p.lv = d.ps, 130
-		riftTix[riftKey(p)] = &riftTicket{N: 5, Day: 1 << 40}
+		riftTix[riftKey(p)] = &riftTicket{N: 5, Day: 1 << 40, DN: 1, DD: 1 << 40}
 		return p
 	}
 	a, b := mk("A"), mk("B")
@@ -951,5 +955,81 @@ func TestRiftLobbyInvite(t *testing.T) {
 	h.riftLobbyMsg(e, &inMsg{M: "invyes"})
 	if e.lobby != nil || len(h.lobbies) != 0 {
 		t.Fatal("joined a closed raid")
+	}
+}
+
+// v5_587: the first-clear reward shown in the Raid window (row [10] of "rfl") is exactly what riftFirstClearAddD pays, for every Rift and Dungeon.
+func TestRiftFirstClearView(t *testing.T) {
+	for i, d := range riftDefs {
+		v := riftFirstClearView(d)
+		w := &wbRew{G: -1}
+		riftFirstClearAddD(d.dg, w, d.wi)
+		if v.C != w.C || v.O != w.O || v.P != w.P || v.TP != w.TP || v.E != w.E || len(v.GL) != len(w.GL) {
+			t.Fatalf("def %d: view %+v differs from the paid reward %+v", i, v, w)
+		}
+		if v.C <= 0 || v.O <= 0 || v.P <= 0 || v.TP <= 0 || v.E <= 0 || len(v.GL) != 1 {
+			t.Fatalf("def %d: first clear view is empty: %+v", i, v)
+		}
+	}
+}
+
+// v5_587: the other rewards of the Raid window: damage reward, top damage rows (3 / 5), last hit, medium boss only for a Dungeon.
+func TestRiftRewardView(t *testing.T) {
+	for i, d := range riftDefs {
+		v := riftRewardView(d)
+		if len(v) != 4 {
+			t.Fatalf("def %d: view has %d parts", i, len(v))
+		}
+		want := 3
+		if d.dg {
+			want = 5
+		}
+		if ts, ok := v[1].([]interface{}); !ok || len(ts) != want {
+			t.Fatalf("def %d: top damage rows %v, want %d", i, v[1], want)
+		}
+		if (v[3] != nil) != d.dg {
+			t.Fatalf("def %d: medium boss row %v (dungeon %v)", i, v[3], d.dg)
+		}
+		ind := riftRewardForD(d.dg, d.wi, 3, 0, false, true, false)
+		if row, ok := v[0].([]interface{}); !ok || row[0].(int64) != ind.C || row[1].(int64) != ind.O {
+			t.Fatalf("def %d: damage reward row %v does not match %+v", i, v[0], ind)
+		}
+	}
+}
+
+// v5_587: the compact reward row of the result window.
+func TestRiftRewRow(t *testing.T) {
+	r := riftRewRow(&wbRew{C: 5, O: 6, P: 7, TP: 8, E: 9})
+	if len(r) != 6 || r[0].(int64) != 5 || r[1].(int64) != 6 || r[2].(int) != 7 || r[3].(int) != 8 || r[4].(int) != 9 {
+		t.Fatalf("row %v", r)
+	}
+	if gl, ok := r[5].([]int); !ok || gl == nil || len(gl) != 0 {
+		t.Fatalf("gear must be an empty list, not null: %v", r[5])
+	}
+}
+
+// v5_587 a Dungeon Raid always gets a Dungeon party (15 seats), also with only 2-5 players; a Rift keeps the Rift party. A Rift party that hosts a Dungeon Raid is turned into a Dungeon party.
+func TestDungeonAutoPartyKind(t *testing.T) {
+	h := newHub()
+	mk := func(name string) *Player {
+		h.nextID++
+		p := &Player{id: h.nextID, name: name, out: make(chan []byte, 256), joined: true, email: name + "@x"}
+		h.players[p.id] = p
+		return p
+	}
+	a, b, c := mk("Aa"), mk("Bb"), mk("Cc")
+	pt := h.riftAutoPartyD([]*Player{a, b, c}, true)
+	if pt == nil || pt.kind != partyDungeon || pt.capacity() != partyMaxDungeon || len(pt.members) != 3 {
+		t.Fatalf("a Dungeon Raid of 3 must form a Dungeon party: %+v", pt)
+	}
+	d, e := mk("Dd"), mk("Ee")
+	pr := h.riftAutoPartyD([]*Player{d, e}, false)
+	if pr == nil || pr.kind != partyRift || pr.capacity() != partyMaxRift {
+		t.Fatalf("a Rift of 2 must form a Rift party: %+v", pr)
+	}
+	f := mk("Ff")
+	pd := h.riftAutoPartyD([]*Player{d, e, f}, true) // the Rift party of d + e hosts a Dungeon Raid
+	if pd != pr || pr.kind != partyDungeon || f.party != pr || len(pr.members) != 3 {
+		t.Fatalf("the hosting Rift party must become a Dungeon party: %+v", pr)
 	}
 }

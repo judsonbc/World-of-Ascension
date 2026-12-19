@@ -782,6 +782,7 @@ function updateMisc(dt){
   }
   for(let i=fx.length-1;i>=0;i--){fx[i].t+=dt;if(fx[i].t>=fx[i].max)fx.splice(i,1)}
   for(let i=tele.length-1;i>=0;i--){tele[i].t+=dt;if(tele[i].t>=tele[i].max||(P.dead>0&&tele[i].own))tele.splice(i,1)} /* v5_345 */
+  bossTeleStep(dt); /* v5_588 */
   for(let i=texts.length-1;i>=0;i--){const t=texts[i];t.t+=dt;t.y-=28*dt;if(t.t>1)texts.splice(i,1)}
   for(let i=items.length-1;i>=0;i--){
     const it=items[i];it.t+=dt;
@@ -816,7 +817,7 @@ function stripDraw2(ox,oy){
   ctx.strokeStyle='rgba(197,139,255,.9)';ctx.lineWidth=7;ctx.lineJoin='round';stripPath2(ox,oy);ctx.stroke();
   ctx.fillStyle='rgba(232,224,202,.55)';ctx.font='700 30px Figtree,system-ui,sans-serif';ctx.textAlign='center';
   ctx.fillText('START',C+ox,C-s.y0-40+oy);
-  for(let k=0;k<s.g.length;k++)ctx.fillText('GROUP '+(k+1),C+ox,C-s.g[k]-470+oy);
+  for(let k=0;k<s.g.length;k++)ctx.fillText('GROUP '+(k+1)+(k===s.mg?' \u00b7 MEDIUM BOSS':''),C+ox,C-s.g[k]-470+oy);
   ctx.fillText('BOSS ARENA',C+ox,C-s.y1-60+oy);
   ctx.restore();
 }
@@ -1330,7 +1331,7 @@ function drawFx(){
     else{ctx.rotate(e.ang);ctx.moveTo(0,0);ctx.arc(0,0,e.r,-e.h,e.h);ctx.closePath()}
     ctx.globalAlpha=env*(.15+.2*fl);ctx.fill();ctx.globalAlpha=env*(.35+.25*fl);ctx.stroke();ctx.restore(); /* v5_346 solid */
   }
-  ctx.globalAlpha=1;
+  ctx.globalAlpha=1;bossTeleDraw2D(ox,oy); /* v5_588 boss gear rings */
   for(const f of fx){
     const k=f.t/f.max;ctx.globalAlpha=1-k;
     if(f.kind==='whirl'){

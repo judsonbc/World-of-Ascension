@@ -65,7 +65,7 @@ type riftInvite struct {
 	at    time.Time
 }
 
-func (l *riftLobby) full() bool { return len(l.members) >= riftMaxLobby }
+func (l *riftLobby) full() bool { return len(l.members) >= riftDefs[l.def].maxN() } // v5_586 5 for a Rift, 15 for a Dungeon
 
 func (l *riftLobby) has(p *Player) bool {
 	for _, m := range l.members {
@@ -171,7 +171,7 @@ func (h *Hub) riftSendLobbies(p *Player, def int) {
 	}
 	rows := make([][]interface{}, 0, len(ls))
 	for _, l := range ls {
-		rows = append(rows, []interface{}{l.id, l.title, l.leader.name, l.leader.lv, len(l.members), riftMaxLobby, l.ps, l.priv})
+		rows = append(rows, []interface{}{l.id, l.title, l.leader.name, l.leader.lv, len(l.members), riftDefs[l.def].maxN(), l.ps, l.priv})
 	}
 	p.send(jsonBytes(map[string]interface{}{"t": "rfo", "i": def, "r": rows}))
 }
@@ -199,7 +199,7 @@ func (h *Hub) riftLobbyMsgFor(l *riftLobby, note string) []byte {
 	if l.leader != nil {
 		lid = l.leader.id
 	}
-	return jsonBytes(map[string]interface{}{"t": "rfy", "id": l.id, "i": l.def, "n": l.title, "l": lid, "pv": l.priv, "ps": l.ps, "au": au, "mx": riftMaxLobby, "m": ms, "note": note})
+	return jsonBytes(map[string]interface{}{"t": "rfy", "id": l.id, "i": l.def, "n": l.title, "l": lid, "pv": l.priv, "ps": l.ps, "au": au, "mx": riftDefs[l.def].maxN(), "m": ms, "note": note})
 }
 
 func (h *Hub) riftLobbyPush(l *riftLobby, note string) {
@@ -218,8 +218,8 @@ func riftCanEnter(p *Player, d *riftDef, psNeed int) string {
 		return "You are already inside a Rift run."
 	case p.ps < psNeed:
 		return "You need " + itoa(psNeed) + " PS for " + d.name + " (your PS: " + itoa(p.ps) + ")."
-	case riftGet(p).N < 1:
-		return "You have no Raid Ticket left today."
+	case riftGet(p).have(d.dg) < 1:
+		return "You have no " + ticketName(d.dg) + " left today."
 	}
 	return ""
 }
@@ -346,7 +346,7 @@ func (h *Hub) riftInviteWhy(l *riftLobby, q *Player) string {
 		return "Clan mates only"
 	case q.ps < l.ps:
 		return "PS too low"
-	case riftGet(q).N < 1:
+	case riftGet(q).have(riftDefs[l.def].dg) < 1:
 		return "No ticket"
 	}
 	return ""
@@ -555,7 +555,7 @@ func (h *Hub) riftLobbyStart(l *riftLobby, starter *Player) {
 			}
 		}
 	}
-	h.riftLaunch(d, team, h.riftAutoParty(team))
+	h.riftLaunch(d, team, h.riftAutoPartyD(team, d.dg)) // v5_587 a Dungeon Raid always forms a Dungeon party (15 seats)
 }
 
 // riftLobbySweep, once a second: closes lobbies nobody touched for riftLobbyIdle.

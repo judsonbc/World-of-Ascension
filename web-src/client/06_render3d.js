@@ -45,6 +45,19 @@ const kitOf=i=>i===ARENA?1:KOF[tIx(i)%12]%5; /* scenery kit of a world; v5_260 t
    narrow hills the true function and the mesh disagreed and a character / monster could sink into the hill (and be hidden). Same triangles as THREE.PlaneGeometry. */
 /* v5_348 telegraph mesh DRAPED on the terrain: a grid (about 30 units) whose every vertex takes the ground height under it (+6), so no part of a lane / circle / fan sinks into a hill.
    Built once per cast (the area never moves). edge=1: thin band along the rim of a circle. */
+/* v5_588 raid boss rings in 3D: flat unit-radius geometries (XZ plane), scaled / turned per frame. bossGearGeo = a toothed ring (inner circle rIn, tooth base rBase, tooth tip rTip), bossDiscGeo = a filled circle */
+function bossGearGeo(teeth,rIn,rBase,rTip){
+  const pos=[],idx=[],n=teeth*4,s=6.2832/teeth,out=[];
+  for(let i=0;i<teeth;i++){const a=i*s;out.push([a,rBase],[a+s*.12,rTip],[a+s*.38,rTip],[a+s*.5,rBase])}
+  for(const q of out)pos.push(Math.cos(q[0])*q[1],0,Math.sin(q[0])*q[1]);
+  for(const q of out)pos.push(Math.cos(q[0])*rIn,0,Math.sin(q[0])*rIn);
+  for(let j=0;j<n;j++){const j1=(j+1)%n;idx.push(j,n+j,j1,j1,n+j,n+j1)}
+  const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(pos,3));g.setIndex(idx);return g}
+function bossDiscGeo(){
+  const pos=[0,0,0],idx=[],n=48;
+  for(let i=0;i<n;i++){const a=i/n*6.2832;pos.push(Math.cos(a),0,Math.sin(a))}
+  for(let i=0;i<n;i++)idx.push(0,1+i,1+(i+1)%n);
+  const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(pos,3));g.setIndex(idx);return g}
 function teleGeom(e,edge){
   const LIFT=6,pos=[],idx=[];let rows,cols,fn;
   if(e.k==='c'){cols=48;rows=edge?1:Math.max(3,Math.ceil(e.r/32));fn=(i,j)=>{const a=j/cols*6.2832,rr=edge?Math.max(0,e.r-2.5+2.5*i):e.r*i/rows;return [e.x+Math.cos(a)*rr,e.y+Math.sin(a)*rr]}}
@@ -91,6 +104,10 @@ function init3(){
   T3.tl=[];{const tm=()=>new THREE.MeshBasicMaterial({transparent:true,depthWrite:false,side:THREE.DoubleSide,polygonOffset:true,polygonOffsetFactor:-2,polygonOffsetUnits:-2});
     for(let i=0;i<12;i++){const o={d:new THREE.Mesh(new THREE.BufferGeometry(),tm()),r:new THREE.Mesh(new THREE.BufferGeometry(),tm()),e:null};
       for(const k of ['d','r']){o[k].visible=false;o[k].frustumCulled=false;o[k].renderOrder=59;T3.sc.add(o[k])}T3.tl.push(o)}}
+  /* v5_588 raid boss skill rings: per slot a violet floor, an amber disc that grows to the edge, an outer gear ring and an inner gear ring (turning the other way) */
+  T3.bt=[];{const gd=bossDiscGeo(),g1=bossGearGeo(22,.88,.98,1.08),g2=bossGearGeo(14,.78,.9,.99),
+      mk=(g,c)=>{const m=new THREE.Mesh(g,new THREE.MeshBasicMaterial({color:c,transparent:true,depthWrite:false,side:THREE.DoubleSide,polygonOffset:true,polygonOffsetFactor:-3,polygonOffsetUnits:-3}));m.visible=false;m.frustumCulled=false;m.renderOrder=60;T3.sc.add(m);return m};
+    for(let i=0;i<10;i++)T3.bt.push({b:mk(gd,'#7a2cff'),p:mk(gd,'#ffb02e'),g1:mk(g1,'#ffc43d'),g2:mk(g2,'#ff8a2d')})}
   T3.dest=new THREE.Mesh(G3.ring,bm());T3.dest.material.color.set('#8fffd0');T3.dest.visible=false;T3.sc.add(T3.dest);
   T3.sel=new THREE.Mesh(G3.ring,bm());T3.sel.material.color.set('#ffc43d');T3.sc.add(T3.sel);
   const geo=new THREE.BufferGeometry();geo.setAttribute('position',new THREE.BufferAttribute(new Float32Array(3600),3));geo.setAttribute('color',new THREE.BufferAttribute(new Float32Array(3600),3));
@@ -522,6 +539,13 @@ function render3D(){
       const k=e.t/e.max,env=Math.min(1,(1-k)*5),fl=.5+.5*Math.sin(e.t*22),fa=env*(.15+.2*fl),ea=env*(.35+.25*fl),lt=.1+.3*fl,W=T3.tlw||(T3.tlw=new THREE.Color(1,1,1));
       o.d.visible=true;o.d.material.color.set('#ff2a1a').lerp(W,.12*fl);o.d.material.opacity=fa;
       if(e.k==='c'){o.r.visible=true;o.r.material.color.set('#ffffff');o.r.material.opacity=ea}
+    }
+    for(let i=0;i<T3.bt.length;i++){   /* v5_588 raid boss rings (btele): lie flat on the highest ground under the ring */
+      const o=T3.bt[i],e=btele[i];o.b.visible=o.p.visible=o.g1.visible=o.g2.visible=false;if(!e)continue;
+      const k=Math.min(1,e.t/e.max),env=Math.min(1,e.t*6),pl=.5+.5*Math.sin(e.t*9+k*10);
+      let gy=gh3(e.x,e.y);for(let j=0;j<8;j++){const a=j*.7854,h=gh3(e.x+Math.cos(a)*e.r,e.y+Math.sin(a)*e.r);if(h>gy)gy=h}
+      const y=gy+7,put=(m,s,ry,op)=>{m.visible=true;m.position.set(e.x-C,y,e.y-C);m.scale.set(s,1,s);m.rotation.y=ry;m.material.opacity=op};
+      put(o.b,e.r,0,env*(.17+.07*pl));put(o.p,Math.max(1,e.r*k),0,env*(.26+.14*k));put(o.g1,e.r,e.t*.9,env*.95);put(o.g2,e.r*.72,-e.t*1.3,env*.9)
     }
     if(P.mv&&P.dead<=0){const d=T3.dest,k=(time*1.6)%1;d.visible=true;d.position.set(P.mv.x-C,gh3(P.mv.x,P.mv.y)+5,P.mv.y-C);d.scale.setScalar(16+k*22);d.material.opacity=.95-k*.7} else T3.dest.visible=false; /* v5_110 where you are walking to */
     const tg=P.target||P.sel;T3.sel.visible=!!(tg&&!tg.dead);if(T3.sel.visible){T3.sel.position.set(tg.x-C,gh3(tg.x,tg.y)+5,tg.y-C);T3.sel.scale.setScalar(tg.r+12);T3.sel.material.opacity=.8;const atk=!!(P.target&&!P.target.dead);if(T3.selAtk!==atk){T3.selAtk=atk;T3.sel.material.color.set(atk?'#ff3a2a':'#ffc43d')}} /* v5_112 red ring while attacking, gold while only selected */

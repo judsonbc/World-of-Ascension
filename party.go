@@ -644,7 +644,11 @@ func (r *Realm) partyXPShare(m *Mon) {
 // there (nobody is pulled out of a party behind their back) and is told so.
 // v5_580 returns the raid party (nil for a lone player). While a member is inside the run they cannot leave it (riftPartyLocked); they are taken out of it
 // automatically when they leave the raid or the raid ends (riftPartyOut).
-func (h *Hub) riftAutoParty(team []*Player) *Party {
+func (h *Hub) riftAutoParty(team []*Player) *Party { return h.riftAutoPartyD(team, false) }
+
+// riftAutoPartyD (v5_587): riftAutoParty for a Rift (dg false) or a Dungeon Raid (dg true). A Dungeon Raid ALWAYS gets a Dungeon party (15 seats), whatever the team size:
+// a new party is made as a Dungeon party at once, and a Rift party that hosts the raid is turned into a Dungeon party (its members are told).
+func (h *Hub) riftAutoPartyD(team []*Player, dg bool) *Party {
 	if len(team) < 2 {
 		return nil
 	}
@@ -676,10 +680,20 @@ func (h *Hub) riftAutoParty(team []*Player) *Party {
 		}
 		l := team[0]
 		h.nextParty++
-		host = &Party{id: h.nextParty, kind: partyRift, leader: l, members: []*Player{l}}
+		kind := partyRift
+		if dg || len(team) > partyMaxRift {
+			kind = partyDungeon // v5_586 a team of more than 5 forms a Dungeon party (up to 15); v5_587 so does every Dungeon Raid, also with 2-5 players
+		}
+		host = &Party{id: h.nextParty, kind: kind, leader: l, members: []*Player{l}}
 		l.party = host
 		h.parties[host.id] = host
 		join = join[1:] // team[0] has no party here, so it is the first entry
+	}
+	if (dg || len(team) > host.capacity()) && host.kind == partyRift {
+		host.kind = partyDungeon // v5_586 the party that hosts a Dungeon Raid becomes a Dungeon party so everybody fits (v5_587 also when the team is small: a Dungeon Raid party is always 15 seats)
+		for _, m := range host.members {
+			m.sysMsg("Dungeon Raid: your party became a " + partyKindLabel(partyDungeon) + ".")
+		}
 	}
 	for _, q := range join {
 		if host.seats() >= host.capacity() {

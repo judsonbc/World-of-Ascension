@@ -229,6 +229,11 @@ type Mon struct {
 	noresp    bool   // v5_575 Rift strip: once dead it stays dead (group monsters, boss minions)
 	rg        int    // v5_575 Rift strip: monster group 1..riftGroups it belongs to, 0 = none (boss, minions)
 	minion    bool   // v5_575 Rift strip: a boss minion (summoned around the boss during the boss fight)
+	mid       bool   // v5_586 Dungeon Raid: the MEDIUM boss of the middle group (a boss that never leashes or heals, and does not end the run when it dies)
+	casts     []*bossCast // v5_588 raid boss skills that are winding up (bossskills.go)
+	skCd      float64     // v5_588 seconds until the next skill
+	skLast    int         // v5_588 index of the last skill used (not used twice in a row)
+	skInit    bool        // v5_588 the first skill timer was started
 }
 
 func newMon(wi int, id int, x, y float64, bi int, blvl int) *Mon {
@@ -692,10 +697,13 @@ func (r *Realm) simMon(m *Mon, dt float64) {
 		return
 	}
 	m.cd -= dt
+	if m.rift || m.mid { // v5_588 raid bosses cast telegraphed AoE skills (bossskills.go)
+		r.bossSkillStep(m, dt)
+	}
 	if m.state == 1 {
 		t := m.target
 		if t == nil || t.gone || t.realm != r || !t.hunted() ||
-			(!(m.wb || m.rift) && (dist(t.x, t.y, m.x, m.y) > leashLose(m.boss) || dist(m.x, m.y, m.hx, m.hy) > leashHome(m.boss))) {
+			(!(m.wb || m.rift || m.mid) && (dist(t.x, t.y, m.x, m.y) > leashLose(m.boss) || dist(m.x, m.y, m.hx, m.hy) > leashHome(m.boss))) {
 			m.state = 2
 			m.target = nil
 		}
@@ -741,7 +749,7 @@ func (r *Realm) simMon(m *Mon, dt float64) {
 			m.x += dx / d * m.spd * 1.4 * dt
 			m.y += dy / d * m.spd * 1.4 * dt
 		}
-		if !m.wb && !m.rift {
+		if !m.wb && !m.rift && !m.mid {
 			m.hp = math.Min(m.maxhp, m.hp+m.maxhp*.2*dt)
 		}
 	} else if m.state == 1 {
@@ -749,8 +757,10 @@ func (r *Realm) simMon(m *Mon, dt float64) {
 		dp := dist(t.x, t.y, m.x, m.y)
 		reach := m.r + 14 + 4
 		if dp > reach {
-			m.x += (t.x - m.x) / dp * m.spd * dt
-			m.y += (t.y - m.y) / dp * m.spd * dt
+			if !m.bossCasting() { // v5_588 a boss stands still while a skill winds up
+				m.x += (t.x - m.x) / dp * m.spd * dt
+				m.y += (t.y - m.y) / dp * m.spd * dt
+			}
 		} else if m.cd <= 0 {
 			if m.boss {
 				m.cd = 1.4
@@ -767,6 +777,7 @@ func (r *Realm) simMon(m *Mon, dt float64) {
 // kill: everyone who damaged the monster gets their own XP. Boss loot goes only to the player who landed the last hit
 // (killer); the others are told with "l":0 so their client skips the drops.
 func (r *Realm) kill(m *Mon, killer *Player) {
+	r.bossCastsClear(m) // v5_588 the rings of a dead raid boss vanish
 	m.hp = 0
 	m.dead = true
 	m.state = 0
@@ -931,7 +942,7 @@ func (r *Realm) worldMsg() []byte {
 	b = append(b, jsonBytes(ps)...)
 	if r.rift != nil { // v5_575 the strip map: the client draws and clamps to this shape instead of the round world
 		b = append(b, `,"strip":`...)
-		b = append(b, jsonBytes(riftStripShape())...)
+		b = append(b, jsonBytes(riftStripShape(r.rift.def.geo()))...)
 	}
 	b = append(b, '}')
 	return b
@@ -1199,7 +1210,7 @@ func (h *Hub) placeIn(p *Player, r *Realm) {
 	p.realm = r
 	p.x, p.y = worldCentre, worldCentre+110
 	if r.rift != nil {
-		p.x, p.y = riftStripStart() // v5_575 the start of the strip
+		p.x, p.y = r.rift.geo().start() // v5_575 the start of the strip
 	}
 	p.fl = 0
 	r.players[p.id] = p
@@ -1488,6 +1499,8 @@ func (h *Hub) onMsg(p *Player, raw []byte) {
 			}
 			if m.rift {
 				h.riftAddDmg(r, p, math.Min(d, m.hp)) // v5_573 Rift run damage table
+			} else if m.mid {
+				h.riftMidHit(r, p) // v5_586 medium boss of a Dungeon: its bonus at the end
 			}
 		}
 		m.hp -= d
@@ -1881,7 +1894,7 @@ func (h *Hub) command(p *Player, r *Realm, line string) {
 		p.sysMsg("Removed " + itoa(n) + " boss(es) from this world.")
 	case "worldboss", "wb":
 		h.wbCommand(p, f)
-	case "rifttickets", "rifttix": // v5_576 testing: refill Raid Tickets
+	case "rifttickets", "rifttix", "dungeontickets", "dungeontix": // v5_576 testing: refill Raid Tickets (v5_588 /dungeontickets for the Dungeon Tickets)
 		h.riftTicketCommand(p, f)
 	case "who":
 		var names []string

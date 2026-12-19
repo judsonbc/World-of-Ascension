@@ -49,52 +49,92 @@ const (
 // riftGroupFrac: the level of group k as a share of the boss level (low at the start, high at the last group before the boss).
 var riftGroupFrac = [riftGroups]float64{0.40, 0.55, 0.70, 0.85, 0.97}
 
-func riftGroupLvl(bossLvl, g int) int {
-	return maxI(1, int(math.Round(float64(bossLvl)*riftGroupFrac[clampI(g, 0, riftGroups-1)])))
+// riftGroupsMax: the most groups any run can have (array size of riftRun.cleared). A Rift has riftGroups (5), a Dungeon dgGroups (7).
+const riftGroupsMax = 7
+
+// stripGeo (v5_586): the shape and contents of one kind of strip. The Rift uses riftGeo (the v5_575 numbers, unchanged), the Dungeon Raid dgGeo: a longer corridor with 7 groups
+// of 42 monsters, a wider corridor and a bigger boss arena. All distances are "north of the hub centre" like the riftStrip* constants. mid = index of the group that holds the
+// medium boss (-1 = none). The Dungeon strip must stay inside the world radius (rimR): y2 14500 < worldCentre.
+type stripGeo struct {
+	w1, w2, y0, y1, y2 float64
+	gFirst, gGap       float64 // centre of group 1, distance between two groups
+	bossY              float64
+	groups, size       int
+	slots              int       // minion slots in the realm
+	frac               []float64 // group level as a share of the boss level, one per group
+	mid                int
 }
 
-func riftGroupY(g int) float64 { return worldCentre - (riftGroupFirst + float64(g)*riftGroupGap) }
+var riftGeo = &stripGeo{w1: riftStripW1, w2: riftStripW2, y0: riftStripY0, y1: riftStripY1, y2: riftStripY2, gFirst: riftGroupFirst, gGap: riftGroupGap, bossY: riftBossY,
+	groups: riftGroups, size: riftGroupSize, slots: riftMinionSlot, frac: riftGroupFrac[:], mid: -1}
 
-func riftStripStart() (float64, float64) {
-	return worldCentre + (rand.Float64()*2-1)*250, worldCentre - riftStripY0 - 110
+// dgGeo (v5_586): the Dungeon Raid strip: 7 groups of 42, the medium boss in group 4 (index 3), a wider corridor and a bigger boss arena. The gate rule (riftGateMargin between the
+// group's far edge riftGroupDepth and the next group's near edge gGap - depth) holds: 450 < 600 < 850.
+var dgGeo = &stripGeo{w1: 1300, w2: 2400, y0: 2500, y1: 12400, y2: 14500, gFirst: 3700, gGap: 1300, bossY: 13500, groups: dgGroups, size: dgGroupSize, slots: dgMinionSlot,
+	frac: []float64{0.30, 0.40, 0.50, 0.60, 0.72, 0.84, 0.97}, mid: 3}
+
+func (g *stripGeo) lvl(bossLvl, k int) int {
+	return maxI(1, int(math.Round(float64(bossLvl)*g.frac[clampI(k, 0, g.groups-1)])))
+}
+func (g *stripGeo) groupY(k int) float64 { return worldCentre - (g.gFirst + float64(k)*g.gGap) }
+func (g *stripGeo) start() (float64, float64) {
+	return worldCentre + (rand.Float64()*2-1)*250, worldCentre - g.y0 - 110
 }
 
-// riftStripClamp pulls (x, y) back inside the strip.
-func riftStripClamp(x, y float64) (float64, float64) {
-	yy := clampF(y, worldCentre-riftStripY2, worldCentre-riftStripY0)
-	w := riftStripW1
-	if yy < worldCentre-riftStripY1 {
-		w = riftStripW2
+// clamp pulls (x, y) back inside the strip.
+func (g *stripGeo) clamp(x, y float64) (float64, float64) {
+	yy := clampF(y, worldCentre-g.y2, worldCentre-g.y0)
+	w := g.w1
+	if yy < worldCentre-g.y1 {
+		w = g.w2
 	}
 	return clampF(x, worldCentre-w, worldCentre+w), yy
 }
 
+// geo (v5_586): the strip of this run (the Rift one when the run has no definition, as in the old tests).
+func (run *riftRun) geo() *stripGeo {
+	if run == nil || run.def == nil {
+		return riftGeo
+	}
+	return run.def.geo()
+}
+
+func riftGroupLvl(bossLvl, g int) int { return riftGeo.lvl(bossLvl, g) }
+
+func riftGroupY(g int) float64 { return riftGeo.groupY(g) }
+
+func riftStripStart() (float64, float64) { return riftGeo.start() }
+
+// riftStripClamp pulls (x, y) back inside the Rift strip.
+func riftStripClamp(x, y float64) (float64, float64) { return riftGeo.clamp(x, y) }
+
 // riftGateY (v5_577): the northmost y a player may stand at right now. The groups must be cleared IN ORDER: while group g is the first one that still has monsters,
-// the way north of its gate (riftGroupY(g) - riftGateMargin) is closed. ok is false once all 5 groups are down (the way to the boss is open). The client mirrors this
+// the way north of its gate (groupY(g) - riftGateMargin) is closed. ok is false once all groups are down (the way to the boss is open). The client mirrors this
 // (stripGateY in 04_rift.js, from the cleared-group count RF.gs).
 func riftGateY(run *riftRun) (float64, bool) {
-	if g := riftFirstOpen(run); g < riftGroups {
-		return riftGroupY(g) - riftGateMargin, true
+	if g := riftFirstOpen(run); g < run.geo().groups {
+		return run.geo().groupY(g) - riftGateMargin, true
 	}
 	return 0, false
 }
 
-// riftFirstOpen: index (0..4) of the first group that still has monsters, riftGroups (5) when every group is down. Sent to the clients as "gg" in the rfd message.
+// riftFirstOpen: index of the first group that still has monsters, groups (5 / 7) when every group is down. Sent to the clients as "gg" in the rfd message.
 func riftFirstOpen(run *riftRun) int {
+	n := run.geo().groups
 	if run == nil {
-		return riftGroups
+		return n
 	}
-	for g := 0; g < riftGroups; g++ {
+	for g := 0; g < n; g++ {
 		if !run.cleared[g] {
 			return g
 		}
 	}
-	return riftGroups
+	return n
 }
 
 // riftPlayerClamp: the strip walls plus the gate of the first group that is not cleared yet.
 func riftPlayerClamp(run *riftRun, x, y float64) (float64, float64) {
-	x, y = riftStripClamp(x, y)
+	x, y = run.geo().clamp(x, y)
 	if gy, ok := riftGateY(run); ok && y < gy {
 		y = gy
 	}
@@ -102,21 +142,34 @@ func riftPlayerClamp(run *riftRun, x, y float64) (float64, float64) {
 }
 
 // riftStripShape: what the client needs to draw and clamp the strip (all distances are offsets from the hub centre; y offsets are "north").
-func riftStripShape() map[string]interface{} {
-	gy := make([]float64, riftGroups)
+// "mg" = index of the group with the medium boss (-1 none).
+func riftStripShape(geo *stripGeo) map[string]interface{} {
+	gy := make([]float64, geo.groups)
 	for g := range gy {
-		gy[g] = worldCentre - riftGroupY(g)
+		gy[g] = worldCentre - geo.groupY(g)
 	}
-	return map[string]interface{}{"w1": riftStripW1, "w2": riftStripW2, "y0": riftStripY0, "y1": riftStripY1, "y2": riftStripY2, "g": gy, "by": riftBossY, "gm": riftGateMargin}
+	return map[string]interface{}{"w1": geo.w1, "w2": geo.w2, "y0": geo.y0, "y1": geo.y1, "y2": geo.y2, "g": gy, "by": geo.bossY, "gm": riftGateMargin, "mg": geo.mid}
 }
 
-// riftDefMul: the DEF multiplier of a team of n (1..5) for monsters or the boss.
+// riftDefMul: the DEF multiplier of a team of n (1..5) for monsters or the boss of a RIFT.
 func riftDefMul(n int, boss bool) float64 {
 	per := riftMonDefPerHead
 	if boss {
 		per = riftBossDefPerHead
 	}
 	return 1 + per*float64(clampI(n, 1, riftMaxLobby)-1)
+}
+
+// defMul (v5_586): the same for the run of this definition (a Dungeon team has up to 15 players, so its per-head steps are smaller: 15 players = x2.1 / x2.4, about what 5 get in a Rift).
+func (d *riftDef) defMul(n int, boss bool) float64 {
+	if !d.dg {
+		return riftDefMul(n, boss)
+	}
+	per := dgMonDefPerHead
+	if boss {
+		per = dgBossDefPerHead
+	}
+	return 1 + per*float64(clampI(n, 1, dgMaxLobby)-1)
 }
 
 func riftBoostDef(m *Mon, mul float64) {
@@ -127,23 +180,58 @@ func riftBoostDef(m *Mon, mul float64) {
 func riftMinionCap(n int) int   { return 6 + 3*clampI(n, 1, riftMaxLobby) }
 func riftMinionBatch(n int) int { return 2 + clampI(n, 1, riftMaxLobby) }
 
-// riftStripMons builds every monster of a run: index 0 = the boss (rift.go relies on that), then the 5 groups, then the minion slots (dead until the boss fight).
+func (d *riftDef) minionCap(n int) int {
+	if d.dg {
+		return minI(dgMinionSlot, 12+2*clampI(n, 1, dgMaxLobby))
+	}
+	return riftMinionCap(n)
+}
+func (d *riftDef) minionBatch(n int) int {
+	if d.dg {
+		return 4 + clampI(n, 1, dgMaxLobby)/2
+	}
+	return riftMinionBatch(n)
+}
+
+// riftStripMons builds every monster of a run: index 0 = the boss (rift.go relies on that), then the groups, then the minion slots (dead until the boss fight).
+// v5_586 Dungeon: the group in the middle (geo.mid) also holds the MEDIUM BOSS (Mon.mid, the first monster of that group, a boss that does not end the run), and the final boss is bigger.
 func riftStripMons(d *riftDef, n int) []*Mon {
-	boss := newMon(d.wi, 0, worldCentre, worldCentre-riftBossY, d.bi, d.lvl)
-	boss.maxhp = math.Round(boss.maxhp * riftHpBase * (1 + riftHpPerHead*float64(n-1)))
+	geo := d.geo()
+	hpBase, hpPer := riftHpBase, riftHpPerHead
+	if d.dg {
+		hpBase, hpPer = dgHpBase, dgHpPerHead
+	}
+	boss := newMon(d.wi, 0, worldCentre, worldCentre-geo.bossY, d.bi, d.lvl)
+	boss.maxhp = math.Round(boss.maxhp * hpBase * (1 + hpPer*float64(n-1)))
 	boss.hp = boss.maxhp
 	boss.life = 1e9
 	boss.aggro = 650
 	boss.rift = true
-	riftBoostDef(boss, riftDefMul(n, true))
+	if d.dg {
+		boss.r, boss.atk = dgBossR, boss.atk*dgBossAtk
+		boss.aggro = 800
+	}
+	riftBoostDef(boss, d.defMul(n, true))
 	mons := []*Mon{boss}
-	dm := riftDefMul(n, false)
-	for g := 0; g < riftGroups; g++ {
-		lv := riftGroupLvl(boss.lvl, g)
+	dm := d.defMul(n, false)
+	for g := 0; g < geo.groups; g++ {
+		lv := geo.lvl(boss.lvl, g)
 		first := len(mons)
-		cy := riftGroupY(g)
-		for i := 0; i < riftGroupSize; i++ {
-			x := worldCentre + (rand.Float64()*2-1)*(riftStripW1-220)
+		cy := geo.groupY(g)
+		if d.dg && g == geo.mid {
+			mb := newMon(d.wi, len(mons), worldCentre, cy, (d.bi+1)%4, int(math.Round(float64(boss.lvl)*dgMidFrac)))
+			mb.maxhp = math.Round(mb.maxhp * dgMidHpBase * (1 + dgHpPerHead*float64(n-1)))
+			mb.hp = mb.maxhp
+			mb.life = 1e9
+			mb.aggro = 700
+			mb.r = dgMidR
+			mb.mid, mb.noresp, mb.rg = true, true, g+1
+			riftBoostDef(mb, d.defMul(n, true))
+			mons = append(mons, mb)
+			first = len(mons) // the pack grouping below leaves the medium boss alone
+		}
+		for i := 0; i < geo.size; i++ {
+			x := worldCentre + (rand.Float64()*2-1)*(geo.w1-220)
 			y := cy + (rand.Float64()*2-1)*riftGroupDepth
 			m := newMonLv(d.wi, len(mons), x, y, -1, 0, lv)
 			m.rg, m.noresp = g+1, true
@@ -152,8 +240,8 @@ func riftStripMons(d *riftDef, n int) []*Mon {
 		}
 		groupMons(mons[first:])
 	}
-	lv5 := riftGroupLvl(boss.lvl, riftGroups-1)
-	for i := 0; i < riftMinionSlot; i++ {
+	lv5 := geo.lvl(boss.lvl, geo.groups-1)
+	for i := 0; i < geo.slots; i++ {
 		m := newMonLv(d.wi, len(mons), boss.hx, boss.hy, -1, 0, lv5)
 		m.dead, m.noresp, m.minion = true, true, true
 		riftBoostDef(m, dm)
@@ -163,9 +251,18 @@ func riftStripMons(d *riftDef, n int) []*Mon {
 }
 
 // riftMonDown: a monster of the strip fell (called from the hit handler). A group that is wiped out is announced.
+// v5_586: the medium boss of a Dungeon is announced when it falls; the group it stands in is only cleared when the medium boss AND the rest of the group are down.
 func (h *Hub) riftMonDown(r *Realm, m *Mon) {
 	run := r.rift
-	if run == nil || run.done || m.rg < 1 || m.rg > riftGroups || run.cleared[m.rg-1] {
+	if run == nil || run.done {
+		return
+	}
+	if m.mid && !run.midDead {
+		run.midDead = true
+		h.riftNote(r, "The medium boss has fallen!", "#ffb86b")
+	}
+	ng := run.geo().groups
+	if m.rg < 1 || m.rg > ng || run.cleared[m.rg-1] {
 		return
 	}
 	for _, o := range r.mons {
@@ -178,11 +275,23 @@ func (h *Hub) riftMonDown(r *Realm, m *Mon) {
 	if len(r.mons) > 0 && r.mons[0] != nil {
 		h.riftDamageMsgs(r, r.mons[0]) // v5_577 the clients learn about the opened gate at once (auto-hunt moves on to the next group)
 	}
-	if run.stage >= riftGroups {
-		h.riftNote(r, "All 5 groups are down! The way to the boss is open.", "#ffd24a")
+	if run.stage >= ng {
+		h.riftNote(r, "All "+itoa(ng)+" groups are down! The way to the boss is open.", "#ffd24a")
 	} else {
-		h.riftNote(r, "Group "+itoa(m.rg)+" cleared ("+itoa(run.stage)+"/"+itoa(riftGroups)+").", "#8ff0c4")
+		h.riftNote(r, "Group "+itoa(m.rg)+" cleared ("+itoa(run.stage)+"/"+itoa(ng)+").", "#8fe0c4")
 	}
+}
+
+// riftMidHit (v5_586): p hit the medium boss. Everybody who did gets the medium-boss bonus at the end of the run (riftFinish) if they also fought the final boss.
+func (h *Hub) riftMidHit(r *Realm, p *Player) {
+	run := r.rift
+	if run == nil || run.done {
+		return
+	}
+	if run.midBy == nil {
+		run.midBy = map[int]bool{}
+	}
+	run.midBy[p.id] = true
 }
 
 // riftStripTick, once a second while the run is on: once the boss is fighting, minions keep appearing around it.
@@ -206,19 +315,21 @@ func (h *Hub) riftStripTick(r *Realm, boss *Mon) {
 
 // riftSpawnMinions brings up to a wave of minions in a ring round the boss (never more than riftMinionCap alive).
 func (h *Hub) riftSpawnMinions(r *Realm, boss *Mon) []*Mon {
-	crew := len(r.rift.back)
+	run := r.rift
+	crew := len(run.back)
 	alive := 0
 	for _, m := range r.mons {
 		if m.minion && !m.dead {
 			alive++
 		}
 	}
-	need := minI(riftMinionBatch(crew), riftMinionCap(crew)-alive)
+	need := minI(run.def.minionBatch(crew), run.def.minionCap(crew)-alive)
 	if need <= 0 {
 		return nil
 	}
-	lv := riftGroupLvl(boss.lvl, riftGroups-1)
-	dm := riftDefMul(crew, false)
+	geo := run.geo()
+	lv := geo.lvl(boss.lvl, geo.groups-1)
+	dm := run.def.defMul(crew, false)
 	var out []interface{}
 	var spawned []*Mon
 	for _, s := range r.mons {
@@ -230,7 +341,7 @@ func (h *Hub) riftSpawnMinions(r *Realm, boss *Mon) []*Mon {
 		}
 		a := rand.Float64() * math.Pi * 2
 		d := 280 + rand.Float64()*260
-		x, y := riftStripClamp(boss.x+math.Cos(a)*d, boss.y+math.Sin(a)*d)
+		x, y := geo.clamp(boss.x+math.Cos(a)*d, boss.y+math.Sin(a)*d)
 		id := s.id
 		*s = *newMonLv(r.wi, id, x, y, -1, 0, lv)
 		s.noresp, s.minion = true, true
@@ -261,7 +372,7 @@ func (h *Hub) riftSpawnMinions(r *Realm, boss *Mon) []*Mon {
 // riftFreeze (run over): every monster that is still alive besides the boss drops silently; the client removes them with one {"t":"rcl"}.
 func (h *Hub) riftClearField(r *Realm) {
 	for _, m := range r.mons {
-		if !m.boss && !m.dead {
+		if !m.rift && !m.dead { // v5_586 (was !m.boss) the medium boss of a Dungeon vanishes too
 			m.dead, m.state, m.target, m.dmgBy = true, 0, nil, nil
 		}
 	}
