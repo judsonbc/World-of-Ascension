@@ -1,3 +1,7 @@
+v5_585  MOUNT BUTTON (web/index.html, web-src/client 03_pets.js, VERSION)
+  - New round MOUNT button right above the Auto-hunt button (bottom-right, same column). Tap = ride / get off your summoned pet (the same as Mount in the pet window). It glows green while you ride and is dim when no pet is summoned
+    (tapping it then says "Summon a pet first"). Attacking / casting still makes you get off, as before. Not tried in a live game here (the sandbox cannot load three.js): please look at where it sits on your phone.
+
 v5_584  iPHONE: NO DOUBLE-TAP ZOOM, FULL SCREEN HELP, HOME SCREEN ICON (web-src/client 09_chat_ui.js + 10_main_loop.js, web/index.html, web/manifest.json, new web/apple-touch-icon.png + icon-192.png + icon-512.png, VERSION)
   - Double-tap zoom (iPhone XR video): a second tap within 350 ms of the first, near it, on anything that is not a button / field / link now has its default cancelled, and a two-finger pinch (touchmove scale != 1) too. The gesture events were already blocked.
     Buttons and fields are skipped, so their clicks are never lost. The game's own two-finger camera is untouched (pointer events).

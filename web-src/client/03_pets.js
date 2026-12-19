@@ -263,6 +263,10 @@ const petCanMount=()=>{if(!P.pet||P.dead>0)return false;const p=petParse(P.pet);
 const petFliesPhx=()=>!!(P.pet&&P.dead<=0&&petParse(P.pet).s===3&&!inTown());   /* v5_537 the Phoenix also flies outside the hub (its model reads flyT through setFly) */
 const petFlies=()=>!!(P.pet&&P.dead<=0&&petParse(P.pet).s===1&&!inTown());
 function petUnmount(msg){if(!P.mnt)return;P.mnt=false;if(msg)say(msg,'#8d9aa2',3000);if(P.pf){P.pf.mode='r';P.pf.wx=undefined;P.pf.spd=0}}   /* the pet walks out from under you (no jump) */
+/* v5_585 the Mount button (above Auto-hunt): lit while riding, dim while no pet can be ridden; a tap = the same as the Mount button in the pet window */
+let mntSt=-1;
+function mntBtn(){const b=$('bMnt');if(!b)return;const s=P.mnt?2:petCanMount()?1:0;if(s===mntSt)return;mntSt=s;b.classList.toggle('on',s===2);b.classList.toggle('dim',s===0);b.title=s===2?'Dismount':s===1?'Mount your pet':'Summon a pet first, then you can ride it'}
+{const b=$('bMnt');if(b)b.addEventListener('click',()=>{if(started)petMountToggle()})}
 function petMountToggle(){
   if(P.mnt){petUnmount('You got off your '+PET_SP[petParse(P.pet).s].n.toLowerCase()+'.');renderBag();return}
   if(!petCanMount()){say(MOUNT_MIN_CLS>0?'Only a summoned pet of Class '+PET_CLS[MOUNT_MIN_CLS]+' or better can be ridden.':'Summon a pet first, then you can ride it.','#8d9aa2',3000);return}
@@ -333,7 +337,7 @@ function petRoamStep(f,px,py,dt,trail,face){
    petUpdate(dt) is called from updateMisc right after petFight; petStep (used by the 2D / 3D drawing) now only returns the hop height of that last step. */
 let petHop=0;
 function petUpdate(dt){
-  petValidate();if(!P.pet){petHop=0;P.mk=0;P.mfly=false;return}
+  petValidate();mntBtn();if(!P.pet){petHop=0;P.mk=0;P.mfly=false;return}
   mountEase(P,P.mnt,dt);
   if(P.mnt)P.mfly=petParse(P.pet).s===2;else if((P.mk||0)<.02)P.mfly=false;   /* v5_527 */
   if(P.mnt&&(P.dashT>0||P.dg>0))petUnmount('You slid off your '+PET_SP[petParse(P.pet).s].n.toLowerCase()+'.');
