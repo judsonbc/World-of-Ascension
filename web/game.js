@@ -211,7 +211,7 @@ function stripIn(x,y,m){m=m||0;const dx=Math.abs(x-C);return y<=C-STRIP.y0+m&&y>
 function stripClamp(x,y){let yy=clamp(y,C-STRIP.y2,C-STRIP.y0);const gy=stripGateY();if(gy!==null&&yy<gy)yy=gy; /* v5_577 the gate of the first group that is not cleared (stripGateY in 04_rift.js) */
   const w=yy<C-STRIP.y1?STRIP.w2:STRIP.w1;return{x:clamp(x,C-w,C+w),y:yy}} /* keep equal to riftPlayerClamp in riftstrip.go */
 function stripPts(){const s=STRIP;return[[C-s.w1,C-s.y0],[C-s.w1,C-s.y1],[C-s.w2,C-s.y1],[C-s.w2,C-s.y2],[C+s.w2,C-s.y2],[C+s.w2,C-s.y1],[C+s.w1,C-s.y1],[C+s.w1,C-s.y0]]}
-const GAME_VERSION='v5_579'; /* v5_444 filled in by tools/build_client.js from the file VERSION (the same number as in the zip name) */
+const GAME_VERSION='v5_585'; /* v5_444 filled in by tools/build_client.js from the file VERSION (the same number as in the zip name) */
 (function(){try{const mk=()=>{const e=document.createElement('div');e.id='verTag';e.textContent=GAME_VERSION;e.style.cssText='position:fixed;right:8px;bottom:3px;z-index:101;font:600 10px/1 Figtree,Arial,sans-serif;letter-spacing:.04em;color:#ffc43d;opacity:.55;pointer-events:none;text-shadow:0 1px 2px #000;user-select:none';document.body.appendChild(e)};if(document.body)mk();else document.addEventListener('DOMContentLoaded',mk)}catch(e){}})();
 const NW=16,ARENA=0,ARENA_R=2250; /* World 0 (Arena) is the PvP arena, worlds 1-15 are the hunting worlds; keep equal to arenaWi / arenaR in game.go */
 const WORLDS=[
@@ -3059,6 +3059,10 @@ const petCanMount=()=>{if(!P.pet||P.dead>0)return false;const p=petParse(P.pet);
 const petFliesPhx=()=>!!(P.pet&&P.dead<=0&&petParse(P.pet).s===3&&!inTown());   /* v5_537 the Phoenix also flies outside the hub (its model reads flyT through setFly) */
 const petFlies=()=>!!(P.pet&&P.dead<=0&&petParse(P.pet).s===1&&!inTown());
 function petUnmount(msg){if(!P.mnt)return;P.mnt=false;if(msg)say(msg,'#8d9aa2',3000);if(P.pf){P.pf.mode='r';P.pf.wx=undefined;P.pf.spd=0}}   /* the pet walks out from under you (no jump) */
+/* v5_585 the Mount button (above Auto-hunt): lit while riding, dim while no pet can be ridden; a tap = the same as the Mount button in the pet window */
+let mntSt=-1;
+function mntBtn(){const b=$('bMnt');if(!b)return;const s=P.mnt?2:petCanMount()?1:0;if(s===mntSt)return;mntSt=s;b.classList.toggle('on',s===2);b.classList.toggle('dim',s===0);b.title=s===2?'Dismount':s===1?'Mount your pet':'Summon a pet first, then you can ride it'}
+{const b=$('bMnt');if(b)b.addEventListener('click',()=>{if(started)petMountToggle()})}
 function petMountToggle(){
   if(P.mnt){petUnmount('You got off your '+PET_SP[petParse(P.pet).s].n.toLowerCase()+'.');renderBag();return}
   if(!petCanMount()){say(MOUNT_MIN_CLS>0?'Only a summoned pet of Class '+PET_CLS[MOUNT_MIN_CLS]+' or better can be ridden.':'Summon a pet first, then you can ride it.','#8d9aa2',3000);return}
@@ -3129,7 +3133,7 @@ function petRoamStep(f,px,py,dt,trail,face){
    petUpdate(dt) is called from updateMisc right after petFight; petStep (used by the 2D / 3D drawing) now only returns the hop height of that last step. */
 let petHop=0;
 function petUpdate(dt){
-  petValidate();if(!P.pet){petHop=0;P.mk=0;P.mfly=false;return}
+  petValidate();mntBtn();if(!P.pet){petHop=0;P.mk=0;P.mfly=false;return}
   mountEase(P,P.mnt,dt);
   if(P.mnt)P.mfly=petParse(P.pet).s===2;else if((P.mk||0)<.02)P.mfly=false;   /* v5_527 */
   if(P.mnt&&(P.dashT>0||P.dg>0))petUnmount('You slid off your '+PET_SP[petParse(P.pet).s].n.toLowerCase()+'.');
@@ -5861,7 +5865,19 @@ function dqUi(){
    +'.dqr .ab{grid-column:1/3;height:6px;border-radius:3px;background:rgba(255,255,255,.1);overflow:hidden}.dqr .ab i{display:block;height:100%;background:linear-gradient(90deg,#8ff0c4,#5aa9ff)}'
    +'.dqr button{grid-row:1/2;grid-column:2;font:600 12px var(--body);min-height:0;padding:3px 10px;border-radius:6px;white-space:nowrap}'
    +'#dqCal{display:grid;grid-template-columns:repeat(7,1fr);gap:4px}.dqc{aspect-ratio:1/.85;border-radius:6px;border:1px solid rgba(232,224,202,.16);background:rgba(16,22,28,.7);font:600 11px var(--body);color:var(--paper);display:flex;flex-direction:column;align-items:center;justify-content:center;position:relative}'
-   +'.dqc.h{aspect-ratio:auto;border:0;background:none;color:#9aa7ae;font-size:10px}.dqc.e{border:0;background:none}.dqc.ok{border-color:#8ff0c4;background:rgba(60,140,110,.35)}.dqc.td{outline:2px solid #ffd24a}.dqc.ms{color:#ffd24a}.dqc.fu{opacity:.45}.dqc.mi{opacity:.5}.dqc i{font-style:normal;color:#8ff0c4;font-size:13px;line-height:1}';
+   +'.dqc.h{aspect-ratio:auto;border:0;background:none;color:#9aa7ae;font-size:10px}.dqc.e{border:0;background:none}.dqc.ok{border-color:#8ff0c4;background:rgba(60,140,110,.35)}.dqc.td{outline:2px solid #ffd24a}.dqc.ms{color:#ffd24a}.dqc.fu{opacity:.45}.dqc.mi{opacity:.5}.dqc i{font-style:normal;color:#8ff0c4;font-size:13px;line-height:1}'
+   /* v5_582 PHONE FIT: html.phone gives every modal card zoom 1.3, which with max-height 92vh pushed the window (and its Close button) off the screen. Here: no zoom, the card fills the screen (6px margin), the body scrolls, the Close row always stays visible. */
+   +'html.phone #dq.modal{padding:6px}'
+   +'html.phone #dq .dqcard{zoom:1;width:min(560px,100%);max-height:100%;padding:8px 10px;gap:6px;box-sizing:border-box}'
+   +'html.phone #dq .bagtop{display:flex;flex-wrap:wrap;align-items:baseline;gap:0 8px}html.phone #dq .bagtop h2{font-size:17px;margin:0}'
+   +'html.phone #dqTabs button{min-height:34px}html.phone #dqHead{font-size:11px;line-height:1.35}'
+   +'html.phone #dq .dqr{padding:6px 8px}html.phone #dq .dqr .an{font-size:12.5px}html.phone #dq .dqr button{min-height:30px;padding:3px 12px}'
+   +'html.phone #dq .bagbtns{flex:0 0 auto}html.phone #dqX{min-height:34px;padding:3px 18px}'
+   +'@media (max-width:420px){html.phone .dqc{font-size:10px}html.phone #dqCal{gap:3px}}'
+   +'@media (orientation:landscape) and (max-height:520px){html.phone #dq.modal{padding:3px}html.phone #dq .dqcard{width:min(780px,100%);height:100%;padding:5px 8px;gap:4px}'
+   +'html.phone #dq .bagtop h2{font-size:15px}html.phone #dqTabs button{min-height:28px}html.phone #dqHead{font-size:10.5px}html.phone #dqX{min-height:28px}'
+   +'html.phone #dqBody.cal{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:4px 8px;align-content:start}html.phone #dqBody.cal #dqCal{grid-column:2;grid-row:1/4;gap:2px}'
+   +'html.phone .dqc{aspect-ratio:auto;height:21px;font-size:10px}html.phone .dqc.h{height:14px}html.phone .dqc i{font-size:10px}}';
   document.head.appendChild(st);
   const el=document.createElement('div');el.className='modal';el.id='dq';el.hidden=true;
   el.innerHTML='<div class="card panel dqcard"><div class="bagtop"><h2>Daily &amp; Weekly</h2><span id="dqSum" style="font:500 11px var(--body);color:var(--mist,#9aa7ae)"></span></div><div id="dqTabs"><button class="btn" type="button" data-t="0">Daily<em id="dqT0"></em></button><button class="btn" type="button" data-t="1">Weekly<em id="dqT1"></em></button><button class="btn" type="button" data-t="2">Calendar<em id="dqT2"></em></button></div><div id="dqHead"></div><div id="dqBody"></div><div class="bagbtns" style="display:flex;justify-content:flex-end"><button class="btn" id="dqX" type="button" style="min-height:0;padding:3px 12px;font-size:12px">Close</button></div></div>';
@@ -5893,7 +5909,7 @@ function dqRender(){
   DQ_UI.querySelectorAll('#dqTabs button').forEach(b=>b.classList.toggle('on',+b.dataset.t===dqTab));
   [n0,n1,n2].forEach((n,i)=>{const e=$('dqT'+i);e.textContent=n||'';e.style.display=n?'':'none'});
   $('dqSum').textContent='Streak '+DQ.s+' day'+(DQ.s===1?'':'s')+(bonus?' \u00b7 +'+bonus+'% rewards':'')+' \u00b7 best '+DQ.b;
-  body.innerHTML='';head.innerHTML='';
+  body.innerHTML='';head.innerHTML='';body.className=dqTab===2?'cal':''; /* v5_582 the class lets a landscape phone put the calendar next to the login reward */
   if(dqTab<2){
     const wk=dqTab===1,L=wk?DQ.wq:DQ.q,now=new Date(dqNow());
     let reset;if(wk){const nx=new Date(now);nx.setHours(0,0,0,0);nx.setDate(nx.getDate()+(8-((nx.getDay()+6)%7+1)));reset=nx.getTime()-now.getTime()}else{const nx=new Date(now);nx.setHours(24,0,0,0);reset=nx.getTime()-now.getTime()}
@@ -6582,7 +6598,7 @@ function lbCmd(a){
    An instanced boss run for a Rift party (up to 5 players, see 08_network_social.js partyCap) or a lone player. Menu > Rift (chat /rift): pick a rift, check the required PS and your
    Raid Tickets, "Create a Raid" (the party leader starts it for the whole party, everybody spends 1 ticket). Inside, a HUD shows the boss HP, the time left and the top damage.
    The server does everything (rift.go): the run is its own realm, the reward is the same {"t":"wbrw"} message as the World Boss reward. Protocol: see the top of rift.go. */
-const RF={on:false,n:'',hp:0,mx:0,e:0,tp:[],you:[0,0],gs:0,gg:0,gt:5,mn:false,res:0,list:[],tk:0,tkMax:3,got:false,sel:0,inRun:false,selInit:false,lobbies:[],lobGot:false,lob:null,rw:null,rs:null,view:'list',pwFor:null,cr:{tx:'',pv:0,pw:'',ps:0}};
+const RF={on:false,n:'',hp:0,mx:0,e:0,tp:[],you:[0,0],gs:0,gg:0,gt:5,mn:false,res:0,list:[],tk:0,tkMax:3,got:false,sel:0,inRun:false,selInit:false,lobbies:[],lobGot:false,lob:null,rw:null,rs:null,view:'list',pwFor:null,cr:{tx:'',pv:0,pw:'',ps:0},pk:{on:false,tab:0,got:false,a:[],f:[],c:[],sent:{}},inv:null,openOnJoin:false};
 const rfEsc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 /* the server moves you into / out of a run by itself (a plain "world" message): put the player at the arrival spot of the new realm like arriveWorld() does */
 /* v5_575 where you stand up (arrival, after a death): in a Rift strip the start pad, or the last group you cleared; anywhere else the hub */
@@ -6591,7 +6607,7 @@ function rfArrive(){{const q=rfCp();P.x=q.x;P.y=q.y}P.target=null;P.mv=null;P.ta
 function rfNet(m){
   switch(m.t){
     case 'rfl':
-      RF.list=(m.r||[]).map(e=>({i:e[0]|0,n:String(e[1]),d:String(e[2]),w:e[3]|0,lv:e[4]|0,ps:e[5]|0,o:e[6]|0}));
+      RF.list=(m.r||[]).map(e=>({i:e[0]|0,n:String(e[1]),d:String(e[2]),w:e[3]|0,lv:e[4]|0,ps:e[5]|0,o:e[6]|0,f:e[7]|0}));
       RF.tk=m.tk|0;RF.tkMax=m.mx|0||3;RF.inRun=!!m.in;RF.got=true;
       if(RF.sel>=RF.list.length)RF.sel=0;
       if(!RF.selInit&&RF.list.length){RF.selInit=true;const ps=psVal();let b=0;RF.list.forEach((x,i)=>{if(x.ps<=ps)b=i});RF.sel=b;rfAskLobbies();rfScroll=true} /* first time: the best rift you qualify for */
@@ -6602,11 +6618,20 @@ function rfNet(m){
       if(RF.view==='list')rfRender();break}
     case 'rfy':{ /* your lobby, or none */
       const was=!!RF.lob;
-      if(m.x){RF.lob=null;if(RF.view==='lobby')RF.view='list';RF.pwFor=null}
+      if(m.x){RF.lob=null;if(RF.view==='lobby')RF.view='list';RF.pwFor=null;RF.openOnJoin=false;rfPkClose()}
       else{RF.lob={id:m.id|0,i:m.i|0,t:String(m.n||''),l:m.l|0,pv:m.pv|0,ps:m.ps|0,au:!!m.au,mx:m.mx|0||5,m:(m.m||[]).map(e=>({id:e[0]|0,n:String(e[1]),lv:e[2]|0,ps:e[3]|0,c:e[4]|0}))};RF.view='lobby';RF.pwFor=null}
       if(m.note){if(RF_UI&&!RF_UI.hidden)rfToast(String(m.note));else say(String(m.note),'#8fd0ff',6000)}
       if(RF.lob&&!was&&(!RF_UI||RF_UI.hidden))say('Raid lobby: '+RF.lob.t+' ('+RF.lob.m.length+'/'+RF.lob.mx+'). Open Menu > Rift to see it.','#8fd0ff',7000);
-      rfRender(1);break}
+      rfRender(1);
+      if(RF.lob&&RF.openOnJoin){RF.openOnJoin=false;rfOpen()} /* v5_583 you accepted an invite: show the lobby */
+      if(RF.lob&&RF.pk.on)rfPkAsk(); /* somebody joined / left: the picker shows who can still be invited */
+      break}
+    case 'rfc': /* v5_583 the invite picker lists: online players / friends / clan mates */
+      {const mp=a=>(a||[]).map(e=>({id:e[0]|0,n:String(e[1]),lv:e[2]|0,ps:e[3]|0,c:e[4]|0,why:String(e[5]||'')}));
+      RF.pk.a=mp(m.a);RF.pk.f=mp(m.f);RF.pk.c=mp(m.c);RF.pk.got=true;rfPkRender()}
+      break;
+    case 'rfv': /* v5_583 a raid member invited you */
+      rfInvShow(m);break;
     case 'rfd':
       if(!RF.on){rfArrive();rfClose()}
       RF.on=true;RF.res=0;RF.n=String(m.n||'Rift');RF.hp=+m.hp||0;RF.mx=+m.mx||0;RF.e=+m.e||0;
@@ -6758,6 +6783,17 @@ const RF_CSS=`
 #rfw .rfpw{position:absolute;inset:0;z-index:4;display:flex;align-items:center;justify-content:center;background:rgba(3,6,12,.72);padding:12px}
 #rfw .rfpw>div{width:min(340px,100%);display:flex;flex-direction:column;gap:8px;padding:12px;border-radius:10px;border:1px solid #4b6aa3;background:#0f1830}
 #rfw .rfpw .rfseg{flex-wrap:nowrap}
+#rfw .rfslot.pl{cursor:pointer}#rfw .rfslot.pl:hover,#rfw .rfslot.pl:focus-visible{border-color:#6ea8ff;background:rgba(40,66,118,.35);outline:0}
+#rfw .rfpk{position:absolute;inset:0;z-index:4;display:flex;align-items:center;justify-content:center;background:rgba(3,6,12,.72);padding:10px}
+#rfw .rfpkb{width:min(460px,100%);max-height:100%;display:flex;flex-direction:column;gap:8px;padding:10px;border-radius:10px;border:1px solid #4b6aa3;background:#0f1830}
+#rfw .rfpkh{display:flex;align-items:center;justify-content:space-between;gap:8px;flex:0 0 auto}#rfw .rfpkh b{font:400 17px var(--display);letter-spacing:.04em}
+#rfw .rfpkb .sg{display:flex;flex:0 0 auto;border:1px solid #2c4372;border-radius:999px;overflow:hidden}
+#rfw .rfpkb .sg button{flex:1;padding:7px 8px;border:0;background:#0f1830;color:#9fb0c8;font:600 13px var(--body);cursor:pointer}#rfw .rfpkb .sg button.on{background:#2d4f8c;color:#fff}#rfw .rfpkb .sg i{font-style:normal;opacity:.7;margin-left:3px}
+#rfw .rfpkl{flex:1 1 auto;min-height:0;overflow-y:auto;-webkit-overflow-scrolling:touch;display:flex;flex-direction:column;gap:5px}
+#rfw .rfpr{flex:0 0 auto;display:flex;align-items:center;gap:8px;padding:5px 8px;min-height:44px;border:1px solid #2c4372;border-radius:8px;background:rgba(20,34,62,.6)}#rfw .rfpr.no{opacity:.7}
+#rfw .rfpr .ic{flex:0 0 26px;text-align:center;font-size:18px}
+#rfw .rfpr .nm{flex:1 1 auto;min-width:0;display:flex;flex-direction:column;line-height:1.25}#rfw .rfpr .nm b{font-size:13px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}#rfw .rfpr .nm i{font-style:normal;font-size:11.5px;color:#d9b24a}
+#rfw .rfpr .why{flex:0 0 auto;font-size:11.5px;color:#ff9a8a}#rfw .rfpr .rfb{min-height:30px;padding:3px 12px;font-size:12.5px}
 @media (orientation:landscape) and (max-height:520px){
  #rfw .rfhead{min-height:36px;padding:3px 6px 3px 10px}#rfw .rfhead h2{font-size:16px}#rfw .rfib{width:30px;height:30px;font-size:16px}
  #rfw .rfb{min-height:30px;padding:3px 12px;font-size:12.5px}#rfw .rfside button{padding:6px 8px;font-size:12px}
@@ -6778,7 +6814,7 @@ const RF_CSS=`
 }
 @media (max-width:360px){#rfw .rfcols,#rfw .rfrow{grid-template-columns:minmax(0,1fr) 40px 52px 22px}#rfw .rfb{padding:6px 10px}}
 `;
-let RF_UI=null,rfScroll=false,rfToastT=0,rfPoll=0;
+let RF_UI=null,rfScroll=false,rfToastT=0,rfPoll=0,rfPkN=0;
 const RF_CLS=['\u262f','\ud83d\udde1','\ud83d\udee1','\ud83c\udff9','\ud83d\udc3a'],RF_PRIV=['Public','Private','Clan'];
 function rfUi(){
   if(RF_UI)return RF_UI;
@@ -6788,8 +6824,8 @@ function rfUi(){
   ($('wmap')?$('wmap').parentNode:document.body).appendChild(el);
   el.addEventListener('pointerdown',e=>{if(e.target===el)rfClose()});
   $('rfX').addEventListener('click',rfClose);
-  $('rfRef').addEventListener('click',()=>{netSend({t:'rift',m:'list'});rfAskLobbies()});
-  addEventListener('keydown',e=>{if(e.key==='Escape'&&!el.hidden){if(RF.pwFor||RF.view==='create'){RF.pwFor=null;if(RF.view==='create')RF.view='list';rfRender(1)}else rfClose()}});
+  $('rfRef').addEventListener('click',()=>{netSend({t:'rift',m:'list'});rfAskLobbies();if(RF.pk.on)rfPkAsk()});
+  addEventListener('keydown',e=>{if(e.key==='Escape'&&!el.hidden){if(RF.pk.on){rfPkClose();return}if(RF.pwFor||RF.view==='create'){RF.pwFor=null;if(RF.view==='create')RF.view='list';rfRender(1)}else rfClose()}});
   RF_UI=el;return el;
 }
 function rfOpen(){
@@ -6799,12 +6835,71 @@ function rfOpen(){
   if(RF.view==='create'&&!RF.lob)RF.view='list';
   netSend({t:'rift',m:'list'});rfAskLobbies();rfRender(1);
 }
-function rfClose(){if(RF_UI)RF_UI.hidden=true}
+function rfClose(){rfPkClose();if(RF_UI)RF_UI.hidden=true}
 function rfAskLobbies(){const d=RF.list[RF.sel];if(d&&NET.on&&NET.joined)netSend({t:'rift',m:'lobbies',i:d.i})}
 function rfToast(t){
   if(!RF_UI)return;const w=RF_UI.firstChild;let e=w.querySelector('.rftoast');
   if(!e){e=document.createElement('div');e.className='rftoast';w.appendChild(e)}
   e.textContent=t;clearTimeout(rfToastT);rfToastT=setTimeout(()=>{e.remove()},2800);
+}
+/* ---- v5_583 INVITE PICKER: the + of an empty lobby slot opens Players / Friends / Clan tabs (everybody online / online friends / online clan mates, from {"t":"rfc"});
+   Invite sends {t:'rift',m:'invite',i:playerId}; the other player gets {"t":"rfv"} and answers with Accept / Decline (or /accept /decline). The picker refreshes every 3 s. ---- */
+function rfPkAsk(){if(NET.on&&NET.joined)netSend({t:'rift',m:'cands'})}
+function rfPkOpen(){
+  if(!RF_UI||!RF.lob)return;
+  RF.pk.on=true;RF.pk.got=false;RF.pk.a=[];RF.pk.f=[];RF.pk.c=[];rfPkAsk();rfPkRender();
+}
+function rfPkClose(){RF.pk.on=false;const e=RF_UI&&RF_UI.querySelector('.rfpk');if(e)e.remove()}
+function rfPkRender(){
+  if(!RF_UI||!RF.pk.on)return;
+  if(!RF.lob||RF.view!=='lobby'){rfPkClose();return}
+  const w=RF_UI.firstChild,k=RF.pk;let e=w.querySelector('.rfpk');
+  if(!e){e=document.createElement('div');e.className='rfpk';w.appendChild(e);e.addEventListener('pointerdown',ev=>{if(ev.target===e)rfPkClose()})}
+  const old=e.querySelector('.rfpkl'),st=old?old.scrollTop:0,now=Date.now();
+  const tabs=[['Players',k.a],['Friends',k.f],['Clan',k.c]],rows=tabs[k.tab][1];
+  let s='<div class="rfpkb"><div class="rfpkh"><b>Invite to Raid</b><button class="rfib" data-pkx type="button" title="Close">\u2715</button></div>'
+   +'<div class="sg">'+tabs.map((t,i)=>'<button type="button" data-pkt="'+i+'" class="'+(k.tab===i?'on':'')+'">'+t[0]+'<i>'+t[1].length+'</i></button>').join('')+'</div><div class="rfpkl">';
+  if(!k.got)s+='<div class="rfempty">Loading\u2026</div>';
+  else if(!rows.length)s+='<div class="rfempty">'+['No other players are online.','None of your friends is online.','None of your clan mates is online.'][k.tab]+'</div>';
+  rows.forEach((r,i)=>{
+    const sent=(k.sent[r.id]||0)>now;
+    s+='<div class="rfpr'+(r.why?' no':'')+'"><span class="ic">'+(RF_CLS[r.c]||'')+'</span><span class="nm"><b>'+rfEsc(r.n)+'</b><i>Lv. '+r.lv+' \u00b7 PS '+r.ps.toLocaleString()+'</i></span>'
+     +(r.why?'<span class="why">'+rfEsc(r.why)+'</span>':'<button type="button" class="rfb go" data-pki="'+i+'"'+(sent?' disabled':'')+'>'+(sent?'Invited':'Invite')+'</button>')+'</div>';
+  });
+  e.innerHTML=s+'</div></div>';
+  const nl=e.querySelector('.rfpkl');if(nl)nl.scrollTop=st;
+  e.querySelector('[data-pkx]').addEventListener('click',rfPkClose);
+  e.querySelectorAll('[data-pkt]').forEach(b=>b.addEventListener('click',()=>{k.tab=+b.getAttribute('data-pkt');rfPkRender()}));
+  e.querySelectorAll('[data-pki]').forEach(b=>b.addEventListener('click',()=>{
+    const r=tabs[k.tab][1][+b.getAttribute('data-pki')];if(!r)return;
+    k.sent[r.id]=Date.now()+25000;netSend({t:'rift',m:'invite',i:r.id});rfPkRender()}));
+}
+/* ---- v5_583 an invite you received: a panel (the same one as a party invite) or, with the Rift window open, a box inside it ---- */
+function rfInvShow(m){
+  const id=m.id|0,secs=+m.s||30,who=String(m.f||'Someone'),d=RF.list.find(x=>x.i===(m.i|0));
+  const txt=' invited you to the raid "'+String(m.n||'Raid')+'"'+(d?' ('+d.n+')':'')+'. Required PS '+(m.ps|0).toLocaleString()+'.';
+  pinvHide();RF.inv={id:id,until:Date.now()+secs*1000};
+  if(RF_UI&&!RF_UI.hidden){
+    const w=RF_UI.firstChild;let e=w.querySelector('.rfiv');if(e)e.remove();
+    e=document.createElement('div');e.className='rfpw rfiv';
+    e.innerHTML='<div><b>Raid invite</b><span style="font-size:12.5px;color:#cfe0ff"></span><div class="rfseg"><button class="rfb go" data-y type="button">Accept</button><button class="rfb dg" data-n type="button">Decline</button></div></div>';
+    e.querySelector('span').textContent=who+txt;w.appendChild(e);
+    e.querySelector('[data-y]').addEventListener('click',()=>rfInvAnswer(true));e.querySelector('[data-n]').addEventListener('click',()=>rfInvAnswer(false));
+    setTimeout(()=>{if(RF.inv&&RF.inv.id===id){RF.inv=null;e.remove()}},secs*1000);
+  }else{
+    $('pinvT').innerHTML='<b></b><span></span>';$('pinvT').firstChild.textContent=who;$('pinvT').lastChild.textContent=txt;
+    $('pinv').hidden=false;pinvTimer=setTimeout(pinvHide,secs*1000);
+    say(who+txt+' Type /accept or /decline.','#8fd0ff',10000);
+  }
+}
+/* true = there was a raid invite and it was answered (so /accept, /decline and the panel buttons do not touch a party invite) */
+function rfInvAnswer(yes){
+  if(!RF.inv||Date.now()>RF.inv.until){RF.inv=null;return false}
+  RF.inv=null;pinvHide();
+  const w=RF_UI&&RF_UI.firstChild,e=w&&w.querySelector('.rfiv');if(e)e.remove();
+  netSend({t:'rift',m:yes?'invyes':'invno'});
+  if(yes){RF.openOnJoin=true;setTimeout(()=>{RF.openOnJoin=false},6000)}
+  return true;
 }
 function rfPick(i){RF.sel=i;RF.lobbies=[];RF.lobGot=false;RF.pwFor=null;rfAskLobbies();rfRender()}
 function rfCreateOpen(){
@@ -6841,7 +6936,7 @@ function rfRender(force){
 }
 function rfListHtml(ps,d){
   let s='<div class="rfside">';
-  RF.list.forEach((x,i)=>{s+='<button type="button" data-pick="'+i+'" class="'+(i===RF.sel?'on':'')+'"><span>'+rfEsc(x.n)+'</span><span style="display:flex;gap:5px;align-items:center">'+(x.o>0?'<span class="op">'+x.o+'</span>':'')+'<span class="lv">'+(x.ps>ps?'<span class="lk">\u{1F512}</span> ':'')+'Lv.'+x.lv+'</span></span></button>'});
+  RF.list.forEach((x,i)=>{s+='<button type="button" data-pick="'+i+'" class="'+(i===RF.sel?'on':'')+'"><span>'+rfEsc(x.n)+'</span><span style="display:flex;gap:5px;align-items:center">'+(x.f?'<span title="First clear reward still open" style="color:#ffd24a">\u2605</span>':'')+(x.o>0?'<span class="op">'+x.o+'</span>':'')+'<span class="lv">'+(x.ps>ps?'<span class="lk">\u{1F512}</span> ':'')+'Lv.'+x.lv+'</span></span></button>'});
   s+='</div><div class="rfmain">';
   if(d){
     s+='<div class="rfdesc"><span><b>'+rfEsc(d.n)+'</b> \u00b7 Boss Lv.'+d.lv+'</span><span>Max players <b>5</b></span><span>Required PS <b style="color:'+(ps<d.ps?'#ff7a7a':'#5fe08c')+'">'+d.ps.toLocaleString()+'</b></span></div>'
@@ -6876,7 +6971,7 @@ function rfLobbyHtml(ps){
   let sl='<div class="rfslots">';
   for(let i=0;i<L.mx;i++){
     const m=L.m[i];
-    if(!m){sl+='<div class="rfslot em"><span class="ic" style="font-size:16px">All</span><span class="nm"><b style="font-weight:500">Any</b></span><span style="font-size:22px;color:#6f86ad">+</span></div>';continue}
+    if(!m){sl+='<div class="rfslot em pl" data-inv="1" role="button" tabindex="0" title="Invite a player, friend or clan mate"><span class="ic" style="font-size:16px">All</span><span class="nm"><b style="font-weight:500">Any</b></span><span style="font-size:22px;color:#6f86ad">+</span></div>';continue}
     sl+='<div class="rfslot'+(m.id===me?' me':'')+'">'+(m.id===me?'<span class="tag">My Character</span>':'')+'<span class="ic">'+(m.id===L.l?'<span class="cr">\u265b</span>':RF_CLS[m.c]||'')+'</span><span class="nm"><b>'+rfEsc(m.n)+'</b><i>Lv. '+m.lv+' \u00b7 PS '+m.ps.toLocaleString()+'</i></span>'
      +(lead&&m.id!==me?'<button type="button" class="rfb dg kk" data-kick="'+m.id+'">Kick</button>':'')+'</div>';
   }
@@ -6886,7 +6981,7 @@ function rfLobbyHtml(ps){
    +rfRow('My Tickets',RF.tk+'/'+RF.tkMax)
    +'<div class="rfrow2"><span>Auto-Start When Party Is Full</span><button type="button" class="rfsw'+(L.au?' on':'')+'" id="rfAuto"'+(lead?'':' disabled')+'><i></i></button></div>'
    +'<div class="lb" style="font-size:12px;color:#9fb0c8">Available Rewards</div><div class="rfchips"><span>Coins</span><span>Ore</span><span>Potions</span><span>Home Scrolls</span><span>Pet Eggs</span><span>Gear (top damage)</span></div>'
-   +'<div style="font-size:11.5px;color:#7f94b8">'+(lead?'Anyone who fits can join without your approval. You can kick players.':'The leader starts the raid when ready.')+'</div>'
+   +'<div style="font-size:11.5px;color:#7f94b8">'+(lead?'Anyone who fits can join without your approval. You can kick players.':'The leader starts the raid when ready.')+'<br>Tap + on an empty slot to invite online players, friends or clan mates.</div>'
    +'<div class="rfacts"><button class="rfb" id="rfLeave" type="button">Leave</button><button class="rfb go" id="rfStart" type="button"'+(lead?'':' disabled')+'>Start'+(lead&&!full?'':'')+'</button></div></div></div>';
 }
 function rfWire(){
@@ -6894,6 +6989,7 @@ function rfWire(){
   b.querySelectorAll('[data-pick]').forEach(e=>e.addEventListener('click',()=>rfPick(+e.getAttribute('data-pick'))));
   b.querySelectorAll('[data-join]').forEach(e=>e.addEventListener('click',()=>{const l=RF.lobbies[+e.getAttribute('data-join')];if(l)rfJoin(l)}));
   const nw=$('rfNew');if(nw)nw.addEventListener('click',rfCreateOpen);
+  b.querySelectorAll('[data-inv]').forEach(e=>{e.addEventListener('click',rfPkOpen);e.addEventListener('keydown',ev=>{if(ev.key==='Enter'||ev.key===' '){ev.preventDefault();rfPkOpen()}})});
   b.querySelectorAll('[data-kick]').forEach(e=>e.addEventListener('click',()=>netSend({t:'rift',m:'kick',i:+e.getAttribute('data-kick')})));
   const lv=$('rfLeave');if(lv)lv.addEventListener('click',()=>netSend({t:'rift',m:'leave'}));
   const sg=$('rfStart');if(sg)sg.addEventListener('click',()=>netSend({t:'rift',m:'start'}));
@@ -6913,6 +7009,7 @@ function rfTick(dt){
   rfT+=dt;if(rfT<1)return;rfT=0;
   if(RF.on)rfHud();
   if(RF.rs)rfResTick();
+  if(RF.pk.on&&RF_UI&&!RF_UI.hidden&&++rfPkN>=3){rfPkN=0;rfPkAsk()} /* v5_583 the picker refreshes by itself every 3 s */
   if(RF_UI&&!RF_UI.hidden&&RF.view==='list'&&!RF.pwFor&&++rfPoll>=3){rfPoll=0;rfAskLobbies();netSend({t:'rift',m:'list'})} /* the open raids refresh by themselves every 3 s */
 }
 function rfCmd(){rfOpen()}
@@ -10466,12 +10563,12 @@ function partyCmd(c,arg){
     const km=/^(.*\S)\s+(rift|dungeon)$/i.exec(arg); /* v5_572 the type of a NEW party; an existing party keeps its own */
     if(km)netSend({t:'party',m:'invite',name:km[1],tx:km[2].toLowerCase()});else partySend('invite',arg)}
   else if(c==='ptype'){if(!/^(rift|dungeon)$/i.test(arg||'')){say('Usage: /ptype rift (up to 5 players) or /ptype dungeon (up to 15 players)  \u00b7 leader only','#8d9aa2');return}netSend({t:'party',m:'type',tx:arg.toLowerCase()})}
-  else if(c==='accept'||c==='decline'||c==='leave'||c==='disband'){partySend(c);if(c==='accept'||c==='decline')pinvHide()}
+  else if(c==='accept'||c==='decline'||c==='leave'||c==='disband'){if((c==='accept'||c==='decline')&&rfInvAnswer(c==='accept'))return;partySend(c);if(c==='accept'||c==='decline')pinvHide()}
   else if(c==='kick'||c==='leader'||c==='promote'){if(!arg){say('Usage: /'+c+' playername','#8d9aa2');return}partySend(c==='promote'?'leader':c,arg)}
   else if((c==='p'||c==='party')&&arg){if(!PARTY.m.length){say('You are not in a party.','#8d9aa2');return}netSend({t:'party',m:'chat',tx:arg})}
   else say('Party: /invite name [rift|dungeon] \u00b7 /accept \u00b7 /decline \u00b7 /leave \u00b7 /p message (party chat)'+(isLeader()?' \u00b7 /ptype rift|dungeon \u00b7 /kick name \u00b7 /leader name \u00b7 /disband':''),'#ffc43d',9000);
 }
-function pinvHide(){if(pinvTimer){clearTimeout(pinvTimer);pinvTimer=0}$('pinv').hidden=true}
+function pinvHide(){if(pinvTimer){clearTimeout(pinvTimer);pinvTimer=0}$('pinv').hidden=true;RF.inv=null}
 function pinvShow(name,secs,kind){
   pinvHide();
   $('pinvT').innerHTML='<b></b> invited you to a '+(kind===1?'Dungeon (15 players)':'Rift (5 players)')+' party.';$('pinvT').firstChild.textContent=String(name);
@@ -10573,8 +10670,8 @@ function pmBind(r,x){
     pmOpen(r,x);
   });
 }
-$('pinvY').addEventListener('click',()=>partyCmd('accept'));
-$('pinvN').addEventListener('click',()=>partyCmd('decline'));
+$('pinvY').addEventListener('click',()=>{if(!rfInvAnswer(true))partyCmd('accept')}); /* v5_583 the same panel also carries a raid invite */
+$('pinvN').addEventListener('click',()=>{if(!rfInvAnswer(false))partyCmd('decline')});
 /* ---------- friends: requests that are saved on the server (friends.go). Chat: /friend name \u00b7 /friend accept [name] \u00b7 /friend decline [name] \u00b7 /unfriend name \u00b7 /friends ---------- */
 const FR={f:[],inn:[],out:[],open:false,timer:0,key:'',pend:'',finvT:0};
 function frSend(m,name){netSend(name===undefined||name===''?{t:'friend',m:m}:{t:'friend',m:m,name:name})}
@@ -10916,7 +11013,7 @@ function netMsg(m){
     case 'mkt':mktNet(m);break; /* v5_364 */
     case 'freq':finvShow(m.n);break;
     case 'cl':setClan(m);break; /* v5_493 */
-    case 'rfl':case 'rfr':case 'rfo':case 'rfy':case 'rfd':case 'rfe':rfNet(m);break; /* v5_573 Rift runs */
+    case 'rfl':case 'rfr':case 'rfo':case 'rfy':case 'rfd':case 'rfe':case 'rfc':case 'rfv':rfNet(m);break; /* v5_573 Rift runs */
     case 'wbs':case 'wbn':case 'wbd':case 'wbc':case 'wbg':case 'wbl':case 'wbx':case 'wbok':case 'wbrw':wbNet(m);break; /* v5_571 World Boss */
     case 'lbd':lbNet(m);break; /* v5_570 Leaderboards */
     case 'cw':case 'cwb':case 'cwpay':case 'cwno':case 'cwrw':cwNet(m);break; /* v5_557 Clan War */
@@ -11683,6 +11780,23 @@ $('bLand').addEventListener('click',()=>{if(LAND.on&&screen.orientation&&screen.
 /* remembered preference is re-applied on the first touch (browsers need a tap for fullscreen); portrait gets a one-time hint */
 window.addEventListener('pointerdown',()=>{if(started&&PHONE&&landPref()&&!LAND.on&&innerHeight>innerWidth)landOn(true)},{passive:true});
 setInterval(()=>{if(started&&PHONE&&IOS&&!STANDALONE&&!LAND.hinted){LAND.hinted=true;say('Tip for iPhone: Share > Add to Home Screen, then open from your home screen to play full screen without Safari tabs.','#ffc43d',12000);return}if(started&&PHONE&&!LAND.hinted&&innerHeight>innerWidth*1.1){LAND.hinted=true;say('Tip: tap the Land button (left side) to play in landscape.','#ffc43d',9000)}},3000);
+
+/* v5_584 FULL SCREEN ON iPHONE: Safari on iPhone has no fullscreen API for a page and cannot hide its address / tab bars, so the ONLY way to get a full screen there is the home-screen app
+   (the page already has apple-mobile-web-app-capable, a fullscreen manifest and, now, an icon). A small card tells Safari users how, once, until they close it. */
+(function(){
+  if(!IOS||STANDALONE)return;
+  try{if(localStorage.getItem('wl_a2hs')==='1')return}catch(e){}
+  const c=document.createElement('div');c.id='a2hs';
+  c.innerHTML='<style>#a2hs{position:fixed;left:50%;bottom:calc(8px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);z-index:2147481000;width:min(94vw,460px);box-sizing:border-box;padding:10px 12px;border-radius:12px;background:rgba(13,17,20,.96);border:1px solid #ffc43d;color:#e8e0ca;font:600 13px/1.35 system-ui,-apple-system,sans-serif;display:flex;gap:10px;align-items:center}'
+   +'#a2hs svg{flex:0 0 auto;width:26px;height:26px;stroke:#ffc43d;fill:none;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}#a2hs b{color:#ffc43d}#a2hs span{flex:1 1 auto;min-width:0}'
+   +'#a2hs button{flex:0 0 auto;min-height:34px;padding:4px 12px;border-radius:8px;border:1px solid #5fcf9b;background:#1f604a;color:#fff;font:700 13px system-ui,sans-serif;touch-action:manipulation}'
+   +'@media (orientation:landscape) and (max-height:520px){#a2hs{font-size:11.5px;padding:6px 10px}#a2hs button{min-height:30px}}</style>'
+   +'<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 15V3M8 7l4-4 4 4"/><path d="M6 11H5a1 1 0 0 0-1 1v8a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-8a1 1 0 0 0-1-1h-1"/></svg>'
+   +'<span><b>Play full screen:</b> tap Share, then <b>Add to Home Screen</b>, and open the game from your home screen. Safari itself cannot hide its bars.</span><button type="button">OK</button>';
+  const close=()=>{try{localStorage.setItem('wl_a2hs','1')}catch(e){}c.remove()};
+  c.querySelector('button').addEventListener('click',close);
+  setTimeout(()=>{if(!STANDALONE)document.body.appendChild(c)},1500);
+})();
 
 /* ---------- keep the screen awake while playing ----------
    Screen Wake Lock API where available (needs https or localhost). Over plain http on a LAN address browsers hide that API,
@@ -12604,6 +12718,19 @@ hud();
 try{$('nameIn').value=authGet('al_name')||''}catch(e){}
 /* v5_235 iPhone Safari: no pinch / double-tap page zoom (viewport max-scale + touch-action:manipulation do most of it; gesture events are the iOS pinch). The game's own two-finger camera uses pointer events and is not affected. */
 for(const g of ['gesturestart','gesturechange','gestureend'])document.addEventListener(g,e=>e.preventDefault(),{passive:false});
+/* v5_584 iPhone Safari still zoomed the picture on a double tap (touch-action and the viewport tag are not always obeyed there): a second tap within 350 ms of the first, close to it, on anything that is not a button / field / link
+   gets its default cancelled, and so does a two-finger pinch (touchmove with scale != 1). Buttons and fields are skipped on purpose (they keep touch-action:manipulation), so their clicks are never swallowed. */
+(function(){
+  let lt=0,lx=0,ly=0;
+  const keep=t=>t&&t.closest&&t.closest('button,input,textarea,select,a,label,[role=button],[contenteditable]');
+  document.addEventListener('touchend',e=>{
+    if(e.touches.length||e.changedTouches.length!==1)return;
+    const t=e.changedTouches[0],n=Date.now();
+    if(n-lt<350&&Math.hypot(t.clientX-lx,t.clientY-ly)<45&&!keep(e.target)&&e.cancelable)e.preventDefault();
+    lt=n;lx=t.clientX;ly=t.clientY;
+  },{passive:false});
+  document.addEventListener('touchmove',e=>{if(e.touches.length>1&&e.scale!==undefined&&e.scale!==1&&e.cancelable)e.preventDefault()},{passive:false});
+})();
 netConnect();
 /* v5_120 read-only bridge for tutorial.js (the guided tutorial). It only exposes state for reading; nothing here changes the game. */
 window.WOA_API={get P(){return P},get SCD(){return SCD},get EQ(){return EQ},get AUTH(){return AUTH},get started(){return started},get MP(){return MP},PHONE:PHONE,
