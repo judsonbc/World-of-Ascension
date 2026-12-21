@@ -47,6 +47,8 @@ type tOffer struct {
 	O  int64             `json:"o,omitempty"` // ore
 	E  int64             `json:"e,omitempty"` // pet eggs
 	Pt map[string]int64  `json:"pt,omitempty"`
+	Rt int               `json:"rt,omitempty"` // v5_594 Rift Tickets (held by the server, moved by raidshop.go when the trade completes, never put in a box)
+	Dt int               `json:"dt,omitempty"` // v5_594 Dungeon Tickets
 }
 
 func trItemOK(raw json.RawMessage) bool {
@@ -81,6 +83,9 @@ func cleanOffer(o *tOffer) bool {
 	if !trAmt(o.C) || !trAmt(o.O) || !trAmt(o.E) {
 		return false
 	}
+	if o.Rt < 0 || o.Rt > raidTixCap || o.Dt < 0 || o.Dt > raidTixCap { // v5_594
+		return false
+	}
 	for k, n := range o.Pt {
 		if len(k) != 3 || k[1] != ':' || n < 0 || n > 99999 {
 			return false
@@ -93,7 +98,7 @@ func cleanOffer(o *tOffer) bool {
 }
 
 func offerEmpty(o *tOffer) bool {
-	return len(o.It) == 0 && o.C == 0 && o.O == 0 && o.E == 0 && len(o.Pt) == 0
+	return len(o.It) == 0 && o.C == 0 && o.O == 0 && o.E == 0 && len(o.Pt) == 0 && o.Rt == 0 && o.Dt == 0
 }
 
 func offerSame(a, b *tOffer) bool {
@@ -250,6 +255,7 @@ type Trade struct {
 	t0         float64
 	ax, ay     float64 // v5_368 where each player stood when the trade opened
 	bx, by     float64
+	sayA, sayB float64 // v5_597 time of each player's last trade chat line (rate limit)
 }
 
 // tradeNear: same realm and close enough to trade.
@@ -286,7 +292,8 @@ func (h *Hub) tradeState(t *Trade) {
 		if p == t.b {
 			mine, theirs, rm, rt = &t.offB, &t.offA, t.rdyB, t.rdyA
 		}
-		p.send(tmsg("st", map[string]interface{}{"n": o.name, "a": mine, "b": theirs, "ra": rm, "rb": rt, "ph": t.phase}))
+		tk, tl := tixTradeInfo(p) // v5_594 the tickets p holds / can still receive this week
+		p.send(tmsg("st", map[string]interface{}{"n": o.name, "a": mine, "b": theirs, "ra": rm, "rb": rt, "ph": t.phase, "tk": tk, "tl": tl}))
 	}
 }
 
@@ -415,6 +422,32 @@ func (h *Hub) onTrade(p *Player, in *inMsg) {
 		if f != nil && !f.gone {
 			f.send(tmsg("declined", map[string]interface{}{"n": p.name}))
 		}
+	case "say": // v5_597 simple trade chat: a short line goes to both players of this trade (not saved anywhere)
+		t := p.trade
+		if t == nil || len(in.Tr) == 0 || len(in.Tr) > 1024 {
+			return
+		}
+		var sx struct {
+			X string `json:"x"`
+		}
+		if json.Unmarshal(in.Tr, &sx) != nil {
+			return
+		}
+		txt := cleanChat(sx.X)
+		if txt == "" {
+			return
+		}
+		last := &t.sayB
+		if p == t.a {
+			last = &t.sayA
+		}
+		if tm-*last < 0.7 {
+			return
+		}
+		*last = tm
+		msg := tmsg("chat", map[string]interface{}{"n": p.name, "x": txt})
+		t.a.send(msg)
+		t.b.send(msg)
 	case "can":
 		if p.trade != nil {
 			h.tradeEnd(p.trade, p.name+" cancelled the trade.")
@@ -442,6 +475,11 @@ func (h *Hub) onTrade(p *Player, in *inMsg) {
 				h.tradeState(t)
 				return
 			}
+			if m := tixOfferCheck(p, &x.Offer); m != "" { // v5_594
+				h.tradeErr(p, m)
+				h.tradeState(t)
+				return
+			}
 			if isA {
 				t.offA = x.Offer
 			} else {
@@ -464,6 +502,13 @@ func (h *Hub) onTrade(p *Player, in *inMsg) {
 				t.rdyB = on
 			}
 			if t.rdyA && t.rdyB {
+				if m := tixTradeCheck(t); m != "" { // v5_594 tickets: both givers hold them, both receivers are under their weekly limit
+					t.rdyA, t.rdyB = false, false
+					h.tradeErr(t.a, m)
+					h.tradeErr(t.b, m)
+					h.tradeState(t)
+					return
+				}
 				t.phase = 1
 				t.t0 = tm
 				h.tradeState(t)
@@ -502,10 +547,15 @@ func (h *Hub) onTrade(p *Player, in *inMsg) {
 				t.putB = true
 			}
 			if t.putA && t.putB {
+				if m := tixTradeCheck(t); m != "" { // v5_594 something changed while handing in: everything goes back to its owner's box
+					h.tradeEnd(t, m)
+					return
+				}
 				mkt.mu.Lock()
 				mkt.credit(t.b.email, &t.offA)
 				mkt.credit(t.a.email, &t.offB)
 				mkt.mu.Unlock()
+				h.tixTradeApply(t)
 				t.a.trade, t.b.trade = nil, nil
 				t.a.send(tmsg("done", nil))
 				t.b.send(tmsg("done", nil))

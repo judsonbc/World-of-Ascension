@@ -189,6 +189,9 @@ function bossTeleDraw2D(ox,oy){
   ctx.save();ctx.globalCompositeOperation='source-over';ctx.lineJoin='round';
   for(const e of btele){
     const k=Math.min(1,e.t/e.max),env=Math.min(1,e.t*6),pl=.5+.5*Math.sin(e.t*9+k*10),tn=Math.max(12,Math.round(e.r/7)),td=Math.max(7,e.r*.07);
+    if(e.f){ /* v5_593 the link line from the ring that just landed (Chain Link) */
+      ctx.save();ctx.globalAlpha=env*.9;ctx.setLineDash([16,10]);ctx.lineDashOffset=-e.t*70;ctx.lineCap='round';
+      ctx.beginPath();ctx.moveTo(e.f[0]+ox,e.f[1]+oy);ctx.lineTo(e.x+ox,e.y+oy);ctx.lineWidth=7;ctx.strokeStyle='#2b1346';ctx.stroke();ctx.lineWidth=3.5;ctx.strokeStyle='#ffd84a';ctx.stroke();ctx.restore()}
     ctx.save();ctx.translate(e.x+ox,e.y+oy);
     ctx.globalAlpha=env*(.17+.07*pl);ctx.fillStyle='#7a2cff';ctx.beginPath();ctx.arc(0,0,e.r,0,6.2832);ctx.fill();
     ctx.globalAlpha=env*(.26+.14*k);ctx.fillStyle='#ffb02e';ctx.beginPath();ctx.arc(0,0,Math.max(1,e.r*k),0,6.2832);ctx.fill();

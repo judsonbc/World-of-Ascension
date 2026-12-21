@@ -225,6 +225,22 @@ for(const g of ['gesturestart','gesturechange','gestureend'])document.addEventLi
   },{passive:false});
   document.addEventListener('touchmove',e=>{if(e.touches.length>1&&e.scale!==undefined&&e.scale!==1&&e.cancelable)e.preventDefault()},{passive:false});
 })();
+/* v5_598 if the page IS zoomed anyway (iOS Safari can still do it, and then offers no way back because it ignores user-scalable=no), put it back: when the visual viewport scale is above 1 and no field is being typed in,
+   re-write the viewport tag (that makes iOS re-apply initial-scale=1) and scroll to the top-left. Checked on viewport resize and when a field loses focus. */
+(function(){
+  const vv=window.visualViewport,VP='width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover';
+  let busy=false;
+  function unzoom(){
+    if(busy||!vv||vv.scale<=1.02)return;
+    const a=document.activeElement;if(a&&/^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName))return;
+    busy=true;
+    const m=document.querySelector('meta[name=viewport]');
+    if(m){m.setAttribute('content','width=device-width,initial-scale=1,maximum-scale=1.0001,user-scalable=yes');
+      setTimeout(()=>{m.setAttribute('content',VP);window.scrollTo(0,0);busy=false},120)}
+    else busy=false}
+  if(vv)vv.addEventListener('resize',()=>setTimeout(unzoom,60));
+  document.addEventListener('focusout',()=>setTimeout(unzoom,350),true);
+})();
 netConnect();
 /* v5_120 read-only bridge for tutorial.js (the guided tutorial). It only exposes state for reading; nothing here changes the game. */
 window.WOA_API={get P(){return P},get SCD(){return SCD},get EQ(){return EQ},get AUTH(){return AUTH},get started(){return started},get MP(){return MP},PHONE:PHONE,

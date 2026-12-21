@@ -7,13 +7,20 @@
    An instanced boss run for a Rift party (up to 5 players, see 08_network_social.js partyCap) or a lone player. Menu > Rift (chat /rift): pick a rift, check the required PS and your
    Raid Tickets, "Create a Raid" (the party leader starts it for the whole party, everybody spends 1 ticket). Inside, a HUD shows the boss HP, the time left and the top damage.
    The server does everything (rift.go): the run is its own realm, the reward is the same {"t":"wbrw"} message as the World Boss reward. Protocol: see the top of rift.go. */
-const RF={on:false,n:'',hp:0,mx:0,e:0,tp:[],you:[0,0],gs:0,gg:0,gt:5,mn:false,tab:0,selTab:[],dg:false,mb:0,mg:-1,res:0,list:[],tk:0,tkMax:3,dk:0,dkMax:1,got:false,sel:0,inRun:false,selInit:false,lobbies:[],lobGot:false,lob:null,rw:null,rs:null,view:'list',pwFor:null,cr:{tx:'',pv:0,pw:'',ps:0},pk:{on:false,tab:0,got:false,a:[],f:[],c:[],sent:{}},inv:null,openOnJoin:false};
+const RF={on:false,n:'',hp:0,mx:0,e:0,tp:[],you:[0,0],gs:0,gg:0,gt:5,mn:false,tab:0,selTab:[],dg:false,mb:0,mg:-1,res:0,list:[],tk:0,tkMax:3,dk:0,dkMax:1,wk:0,sh:null,shopPend:null,shopChk:false,shopAsk:null,got:false,sel:0,inRun:false,selInit:false,lobbies:[],lobGot:false,lob:null,rw:null,rs:null,view:'list',pwFor:null,cr:{tx:'',pv:0,pw:'',ps:0},pk:{on:false,tab:0,got:false,a:[],f:[],c:[],sent:{}},inv:null,openOnJoin:false};
 const rfEsc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 /* the server moves you into / out of a run by itself (a plain "world" message): put the player at the arrival spot of the new realm like arriveWorld() does */
 /* v5_575 where you stand up (arrival, after a death): in a Rift strip the start pad, or the last group you cleared; anywhere else the hub */
 function rfCp(){const s=STRIP;if(!s)return{x:C,y:C+110};const k=Math.min(RF.gs|0,s.g.length);return{x:C+(Math.random()*2-1)*180,y:k>0?C-s.g[k-1]:C-s.y0-110}}
 function rfArrive(){{const q=rfCp();P.x=q.x;P.y=q.y}P.target=null;P.mv=null;P.task=null;P.mine=0;P.pvpT=0;P.fol=null;stopMine();ring(P.x,P.y,110,'#ffffff');ring(P.x,P.y,70,'#c58bff');spark(P.x,P.y,'#ffffff',26,240,.8,3.2,100)}
 /* v5_586 tabs: the best entry of a tab = the highest one your PS qualifies for, else the first */
+/* v5_589 RAID TICKETS AS REWARDS: [Rift Tickets, Dungeon Tickets] a source pays. The SERVER decides and pays each source once per period (day / week / month / once);
+   this table is for the texts and to know what to ask for. Keep it equal to tixSources in raidtix.go (node tools/check_constants.js compares them). qm:W / qc:W: see tixOf. The World Boss pays its tickets itself (server). */
+const RAID_TIX={'dq:all':[1,0],'wq:all':[2,1],'wq:boss':[1,0],'wq:chest':[1,0],'lg:7':[1,0],'lg:14':[1,0],'lg:21':[1,0],'lg:28':[2,1],'st:7':[1,0],'st:14':[1,1],'st:30':[2,1],'st:60':[3,1],'st:100':[5,2],
+  'ach:l1':[1,0],'ach:l2':[2,0],'ach:l3':[3,1],'ach:l4':[5,2],'ach:b3':[2,1],'ach:t2':[1,0],'ach:c2':[2,0],'ach:o3':[2,0],'ach:h3':[2,0],'ach:g3':[2,0],'ach:p4':[2,1],'ach:r2':[3,1],'ach:v3':[2,0],'ach:q2':[2,0],'ach:w3':[3,1]};
+function tixOf(k){if(RAID_TIX[k])return RAID_TIX[k];const m=/^q([mc]):([1-9]\d?)$/.exec(k);if(m){const w=+m[2];if(w>=1&&w<NW)return [1,(m[1]==='m'&&w%3===0)?1:0]}return null} /* qm:W main quest of world W (+1 Dungeon Ticket in every 3rd world), qc:W story chapter of world W */
+const tixTxt=r=>{const o=[];if(r[0])o.push(r[0]+' Rift Ticket'+(r[0]>1?'s':''));if(r[1])o.push(r[1]+' Dungeon Ticket'+(r[1]>1?'s':''));return o.join(', ')};
+function tixGrant(k){if(MP&&tixOf(k))netSend({t:'rift',m:'tix',tx:k})} /* ask the server for the ticket reward of source k (it pays once per period and answers "rftg") */
 const rfTk=d=>d&&d.dg?RF.dk:RF.tk; /* v5_588 a Rift costs a Rift Ticket (3 a day), a Dungeon a Dungeon Ticket (1 a day) */
 const rfTkName=d=>d&&d.dg?'Dungeon Ticket':'Rift Ticket';
 function rfBest(tab){const ps=psVal();let b=-1,f=-1;RF.list.forEach((x,i)=>{if((x.dg?1:0)!==tab)return;if(f<0)f=i;if(x.ps<=ps)b=i});return b>=0?b:f}
@@ -25,9 +32,29 @@ function rfTab(t){
 }
 function rfNet(m){
   switch(m.t){
+    case 'rftg':{if(!m.ok)break;RF.tk=m.tk|0;RF.dk=m.dk|0;const t=tixTxt([m.r|0,m.d|0]); /* v5_589 a ticket reward was paid */
+      if(t){say('Raid reward: '+t+'.','#c9a0ff',7000);bagLog('Raid reward: '+t,'#c9a0ff');pop(P.x,P.y-70,'+'+t,'#c9a0ff',14)}
+      rfRender();break}
+    case 'rfsh':{ /* v5_594 the ticket shop answered a purchase / a trade moved tickets (raidshop.go) */
+      if(m.k==='buy'){
+        const pd=RF.shopPend;RF.shopPend=null;RF.shopChk=false;RF.shopAsk=null;
+        if(m.ok){
+          RF.tk=m.tk|0;RF.dk=m.dk|0;if(Array.isArray(m.sh))RF.sh=m.sh;
+          const t='1 '+(m.d?'Dungeon Ticket':'Rift Ticket');
+          say('Ticket shop: bought '+t+' for '+(m.p|0).toLocaleString()+' coins.','#c9a0ff',7000);bagLog('Ticket shop: bought '+t,'#c9a0ff');pop(P.x,P.y-70,'+'+t,'#c9a0ff',14)}
+        else{
+          if(pd){P.coins=Math.min(2000000000,P.coins+pd.price);save()} /* the purchase did not happen: the coins come back */
+          say(String(m.x||'The ticket shop refused the purchase.')+' Your coins were returned.','#ff4b38',7000)}
+      }else if(m.k==='trade'&&m.ok){
+        RF.tk=m.tk|0;RF.dk=m.dk|0;if(Array.isArray(m.sh))RF.sh=m.sh;
+        const got=tixTxt([m.r|0,m.d|0]),gave=tixTxt([m.gr|0,m.gd|0]),bits=[];
+        if(got)bits.push('received '+got);if(gave)bits.push('gave '+gave);
+        if(bits.length){const t='Ticket trade: '+bits.join(', ')+'.';say(t,'#c9a0ff',7000);bagLog(t,'#c9a0ff')}}
+      rfRender(1);break}
     case 'rfl':
       RF.list=(m.r||[]).map(e=>({i:e[0]|0,n:String(e[1]),d:String(e[2]),w:e[3]|0,lv:e[4]|0,ps:e[5]|0,o:e[6]|0,f:e[7]|0,dg:e[8]|0,mx:e[9]|0||5,fr:e[10]||null,rw:e[11]||null}));
-      RF.tk=m.tk|0;RF.tkMax=m.mx|0||3;RF.dk=m.dk|0;RF.dkMax=m.dm|0||1;RF.inRun=!!m.in;RF.got=true;
+      RF.tk=m.tk|0;RF.tkMax=m.mx|0||3;RF.dk=m.dk|0;RF.dkMax=m.dm|0||1;RF.wk=m.wk|0;RF.inRun=!!m.in;RF.got=true;RF.sh=Array.isArray(m.sh)?m.sh:null;
+      rfShopSettle(); /* v5_594 a shop purchase that got no answer: the list says whether the server paid it */
       if(RF.sel>=RF.list.length)RF.sel=0;
       if(RF.list[RF.sel]&&(RF.list[RF.sel].dg?1:0)!==RF.tab){const b=rfBest(RF.tab);if(b>=0)RF.sel=b}
       if(!RF.selInit&&RF.list.length){RF.selInit=true;const b=rfBest(RF.tab);RF.sel=b>=0?b:0;rfAskLobbies();rfScroll=true} /* first time: the best rift (or dungeon, /dungeon) you qualify for */
@@ -59,6 +86,7 @@ function rfNet(m){
       rfHud();break;
     case 'rfr': /* the run is over: result window with your rewards, then you are taken out automatically */
       RF.rs={ok:!!m.ok,n:String(m.n||'Rift'),lv:m.lv|0,ct:m.ct|0,end:Date.now()+(m.left|0)*1000,got:!!m.rw,pt:(m.pt||[]).map(e=>({n:String(e[0]),d:+e[1]||0,s:+e[2]||0,r:e[3]|0,rw:e[4]||null,tr:e[5]|0,lh:!!e[6]})),tab:0};
+      if(m.ok&&m.rw)qRaid(!!m.dg,m.lv|0); /* v5_590 counts for the main quest's raid steps */
       rfResult();break;
     case 'rfe':
       if(m.x){RF.on=false;RF.res=0;RF.gs=0;RF.gg=0;RF.mn=false;RF.dg=false;RF.mb=0;RF.mg=-1;RF.rs=null;RF.rw=null;rfResClose();rfHud();rfArrive();break} /* taken out of the run (back in the world you came from) */
@@ -152,6 +180,7 @@ const RF_CSS=`
 #rfw .rfb{flex:0 0 auto;min-height:36px;padding:6px 16px;border-radius:7px;border:1px solid #4b6aa3;background:linear-gradient(180deg,#27406e,#1a2c4d);color:var(--paper);font:600 14px var(--body);cursor:pointer;white-space:nowrap}
 #rfw .rfb.go{border-color:#5fcf9b;background:linear-gradient(180deg,#2f8a63,#1f604a)}#rfw .rfb.dg{border-color:#c46a6a;background:linear-gradient(180deg,#7a3434,#53222a)}
 #rfw .rfb:disabled,#rfw .rfib:disabled{opacity:.42;cursor:default}
+#rfw .rfib.on{border-color:#c9a0ff;background:#2b2150}#rfw .rfib[hidden]{display:none}
 #rfw .rfbody{flex:1 1 auto;min-height:0;display:flex}
 #rfw .rfside{flex:0 0 31%;max-width:250px;min-width:128px;display:flex;flex-direction:column;overflow-y:auto;-webkit-overflow-scrolling:touch;border-right:1px solid #22345a;background:rgba(6,10,18,.5)}
 #rfw .rfside button{display:flex;align-items:center;justify-content:space-between;gap:6px;text-align:left;padding:9px 10px;border:0;border-bottom:1px solid rgba(80,110,160,.16);background:none;color:#c9d4e6;font:500 13px var(--body);cursor:pointer;flex:0 0 auto}
@@ -263,10 +292,11 @@ function rfUi(){
   if(RF_UI)return RF_UI;
   const st=document.createElement('style');st.textContent=RF_CSS;document.head.appendChild(st);
   const el=document.createElement('div');el.className='modal';el.id='rfw';el.hidden=true;
-  el.innerHTML='<div class="rfwin"><div class="rfhead"><h2 id="rfTitle">Rift Raid</h2><div class="rfst" id="rfHs"></div><button class="rfib" id="rfRef" type="button" title="Refresh">\u21bb</button><button class="rfib" id="rfX" type="button" title="Close">\u2715</button></div><div class="rftabrow" id="rfTabs" hidden></div><div class="rfbody" id="rfBody"></div></div>';
+  el.innerHTML='<div class="rfwin"><div class="rfhead"><h2 id="rfTitle">Rift Raid</h2><div class="rfst" id="rfHs"></div><button class="rfib" id="rfShop" type="button" title="Ticket Shop">\ud83c\udf9f</button><button class="rfib" id="rfRef" type="button" title="Refresh">\u21bb</button><button class="rfib" id="rfX" type="button" title="Close">\u2715</button></div><div class="rftabrow" id="rfTabs" hidden></div><div class="rfbody" id="rfBody"></div></div>';
   ($('wmap')?$('wmap').parentNode:document.body).appendChild(el);
   el.addEventListener('pointerdown',e=>{if(e.target===el)rfClose()});
   $('rfX').addEventListener('click',rfClose);
+  $('rfShop').addEventListener('click',()=>{RF.view=RF.view==='shop'?'list':'shop';RF.shopAsk=null;if(RF.view==='shop')netSend({t:'rift',m:'list'});rfRender(1)}); /* v5_594 */
   $('rfTabs').addEventListener('click',e=>{const b=e.target.closest('[data-tab]');if(b)rfTab(+b.getAttribute('data-tab'))});
   $('rfRef').addEventListener('click',()=>{netSend({t:'rift',m:'list'});rfAskLobbies();if(RF.pk.on)rfPkAsk()});
   addEventListener('keydown',e=>{if(e.key==='Escape'&&!el.hidden){if(RF.pk.on){rfPkClose();return}if(RF.pwFor||RF.view==='create'){RF.pwFor=null;if(RF.view==='create')RF.view='list';rfRender(1)}else rfClose()}});
@@ -373,8 +403,10 @@ function rfRender(force){
      tb.innerHTML='<button type="button" data-tab="0" class="'+(RF.tab===0?'on':'')+'">Rift <i>5 players</i></button><button type="button" data-tab="1" class="dgt '+(RF.tab===1?'on':'')+'">Dungeon <i>15 players</i></button>'}}}
   if(RF.view==='lobby'&&RF.lob)s=rfLobbyHtml(ps);
   else if(RF.view==='create'&&d)s=rfCreateHtml(ps,d);
+  else if(RF.view==='shop')s=rfShopHtml();
   else s=rfListHtml(ps,d);
-  title.textContent=RF.view==='lobby'&&RF.lob?'Create a Raid':RF.view==='create'?'Create a Raid':(RF.tab===1?'Dungeon Raid':'Rift Raid');
+  title.textContent=RF.view==='lobby'&&RF.lob?'Create a Raid':RF.view==='create'?'Create a Raid':RF.view==='shop'?'Ticket Shop':(RF.tab===1?'Dungeon Raid':'Rift Raid');
+  {const sb=$('rfShop');if(sb){sb.hidden=!(RF.view==='list'||RF.view==='shop');sb.classList.toggle('on',RF.view==='shop')}} /* v5_594 */
   b.innerHTML=s;
   if(RF.pwFor&&RF.view==='list')rfPwHtml();
   rfWire();
@@ -425,6 +457,46 @@ function rfListHtml(ps,d){
   }else s+='<div class="rfempty">No rifts.</div>';
   return s+'</div>';
 }
+/* ---- v5_594 TICKET SHOP: coins buy a limited number of extra Rift / Dungeon Tickets per week (price rises with every ticket bought). The SERVER owns price and limit (raidshop.go);
+   the coins go out of the character first (like the market) and come back if the server refuses. Players can also trade tickets in the trade window (09_trade_market.js). ---- */
+function rfShopRow(k){
+  const r=RF.sh&&RF.sh[k],nm=k?'Dungeon Ticket':'Rift Ticket',have=k?RF.dk:RF.tk;
+  if(!r)return '<div class="rfbox"><b>'+nm+'</b><span class="lb">Loading\u2026</span></div>';
+  const b=r[0]|0,mx=r[1]|0,pr=r[2]|0,ask=RF.shopAsk===k,left=mx-b;
+  const why=!pr?'Sold out this week':P.coins<pr?'Not enough coins':have>=99?'You hold the maximum (99)':'';
+  const dis=!!(why||RF.shopPend);
+  return '<div class="rfbox"><div class="rfrow2"><b style="font-size:15px">'+nm+'</b><span style="color:#9fb0c8">you have <b style="color:#e8e0ca">'+have+'</b></span></div>'
+   +'<div class="rfrow2"><span style="color:#9fb0c8">Bought this week <b style="color:#e8e0ca">'+b+'/'+mx+'</b>'+(left>0?' \u00b7 next price':'')+'</span>'+(pr?'<b style="color:#ffc43d">'+pr.toLocaleString()+' coins</b>':'')+'</div>'
+   +'<div class="rfrow2"><span style="font-size:11.5px;color:#ff9a6a">'+rfEsc(why)+'</span><button type="button" class="rfb go" data-shop="'+k+'"'+(dis?' disabled':'')+'>'+(RF.shopPend&&RF.shopPend.k===k?'Buying\u2026':ask?'Tap again to buy':'Buy 1')+'</button></div></div>';
+}
+function rfShopHtml(){
+  const r=RF.sh&&RF.sh[0],d=RF.sh&&RF.sh[1];
+  return '<div class="rfform"><div class="rfbox"><div class="lb">Ticket Shop</div><span style="font-size:12px;color:#b9c6dc">Extra Raid Tickets for coins, a few each week. Every ticket you buy makes the next one more expensive. The limits start again every Monday 00:00 UTC; your daily tickets are not affected.</span><div class="rfrow2"><span style="color:#9fb0c8">Your coins</span><b style="color:#ffc43d">'+(P.coins|0).toLocaleString()+'</b></div></div>'
+   +rfShopRow(0)+rfShopRow(1)
+   +'<div class="rfbox"><div class="lb">Trade tickets</div><span style="font-size:12px;color:#b9c6dc">Tickets can be traded like coins: stand next to a player, tap them and choose Trade (or type /trade name), then add tickets to your offer.'
+   +(r&&d?' By trade you can still receive <b>'+Math.max(0,(r[4]|0)-(r[3]|0))+' Rift</b> and <b>'+Math.max(0,(d[4]|0)-(d[3]|0))+' Dungeon</b> Tickets this week.':'')+'</span></div>'
+   +'<div class="rfrow2"><button class="rfb" id="rfShopBack" type="button" style="flex:1">Back</button></div></div>';
+}
+function rfShopBuy(k){
+  if(RF.shopPend)return;
+  const r=RF.sh&&RF.sh[k];if(!r)return;const pr=r[2]|0;
+  if(!pr||P.coins<pr||(k?RF.dk:RF.tk)>=99)return;
+  if(!(NET.on&&NET.joined)){rfToast('Not connected to the server');return}
+  if(RF.shopAsk!==k){RF.shopAsk=k;rfRender(1);setTimeout(()=>{if(RF.shopAsk===k){RF.shopAsk=null;rfRender(1)}},3000);return} /* two taps: the prices are high */
+  RF.shopAsk=null;
+  const pd={k:k,price:pr,b:r[0]|0};RF.shopPend=pd;RF.shopChk=false;
+  P.coins-=pr;save();
+  netSend({t:'rift',m:'shop',tx:k?'d':'r',i:pr});
+  setTimeout(()=>{if(RF.shopPend===pd){RF.shopChk=true;netSend({t:'rift',m:'list'})}},8000); /* no answer: ask the list, rfShopSettle() sees whether the server paid */
+  rfRender(1);
+}
+function rfShopSettle(){ /* only for a purchase that got no answer (RF.shopChk): the list was asked AFTER it, so the server has handled it. Bought count up = paid, unchanged = never arrived -> refund */
+  const pd=RF.shopPend;if(!pd||!RF.shopChk)return;
+  RF.shopPend=null;RF.shopChk=false;
+  const r=RF.sh&&RF.sh[pd.k];
+  if(r&&(r[0]|0)<=pd.b){P.coins=Math.min(2000000000,P.coins+pd.price);save();say('Ticket shop: the purchase never arrived. Your coins were returned.','#ffc43d',7000)}
+  else say('Ticket shop: your purchase went through.','#c9a0ff',6000);
+}
 function rfPwHtml(){
   const w=RF_UI.firstChild,l=RF.pwFor;if(!l)return;
   const e=document.createElement('div');e.className='rfpw';
@@ -456,6 +528,7 @@ function rfLobbyHtml(ps){
   const full=L.m.length>=L.mx;
   return '<div class="rflob">'+sl+'<div class="rfinfo"><div class="rfban"><b>'+rfEsc(L.t)+'</b><span>'+rfEsc(d.n)+' \u00b7 Boss Lv.'+d.lv+' \u00b7 '+RF_PRIV[L.pv]+'</span><span>Required PS <b style="color:#e8e0ca">'+L.ps.toLocaleString()+'</b></span></div>'
    +rfRow(d.dg?'My Dungeon Tickets':'My Rift Tickets',d.dg?RF.dk+'/'+RF.dkMax:RF.tk+'/'+RF.tkMax)
+   +(d.dg?rfRow('Weekly Dungeon bonus',RF.wk?'ready: your first Dungeon clear this week':'claimed (new one every Monday, UTC)'):'') /* v5_591 */
    +'<div class="rfrow2"><span>Auto-Start When Party Is Full</span><button type="button" class="rfsw'+(L.au?' on':'')+'" id="rfAuto"'+(lead?'':' disabled')+'><i></i></button></div>'
    +'<div class="lb" style="font-size:12px;color:#9fb0c8">Available Rewards</div>'+rfRwAll(d)
    +'<div style="font-size:11.5px;color:#7f94b8">'+(lead?'Anyone who fits can join without your approval. You can kick players.':'The leader starts the raid when ready.')+'<br>Tap + on an empty slot to invite online players, friends or clan mates.</div>'
@@ -466,6 +539,8 @@ function rfWire(){
   b.querySelectorAll('[data-pick]').forEach(e=>e.addEventListener('click',()=>rfPick(+e.getAttribute('data-pick'))));
   b.querySelectorAll('[data-join]').forEach(e=>e.addEventListener('click',()=>{const l=RF.lobbies[+e.getAttribute('data-join')];if(l)rfJoin(l)}));
   const nw=$('rfNew');if(nw)nw.addEventListener('click',rfCreateOpen);
+  b.querySelectorAll('[data-shop]').forEach(e=>e.addEventListener('click',()=>rfShopBuy(+e.getAttribute('data-shop')))); /* v5_594 */
+  const sbk=$('rfShopBack');if(sbk)sbk.addEventListener('click',()=>{RF.view='list';RF.shopAsk=null;rfRender(1)});
   b.querySelectorAll('[data-inv]').forEach(e=>{e.addEventListener('click',rfPkOpen);e.addEventListener('keydown',ev=>{if(ev.key==='Enter'||ev.key===' '){ev.preventDefault();rfPkOpen()}})});
   b.querySelectorAll('[data-kick]').forEach(e=>e.addEventListener('click',()=>netSend({t:'rift',m:'kick',i:+e.getAttribute('data-kick')})));
   const lv=$('rfLeave');if(lv)lv.addEventListener('click',()=>netSend({t:'rift',m:'leave'}));

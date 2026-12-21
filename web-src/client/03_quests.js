@@ -12,13 +12,15 @@
      hatch n = eggs hatched in the Pet Nest (sp:1 = only eggs that hatch a special pet). Live checks (no counter: the hand-in looks at what you own / wear right now):
      pet cls = own a special pet (not a Chicken) of class cls or better (0 F .. 6 S), forge lv n = n gear slots tempered to +lv or more (Blade / Robe count),
      gear n r g lv = n worn pieces of rarity r (0 Common .. 3 Legendary) or better, grade g (= world number) or better, forge lv or better.
+   v5_590 RAID STEPS: rift n = clear n Rift raids, dng n = clear n Dungeon raids (counters in a.tk). A raid counts when its boss level is at least the quest's boss level (qBossLo, "Lv N+") and you were rewarded in it (the boss fell).
+     They are added to the seal quests of worlds 2-14 by qAddRaidSteps (table QRAID: [rifts, dungeons] per world), as the steps just before the final boss. Change the table to change the requirements.
    When a step is complete the NPC named in `to` ('ren' | 'hua') takes it (hand-in button); an optional cost {ore,coins} is paid there (the forge / the toll).
    The LAST step's hand-in finishes the quest: reward, next world opens, title.
    State: P.q = {d:{worldNo:1}, a:{w,st,tk,fr,sg}|null, t:0|1}, saved as "q" (client side like every other rule here).
      a.st = number of the step in progress (1-based)   a.tk = counter (collect)   a.fr = bit mask (frags / scout)   a.sg = 1 boss slain   P.q.t = a title was earned
    Quest items are counters (no bag slots, cannot be traded or sold). Drops are credited by rewardKill(), so everyone who hit the monster gets them. */
 const QUEST_STRICT=false,QV=2;
-const QCNT={collect:1,mine:1,egg:1,hatch:1,hunt:1}; /* v5_394 kinds that count up in a.tk */
+const QCNT={collect:1,mine:1,egg:1,hatch:1,hunt:1,rift:1,dng:1}; /* v5_394 kinds that count up in a.tk */
 const QSTATE={pet:1,forge:1,gear:1};          /* v5_394 kinds checked live against the hero (a.dv = 1 only by the /questskip test command) */
 const QDEF={};
 const SDEF={}; /* v5_392 story chains per world, filled in 03_quests_story.js */
@@ -179,10 +181,20 @@ const qMons=(d,s)=>s.mons.map(i=>W[d.w].m[i]),qZones=(d,s)=>(s.zones||s.mons).ma
 /* v5_561 QUEST BOSS LEVEL RANGE: a quest boss must be between qBossLo(d) and the world's top level, never only the top level. It is the quest's level, but at least 20 levels below the world's top (World 3: Lv 130-150, not 150+; World 4: 180-200). The player's own level to start the quest (minLv) is unchanged. */
 const qBossLo=d=>Math.max(W[d.w].lo,Math.min(d.minLv,W[d.w].hi-20));
 const qBossTxt=d=>qBossLo(d)>=W[d.w].hi?'Lv '+W[d.w].hi:'Lv '+qBossLo(d)+'-'+W[d.w].hi;
+/* v5_590 raid requirements of the seal quests: world -> [Rift raids, Dungeon raids] to clear. Early worlds ask for a Rift only (Dungeons need a big raid party and have 1 ticket a day),
+   Dungeons start at World 6, the late worlds ask for 3 Rifts and 1-2 Dungeons. The steps go in just before the final boss step. */
+const QRAID={2:[1,0],3:[1,0],4:[1,0],5:[2,0],6:[2,1],7:[2,1],8:[2,1],9:[2,1],10:[3,1],11:[3,1],12:[3,1],13:[3,2],14:[3,2]};
+function qAddRaidSteps(){
+  for(const k in QRAID){const d=QDEF[k|0];if(!d||d.rqN)continue;const r=QRAID[k],lo=qBossLo(d),add=[];
+    if(r[0])add.push({k:'rift',n:r[0],to:'ren',say:'Raid the Rifts: clear <b>'+r[0]+' Rift raid'+(r[0]>1?'s':'')+'</b> whose boss is <b>Lv '+lo+'</b> or higher (Menu > Raids), then report back. A Rift costs 1 Rift Ticket.'});
+    if(r[1])add.push({k:'dng',n:r[1],to:'ren',say:'Break a Dungeon: clear <b>'+r[1]+' Dungeon raid'+(r[1]>1?'s':'')+'</b> whose boss is <b>Lv '+lo+'</b> or higher (Menu > Raids, a big raid party), then report back. A Dungeon costs 1 Dungeon Ticket.'});
+    d.steps.splice(d.steps.length-1,0,...add);d.rqN=add.length}
+}
+qAddRaidSteps();
 const qNm=(d,k)=>k==='ren'?d.giver:d.smith;
-function qStepDone(s,a){switch(s.k){case 'collect':case 'mine':case 'egg':case 'hatch':return a.tk>=s.n;case 'hunt':return a.tk>=s.n&&(a.tk2|0)>=s.m;case 'frags':case 'scout':return qBits(a.fr)>=qNeed(s);case 'boss':return !!a.sg;case 'pet':case 'forge':case 'gear':{if(a.dv)return true;const l=qLive(s);return l[0]>=l[1]}default:return true}}
+function qStepDone(s,a){switch(s.k){case 'collect':case 'mine':case 'egg':case 'hatch':case 'rift':case 'dng':return a.tk>=s.n;case 'hunt':return a.tk>=s.n&&(a.tk2|0)>=s.m;case 'frags':case 'scout':return qBits(a.fr)>=qNeed(s);case 'boss':return !!a.sg;case 'pet':case 'forge':case 'gear':{if(a.dv)return true;const l=qLive(s);return l[0]>=l[1]}default:return true}}
 const qTitle=()=>{let t='';for(let w=1;w<=QLAST+1;w++){const d=QDEF[w],sd=SDEF[w];if(d&&qDone(w))t=d.title;else if(sd&&qChainDone(w))t=sd.title}return t}; /* v5_392 chapter titles count too */
-function qSave(){const q=qs();return {v:QV,w3:1,w4:1,w6s:1,d:q.d,a:q.a,t:q.t,s:q.s,si:q.si}}
+function qSave(){const q=qs();return {v:QV,w3:1,w4:1,w6s:1,rq:1,d:q.d,a:q.a,t:q.t,s:q.s,si:q.si}}
 const qChainDoneIn=(q,w)=>!SDEF[w]||(q.s[w]|0)>=SDEF[w].q.length;
 function qLoad(s){
   const o=s&&s.q,q={d:{},a:null,t:0,s:{},si:[]};
@@ -210,6 +222,7 @@ function qLoad(s){
       if(d&&!(sq?(q.s[w]|0)>=sq:q.d[w])&&(sq||qChainDoneIn(q,w))){
         let st=o.a.st|0,sg=o.a.sg?1:0;
         if(!sq&&o.v!==QV&&w===1&&st===4){st=3;sg=1} /* v5_384 saves: stage 4 = Emperor's Sigil in hand = the last step done */
+        if(!sq&&!o.rq&&d.rqN&&st===d.steps.length-d.rqN)st=d.steps.length; /* v5_590 a save from before the raid steps: a hero on the final boss step stays on it (the raid steps were inserted before it) */
         st=clamp(st,1,d.steps.length);const sp=d.steps[st-1];
         q.a={w,sq,st,tk:QCNT[sp.k]?clamp(o.a.tk|0,0,sp.n):0,tk2:sp.k==='hunt'?clamp(o.a.tk2|0,0,sp.m):0,fr:(sp.k==='frags'||sp.k==='scout')?clamp(o.a.fr|0,0,(1<<(sp.k==='frags'?sp.bosses.length:sp.zones.length))-1):0,sg:sp.k==='boss'?sg:0};
       }
@@ -283,6 +296,15 @@ function qCount(kind,n){
   if(a.tk>=s.n)say('That is enough. Report to '+qNm(d,s.to)+' in the hub of '+W[d.w].n+'.','#ffc43d',7000);
   saveSoon();qHud();if(QUI&&!QUI.el.hidden)qRender();
 }
+/* v5_590 a raid was cleared (server message "rfr" with ok, you were rewarded): counts for a 'rift' / 'dng' step when the boss level is high enough */
+function qRaid(dg,lv){
+  const a=qAny();if(!a)return;
+  const d=qDef(a),s=qStep(a);if(!s||s.k!==(dg?'dng':'rift')||a.tk>=s.n||lv<qBossLo(d))return;
+  a.tk=Math.min(s.n,a.tk+1);
+  qGot((dg?'Dungeon raids cleared ':'Rift raids cleared ')+a.tk+'/'+s.n);
+  if(a.tk>=s.n)say('That is enough. Report to '+qNm(d,s.to)+' in the hub of '+W[d.w].n+'.','#ffc43d',7000);
+  saveSoon();qHud();if(QUI&&!QUI.el.hidden)qRender();
+}
 /* scouting: a step of kind 'scout' ticks when you stand in one of its zones */
 let qScoutT=0,qSig='';
 function qTick(dt){
@@ -318,6 +340,8 @@ function qObjective(){ /* short: the tracker line is narrow */
     case 'mine':return n+'mine ore veins '+a.tk+'/'+s.n;
     case 'egg':return n+'catch Pet Eggs '+a.tk+'/'+s.n;
     case 'hatch':return n+'hatch '+(s.sp?'special pets ':'eggs ')+a.tk+'/'+s.n;
+    case 'rift':return n+'clear Rift raids '+a.tk+'/'+s.n;
+    case 'dng':return n+'clear Dungeon raids '+a.tk+'/'+s.n;
     case 'pet':return n+'raise a pet to Class '+PET_CLS[s.cls];
     case 'forge':return n+'forge '+qLive(s).join('/')+' to +'+s.lv;
     case 'gear':return n+'wear '+qLive(s).join('/')+' '+qGearTxt(s);
@@ -395,6 +419,7 @@ function qBtnLabel(d,a,s){
     case 'mine':return 'Hand over the ore report';
     case 'egg':return 'Show the eggs you caught';
     case 'hatch':return 'Show the hatchlings';
+    case 'rift':case 'dng':return 'Report the raid';
     case 'pet':return 'Present your pet';
     case 'forge':return 'Show your forged gear';
     case 'gear':return 'Show your gear';
@@ -413,7 +438,7 @@ function qRows(d,s,a,i){
   }else if(s.k==='boss')out.push([s.item+' · '+W[d.w].b[s.boss][0]+' ('+qBossTxt(d)+')',past||(cur&&!!a.sg),past?'done':(cur&&a.sg)?'held':'—']);
   else if(s.k==='scout')s.zones.forEach((z,j)=>out.push(['Scout '+W[d.w].z[z],past||(cur&&!!(a.fr&(1<<j))),past?'done':(cur&&(a.fr&(1<<j)))?'seen':'—']));
   else if(s.k==='hunt'){const dn=past||(cur&&qStepDone(s,a));out.push(['Kill '+qList(qMons(d,s)),past||(cur&&a.tk>=s.n),past?'done':cur?a.tk+'/'+s.n:'0/'+s.n]);out.push(['Collect '+qPlu(s.item),past||(cur&&(a.tk2|0)>=s.m),past?'done':cur?(a.tk2|0)+'/'+s.m:'0/'+s.m])}
-  else if(s.k==='mine'||s.k==='egg'||s.k==='hatch')out.push([({mine:'Mine ore veins',egg:'Catch Pet Eggs (boss drops)',hatch:s.sp?'Hatch special pets':'Hatch eggs in the Pet Nest'})[s.k],past,past?'done':cur?a.tk+'/'+s.n:'0/'+s.n]);
+  else if(s.k==='mine'||s.k==='egg'||s.k==='hatch'||s.k==='rift'||s.k==='dng')out.push([({mine:'Mine ore veins',egg:'Catch Pet Eggs (boss drops)',hatch:s.sp?'Hatch special pets':'Hatch eggs in the Pet Nest',rift:'Clear Rift raids (boss Lv '+qBossLo(d)+'+)',dng:'Clear Dungeon raids (boss Lv '+qBossLo(d)+'+)'})[s.k],past,past?'done':cur?a.tk+'/'+s.n:'0/'+s.n]);
   else if(QSTATE[s.k]){
     const l=qLive(s),ok=past||(cur&&qStepDone(s,a));
     if(s.k==='pet')out.push(['Own a special pet of Class '+PET_CLS[s.cls]+' or better',ok,past?'done':cur?(l[0]?'best: Class '+PET_CLS[l[0]-1]:'none yet'):'—']);
@@ -445,6 +470,8 @@ function qBrief(d,k){
     case 'mine':return 'Mine '+s.n+' ore veins';
     case 'egg':return 'Catch '+s.n+' Pet Egg'+(s.n>1?'s':'');
     case 'hatch':return 'Hatch '+s.n+(s.sp?' special pet':' egg')+(s.n>1?'s':'');
+    case 'rift':return 'Clear '+s.n+' Rift raid'+(s.n>1?'s':'');
+    case 'dng':return 'Clear '+s.n+' Dungeon raid'+(s.n>1?'s':'');
     case 'pet':return 'Pet to Class '+PET_CLS[s.cls];
     case 'forge':return 'Forge '+(s.n>1?s.n+' pieces':'gear')+' to +'+s.lv;
     case 'gear':return 'Wear '+s.n+' '+RAR[s.r|0].n+(s.r?'+':'')+' pieces';
@@ -458,6 +485,7 @@ const QIC_STAR=qSvgIc('<polygon points="32,5 40,24 60,25 44,38 49,58 32,47 15,58
 const QIC_STAR_P=qSvgIc('<polygon points="32,5 40,24 60,25 44,38 49,58 32,47 15,58 20,38 4,25 24,24" fill="#8ff0b0" stroke="#1f6b3c" stroke-width="2.5"/>'); /* v5_456 green star = party share exp */
 const QIC_SCROLL=qSvgIc('<rect x="14" y="8" width="36" height="48" rx="4" fill="#f1e4c3" stroke="#8a5a2b" stroke-width="2"/><path d="M22 20h20M22 29h20M22 38h14" stroke="#8a5a2b" stroke-width="3" stroke-linecap="round"/>'); /* story item */
 const QIC_TITLE=qSvgIc('<path d="M20 6h24v22c0 8-6 13-12 15-6-2-12-7-12-15z" fill="#ffc43d" stroke="#7a5a10" stroke-width="2.5"/><path d="M32 12l3.5 7 7.5 1-5.5 5 1.5 7.5-7-4-7 4 1.5-7.5-5.5-5 7.5-1z" fill="#fff6d6"/><rect x="26" y="46" width="12" height="6" fill="#b3302c"/><rect x="20" y="52" width="24" height="6" rx="2" fill="#8a5a2b"/>'); /* title */
+const QIC_TIX=qSvgIc('<path d="M6 18h52v10a4 4 0 0 0 0 8v10H6V36a4 4 0 0 0 0-8z" fill="#9a7be0" stroke="#fff6d6" stroke-width="2.5"/><path d="M40 18v28" stroke="#fff6d6" stroke-width="2.5" stroke-dasharray="4 3"/><circle cx="23" cy="32" r="7" fill="none" stroke="#ffc43d" stroke-width="3"/><circle cx="23" cy="32" r="2.5" fill="#ffc43d"/>'); /* v5_589 raid ticket */
 const QIC_GATE=qSvgIc('<path d="M10 58V26a22 22 0 0 1 44 0v32z" fill="#4a3a6a" stroke="#d2b4ff" stroke-width="3"/><path d="M20 58V28a12 12 0 0 1 24 0v30z" fill="#9a7be0" fill-opacity=".8"/><circle cx="32" cy="38" r="4" fill="#fff6d6"/>'); /* opens a world */
 function qRewList(d){ /* [icon svg, count text, hover text, box class (same colours as the bag slots)] */
   const p=qRewPots(d),gr=(d.sq&&d.last)?2:1,ic=k=>ICONS[k]();
@@ -468,6 +496,7 @@ function qRewList(d){ /* [icon svg, count text, hover text, box class (same colo
   r.push([ic('hp'),String(p.hp),p.hp+' Health Potions','epic']);
   r.push([ic('qi'),String(p.qi),p.qi+' Mana Potions','']);
   r.push([ic('ck'),String(p.ck),p.ck+' Fried Chicken','epic']);
+  {const tx=tixOf((d.sq?(d.last?'qc:':null):'qm:')+d.w);if(tx)r.push([QIC_TIX,'','Raid reward: '+tixTxt(tx),'pu'])} /* v5_589 */
   const xp=Math.round((d.sq?(d.last?.2:.05):.5)*100);r.push([QIC_STAR,xp+'%',xp+'% of the exp for your next level','leg']);
   if(d.sq&&d.last)r.push([QIC_TITLE,'','chapter title: '+d.title,'pa']);else if(!d.sq)r.push([QIC_TITLE,'','title: '+d.title,'pa']);
   if(!d.sq&&W[d.next])r.push([QIC_GATE,'','opens '+W[d.next].n,'pu']);
@@ -634,7 +663,7 @@ function qHandIn(){
 }
 function qCompleteStory(){ /* v5_392 a story quest is finished: coins, ore, the story item; the last one of a chapter also gives the chapter title */
   const q=qs(),a=q.a,d=qDef(a),sd=SDEF[a.w];
-  q.s[a.w]=Math.max(qSN(a.w),a.sq);q.a=null;q.t=1;
+  q.s[a.w]=Math.max(qSN(a.w),a.sq);q.a=null;q.t=1;if(d.last)tixGrant('qc:'+a.w); /* v5_589 the end of a story chapter pays a Rift Ticket */
   P.coins+=d.rCoins;P.ore+=d.rOre;lootIcon('c','&#9679;',d.rCoins,'#ffc43d');lootIcon('o','&#9670;',d.rOre,'#7fe0ee');
   bagLog('+'+d.rCoins.toLocaleString()+' coins, +'+d.rOre+' darksteel ore (story quest)','#ffc43d');
   if(d.item&&!q.si.includes(d.item))q.si.push(d.item);
@@ -655,7 +684,7 @@ function qCompleteStory(){ /* v5_392 a story quest is finished: coins, ore, the 
 function qComplete(){
   if(qs().a&&qs().a.sq){qCompleteStory();return}
   const q=qs(),a=q.a,d=qDef(a),nx=W[d.next];
-  q.d[a.w]=1;q.a=null;q.t=1;
+  q.d[a.w]=1;q.a=null;q.t=1;tixGrant('qm:'+a.w); /* v5_589 Rift Ticket (+ Dungeon Ticket in every 3rd world) */
   P.coins+=d.rCoins;P.ore+=d.rOre;lootIcon('c','&#9679;',d.rCoins,'#ffc43d');lootIcon('o','&#9670;',d.rOre,'#7fe0ee');
   bagLog('+'+d.rCoins.toLocaleString()+' coins, +'+d.rOre+' darksteel ore (quest)','#ffc43d');
   const g=GEAR[Math.floor(rnd()*GEAR.length)];takeGear(rollGear(g,a.w,.9,Math.max(1,rollRarity()))); /* one piece, Rare or better */

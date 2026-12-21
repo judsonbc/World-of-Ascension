@@ -2,10 +2,10 @@
    Tradable: spare gear in the bag, coins, ore, pet eggs, pets. Not tradable: equipped gear, potions, the warehouse, premium gold, anything flagged bound (it.bd).
    The server never opens the character save, so the things that are "in flight" sit in the server's escrow and arrive through the DELIVERY BOX:
    boxApply() adds what the box holds to the character, saves, and only then tells the server what it took ("ack"), so nothing is lost if the page closes in between. */
-const TRS={peer:'',a:null,b:null,ra:false,rb:false,ph:0,stage:0,pick:false,inv:'',invTimer:0};
+const TRS={tk:[0,0],tl:[0,0],peer:'',a:null,b:null,ra:false,rb:false,ph:0,stage:0,pick:false,inv:'',invTimer:0};
 const TRR={x0:0,y0:0,sk0:0,abort:false}; /* v5_368 where you stood when the trade opened */
 const trOpen=()=>!!TRS.a;
-const trNew=()=>({u:[],c:0,o:0,e:0,pt:{}});
+const trNew=()=>({u:[],c:0,o:0,e:0,pt:{},rt:0,dt:0}); /* v5_594 rt / dt = Rift / Dungeon Tickets (held by the server, not in the bag) */
 const MK={lastAck:null,ackN:0,ackWait:false,ackT:0,seen:new Set(),tab:'b',list:[],t0:0,q:'',rar:'',sort:'new',pend:null,sellU:null,price:'',hrs:24,box:null,claiming:false,warned:0};
 const trFmt=n=>(+n||0).toLocaleString();
 const trQ=(u)=>bagArr().find(x=>x.u===u);
@@ -25,9 +25,10 @@ function trBtn(txt,fn,cls){const b=document.createElement('button');b.type='butt
 const trOnline=()=>NET.on&&NET.joined;
 /* ---------------- the offer of this player ---------------- */
 function trMine(){ /* the offer as it would be sent now; null when the character no longer owns something in it */
-  const m=TRS.a,out={it:[],c:m.c|0,o:m.o|0,e:m.e|0,pt:{}};
+  const m=TRS.a,out={it:[],c:m.c|0,o:m.o|0,e:m.e|0,pt:{},rt:m.rt|0,dt:m.dt|0};
   for(const u of m.u){const it=trQ(u);if(!it||it.bd)return null;out.it.push(trOut(it))}
   if(out.c>P.coins||out.o>P.ore||out.e>(P.eggs|0)||out.c<0||out.o<0||out.e<0)return null;
+  if(out.rt<0||out.dt<0||out.rt>TRS.tk[0]||out.dt>TRS.tk[1])return null; /* v5_594 */
   for(const k in m.pt){const n=m.pt[k]|0;if(n<=0)continue;if(n>(petsObj()[k]||0))return null;out.pt[k]=n}
   return out}
 function trSend(m,tr){netSend(tr===undefined?{t:'trade',m:m}:{t:'trade',m:m,tr:tr})}
@@ -39,7 +40,7 @@ function trTakeOut(o){ /* the offer leaves the character (it is now held by the 
   for(const k in o.pt){const p=petParse(k);petTake(p.s,p.c,o.pt[k])}
   if(typeof nestRender==='function')try{nestRender()}catch(e){}
   if(!$('bag').hidden)try{renderBag()}catch(e){}}
-function trOpenUi(){const m=$('trade');if(m)m.hidden=false;trRender()}
+function trOpenUi(){const m=$('trade');if(m)m.hidden=false;trRender();trChatDraw()}
 function trCloseUi(){const m=$('trade');if(m)m.hidden=true}
 function tradeRequest(name){
   if(!trOnline()){say('Trading needs the multiplayer server.','#8d9aa2');return}
@@ -64,68 +65,215 @@ function tradeNet(m){
     case 'st':{
       TRS.peer=String(m.n);TRS.ra=!!m.ra;TRS.rb=!!m.rb;TRS.ph=m.ph|0;
       /* my side keeps its own uid list; only the amounts echoed by the server are used to check it is in sync */
-      if(!TRS.a){TRS.a=trNew();trLockStart()}
-      const b=m.b||{};TRS.b={it:(b.it||[]).map(trSan).filter(Boolean),c:+b.c||0,o:+b.o||0,e:+b.e||0,pt:b.pt&&typeof b.pt==='object'?b.pt:{}};
+      if(!TRS.a){TRS.a=trNew();trLockStart();TRS.chat=[];trChatDraw()}
+      const b=m.b||{};TRS.b={it:(b.it||[]).map(trSan).filter(Boolean),c:+b.c||0,o:+b.o||0,e:+b.e||0,pt:b.pt&&typeof b.pt==='object'?b.pt:{},rt:Math.max(0,b.rt|0),dt:Math.max(0,b.dt|0)};
+      TRS.tk=Array.isArray(m.tk)?[Math.max(0,m.tk[0]|0),Math.max(0,m.tk[1]|0)]:[0,0];TRS.tl=Array.isArray(m.tl)?[Math.max(0,m.tl[0]|0),Math.max(0,m.tl[1]|0)]:[0,0]; /* v5_594 tickets I hold / can still receive this week */
       trInvHide();if($('trade').hidden){TRS.stage=0;TRS.pick=false}trOpenUi();break}
     case 'go':{
       const o=trMine();
       if(!o){say('Your offer changed, so the trade was cancelled.','#ff4b38');trSend('can');return}
       trTakeOut(o);TRS.stage=1;save();trSend('put',{o:o});trRender();break}
+    case 'chat':{ /* v5_597 a line of trade chat (relayed by the server to both players) */
+      if(!TRS.a)break;TRS.chat=(TRS.chat||[]).concat([{n:String(m.n||'?').slice(0,24),x:String(m.x||'').slice(0,120)}]).slice(-40);trChatDraw();break}
     case 'done':say('Trade complete. Collecting your items...','#8ff0b0',6000);trFinish();break;
     case 'end':say('Trade ended: '+String(m.x||''),'#ffc43d',6000);trFinish();break;
   }}
-function trFinish(){TRR.abort=false;TRS.a=null;TRS.b=null;TRS.stage=0;TRS.ph=0;TRS.ra=TRS.rb=false;trCloseUi();setTimeout(mktBoxPoll,250);setTimeout(mktBoxPoll,2500)}
+function trFinish(){TRS.chat=[];trChatDraw();TRR.abort=false;TRS.a=null;TRS.b=null;TRS.stage=0;TRS.ph=0;TRS.ra=TRS.rb=false;trCloseUi();setTimeout(mktBoxPoll,250);setTimeout(mktBoxPoll,2500)}
 function trInvShow(n){
   trInvHide();TRS.inv=n;const t=$('trInvT');t.innerHTML='<b></b> wants to trade with you.';t.firstChild.textContent=n;
   $('trInv').hidden=false;TRS.invTimer=setTimeout(trInvHide,30000);say(n+' wants to trade. Accept or decline at the top of the screen.','#ffc43d',8000)}
 function trInvHide(){clearTimeout(TRS.invTimer);TRS.inv='';const e=$('trInv');if(e)e.hidden=true}
 /* ---------------- the trade window ---------------- */
-function trAddPet(k,n){const have=petsObj()[k]||0,cur=TRS.a.pt[k]||0;n=Math.max(0,Math.min(n|0,have-cur));if(n<=0)return;TRS.a.pt[k]=cur+n;trSendOffer()}
-function trAmtRow(lbl,key,max){
-  const w=document.createElement('label');w.className='tram';w.appendChild(document.createTextNode(lbl+' '));
-  const i=document.createElement('input');i.type='number';i.min=0;i.max=max;i.value=TRS.a[key]||0;i.disabled=TRS.stage>0||TRS.ra;
-  i.addEventListener('change',()=>{TRS.a[key]=clamp(Math.floor(+i.value||0),0,max);trSendOffer()});w.appendChild(i);
-  const s=document.createElement('small');s.textContent=' / '+trFmt(max);w.appendChild(s);return w}
-function trSide(body,off,mine){
+/* v5_596 LAYOUT: "Your bag" on the LEFT (everything the bag window shows that can be traded: spare gear, coins, ore, pet eggs, pets, plus your Rift / Dungeon Tickets),
+   "You offer" and "<name> offers" on the RIGHT. Everything is an ICON tile (no text rows). Tap a tile (yours or theirs) to select it: its name, stats and, for your own stacks,
+   an amount editor show in the details strip under the grids. DRAG a tile from the bag onto "You offer" (or tap it and press "Add to offer"); drag an offered tile back onto the bag
+   (or press "Remove"). Pointer events, so it works with a mouse and with a finger (touch: press and hold ~0.25 s, then drag; a quick swipe still scrolls the list).
+   Tile ids: 'g:<uid>' gear, 'c' coins, 'o' ore, 'e' pet eggs, 'p:<s:c>' a pet stack, 'rt' / 'dt' tickets. Potions and equipped gear are not tradable (as before). */
+const TRD={endT:0,ghost:null},TRSEL={side:'',id:''};
+const trJustDragged=()=>Date.now()-TRD.endT<350;
+const trIsGear=id=>id.slice(0,2)==='g:',trIsPet=id=>id.slice(0,2)==='p:';
+const trTkIc=col=>svgW('<path d="M7 19h50v10a4 4 0 0 0 0 8v10H7V37a4 4 0 0 0 0-8z" fill="'+col+'" stroke="#fff" stroke-width="2.5" stroke-linejoin="round"/><path d="M23 19v28" stroke="#fff" stroke-width="2.5" stroke-dasharray="3 3"/><path d="M38 27l3 6 6 1-4.5 4 1.5 6-6-3.5L32 44l1.5-6-4.5-4 6-1z" fill="#fff" opacity=".9"/>');
+function trTotal(id){ /* how many of this you own in all (what is in the offer is still counted: it only leaves the character when the trade is handed over) */
+  if(id==='c')return P.coins|0;if(id==='o')return P.ore|0;if(id==='e')return P.eggs|0;
+  if(id==='rt')return TRS.tk[0]|0;if(id==='dt')return TRS.tk[1]|0;
+  if(trIsPet(id))return petsObj()[id.slice(2)]|0;
+  return trIsGear(id)&&trGearByid(id)?1:0}
+function trGearByid(id){return bagArr().find(x=>'g:'+x.u===id)||null}
+function trOffered(id,m){m=m||TRS.a;
+  if(id==='c'||id==='o'||id==='e'||id==='rt'||id==='dt')return m[id]|0;
+  if(trIsPet(id))return m.pt[id.slice(2)]|0;
+  return trIsGear(id)&&m.u.some(u=>'g:'+u===id)?1:0}
+function trInfo(id,it){ /* what a tile shows: icon, rarity class, little corner text, name, description, name colour */
+  if(trIsGear(id)){const q=GEAR.find(z=>z.k===it.slot),rc=RAR[it.r]||RAR[0],set=it.set>0&&setOk(it.set)?it.set:0;
+    return{ic:ICONS[q.k](rc.c),cls:rc.cls||'rare',n:trName(it)+' (G'+it.g+')',d:statTxt(it.st,0,null),col:set?SETS[set-1].c:rc.c,set:set,t:'G'+it.g}}
+  if(id==='c')return{ic:ICONS.coin(),cls:'leg',n:'Coins',d:'Spend them at the Potion Merchant.',col:'#ffd27a'};
+  if(id==='o')return{ic:ICONS.ore(),cls:'leg',n:'Darksteel Ore',d:'Temper your gear at the Lotus Forge (O in a hub).',col:'#7fe0ee'};
+  if(id==='e')return{ic:ICONS.egg(),cls:'pu',n:'Pet Egg',d:'Open the Pet Nest to hatch it: '+EGG_SPECIAL_CHANCE+'% a special pet (Dragon, Fairy, Phoenix, Tiger or Wolf, Class F), '+(100-EGG_SPECIAL_CHANCE)+'% a Chicken.',col:'#c79bff'};
+  if(id==='rt')return{ic:trTkIc('#9a55e0'),cls:'pu',n:'Rift Ticket',d:'One Raid Ticket for a Rift. By trade you can still receive '+TRS.tl[0]+' this week (max 99 held).',col:'#c79bff'};
+  if(id==='dt')return{ic:trTkIc('#d4452c'),cls:'epic',n:'Dungeon Ticket',d:'One Raid Ticket for a Dungeon. By trade you can still receive '+TRS.tl[1]+' this week (max 99 held).',col:'#ff9a6a'};
+  if(trIsPet(id)){const p=petParse(id.slice(2));
+    return{ic:petIcon(p.s,p.c),cls:p.s===0?'cm':PET_CLS_SLOT[p.c],n:p.s===0?'Chicken':PET_SP[p.s].n+' (Class '+PET_CLS[p.c]+')',d:(p.s===0?'A common pet.':'Class '+PET_CLS[p.c]+' pet.')+petInfoText(p.s,p.c),col:petCol(p.s,p.c)}}
+  return null}
+function trGearU(id){const x=trGearByid(id);return x?x.u:null}
+function trAddGear(u){
+  if(!TRS.a||TRS.stage>0||TRS.ra||TRS.a.u.includes(u)||!trQ(u))return;
+  if(TRS.a.u.length>=12){say('You can offer 12 gear pieces at most.','#8d9aa2',2500);return}
+  TRS.a.u.push(u);TRSEL.side='me';TRSEL.id='g:'+u;trSendOffer();trRender()}
+function trDelGear(u){if(!TRS.a||TRS.stage>0||TRS.ra||!TRS.a.u.includes(u))return;TRS.a.u=TRS.a.u.filter(x=>x!==u);TRSEL.side='bag';TRSEL.id='g:'+u;trSendOffer();trRender()}
+const trLocked=()=>!TRS.a||TRS.stage>0||TRS.ra;
+function trPut(id){ /* bag -> offer. Gear: the piece. Coins / ore: the whole stack (lower it in the details strip). Eggs, pets, tickets: one more each time. */
+  if(trLocked())return;const A=TRS.a;
+  if(trIsGear(id)){const u=trGearU(id);if(u!==null)trAddGear(u);return}
+  const tot=trTotal(id),cur=trOffered(id);if(cur>=tot)return;
+  if(id==='c'||id==='o')A[id]=tot;
+  else if(id==='e')A.e=cur+1;
+  else if(id==='rt'||id==='dt')A[id]=cur+1;
+  else if(trIsPet(id)){const k=id.slice(2);
+    if(!(cur>0)&&Object.keys(A.pt).filter(x=>A.pt[x]>0).length>=8){say('You can offer 8 kinds of pet at most.','#8d9aa2',2500);return}
+    A.pt[k]=cur+1}
+  TRSEL.side='me';TRSEL.id=id;trSendOffer();trRender()}
+function trSetAmt(id,n){ /* the amount editor of a stack in your offer */
+  if(trLocked()||trIsGear(id))return;const A=TRS.a;n=clamp(Math.floor(+n||0),0,trTotal(id));
+  if(trIsPet(id)){const k=id.slice(2);
+    if(n>0&&!(A.pt[k]>0)&&Object.keys(A.pt).filter(x=>A.pt[x]>0).length>=8){say('You can offer 8 kinds of pet at most.','#8d9aa2',2500);return}
+    if(n>0)A.pt[k]=n;else delete A.pt[k]}
+  else A[id]=n;
+  if(n<=0){TRSEL.side='bag';TRSEL.id=id}
+  trSendOffer();trRender()}
+function trTake(id){ /* offer -> bag: the whole stack goes back */
+  if(trLocked())return;
+  if(trIsGear(id)){const u=trGearU(id);if(u!==null)trDelGear(u);return}
+  if(trOffered(id)>0)trSetAmt(id,0)}
+function trDropAt(x,y){const e=document.elementFromPoint(x,y);return e?e.closest('[data-trdrop]'):null}
+function trDragBind(el,id,from){ /* from: 'bag' (a tile of the bag panel) or 'offer' (a tile of your offer) */
+  el.addEventListener('contextmenu',e=>e.preventDefault());
+  el.addEventListener('pointerdown',e=>{
+    if(e.button>0||TRD.ghost||trLocked())return;
+    const sx=e.clientX,sy=e.clientY,touch=e.pointerType!=='mouse',pid=e.pointerId;
+    let drag=false,timer=0,over=null,x=sx,y=sy;
+    const block=ev=>{if(drag&&ev.cancelable)ev.preventDefault()}; /* once the drag started, the finger must not scroll the page */
+    const place=()=>{const g=TRD.ghost;if(g){g.style.left=x+'px';g.style.top=y+'px'}};
+    const mark=z=>{if(over===z)return;if(over)over.classList.remove('dropon');over=z;if(z)z.classList.add('dropon')};
+    const begin=()=>{
+      if(drag||!el.isConnected)return;drag=true;clearTimeout(timer);
+      const g=el.cloneNode(true);g.className=(g.className||'')+' trdrag';g.classList.remove('sel');g.removeAttribute('title');document.body.appendChild(g);TRD.ghost=g;
+      el.classList.add('dragsrc');place();
+      if(navigator.vibrate)try{navigator.vibrate(12)}catch(_){}};
+    const move=ev=>{
+      if(ev.pointerId!==pid)return;x=ev.clientX;y=ev.clientY;
+      if(!drag){
+        const d=Math.hypot(x-sx,y-sy);
+        if(touch){if(d>9)stop(false)} /* a finger that moved before the hold = scrolling, not dragging */
+        else if(d>5)begin();
+        return}
+      place();mark(trDropAt(x,y))};
+    const up=ev=>{
+      if(ev.pointerId!==pid)return;
+      const z=drag?trDropAt(ev.clientX,ev.clientY):null,did=drag;
+      stop(true);
+      if(did){TRD.endT=Date.now();
+        const k=z&&z.getAttribute('data-trdrop');
+        if(k==='offer'&&from==='bag')trPut(id);
+        else if(k==='bag'&&from==='offer')trTake(id)}};
+    const stop=()=>{
+      clearTimeout(timer);mark(null);
+      document.removeEventListener('pointermove',move,true);document.removeEventListener('pointerup',up,true);document.removeEventListener('pointercancel',cancel,true);document.removeEventListener('touchmove',block,true);
+      if(TRD.ghost){TRD.ghost.remove();TRD.ghost=null}el.classList.remove('dragsrc')};
+    const cancel=ev=>{if(ev.pointerId===pid){if(drag)TRD.endT=Date.now();stop()}};
+    document.addEventListener('pointermove',move,true);document.addEventListener('pointerup',up,true);document.addEventListener('pointercancel',cancel,true);
+    document.addEventListener('touchmove',block,{capture:true,passive:false});
+    if(touch)timer=setTimeout(begin,260);
+  })}
+/* the three lists the window draws: [{id,it,qty}] */
+function trBagList(){
+  const A=TRS.a,out=[],add=(id,it)=>{const n=trTotal(id)-trOffered(id);if(n>0)out.push({id:id,it:it||null,qty:n})};
+  add('c');add('o');add('rt');add('dt');
+  for(const it of bagArr())if(!it.bd&&!A.u.includes(it.u))out.push({id:'g:'+it.u,it:it,qty:1});
+  add('e');
+  const po=petsObj();for(const k of Object.keys(po).filter(k=>po[k]>0).sort((x,y)=>{const a=petParse(x),b=petParse(y);return b.c-a.c||a.s-b.s}))add('p:'+k);
+  return out}
+function trOfferList(off,mine){
+  const out=[];
+  if(mine){for(const u of off.u){const it=trQ(u);if(it)out.push({id:'g:'+u,it:it,qty:1})}}
+  else off.it.forEach((it,i)=>out.push({id:'g:x'+i,it:it,qty:1}));
+  if(off.c>0)out.push({id:'c',qty:off.c});if(off.o>0)out.push({id:'o',qty:off.o});if(off.e>0)out.push({id:'e',qty:off.e});
+  for(const k in off.pt){const n=Math.min(99999,off.pt[k]|0);if(n>0&&petKeyClean(k))out.push({id:'p:'+k,qty:n})}
+  if(off.rt>0)out.push({id:'rt',qty:off.rt});if(off.dt>0)out.push({id:'dt',qty:off.dt});
+  return out}
+function trTile(e,side){ /* one icon tile (the same look as a bag slot) */
+  const inf=trInfo(e.id,e.it);if(!inf)return null;
+  const d=document.createElement('div');d.className='bslot mkbs trtile '+inf.cls+(TRSEL.side===side&&TRSEL.id===e.id?' sel':'');d.setAttribute('data-tid',e.id);d.innerHTML=inf.ic;
+  const q=document.createElement('span');q.className='q';q.textContent=trIsGear(e.id)?inf.t:fmtQ(e.qty);d.appendChild(q);
+  if(inf.set){const sg=document.createElement('span');sg.className='stg';sg.textContent='SET';sg.style.background=SETS[inf.set-1].c;d.appendChild(sg)}
+  d.addEventListener('click',()=>{if(trJustDragged())return;TRSEL.side=side;TRSEL.id=e.id;trRender()});
+  return d}
+function trBagPanel(list,gs){ /* LEFT: "Your bag"; also the drop zone for pieces taken back out of the offer */
+  const p=document.createElement('div');p.className='trbag'+(trLocked()?' lock':'');if(!trLocked())p.setAttribute('data-trdrop','bag');
+  const h=document.createElement('h3');h.textContent='Your bag ';const n=document.createElement('small');n.textContent=trLocked()?'(locked while ready)':'drag into your offer';h.appendChild(n);p.appendChild(h);
+  const g=document.createElement('div');g.className='trgrid';
+  if(!list.length){const e=document.createElement('div');e.className='trempty';e.textContent='Nothing left to offer.';g.appendChild(e)}
+  for(const e of list){const t=trTile(e,'bag');if(!t)continue;if(!trLocked())trDragBind(t,e.id,'bag');g.appendChild(t)}
+  p.appendChild(g);g.scrollTop=gs|0;return p}
+function trOfferCol(list,mine){ /* RIGHT: "You offer" / "<name> offers": icons only */
   const col=document.createElement('div');col.className='trcol'+(mine?' me':'');
   const h=document.createElement('h3');h.textContent=mine?'You offer':(TRS.peer||'?')+' offers';col.appendChild(h);
-  const ok=mine?!(TRS.stage>0||TRS.ra):false;
-  const items=mine?off.u.map(trQ).filter(Boolean):off.it;
-  if(!items.length&&!off.c&&!off.o&&!off.e&&!Object.keys(off.pt).length){const e=document.createElement('div');e.className='trempty';e.textContent='Nothing yet';col.appendChild(e)}
-  for(const it of items){const x=ok?trBtn('\u2715',()=>{TRS.a.u=TRS.a.u.filter(u=>u!==it.u);trSendOffer()},'sm'):null;col.appendChild(trItemRow(it,x))}
-  const line=(t)=>{const d=document.createElement('div');d.className='trline';d.textContent=t;col.appendChild(d)};
-  if(!mine){if(off.c)line('Coins: '+trFmt(off.c));if(off.o)line('Ore: '+trFmt(off.o));if(off.e)line('Pet Eggs: '+trFmt(off.e))}
-  for(const k in off.pt){if(!(off.pt[k]>0))continue;const p=petParse(k);if(p.s<0||p.s>=PET_SP.length)continue;
-    const d=document.createElement('div');d.className='trline';d.textContent=petName(p.s,p.c)+' x'+off.pt[k];
-    if(ok){d.appendChild(trBtn('\u2715',()=>{delete TRS.a.pt[k];trSendOffer()},'sm'))}col.appendChild(d)}
-  if(mine&&ok){
-    col.appendChild(trAmtRow('Coins','c',P.coins));col.appendChild(trAmtRow('Ore','o',P.ore));col.appendChild(trAmtRow('Pet Eggs','e',P.eggs|0));
-    const stacks=Object.keys(petsObj()).filter(k=>(petsObj()[k]||0)-(TRS.a.pt[k]||0)>0);
-    if(stacks.length){
-      const w=document.createElement('div');w.className='tram';const s=document.createElement('select');
-      for(const k of stacks){const p=petParse(k),o=document.createElement('option');o.value=k;o.textContent=petName(p.s,p.c)+' (have '+((petsObj()[k]||0)-(TRS.a.pt[k]||0))+')';s.appendChild(o)}
-      const n=document.createElement('input');n.type='number';n.min=1;n.value=1;n.style.width='52px';
-      w.appendChild(s);w.appendChild(n);w.appendChild(trBtn('Add pet',()=>trAddPet(s.value,+n.value||1),'sm'));col.appendChild(w)}
-    col.appendChild(trBtn(TRS.pick?'Hide gear list':'Add gear from bag',()=>{TRS.pick=!TRS.pick;trRender()},'sm'));
-    if(TRS.pick){
-      const box=document.createElement('div');box.className='trpick';
-      const spare=bagArr().filter(it=>!it.bd&&!TRS.a.u.includes(it.u));
-      if(!spare.length){const e=document.createElement('div');e.className='trempty';e.textContent='No spare gear in the bag.';box.appendChild(e)}
-      for(const it of spare){const r=trItemRow(it,null);r.classList.add('click');r.addEventListener('click',()=>{if(TRS.a.u.length>=12){say('You can offer 12 gear pieces at most.','#8d9aa2');return}TRS.a.u.push(it.u);trSendOffer()});box.appendChild(r)}
-      col.appendChild(box)}
-  }
-  body.appendChild(col)}
+  const ok=mine&&!trLocked();if(ok)col.setAttribute('data-trdrop','offer');
+  const g=document.createElement('div');g.className='trgrid troff';
+  if(!list.length){const e=document.createElement('div');e.className='trempty';e.textContent=ok?'Drag items here':'Nothing yet';g.appendChild(e)}
+  for(const e of list){const t=trTile(e,mine?'me':'peer');if(!t)continue;if(ok)trDragBind(t,e.id,'offer');g.appendChild(t)}
+  col.appendChild(g);return col}
+function trAmtBox(id){ /* amount editor of one stack in your offer: - [n] + All Remove */
+  const w=document.createElement('div'),tot=trTotal(id),cur=trOffered(id);w.className='tram';
+  w.appendChild(trBtn('\u2212',()=>trSetAmt(id,cur-1),'sm'));
+  const i=document.createElement('input');i.type='number';i.min=0;i.max=tot;i.value=cur;i.addEventListener('change',()=>trSetAmt(id,i.value));w.appendChild(i);
+  w.appendChild(trBtn('+',()=>trSetAmt(id,cur+1),'sm'));w.appendChild(trBtn('All',()=>trSetAmt(id,tot),'sm'));
+  const s=document.createElement('small');s.textContent=' / '+trFmt(tot);w.appendChild(s);return w}
+function trDetails(bagL,meL,peL){ /* the strip under the grids: what the selected tile is */
+  const box=document.createElement('div');box.className='trdet';
+  const L=TRSEL.side==='bag'?bagL:TRSEL.side==='me'?meL:TRSEL.side==='peer'?peL:[],e=L.find(x=>x.id===TRSEL.id);
+  if(!e){TRSEL.side='';TRSEL.id='';const t=document.createElement('div');t.className='tdt';t.style.color='#8d9aa2';t.textContent='Tap an item to see what it is. Drag items from your bag into your offer.';box.appendChild(t);return box}
+  const inf=trInfo(e.id,e.it),t=document.createElement('div');t.className='tdt';
+  const nm=document.createElement('b');nm.textContent=inf.n+(trIsGear(e.id)?'':' \u00d7 '+trFmt(e.qty));nm.style.color=inf.col;t.appendChild(nm);
+  const sm=document.createElement('small');sm.textContent=inf.d;t.appendChild(sm);
+  if(inf.set){const bx=document.createElement('div');bx.innerHTML=setTipHTML(inf.set);if(bx.firstChild)t.appendChild(bx.firstChild)}
+  box.appendChild(t);
+  const b=document.createElement('div');b.className='tdb';
+  if(!trLocked()){
+    if(TRSEL.side==='bag')b.appendChild(trBtn('Add to offer',()=>trPut(e.id),'pri'));
+    else if(TRSEL.side==='me'){if(!trIsGear(e.id))b.appendChild(trAmtBox(e.id));b.appendChild(trBtn('Remove',()=>trTake(e.id)))}}
+  if(b.childNodes.length)box.appendChild(b);
+  return box}
 function trRender(){
-  const body=$('trBody');if(!body||$('trade').hidden)return;body.innerHTML='';
+  const body=$('trBody');if(!body||$('trade').hidden)return;const og=body.querySelector('.trbag .trgrid'),gs=og?og.scrollTop:0;body.innerHTML='';
   if(!TRS.a){const m=document.createElement('div');m.className='trempty';m.textContent='No trade open. Tap a player and choose Trade, or type /trade name.';body.appendChild(m);return}
-  const wrap=document.createElement('div');wrap.className='trwrap';
-  trSide(wrap,TRS.a,true);trSide(wrap,TRS.b,false);body.appendChild(wrap);
+  const bagL=trBagList(),meL=trOfferList(TRS.a,true),peL=trOfferList(TRS.b,false);
+  const main=document.createElement('div');main.className='trmain';
+  main.appendChild(trBagPanel(bagL,gs));
+  const wrap=document.createElement('div');wrap.className='trwrap';wrap.appendChild(trOfferCol(meL,true));wrap.appendChild(trOfferCol(peL,false));main.appendChild(wrap);
+  body.appendChild(main);
+  body.appendChild(trDetails(bagL,meL,peL));
+  const nt=document.createElement('small');nt.className='trnote';nt.textContent='Tickets you can still receive by trade this week: '+TRS.tl[0]+' Rift, '+TRS.tl[1]+' Dungeon.';body.appendChild(nt);
   const st=document.createElement('div');st.className='trstat';
   st.textContent=TRS.stage>0?'Handing over... please wait.':TRS.ra&&TRS.rb?'Both ready':TRS.ra?'You are ready. Waiting for '+TRS.peer+'...':TRS.rb?TRS.peer+' is ready. Check their offer, then press Ready.':'Stay still: moving, using a skill or being attacked cancels the trade. Build your offer, check theirs, then press Ready.';
   body.appendChild(st);
   const bt=document.createElement('div');bt.className='bagbtns';
   if(TRS.stage===0){bt.appendChild(trBtn(TRS.ra?'Not ready':'Ready',()=>{if(!TRS.ra&&!trMine()){say('Something in your offer is no longer yours.','#ff4b38');return}trSend('rdy',{r:TRS.ra?0:1})},'pri'));bt.appendChild(trBtn('Cancel trade',()=>trSend('can')))}
   body.appendChild(bt)}
+/* ---------------- v5_597 simple trade chat: a log and one line to type, under the grids (markup #trChat in index.html, server: "say" in trade.go) ---------------- */
+function trChatDraw(){
+  const box=$('trChat'),log=$('trLog');if(!box||!log)return;
+  box.hidden=!TRS.a;log.innerHTML='';
+  const L=TRS.chat||[];
+  if(!L.length){const e=document.createElement('div');e.className='trempty';e.textContent='Chat with '+(TRS.peer||'the other player')+' here.';log.appendChild(e)}
+  for(const c of L){const d=document.createElement('div'),b=document.createElement('b');d.className='trmsg';
+    const me=c.n!==TRS.peer;b.textContent=(me?'You':c.n)+': ';b.style.color=me?'#ffd27a':'#7fe0ee';d.appendChild(b);d.appendChild(document.createTextNode(c.x));log.appendChild(d)}
+  log.scrollTop=log.scrollHeight}
+function trChatSend(){
+  const i=$('trMsg');if(!i||!TRS.a)return;const t=i.value.replace(/[\u0000-\u001f]/g,'').trim().slice(0,120);if(!t)return;
+  trSend('say',{x:t});i.value=''}
+$('trSay').addEventListener('click',trChatSend);
+$('trMsg').addEventListener('keydown',e=>{e.stopPropagation();if(e.key==='Enter'){e.preventDefault();trChatSend()}});
+$('trMsg').addEventListener('keyup',e=>e.stopPropagation());
 /* ---------------- delivery box ---------------- */
 function mktBoxPoll(){if(trOnline()&&started)netSend({t:'mkt',m:'box'})}
 function boxHas(b){return !!(b&&((b.it&&b.it.length)||(b.cr&&b.cr.length)||b.c||b.o||b.e||(b.pt&&Object.keys(b.pt).length)))}

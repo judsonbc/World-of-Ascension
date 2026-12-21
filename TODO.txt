@@ -9,7 +9,16 @@ TOP 3 (suggested first)
 [x] (v5_573) Rift runs (simple raid, Rift party of up to 5 or alone): Menu > Rift (/rift), 4 rifts with boss level and required PS, Raid Tickets (3 per day, 1 spent per member), "Create a Raid" by the party leader, instanced boss with a 10-minute timer and a HUD, reward by damage share (top damage extra gear). The first rift uses the sample numbers (Lv 130, 89,000 PS); the other three are placeholder balance. (v5_574) Search Raids done as raid lobbies (Create a Raid is listed, open join, leader kick, Auto-Start), 65 rifts. Ideas for later: Recharge (buy tickets with coins), a Spacetime Shop, floors / adds / boss mechanics, weekly rotation.  [parties, world boss]
 [x] (v5_575) Rift STRIP map: start pad, 5 monster groups of 24 (levels climb), boss arena; monster / boss DEF raised for 5 players, boss HP x12 (x41 with 5), minions respawn round the fighting boss (riftstrip.go).
 [x] (v5_586) Dungeon Raids: 15 players, 26 dungeons (every 50 boss levels), 7 groups + a medium boss in the middle group + a bigger final boss, 45 minutes, bigger rewards (top 5, last hit, medium boss bonus, first clear). Shares the Raid Ticket with the Rifts.  [parties, realms, world boss]
-[ ] Dungeons, still open: its own Boss Raid Ticket (now shared with the Rifts), a weekly rotation / weekly bonus, floors with more than one boss.  [dungeons]
+[x] (v5_588) Dungeons have their OWN Dungeon Ticket (1 a day); Rifts keep their Rift Ticket (3 a day). Separate counters, /dungeontickets for testing.  [tickets]
+[x] (v5_588) Raid boss skills: telegraphed AoE with gear-ring markers (violet floor, amber fill, two turning gear rings), different from the red player skill area. Rift boss 2 skills, Dungeon medium boss 2, Dungeon boss 5 (bossskills.go).  [bosses, telegraphs]
+[x] (v5_589) Raid Tickets as rewards: daily / weekly bonus, login calendar and streak, main and story quests, 15 achievements, World Boss (server pays once per period, raidtix.go).  [quests, achievements, world boss]
+[x] (v5_590) Rift and Dungeon raid steps in the main seal quests of worlds 2-14 (table QRAID in 03_quests.js).  [quest system]
+[ ] Dungeons, still open: a weekly rotation / weekly bonus, floors with more than one boss.  [dungeons]
+[x] (v5_591) Weekly Dungeon bonus: the first Dungeon clear of every UTC week pays extra coins, gear, eggs and tickets.
+[x] (v5_592) Boss skill phases (HP below 70% / 40% / 15%: new skills, faster, harder) for Rift and Dungeon bosses, and the World Boss now uses the same gear-ring skills.
+[x] (v5_593) Chain Link boss skill: a ring on one player that jumps to the nearest player not hit yet (gold link line).
+[x] (v5_594) Ticket shop (coins buy up to 5 Rift + 2 Dungeon Tickets a week, price rises with each one) and ticket trade (tickets in the trade window, 7 Rift + 2 Dungeon received per week at most). raidshop.go.
+[ ] Raid ideas for later: a Spacetime Shop with other raid goods, ticket price that follows the player's level.  [raids, world boss]
 [ ] (later) Hell Raid: a harder tier of the raids above (it is a tab in the sample screenshots).
 
 THINGS TO DO TOGETHER

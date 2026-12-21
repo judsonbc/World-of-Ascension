@@ -80,22 +80,23 @@ function dqPay(r){ /* r = {c coins, o ore, p potions each, tp scrolls, e eggs, g
 function dqMul(){return 1+dqStreakBonus()}
 function dqQuestReward(q,weekly){
   const m=dqMul()*(weekly?6:1)*q.w,L=Math.max(1,P.lvl);
-  return {c:Math.round((300+L*60)*m),o:Math.round((8+L/8)*m),p:Math.max(1,Math.round((weekly?10:2)*dqMul())),tp:weekly?1:0,e:0,g:-1};
+  const x=weekly&&RAID_TIX['wq:'+q.k]||[0,0]; /* v5_589 a weekly boss / treasure quest also pays a Rift Ticket */
+  return {c:Math.round((300+L*60)*m),o:Math.round((8+L/8)*m),p:Math.max(1,Math.round((weekly?10:2)*dqMul())),tp:weekly?1:0,e:0,g:-1,rt:x[0],dt:x[1]};
 }
 function dqAllReward(weekly){
-  const m=dqMul(),L=Math.max(1,P.lvl);
-  return weekly?{c:Math.round((300+L*60)*14*m),o:Math.round((8+L/8)*14*m),p:Math.round(15*m),tp:3,e:3*EGG_MULT,g:1}:{c:Math.round((300+L*60)*3*m),o:Math.round((8+L/8)*3*m),p:Math.round(4*m),tp:1,e:1*EGG_MULT,g:-1};
+  const m=dqMul(),L=Math.max(1,P.lvl),x=RAID_TIX[weekly?'wq:all':'dq:all'];
+  return Object.assign({rt:x[0],dt:x[1]},weekly?{c:Math.round((300+L*60)*14*m),o:Math.round((8+L/8)*14*m),p:Math.round(15*m),tp:3,e:3*EGG_MULT,g:1}:{c:Math.round((300+L*60)*3*m),o:Math.round((8+L/8)*3*m),p:Math.round(4*m),tp:1,e:1*EGG_MULT,g:-1});
 }
 function dqClaimQuest(weekly,i){
   dqRefresh();const q=(weekly?DQ.wq:DQ.q)[i];if(!q||q.c||q.p<q.g)return false;
-  q.c=1;const t=dqPay(dqQuestReward(q,weekly));
+  q.c=1;const t=dqPay(dqQuestReward(q,weekly));if(weekly)tixGrant('wq:'+q.k); /* v5_589 */
   say((weekly?'Weekly':'Daily')+' quest claimed: '+q.t+' \u2014 '+t+(dqStreakBonus()>0?' (streak bonus +'+Math.round(dqStreakBonus()*100)+'%)':'')+'.','#8ff0c4',7000);
   bagLog((weekly?'Weekly':'Daily')+' quest: '+q.t,'#8ff0c4');save();dqBadge();if(typeof renderBag==='function')renderBag();return true;
 }
 function dqClaimAll(weekly){
   dqRefresh();const L=weekly?DQ.wq:DQ.q;if(!L.length||!L.every(q=>q.c)||(weekly?DQ.aw:DQ.ad))return false;
   if(weekly)DQ.aw=1;else DQ.ad=1;
-  const t=dqPay(dqAllReward(weekly));
+  const t=dqPay(dqAllReward(weekly));tixGrant(weekly?'wq:all':'dq:all'); /* v5_589 */
   say((weekly?'Weekly bonus chest: ':'All daily quests done! Bonus: ')+t+'.','#ffd24a',9000);
   bagLog((weekly?'Weekly':'Daily')+' bonus: '+t,'#ffd24a');
   pop(P.x,P.y-60,weekly?'Weekly bonus!':'Daily bonus!','#ffd24a',16);ring(P.x,P.y,90,'#ffd24a');spark(P.x,P.y,'#ffd24a',26,220,1,3.2,120);SFX('levelup');
@@ -106,18 +107,18 @@ const dqClaimed=()=>(DQ.c[dqMonthKey(DQ.d)]||[]);
 const dqCanLogin=()=>DQ.d&&DQ.l!==DQ.d;
 function dqLoginReward(n){ /* n = which claim of this month (1-31) */
   const m=dqMul(),L=Math.max(1,P.lvl),ms=DQ_CAL_MS.indexOf(n);
-  return {c:Math.round((200+L*40)*(1+n*.03)*m),o:Math.round((6+L/10)*(1+n*.03)*m),p:Math.round((3+Math.floor(n/7))*m),tp:ms>=0?2:0,e:ms>=0?(ms+1)*EGG_MULT:0,g:ms>=0?(ms>=2?2:1):-1};
+  return {c:Math.round((200+L*40)*(1+n*.03)*m),o:Math.round((6+L/10)*(1+n*.03)*m),p:Math.round((3+Math.floor(n/7))*m),tp:ms>=0?2:0,e:ms>=0?(ms+1)*EGG_MULT:0,g:ms>=0?(ms>=2?2:1):-1,rt:(RAID_TIX['lg:'+n]||[0,0])[0],dt:(RAID_TIX['lg:'+n]||[0,0])[1]};
 }
 function dqClaimLogin(){
   dqRefresh();if(!dqCanLogin())return false;
   const yk=DQ.l,gap=yk?dqDayNum(DQ.d)-dqDayNum(yk):99;
   if(gap===1)DQ.s++;else{DQ.s=1;DQ.ms=0}if(DQ.s>DQ.b)DQ.b=DQ.s;DQ.l=DQ.d;
   const mk=dqMonthKey(DQ.d),L=DQ.c[mk]=DQ.c[mk]||[];L.push(+DQ.d.slice(8));
-  const n=L.length,r=dqLoginReward(n);let t=dqPay(r);
+  const n=L.length,r=dqLoginReward(n);let t=dqPay(r);tixGrant('lg:'+n); /* v5_589 */
   say('Login reward (day '+n+' this month, streak '+DQ.s+(dqStreakBonus()>0?', +'+Math.round(dqStreakBonus()*100)+'%':'')+'): '+t+'.','#8ff0c4',9000);
   bagLog('Login reward #'+n+': '+t,'#8ff0c4');
   for(const m of DQ_MS)if(DQ.s>=m&&DQ.ms<m){ /* each streak milestone is paid once per run of that length (the marker resets when the streak does) */
-    DQ.ms=m;const k=Math.round(dqMul()*(1+DQ_MS.indexOf(m)));const t2=dqPay({c:Math.round((500+P.lvl*100)*k*m/7),o:Math.round((10+P.lvl/5)*k),p:5*k,tp:k,e:(1+DQ_MS.indexOf(m))*EGG_MULT,g:m>=30?2:m>=14?1:-1});
+    DQ.ms=m;tixGrant('st:'+m);const k=Math.round(dqMul()*(1+DQ_MS.indexOf(m)));const t2=dqPay({c:Math.round((500+P.lvl*100)*k*m/7),o:Math.round((10+P.lvl/5)*k),p:5*k,tp:k,e:(1+DQ_MS.indexOf(m))*EGG_MULT,g:m>=30?2:m>=14?1:-1});
     say('Streak milestone: '+m+' days in a row! '+t2+'.','#ffd24a',10000);bagLog('Streak '+m+': '+t2,'#ffd24a');
   }
   pop(P.x,P.y-60,'Day '+n+' \u00b7 streak '+DQ.s,'#8ff0c4',16);ring(P.x,P.y,80,'#8ff0c4');spark(P.x,P.y,'#8ff0c4',20,200,1,3,110);
@@ -198,7 +199,7 @@ function dqUi(){
 }
 function dqOpen(tab){if(!started)return;const el=dqUi();dqRefresh();if(tab!==undefined)dqTab=tab;else if(dqCanLogin())dqTab=2;$('menu').hidden=true;el.hidden=false;dqRender()}
 function dqClose(){if(DQ_UI)DQ_UI.hidden=true}
-function dqRewText(r){const o=[];if(r.c)o.push(r.c.toLocaleString()+' coins');if(r.o)o.push(r.o.toLocaleString()+' ore');if(r.p)o.push(r.p+'+'+r.p+' potions');if(r.tp)o.push(r.tp+' Home Scroll'+(r.tp>1?'s':''));if(r.e)o.push(r.e+' Pet Egg'+(r.e>1?'s':''));if(r.g>=0)o.push('a '+RAR[Math.max(r.g,0)].n+'+ gear piece');return o.join(', ')}
+function dqRewText(r){const o=[];if(r.c)o.push(r.c.toLocaleString()+' coins');if(r.o)o.push(r.o.toLocaleString()+' ore');if(r.p)o.push(r.p+'+'+r.p+' potions');if(r.tp)o.push(r.tp+' Home Scroll'+(r.tp>1?'s':''));if(r.e)o.push(r.e+' Pet Egg'+(r.e>1?'s':''));if(r.g>=0)o.push('a '+RAR[Math.max(r.g,0)].n+'+ gear piece');if(r.rt||r.dt)o.push(tixTxt([r.rt|0,r.dt|0]));return o.join(', ')}
 function dqRow(title,sub,prog,goal,btn,cls,rew){
   const r=document.createElement('div');r.className='dqr'+cls;
   const a=document.createElement('div');a.className='an';a.textContent=title;r.appendChild(a);

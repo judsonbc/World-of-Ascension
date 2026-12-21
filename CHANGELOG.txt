@@ -1,3 +1,96 @@
+v5_598  IPHONE ZOOM FIX (web/index.html, web-src/client/10_main_loop.js, VERSION; client only)
+  - Double-tap / focus zoom on iPhone Safari (page zooms in and cannot be zoomed out). Three holes closed on top of v5_235 / v5_584: (1) touch-action:manipulation is now set on every element (it was only on buttons; it is not inherited; rules that set none / pan-y still win),
+    (2) on iOS every input / select / textarea is 16px (iOS zooms the page when a smaller field gets focus, e.g. the trade chat and amount boxes, and then offers no way back), (3) if the page is zoomed anyway (visualViewport scale > 1, no field being typed in) the viewport tag is re-written and the page scrolls to the top-left, which makes iOS go back to scale 1.
+  - Not tested on a real iPhone (no iOS here): the CSS and the reset logic were only syntax-checked. Please test on the phone: double-tap on the map, on the bag tiles, on the trade window, and tap into a text box and out again.
+
+v5_597  TRADE CHAT (trade.go, web-src/client/09_trade_market.js, web/index.html, VERSION; needs the new server build)
+  - The trade window has a simple chat under the buttons: a small log and one line to type (Enter or Send, 120 characters). Both players of the trade see every line ("You:" / the other name:). Lines are plain text and are not saved: the log is empty for each new trade and cleared when it ends.
+  - Server: new trade message {"t":"trade","m":"say","tr":{"x":text}}; the server cleans it (cleanChat), allows one line per 0.7 s per player and sends {"t":"trade","m":"chat","n":name,"x":text} to both players of that trade only. Chat does not touch the offers, Ready or the hand-over.
+  - Tested in headless Chrome (send, echo from a stubbed server, a line with HTML is shown as text). NOT compiled: no Go in this sandbox, so please run go build and try it between two accounts.
+
+v5_596  TRADE: BAG ON THE LEFT, EVERYTHING AS ICONS (web-src/client/09_trade_market.js, web/index.html CSS, VERSION; client only, no server change)
+  - The trade window now has "Your bag" on the LEFT and "You offer" / "<name> offers" on the RIGHT (on a phone the bag is still the left column and the two offers stack on the right).
+    The bag panel shows every tradable thing the bag window shows: spare gear, Coins, Darksteel Ore, Pet Eggs and every pet stack (Chicken and Class F-S pets), plus your Rift / Dungeon Tickets (tickets are not in the bag window, but they are tradable, so they are tiles too).
+    Potions, equipped gear, bound gear and Gold are still not tradable (the server never took them), so they are not listed.
+  - Offers are icon tiles only (same look as the bag slots, with the grade / amount in the corner). The old text rows and the Coins / Ore / Eggs / Tickets number boxes and the "Add pet" list are gone.
+    TAP a tile (yours, the bag's, or the other player's) and its name, stats / description and, for your own stacks, an amount editor (- [n] + All) and Remove show in the DETAILS strip under the grids. A bag tile has "Add to offer" there.
+  - DRAG a tile from the bag onto "You offer" (or tap it, then "Add to offer"); drag an offered tile back onto the bag (or Remove). Dropping Coins / Ore moves the whole stack (lower it with the amount editor); Eggs, pets and tickets move 1 per drop.
+    Dragging a stack back moves all of it. Limits unchanged: 12 gear pieces, 8 kinds of pet, your ticket count; the bag panel locks (no drag) while you are Ready. Mouse: drag after 5 px. Touch: press and hold ~0.25 s, then drag; a quick swipe still scrolls.
+  - The trade window is wider (900 px) so the three columns fit; on phones it no longer uses the 1.3 zoom. The messages sent to the server are exactly the same as before (same offer object), so no server build is needed.
+  - Tested in headless Chrome with a stubbed server connection: mouse drag in / back, tap + "Add to offer", amount editor, Remove, other player's tile details, Ready, touch hold-and-drag and swipe (phone portrait + landscape); the offer message was checked after each step. Not played against the real server.
+
+v5_595  TRADE: DRAG AND DROP FOR GEAR (web-src/client/09_trade_market.js, web/index.html CSS, VERSION; client only, no server change)
+  - The trade window now shows "Your bag": every spare, unbound gear piece as an icon tile under the two offer columns (it replaces the old "Add gear from bag" list). DRAG a tile up onto "You offer" to add it; DRAG an offered piece back onto the bag panel to take it out.
+    The drop zones light up while you drag. Tapping a tile still adds it, the X on an offered piece still removes it. Hover / touch a tile to see its name and stats under the grid. The 12-piece limit and the "Ready" rules are unchanged (the server never sees the drag, only the same offer message as before).
+  - Works with a mouse (drag after 5 px) and with a finger (press and hold ~0.25 s, a small vibration, then drag; a quick swipe still scrolls the list). Pointer events, so no HTML5 drag-and-drop (it does not work on most touch browsers).
+  - Tested in headless Chrome (mouse drag in, tap, drag out, drop outside any zone, touch hold-and-drag, touch swipe): the offer message and the client offer list were checked after each step. Not played in the real game.
+
+v5_594  TICKET SHOP + TICKET TRADE (new raidshop.go + raidshop_test.go, rift.go, trade.go, web-src/client 04_rift.js + 08_network_social.js + 09_trade_market.js, README.txt, TODO.txt, VERSION; needs the new server build)
+  - TICKET SHOP: coins buy a LIMITED number of extra Raid Tickets per week (UTC week, resets Monday 00:00, like the weekly Dungeon bonus): up to 5 Rift Tickets and 2 Dungeon Tickets. The price RISES with every ticket bought in the week:
+    Rift 0.5M, 1M, 1.5M, 2M, 2.5M coins; Dungeon 3M, 6M coins (the n-th ticket costs base x n). Raids window > ticket button in the title bar (the shop view; two taps to buy because the prices are high). The daily tickets (3 Rift + 1 Dungeon) are untouched,
+    so the shop is a late-game coin sink and cannot replace the daily limit. Tickets still cap at 99.
+  - TICKET TRADE: the normal trade window got "Rift Tickets" and "Dungeon Tickets" next to Coins / Ore / Pet Eggs. Tickets live on the server (rift.json), so the server moves them itself when both players have handed in (nothing is boxed, nothing can be lost or copied).
+    The tickets a player may RECEIVE by trade are capped per week (7 Rift + 2 Dungeon), so alts cannot feed one account, and nobody can hold more than 99. The window shows how many tickets you can still receive this week. The server checks the offer when it is made, when both press
+    Ready and again when the offers are handed in; if anything changed the trade stops and the items go back to their owners' boxes.
+  - HOW COINS ARE HANDLED: coins live in the player's save, which the server never opens (see trade.go). The shop works like the market "buy": the client takes the coins out FIRST and sends {"t":"rift","m":"shop","tx":"r"|"d","i":price}; the server owns the price and the weekly
+    counter, pays the ticket and answers {"t":"rfsh","k":"buy","ok":1,...}; ok 0 (sold out, price changed, holding 99, too fast) = the client gives the coins back. If no answer comes in 8 s the client asks the list: bought count up = it was paid, unchanged = it never arrived, refund.
+    The server cannot see the coins, so it cannot know whether a hacked client really paid: the weekly limit is what bounds that (at most 5 + 2 tickets a week), the same trust the market has.
+  - Messages: {"t":"rfsh","k":"buy"|"trade",...} (see the top of raidshop.go); "rfl" got "sh" = [[bought, max, next price (0 = sold out), received by trade, trade max] for Rift Tickets, the same for Dungeon Tickets]; the trade "st" message got "tk" (tickets you hold) and "tl" (tickets you can still receive);
+    a trade offer got "rt" / "dt". An old client simply never offers tickets. rift.json per account got sw / sbr / sbd / trr / trd (the week and the four weekly counters; cleared by the first access of a new week).
+  - TUNE: shopRiftWeek, shopDungeonWeek, shopRiftBase, shopDungeonBase, tradeRiftWeek, tradeDungeonWeek at the top of raidshop.go. All numbers come from the server, the client has no copy (so check_constants has nothing to compare).
+  - Tests (raidshop_test.go): price rises, wrong price / unknown ticket / sold out / cap 99 refused, a new week resets the limits, trade checks (giver holds the tickets, weekly receive limit, cap), the whole trade window flow off -> ready -> put -> done.
+    The client shop logic (price text, two-tap buy, refund on refusal, refund of an unanswered purchase, no refund when the server paid) was run in a stubbed node script.
+  - Not run: go build / go test (no Go in this sandbox), no live play. Please start the server, open Raids > ticket button, buy a ticket, and trade a ticket between two accounts.
+
+v5_593  CHAIN LINK BOSS SKILL (bossskills.go, bossskills_test.go, web-src/client 02_combat.js + 06_render3d.js + 08_network_social.js, TODO.txt, VERSION; needs the new server build)
+  - New raid / World Boss skill "Chain Link": a gear ring lands on one player; when it hits, it JUMPS to the nearest player (within 700) that this chain has not hit yet, shows a new ring there after a short wind-up (1.1 s, faster in later phases) and
+    draws a gold dashed LINK LINE from the old ring to the new one. It jumps again and again (each jump 10% weaker). Players standing together are chained one after another, so the raid has to spread out and keep moving; the boss stands still until the chain is over.
+    Jumps: Dungeon boss 3 (+1 in phase 3), World Boss 3 (+1), Rift boss 2 (+1). Unlocked: Dungeon boss and World Boss from phase 1, Rift boss in phase 3. Skill counts are now Rift 4, Dungeon 7, World Boss 6, medium boss 2.
+  - Messages: the jump ring is a normal "bsk" with an extra "f":[x,y] (where the chain came from); hits are the usual "bhit". Drawn in 2D and 3D (a flat bar under the ring, T3.bt[i].l).
+  - Tests: the chain goes p1 -> p2 -> p3 (nearest unhit first, never back to a hit player), links are announced, a chain with nobody left ends. Tune the numbers in the tables and bskChain* constants of bossskills.go.
+  - Not run: go build / go test (no Go in this sandbox), no live play.
+
+v5_592  BOSS SKILL PHASES + WORLD BOSS SKILLS (bossskills.go, bossskills_test.go, game.go, web-src/client/08_network_social.js, TODO.txt, VERSION; needs the new server build)
+  - PHASES: the Rift boss, the Dungeon boss and the World Boss go through 3 phases as their HP falls: below 70% (phase 1), 40% (phase 2) and 15% (phase 3, FINAL PHASE: OVERDRIVE). The medium boss has no phases.
+    Every phase: the boss casts sooner (pause -12% per phase), winds up faster (-6%) and hits harder (+8%), and the next skill comes within ~1 s. A banner, a ring and a screen shake announce it (server "bph"). A phase never goes back down.
+    Skills unlock by phase (field "ph" of a skill, tables at the top of bossskills.go):
+      Rift boss (3):    Gear Slam, Grinding Nova  |  phase 2: Cog Rain
+      Dungeon boss (6): Gear Slam, Grinding Nova  |  phase 1: Triple Crush  |  phase 2: Cog Rain, Gear Storm (NEW)  |  phase 3: Overdrive Crush (it replaced the old "below 30% HP" rule; in phase 3 it is used about every other skill)
+      World Boss (5):   Gear Slam, Grinding Nova  |  phase 1: Cog Rain  |  phase 2: Gear Storm  |  phase 3: Overdrive Crush
+  - GEAR STORM (new): 8 small rings in a circle round the boss; the safe places are the middle or far away.
+  - WORLD BOSS SKILLS: the World Boss uses the same telegraphed gear-ring skills in the open world (wbBossSkills, a bit weaker: damage x1.0-2.4). Only players within 1100 of it are targeted. The rings vanish when it dies or is removed.
+  - Tests: skill counts (3 / 6 / 2 / 5), phases announce and never go down, skills locked before their phase, the Overdrive Crush and the Gear Storm appear in phase 3, the World Boss casts and ignores far players.
+  - Not run: go build / go test (no Go in this sandbox), no live play.
+
+v5_591  WEEKLY DUNGEON BONUS (rift.go, raidtix_test.go, web-src/client/04_rift.js, VERSION; needs the new server build)
+  - The FIRST Dungeon you clear each week (UTC week, resets Monday 00:00) pays a bonus on top of everything else, once per account: coins and ore (1.5 x the tier-3 reward of that world x the Dungeon multiplier), 8 + 8 potions, 2 Home Scrolls, 2 Pet Eggs, one gear piece (Epic floor), 2 Rift Tickets and 1 Dungeon Ticket.
+    It is paid to everybody who was inside when the boss died and dealt damage, whatever their damage share (like a first clear), and shown in the reward message ("WEEKLY Dungeon bonus") and the result window. Tune dgWeekly / dgWeeklyRT / dgWeeklyDT in rift.go.
+  - The Raid lobby of a Dungeon shows "Weekly Dungeon bonus: ready / claimed". Kept per account in rift.json ("wk"). Server message "rfl" got "wk".
+  - Not run: go build / go test (no Go in this sandbox), no live play.
+
+v5_590  RIFT AND DUNGEON RAIDS IN THE MAIN (SEAL) QUESTS (web-src/client 03_quests.js + 04_rift.js, rift.go, VERSION; needs the new server build)
+  - Two new quest step kinds: rift n = clear n Rift raids, dng n = clear n Dungeon raids. They are added just before the final boss step of the seal quests of worlds 2-14 (qAddRaidSteps, table QRAID in 03_quests.js), so a quest still ends with the boss hand-in.
+    A raid counts while that step is active, when the raid boss was killed, you got the raid reward, and the raid boss level is at least the quest's boss level (the same "Lv N+" rule as the quest bosses, shown in the quest log).
+    Needed clears [Rift raids / Dungeon raids]: World 2-4: 1 / 0   World 5: 2 / 0   World 6-9: 2 / 1   World 10-12: 3 / 1   World 13-14: 3 / 2.
+    Why: Rifts can be run with a small party and cost one of 3 daily Rift Tickets, so every world from 2 asks for them; Dungeons need a big raid and cost the single daily Dungeon Ticket, so they only start at World 6, and 2 Dungeons (= 2 days) only at the very end. World 1 (the first quest) has none.
+    The qualifying raid levels per world (checked): W2 Rift 80-100 / Dungeon 100, W3 140 / 150, W4 180-200 / 200, W5 260-300 / 300, W6 360-400 / 400 ... W14 1260-1300 / 1300 (every world has at least one Rift and one Dungeon that count).
+  - Quest window / log / HUD line show the new steps ("Clear Rift raids (boss Lv 80+)  0/1", "Report the raid"), the "N steps" count of a seal quest grows by 1-2.
+  - Saves: a hero who is on the final boss step of a quest keeps that step (the raid steps were inserted before it); heroes on earlier steps meet the raid steps when they get there. Finished quests stay finished. The saved quest block got "rq":1 (older clients ignore it).
+  - Server: "rfr" (raid result) now has "dg" (1 = Dungeon) so the client can tell which kind was cleared. Story (side) quests are unchanged.
+  - Not run: go build / go test (no Go in this sandbox) and no live play. The step logic was only checked with a node script for the level ranges: please start the quest of a world, clear a Rift (and a Dungeon from World 6), and see the counter move.
+
+v5_589  RAID TICKETS AS REWARDS (new raidtix.go + raidtix_test.go, rift.go, worldboss.go, web-src/client 03_quests.js + 04_achievements.js + 04_daily.js + 04_rift.js + 04_worldboss.js + 08_network_social.js, tools/check_constants.js, VERSION; needs the new server build)
+  - A selection of rewards now pays Rift Tickets / Dungeon Tickets (the raid tickets of v5_588). The reward windows show them ("Reward: ... , 2 Rift Tickets"), a claim prints "Raid reward: ..." and the Raids window counters update.
+    DAILY: all 3 daily quests done = 1 Rift Ticket. WEEKLY: the bonus chest = 2 Rift + 1 Dungeon Ticket, and the weekly boss quest / treasure-cache quest = 1 Rift Ticket each.
+    LOGIN CALENDAR: claim #7, #14, #21 = 1 Rift Ticket, #28 = 2 Rift + 1 Dungeon. STREAK milestones: 7 days 1 Rift; 14 days 1 Rift + 1 Dungeon; 30 days 2 + 1; 60 days 3 + 1; 100 days 5 + 2 (once per month each).
+    QUESTS: every main world quest = 1 Rift Ticket (and 1 Dungeon Ticket in every 3rd world); the end of a world's story chapter = 1 Rift Ticket. The quest reward row shows a ticket icon.
+    ACHIEVEMENTS (15 of the bigger ones): Rising 1R, Veteran 2R, Ascendant 3R+1D, Peak of Ascension 5R+2D, Titan Bane 2R+1D, Treasure Hunter 1R, Gold Hoarder 2R, Ore Lord 2R, Breeder 2R, Master Smith 2R, S-Class Tamer 2R+1D, Gatebreaker 3R+1D, Arena Champion 2R, Chronicler 2R, World Explorer 3R+1D.
+    WORLD BOSS (killed only): damage tier 1 / 2 = 1 Rift Ticket, tier 3 = 2, the last hit +1, the top 3 damage dealers +1 Dungeon Ticket. Paid by the server at once, also to players who are offline (the reward message / login message only shows them).
+  - HOW IT IS PAID: quests, dailies and achievements live in the client save, so the client only ASKS ({"t":"rift","m":"tix","tx":"ach:l3"}). The SERVER decides the amount (tixSources + the qm:W / qc:W rules in raidtix.go) and pays each source only ONCE per period
+    (once / UTC day / UTC week / UTC month, kept per account in rift.json "gr"), so asking twice, or a rolled-back save, cannot farm tickets. Answer {"t":"rftg","ok":1,"r":..,"d":..,"tk":..,"dk":..}. Tickets are capped at 99 (raidTixCap).
+    Offline / single-player play has no server: tickets are only paid online. To change an amount edit tixSources (raidtix.go) AND RAID_TIX (04_rift.js); node tools/check_constants.js compares the two tables.
+  - Tests (raidtix_test.go): once per period, new day pays again, unknown / malformed sources pay nothing, the cap, week / month stamps, World Boss tickets (also offline). go test was NOT run here (no Go in this sandbox); the client was NOT tried in a live game.
+
 v5_588  SEPARATE RIFT / DUNGEON TICKETS + RAID BOSS SKILLS (new bossskills.go + bossskills_test.go, rift.go, riftlobby.go, game.go, rift_test.go, dungeon_test.go, web-src/client 01_core.js + 02_combat.js + 04_rift.js + 05_render2d.js + 06_render3d.js + 08_network_social.js, VERSION; needs the new server build)
   - TICKETS: a Rift and a Dungeon now have their OWN daily ticket. Rift Ticket: 3 a day (riftTicketMax), Dungeon Ticket: 1 a day (dungeonTicketMax). A Rift run spends a Rift Ticket, a Dungeon run a Dungeon Ticket; the other counter is not touched.
     Both refill at 00:00 UTC (a refill only raises, never lowers). rift.json got two fields per account (dn, dd); accounts saved before this version get their Dungeon Ticket on first use and keep their Rift Tickets as they were.

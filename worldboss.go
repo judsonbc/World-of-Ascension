@@ -68,6 +68,8 @@ type wbRew struct {
 	E  int    `json:"e"`
 	G  int    `json:"g"`
 	N  string `json:"n"`
+	RT int    `json:"rt,omitempty"` // v5_589 Rift Tickets (paid by the server in give; the client only shows them)
+	DT int    `json:"dt,omitempty"` // v5_589 Dungeon Tickets (same)
 	GL []int  `json:"gl,omitempty"` // v5_580 Rift: one gear piece per entry, the number is its rarity floor (0 Common .. 3 Legendary); G is -1 then
 }
 
@@ -257,10 +259,17 @@ func wbRewMsg(r *wbRew) []byte {
 	if len(r.GL) > 0 {
 		m["gl"] = r.GL // v5_580
 	}
+	if r.RT > 0 {
+		m["rt"] = r.RT // v5_589
+	}
+	if r.DT > 0 {
+		m["dt"] = r.DT
+	}
 	return jsonBytes(m)
 }
 
 func (w *WorldBoss) give(h *Hub, email string, r *wbRew) {
+	riftTixGiveEmail(email, r.RT, r.DT) // v5_589 the tickets are paid right here, online or not (the message / pending entry below only shows them)
 	for _, p := range h.players {
 		if p.joined && !p.gone && p.email == email {
 			p.send(wbRewMsg(r))
@@ -278,6 +287,8 @@ func (w *WorldBoss) give(h *Hub, email string, r *wbRew) {
 	q.P += r.P
 	q.TP += r.TP
 	q.E += r.E
+	q.RT += r.RT
+	q.DT += r.DT
 	if r.G > q.G {
 		q.G = r.G
 	}
@@ -435,9 +446,13 @@ func (h *Hub) wbFinish(killed bool, x, y float64) {
 		if top && tier < 3 {
 			tier++
 		}
-		w.give(h, e.Email, wbRewardFor(w.wi, tier, top, killed && e.Email == lastEmail, killed))
+		lh := killed && e.Email == lastEmail
+		wr := wbRewardFor(w.wi, tier, top, lh, killed)
+		wr.RT, wr.DT = wbTixFor(tier, top, lh, killed) // v5_589 (wbRewardFor itself is also the base of the Rift rewards, so the tickets are added here only)
+		w.give(h, e.Email, wr)
 		paid++
 	}
+	riftSave() // v5_589
 	last := &wbLast{OK: killed, W: w.wi, T: time.Now().Unix()}
 	for i, e := range rk {
 		if i >= 10 {

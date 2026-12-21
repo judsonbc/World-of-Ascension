@@ -72,6 +72,7 @@ function achRewText(a){
   const r=achReward(a),o=[r.c.toLocaleString()+' coins',r.p+' Health + '+r.p+' Mana Potions',r.o.toLocaleString()+' ore',r.tp+' Home Scroll'+(r.tp>1?'s':'')];
   if(r.e)o.push(r.e+' Pet Egg'+(r.e>1?'s':''));
   if(r.pet!==undefined)o.push('a special pet of Class '+PET_CLS[r.pet]+' (random species)');
+  {const x=RAID_TIX['ach:'+a.id];if(x)o.push(tixTxt(x))} /* v5_589 */
   return o.join(', ')+', title';
 }
 const achById=id=>ACH_LIST.find(a=>a.id===id);
@@ -103,6 +104,7 @@ function achClaim(id,quiet){
     if(!(petsObj()[petKey(sp,r.pet)]>0)&&bagCount()>=BAG_CAP){say('Your bag is full. Make room, then claim \u201c'+a.n+'\u201d again.','#ff9a7a',5000);return false}
   }
   if(r.e>0&&P.eggs===0&&bagCount()>=BAG_CAP){say('Your bag is full. Make room, then claim \u201c'+a.n+'\u201d again.','#ff9a7a',5000);return false}
+  tixGrant('ach:'+id); /* v5_589 raid tickets (the bigger achievements) */
   ACH.d[id]=1;if(a.rep){ACH.rn[id]=(ACH.rn[id]|0)+1;if(a.rs)a.rs();achSeen[id]=0}
   P.coins+=r.c;P.ore+=r.o;P.eggs=(P.eggs|0)+r.e;addPot('hp',r.p);addPot('qi',r.p);addPot('tp',r.tp);
   let pn='';if(r.pet!==undefined){petAdd(sp,r.pet,1);pn=PET_SP[sp].n+' [Class '+PET_CLS[r.pet]+']'}

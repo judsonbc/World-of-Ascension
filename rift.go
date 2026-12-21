@@ -87,6 +87,7 @@ var (
 	dgLastHitBonus = riftBonus{1.5, 10, 2, 3, 3}
 	dgMidBonus     = riftBonus{0.6, 4, 1, 1, 1}
 	dgFirstClear   = riftBonus{coin: 5.0, pots: 25, scrolls: 5, eggs: 6, gear: 3}
+	dgWeekly       = riftBonus{coin: 1.5, pots: 8, scrolls: 2, eggs: 2, gear: 2} // v5_591 WEEKLY DUNGEON BONUS: the first Dungeon clear of every UTC week (Monday 00:00) pays this on top (coins / ore = coin x the tier-3 reward of that world x dgIndMul), plus the tickets below
 )
 
 // riftBonus is an EXTRA reward on top of the individual one, paid only when the boss was killed.
@@ -167,6 +168,28 @@ func riftRewardForD(dg bool, wi, tier, rank int, lastHit, killed, mid bool) *wbR
 // Coins / ore = coin x the tier-3 individual reward of that rift's world; gear = rarity floors of the extra pieces. Paid to every player who was inside when the boss died and
 // dealt damage, whatever their damage share. Kept per account in rift.json (riftTicket.Clr). Tune here.
 var riftFirstClear = riftBonus{coin: 2.0, pots: 10, scrolls: 2, eggs: 3, gear: 2}
+
+const (
+	dgWeeklyRT = 2 // v5_591 Rift Tickets of the weekly Dungeon bonus
+	dgWeeklyDT = 1 // v5_591 Dungeon Tickets of the weekly Dungeon bonus
+)
+
+// weeklyOpen: the weekly Dungeon bonus of this account is still to be earned this week.
+func (t *riftTicket) weeklyOpen() bool { return t.Wk < tixStamp("week", time.Now()) }
+
+// dgWeeklyAdd adds the weekly Dungeon bonus to rw (the tickets are paid by the caller, riftFinish, with tixAdd).
+func dgWeeklyAdd(rw *wbRew, wi int) {
+	ref := wbRewardFor(wi, 3, false, false, true)
+	b := dgWeekly
+	rw.C += int64(math.Round(float64(ref.C) * dgIndMul * b.coin))
+	rw.O += int64(math.Round(float64(ref.O) * dgIndMul * b.coin))
+	rw.P += b.pots
+	rw.TP += b.scrolls
+	rw.E += b.eggs
+	rw.GL = append(rw.GL, b.gear)
+	rw.RT += dgWeeklyRT
+	rw.DT += dgWeeklyDT
+}
 
 func (t *riftTicket) cleared(lvl int) bool {
 	for _, v := range t.Clr {
@@ -435,8 +458,15 @@ type riftTicket struct {
 	N   int   `json:"n"`
 	Day int64 `json:"d"` // UTC day number of the last refill
 	DN  int   `json:"dn"` // v5_588 Dungeon Tickets left today
+	Wk  int64 `json:"wk,omitempty"` // v5_591 UTC week number of the last weekly Dungeon bonus (the first Dungeon clear of a week)
+	Gr  map[string]int64 `json:"gr,omitempty"` // v5_589 ticket rewards already paid: source key -> period number (raidtix.go)
 	DD  int64 `json:"dd"` // v5_588 UTC day number of the last Dungeon Ticket refill (old records have 0 = refilled on first use)
 	Clr []int `json:"c,omitempty"` // v5_581 boss levels of the rifts this account has cleared (the FIRST CLEAR reward was paid for them)
+	SW  int64 `json:"sw,omitempty"`  // v5_594 UTC week number the four counters below belong to (raidshop.go: shopRoll clears them in a new week)
+	SBR int   `json:"sbr,omitempty"` // v5_594 Rift Tickets bought in the ticket shop this week
+	SBD int   `json:"sbd,omitempty"` // v5_594 Dungeon Tickets bought in the ticket shop this week
+	TRR int   `json:"trr,omitempty"` // v5_594 Rift Tickets received by trade this week
+	TRD int   `json:"trd,omitempty"` // v5_594 Dungeon Tickets received by trade this week
 }
 
 var (
@@ -476,8 +506,10 @@ func riftKey(p *Player) string {
 }
 
 // riftGet returns the ticket record of p, refilled to riftTicketMax when a new UTC day began.
-func riftGet(p *Player) *riftTicket {
-	k := riftKey(p)
+func riftGet(p *Player) *riftTicket { return riftGetKey(riftKey(p)) }
+
+// riftGetKey: the same by account key (the lower-case e-mail, see riftKey), for rewards paid to players who may be offline.
+func riftGetKey(k string) *riftTicket {
 	today := time.Now().Unix() / 86400
 	t := riftTix[k]
 	if t == nil {
@@ -496,6 +528,7 @@ func riftGet(p *Player) *riftTicket {
 		}
 		t.DD = today
 	}
+	t.shopRoll() // v5_594 a new UTC week clears the shop / trade counters
 	return t
 }
 
@@ -535,6 +568,10 @@ func (h *Hub) onRift(p *Player, in *inMsg) {
 	case "list":
 		h.riftSendList(p)
 		h.riftLobbyState(p, "") // so a reopened window shows your lobby again
+	case "tix": // v5_589 a quest / daily / achievement asks for its ticket reward (raidtix.go)
+		h.riftTixGrant(p, in.Tx)
+	case "shop": // v5_594 buy one extra ticket with coins: tx "r" Rift / "d" Dungeon, i = the price the client paid (raidshop.go)
+		h.riftShopBuy(p, in.Tx, int64(in.I))
 	default:
 		h.riftLobbyMsg(p, in)
 	}
@@ -550,7 +587,7 @@ func (h *Hub) riftSendList(p *Player) {
 	if p.realm != nil && p.realm.rift != nil {
 		inRun = 1
 	}
-	p.send(jsonBytes(map[string]interface{}{"t": "rfl", "r": rs, "tk": riftGet(p).N, "mx": riftTicketMax, "dk": riftGet(p).DN, "dm": dungeonTicketMax, "in": inRun}))
+	p.send(jsonBytes(map[string]interface{}{"t": "rfl", "r": rs, "tk": riftGet(p).N, "mx": riftTicketMax, "dk": riftGet(p).DN, "dm": dungeonTicketMax, "wk": b2i(riftGet(p).weeklyOpen()), "sh": shopView(riftGet(p)), "in": inRun}))
 }
 
 func (h *Hub) riftNote(r *Realm, msg, col string) {
@@ -736,7 +773,8 @@ func (h *Hub) riftFinish(r *Realm, killed bool) {
 		tk := riftGet(q)
 		first := killed && x.e.d > 0 && !tk.cleared(run.def.clrKey()) // v5_581 first clear of this rift on this account (v5_586 a Dungeon has its own key)
 		mid := run.def.dg && run.midBy[x.id]                           // v5_586 hit the medium boss
-		if share < riftMinShare && rank == 0 && !lastHit && !first && !mid { // the top 3 (5), the last hit, a first clear and the medium boss are paid whatever the share
+		weekly := killed && run.def.dg && x.e.d > 0 && tk.weeklyOpen() // v5_591 the first Dungeon clear of the week
+		if share < riftMinShare && rank == 0 && !lastHit && !first && !mid && !weekly { // the top 3 (5), the last hit, a first clear and the medium boss are paid whatever the share
 			continue
 		}
 		rel := share * crew // 1.0 = an equal share of the damage
@@ -755,10 +793,19 @@ func (h *Hub) riftFinish(r *Realm, killed bool) {
 			tk.Clr = append(tk.Clr, run.def.clrKey())
 			saveTix = true
 		}
+		if weekly {
+			dgWeeklyAdd(rw, run.def.wi)
+			tk.tixAdd(rw.RT, rw.DT)
+			tk.Wk = tixStamp("week", time.Now())
+			saveTix = true
+		}
 		if killed {
 			rw.N = run.def.kind() + " cleared: " + run.def.name
 			if first {
 				rw.N += " (FIRST CLEAR bonus)"
+			}
+			if weekly {
+				rw.N += " (WEEKLY Dungeon bonus)"
 			}
 			if rank > 0 {
 				rw.N += " (Top " + itoa(rank) + " damage bonus)"
@@ -810,7 +857,7 @@ func (h *Hub) riftFinish(r *Realm, killed bool) {
 		if killed {
 			ok = 1
 		}
-		q.send(jsonBytes(map[string]interface{}{"t": "rfr", "ok": ok, "n": run.def.name, "lv": run.def.lvl, "ct": ct, "left": left, "rw": rw, "pt": party}))
+		q.send(jsonBytes(map[string]interface{}{"t": "rfr", "ok": ok, "n": run.def.name, "lv": run.def.lvl, "dg": b2i(run.def.dg), "ct": ct, "left": left, "rw": rw, "pt": party}))
 	}
 	if killed {
 		h.riftNote(r, strings.ToUpper(run.def.kind())+" CLEARED! "+run.def.name+" is done. Top damage: "+names+". You will be taken back in "+itoa(riftLinger)+" seconds.", "#ffd24a")

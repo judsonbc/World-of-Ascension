@@ -234,6 +234,7 @@ type Mon struct {
 	skCd      float64     // v5_588 seconds until the next skill
 	skLast    int         // v5_588 index of the last skill used (not used twice in a row)
 	skInit    bool        // v5_588 the first skill timer was started
+	phase     int         // v5_592 boss phase 0-3 (HP below 70% / 40% / 15%)
 }
 
 func newMon(wi int, id int, x, y float64, bi int, blvl int) *Mon {
@@ -640,6 +641,7 @@ func pullPack(m *Mon, p *Player) {
 }
 
 func (r *Realm) despawn(m *Mon) {
+	r.bossCastsClear(m) // v5_592
 	m.dead = true
 	m.state = 0
 	m.target = nil
@@ -697,7 +699,7 @@ func (r *Realm) simMon(m *Mon, dt float64) {
 		return
 	}
 	m.cd -= dt
-	if m.rift || m.mid { // v5_588 raid bosses cast telegraphed AoE skills (bossskills.go)
+	if m.rift || m.mid || m.wb { // v5_588 raid bosses cast telegraphed AoE skills (v5_592 the World Boss too) (bossskills.go)
 		r.bossSkillStep(m, dt)
 	}
 	if m.state == 1 {
