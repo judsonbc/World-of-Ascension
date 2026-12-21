@@ -30,6 +30,18 @@ const rows = [
 const hr = go.match(/var pvpHitRange = \[5\]float64\{([^}]*)\}/);
 const ranges = hr ? hr[1].split(',').map(x => Number(x.trim())) : [];
 
+// v5_589 raid ticket rewards: the table of the server (raidtix.go tixSources) and of the client (RAID_TIX) must pay the same
+{
+  const gt = fs.readFileSync(root + '/raidtix.go', 'utf8'), srv = {}, cli = {};
+  for (const m of gt.matchAll(/"([a-z]+:[a-z0-9]+)":\s*\{(\d+), (\d+), "\w+"\}/g)) srv[m[1]] = m[2] + '/' + m[3];
+  const cm = js.match(/const RAID_TIX=\{([^}]*)\}/);
+  if (cm) for (const m of cm[1].matchAll(/'([a-z]+:[a-z0-9]+)':\[(\d+),(\d+)\]/g)) cli[m[1]] = m[2] + '/' + m[3];
+  const keys = new Set([...Object.keys(srv), ...Object.keys(cli)]);
+  let tb = 0;
+  for (const k of keys) if (srv[k] !== cli[k]) { tb++; console.log('MISMATCH raid ticket ' + k + '  server=' + srv[k] + '  client=' + cli[k]); }
+  console.log((tb ? 'MISMATCH ' : 'OK       ') + 'raid ticket table (' + keys.size + ' sources)');
+  rows.push(['raid ticket table mismatches', 'tixSources', tb, 'RAID_TIX', 0]);
+}
 let bad = 0;
 for (const [label, gn, gv, jn, jv] of rows) {
   const ok = gv === jv;
