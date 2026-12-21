@@ -211,7 +211,7 @@ function stripIn(x,y,m){m=m||0;const dx=Math.abs(x-C);return y<=C-STRIP.y0+m&&y>
 function stripClamp(x,y){let yy=clamp(y,C-STRIP.y2,C-STRIP.y0);const gy=stripGateY();if(gy!==null&&yy<gy)yy=gy; /* v5_577 the gate of the first group that is not cleared (stripGateY in 04_rift.js) */
   const w=yy<C-STRIP.y1?STRIP.w2:STRIP.w1;return{x:clamp(x,C-w,C+w),y:yy}} /* keep equal to riftPlayerClamp in riftstrip.go */
 function stripPts(){const s=STRIP;return[[C-s.w1,C-s.y0],[C-s.w1,C-s.y1],[C-s.w2,C-s.y1],[C-s.w2,C-s.y2],[C+s.w2,C-s.y2],[C+s.w2,C-s.y1],[C+s.w1,C-s.y1],[C+s.w1,C-s.y0]]}
-const GAME_VERSION='v5_588'; /* v5_444 filled in by tools/build_client.js from the file VERSION (the same number as in the zip name) */
+const GAME_VERSION='v5_598'; /* v5_444 filled in by tools/build_client.js from the file VERSION (the same number as in the zip name) */
 (function(){try{const mk=()=>{const e=document.createElement('div');e.id='verTag';e.textContent=GAME_VERSION;e.style.cssText='position:fixed;right:8px;bottom:3px;z-index:101;font:600 10px/1 Figtree,Arial,sans-serif;letter-spacing:.04em;color:#ffc43d;opacity:.55;pointer-events:none;text-shadow:0 1px 2px #000;user-select:none';document.body.appendChild(e)};if(document.body)mk();else document.addEventListener('DOMContentLoaded',mk)}catch(e){}})();
 const NW=16,ARENA=0,ARENA_R=2250; /* World 0 (Arena) is the PvP arena, worlds 1-15 are the hunting worlds; keep equal to arenaWi / arenaR in game.go */
 const WORLDS=[
@@ -1384,6 +1384,9 @@ function bossTeleDraw2D(ox,oy){
   ctx.save();ctx.globalCompositeOperation='source-over';ctx.lineJoin='round';
   for(const e of btele){
     const k=Math.min(1,e.t/e.max),env=Math.min(1,e.t*6),pl=.5+.5*Math.sin(e.t*9+k*10),tn=Math.max(12,Math.round(e.r/7)),td=Math.max(7,e.r*.07);
+    if(e.f){ /* v5_593 the link line from the ring that just landed (Chain Link) */
+      ctx.save();ctx.globalAlpha=env*.9;ctx.setLineDash([16,10]);ctx.lineDashOffset=-e.t*70;ctx.lineCap='round';
+      ctx.beginPath();ctx.moveTo(e.f[0]+ox,e.f[1]+oy);ctx.lineTo(e.x+ox,e.y+oy);ctx.lineWidth=7;ctx.strokeStyle='#2b1346';ctx.stroke();ctx.lineWidth=3.5;ctx.strokeStyle='#ffd84a';ctx.stroke();ctx.restore()}
     ctx.save();ctx.translate(e.x+ox,e.y+oy);
     ctx.globalAlpha=env*(.17+.07*pl);ctx.fillStyle='#7a2cff';ctx.beginPath();ctx.arc(0,0,e.r,0,6.2832);ctx.fill();
     ctx.globalAlpha=env*(.26+.14*k);ctx.fillStyle='#ffb02e';ctx.beginPath();ctx.arc(0,0,Math.max(1,e.r*k),0,6.2832);ctx.fill();
@@ -3557,13 +3560,15 @@ $('bNest').addEventListener('click',()=>{if(started){$('menu').hidden=true;nestO
      hatch n = eggs hatched in the Pet Nest (sp:1 = only eggs that hatch a special pet). Live checks (no counter: the hand-in looks at what you own / wear right now):
      pet cls = own a special pet (not a Chicken) of class cls or better (0 F .. 6 S), forge lv n = n gear slots tempered to +lv or more (Blade / Robe count),
      gear n r g lv = n worn pieces of rarity r (0 Common .. 3 Legendary) or better, grade g (= world number) or better, forge lv or better.
+   v5_590 RAID STEPS: rift n = clear n Rift raids, dng n = clear n Dungeon raids (counters in a.tk). A raid counts when its boss level is at least the quest's boss level (qBossLo, "Lv N+") and you were rewarded in it (the boss fell).
+     They are added to the seal quests of worlds 2-14 by qAddRaidSteps (table QRAID: [rifts, dungeons] per world), as the steps just before the final boss. Change the table to change the requirements.
    When a step is complete the NPC named in `to` ('ren' | 'hua') takes it (hand-in button); an optional cost {ore,coins} is paid there (the forge / the toll).
    The LAST step's hand-in finishes the quest: reward, next world opens, title.
    State: P.q = {d:{worldNo:1}, a:{w,st,tk,fr,sg}|null, t:0|1}, saved as "q" (client side like every other rule here).
      a.st = number of the step in progress (1-based)   a.tk = counter (collect)   a.fr = bit mask (frags / scout)   a.sg = 1 boss slain   P.q.t = a title was earned
    Quest items are counters (no bag slots, cannot be traded or sold). Drops are credited by rewardKill(), so everyone who hit the monster gets them. */
 const QUEST_STRICT=false,QV=2;
-const QCNT={collect:1,mine:1,egg:1,hatch:1,hunt:1}; /* v5_394 kinds that count up in a.tk */
+const QCNT={collect:1,mine:1,egg:1,hatch:1,hunt:1,rift:1,dng:1}; /* v5_394 kinds that count up in a.tk */
 const QSTATE={pet:1,forge:1,gear:1};          /* v5_394 kinds checked live against the hero (a.dv = 1 only by the /questskip test command) */
 const QDEF={};
 const SDEF={}; /* v5_392 story chains per world, filled in 03_quests_story.js */
@@ -3724,10 +3729,20 @@ const qMons=(d,s)=>s.mons.map(i=>W[d.w].m[i]),qZones=(d,s)=>(s.zones||s.mons).ma
 /* v5_561 QUEST BOSS LEVEL RANGE: a quest boss must be between qBossLo(d) and the world's top level, never only the top level. It is the quest's level, but at least 20 levels below the world's top (World 3: Lv 130-150, not 150+; World 4: 180-200). The player's own level to start the quest (minLv) is unchanged. */
 const qBossLo=d=>Math.max(W[d.w].lo,Math.min(d.minLv,W[d.w].hi-20));
 const qBossTxt=d=>qBossLo(d)>=W[d.w].hi?'Lv '+W[d.w].hi:'Lv '+qBossLo(d)+'-'+W[d.w].hi;
+/* v5_590 raid requirements of the seal quests: world -> [Rift raids, Dungeon raids] to clear. Early worlds ask for a Rift only (Dungeons need a big raid party and have 1 ticket a day),
+   Dungeons start at World 6, the late worlds ask for 3 Rifts and 1-2 Dungeons. The steps go in just before the final boss step. */
+const QRAID={2:[1,0],3:[1,0],4:[1,0],5:[2,0],6:[2,1],7:[2,1],8:[2,1],9:[2,1],10:[3,1],11:[3,1],12:[3,1],13:[3,2],14:[3,2]};
+function qAddRaidSteps(){
+  for(const k in QRAID){const d=QDEF[k|0];if(!d||d.rqN)continue;const r=QRAID[k],lo=qBossLo(d),add=[];
+    if(r[0])add.push({k:'rift',n:r[0],to:'ren',say:'Raid the Rifts: clear <b>'+r[0]+' Rift raid'+(r[0]>1?'s':'')+'</b> whose boss is <b>Lv '+lo+'</b> or higher (Menu > Raids), then report back. A Rift costs 1 Rift Ticket.'});
+    if(r[1])add.push({k:'dng',n:r[1],to:'ren',say:'Break a Dungeon: clear <b>'+r[1]+' Dungeon raid'+(r[1]>1?'s':'')+'</b> whose boss is <b>Lv '+lo+'</b> or higher (Menu > Raids, a big raid party), then report back. A Dungeon costs 1 Dungeon Ticket.'});
+    d.steps.splice(d.steps.length-1,0,...add);d.rqN=add.length}
+}
+qAddRaidSteps();
 const qNm=(d,k)=>k==='ren'?d.giver:d.smith;
-function qStepDone(s,a){switch(s.k){case 'collect':case 'mine':case 'egg':case 'hatch':return a.tk>=s.n;case 'hunt':return a.tk>=s.n&&(a.tk2|0)>=s.m;case 'frags':case 'scout':return qBits(a.fr)>=qNeed(s);case 'boss':return !!a.sg;case 'pet':case 'forge':case 'gear':{if(a.dv)return true;const l=qLive(s);return l[0]>=l[1]}default:return true}}
+function qStepDone(s,a){switch(s.k){case 'collect':case 'mine':case 'egg':case 'hatch':case 'rift':case 'dng':return a.tk>=s.n;case 'hunt':return a.tk>=s.n&&(a.tk2|0)>=s.m;case 'frags':case 'scout':return qBits(a.fr)>=qNeed(s);case 'boss':return !!a.sg;case 'pet':case 'forge':case 'gear':{if(a.dv)return true;const l=qLive(s);return l[0]>=l[1]}default:return true}}
 const qTitle=()=>{let t='';for(let w=1;w<=QLAST+1;w++){const d=QDEF[w],sd=SDEF[w];if(d&&qDone(w))t=d.title;else if(sd&&qChainDone(w))t=sd.title}return t}; /* v5_392 chapter titles count too */
-function qSave(){const q=qs();return {v:QV,w3:1,w4:1,w6s:1,d:q.d,a:q.a,t:q.t,s:q.s,si:q.si}}
+function qSave(){const q=qs();return {v:QV,w3:1,w4:1,w6s:1,rq:1,d:q.d,a:q.a,t:q.t,s:q.s,si:q.si}}
 const qChainDoneIn=(q,w)=>!SDEF[w]||(q.s[w]|0)>=SDEF[w].q.length;
 function qLoad(s){
   const o=s&&s.q,q={d:{},a:null,t:0,s:{},si:[]};
@@ -3755,6 +3770,7 @@ function qLoad(s){
       if(d&&!(sq?(q.s[w]|0)>=sq:q.d[w])&&(sq||qChainDoneIn(q,w))){
         let st=o.a.st|0,sg=o.a.sg?1:0;
         if(!sq&&o.v!==QV&&w===1&&st===4){st=3;sg=1} /* v5_384 saves: stage 4 = Emperor's Sigil in hand = the last step done */
+        if(!sq&&!o.rq&&d.rqN&&st===d.steps.length-d.rqN)st=d.steps.length; /* v5_590 a save from before the raid steps: a hero on the final boss step stays on it (the raid steps were inserted before it) */
         st=clamp(st,1,d.steps.length);const sp=d.steps[st-1];
         q.a={w,sq,st,tk:QCNT[sp.k]?clamp(o.a.tk|0,0,sp.n):0,tk2:sp.k==='hunt'?clamp(o.a.tk2|0,0,sp.m):0,fr:(sp.k==='frags'||sp.k==='scout')?clamp(o.a.fr|0,0,(1<<(sp.k==='frags'?sp.bosses.length:sp.zones.length))-1):0,sg:sp.k==='boss'?sg:0};
       }
@@ -3828,6 +3844,15 @@ function qCount(kind,n){
   if(a.tk>=s.n)say('That is enough. Report to '+qNm(d,s.to)+' in the hub of '+W[d.w].n+'.','#ffc43d',7000);
   saveSoon();qHud();if(QUI&&!QUI.el.hidden)qRender();
 }
+/* v5_590 a raid was cleared (server message "rfr" with ok, you were rewarded): counts for a 'rift' / 'dng' step when the boss level is high enough */
+function qRaid(dg,lv){
+  const a=qAny();if(!a)return;
+  const d=qDef(a),s=qStep(a);if(!s||s.k!==(dg?'dng':'rift')||a.tk>=s.n||lv<qBossLo(d))return;
+  a.tk=Math.min(s.n,a.tk+1);
+  qGot((dg?'Dungeon raids cleared ':'Rift raids cleared ')+a.tk+'/'+s.n);
+  if(a.tk>=s.n)say('That is enough. Report to '+qNm(d,s.to)+' in the hub of '+W[d.w].n+'.','#ffc43d',7000);
+  saveSoon();qHud();if(QUI&&!QUI.el.hidden)qRender();
+}
 /* scouting: a step of kind 'scout' ticks when you stand in one of its zones */
 let qScoutT=0,qSig='';
 function qTick(dt){
@@ -3863,6 +3888,8 @@ function qObjective(){ /* short: the tracker line is narrow */
     case 'mine':return n+'mine ore veins '+a.tk+'/'+s.n;
     case 'egg':return n+'catch Pet Eggs '+a.tk+'/'+s.n;
     case 'hatch':return n+'hatch '+(s.sp?'special pets ':'eggs ')+a.tk+'/'+s.n;
+    case 'rift':return n+'clear Rift raids '+a.tk+'/'+s.n;
+    case 'dng':return n+'clear Dungeon raids '+a.tk+'/'+s.n;
     case 'pet':return n+'raise a pet to Class '+PET_CLS[s.cls];
     case 'forge':return n+'forge '+qLive(s).join('/')+' to +'+s.lv;
     case 'gear':return n+'wear '+qLive(s).join('/')+' '+qGearTxt(s);
@@ -3940,6 +3967,7 @@ function qBtnLabel(d,a,s){
     case 'mine':return 'Hand over the ore report';
     case 'egg':return 'Show the eggs you caught';
     case 'hatch':return 'Show the hatchlings';
+    case 'rift':case 'dng':return 'Report the raid';
     case 'pet':return 'Present your pet';
     case 'forge':return 'Show your forged gear';
     case 'gear':return 'Show your gear';
@@ -3958,7 +3986,7 @@ function qRows(d,s,a,i){
   }else if(s.k==='boss')out.push([s.item+' · '+W[d.w].b[s.boss][0]+' ('+qBossTxt(d)+')',past||(cur&&!!a.sg),past?'done':(cur&&a.sg)?'held':'—']);
   else if(s.k==='scout')s.zones.forEach((z,j)=>out.push(['Scout '+W[d.w].z[z],past||(cur&&!!(a.fr&(1<<j))),past?'done':(cur&&(a.fr&(1<<j)))?'seen':'—']));
   else if(s.k==='hunt'){const dn=past||(cur&&qStepDone(s,a));out.push(['Kill '+qList(qMons(d,s)),past||(cur&&a.tk>=s.n),past?'done':cur?a.tk+'/'+s.n:'0/'+s.n]);out.push(['Collect '+qPlu(s.item),past||(cur&&(a.tk2|0)>=s.m),past?'done':cur?(a.tk2|0)+'/'+s.m:'0/'+s.m])}
-  else if(s.k==='mine'||s.k==='egg'||s.k==='hatch')out.push([({mine:'Mine ore veins',egg:'Catch Pet Eggs (boss drops)',hatch:s.sp?'Hatch special pets':'Hatch eggs in the Pet Nest'})[s.k],past,past?'done':cur?a.tk+'/'+s.n:'0/'+s.n]);
+  else if(s.k==='mine'||s.k==='egg'||s.k==='hatch'||s.k==='rift'||s.k==='dng')out.push([({mine:'Mine ore veins',egg:'Catch Pet Eggs (boss drops)',hatch:s.sp?'Hatch special pets':'Hatch eggs in the Pet Nest',rift:'Clear Rift raids (boss Lv '+qBossLo(d)+'+)',dng:'Clear Dungeon raids (boss Lv '+qBossLo(d)+'+)'})[s.k],past,past?'done':cur?a.tk+'/'+s.n:'0/'+s.n]);
   else if(QSTATE[s.k]){
     const l=qLive(s),ok=past||(cur&&qStepDone(s,a));
     if(s.k==='pet')out.push(['Own a special pet of Class '+PET_CLS[s.cls]+' or better',ok,past?'done':cur?(l[0]?'best: Class '+PET_CLS[l[0]-1]:'none yet'):'—']);
@@ -3990,6 +4018,8 @@ function qBrief(d,k){
     case 'mine':return 'Mine '+s.n+' ore veins';
     case 'egg':return 'Catch '+s.n+' Pet Egg'+(s.n>1?'s':'');
     case 'hatch':return 'Hatch '+s.n+(s.sp?' special pet':' egg')+(s.n>1?'s':'');
+    case 'rift':return 'Clear '+s.n+' Rift raid'+(s.n>1?'s':'');
+    case 'dng':return 'Clear '+s.n+' Dungeon raid'+(s.n>1?'s':'');
     case 'pet':return 'Pet to Class '+PET_CLS[s.cls];
     case 'forge':return 'Forge '+(s.n>1?s.n+' pieces':'gear')+' to +'+s.lv;
     case 'gear':return 'Wear '+s.n+' '+RAR[s.r|0].n+(s.r?'+':'')+' pieces';
@@ -4003,6 +4033,7 @@ const QIC_STAR=qSvgIc('<polygon points="32,5 40,24 60,25 44,38 49,58 32,47 15,58
 const QIC_STAR_P=qSvgIc('<polygon points="32,5 40,24 60,25 44,38 49,58 32,47 15,58 20,38 4,25 24,24" fill="#8ff0b0" stroke="#1f6b3c" stroke-width="2.5"/>'); /* v5_456 green star = party share exp */
 const QIC_SCROLL=qSvgIc('<rect x="14" y="8" width="36" height="48" rx="4" fill="#f1e4c3" stroke="#8a5a2b" stroke-width="2"/><path d="M22 20h20M22 29h20M22 38h14" stroke="#8a5a2b" stroke-width="3" stroke-linecap="round"/>'); /* story item */
 const QIC_TITLE=qSvgIc('<path d="M20 6h24v22c0 8-6 13-12 15-6-2-12-7-12-15z" fill="#ffc43d" stroke="#7a5a10" stroke-width="2.5"/><path d="M32 12l3.5 7 7.5 1-5.5 5 1.5 7.5-7-4-7 4 1.5-7.5-5.5-5 7.5-1z" fill="#fff6d6"/><rect x="26" y="46" width="12" height="6" fill="#b3302c"/><rect x="20" y="52" width="24" height="6" rx="2" fill="#8a5a2b"/>'); /* title */
+const QIC_TIX=qSvgIc('<path d="M6 18h52v10a4 4 0 0 0 0 8v10H6V36a4 4 0 0 0 0-8z" fill="#9a7be0" stroke="#fff6d6" stroke-width="2.5"/><path d="M40 18v28" stroke="#fff6d6" stroke-width="2.5" stroke-dasharray="4 3"/><circle cx="23" cy="32" r="7" fill="none" stroke="#ffc43d" stroke-width="3"/><circle cx="23" cy="32" r="2.5" fill="#ffc43d"/>'); /* v5_589 raid ticket */
 const QIC_GATE=qSvgIc('<path d="M10 58V26a22 22 0 0 1 44 0v32z" fill="#4a3a6a" stroke="#d2b4ff" stroke-width="3"/><path d="M20 58V28a12 12 0 0 1 24 0v30z" fill="#9a7be0" fill-opacity=".8"/><circle cx="32" cy="38" r="4" fill="#fff6d6"/>'); /* opens a world */
 function qRewList(d){ /* [icon svg, count text, hover text, box class (same colours as the bag slots)] */
   const p=qRewPots(d),gr=(d.sq&&d.last)?2:1,ic=k=>ICONS[k]();
@@ -4013,6 +4044,7 @@ function qRewList(d){ /* [icon svg, count text, hover text, box class (same colo
   r.push([ic('hp'),String(p.hp),p.hp+' Health Potions','epic']);
   r.push([ic('qi'),String(p.qi),p.qi+' Mana Potions','']);
   r.push([ic('ck'),String(p.ck),p.ck+' Fried Chicken','epic']);
+  {const tx=tixOf((d.sq?(d.last?'qc:':null):'qm:')+d.w);if(tx)r.push([QIC_TIX,'','Raid reward: '+tixTxt(tx),'pu'])} /* v5_589 */
   const xp=Math.round((d.sq?(d.last?.2:.05):.5)*100);r.push([QIC_STAR,xp+'%',xp+'% of the exp for your next level','leg']);
   if(d.sq&&d.last)r.push([QIC_TITLE,'','chapter title: '+d.title,'pa']);else if(!d.sq)r.push([QIC_TITLE,'','title: '+d.title,'pa']);
   if(!d.sq&&W[d.next])r.push([QIC_GATE,'','opens '+W[d.next].n,'pu']);
@@ -4179,7 +4211,7 @@ function qHandIn(){
 }
 function qCompleteStory(){ /* v5_392 a story quest is finished: coins, ore, the story item; the last one of a chapter also gives the chapter title */
   const q=qs(),a=q.a,d=qDef(a),sd=SDEF[a.w];
-  q.s[a.w]=Math.max(qSN(a.w),a.sq);q.a=null;q.t=1;
+  q.s[a.w]=Math.max(qSN(a.w),a.sq);q.a=null;q.t=1;if(d.last)tixGrant('qc:'+a.w); /* v5_589 the end of a story chapter pays a Rift Ticket */
   P.coins+=d.rCoins;P.ore+=d.rOre;lootIcon('c','&#9679;',d.rCoins,'#ffc43d');lootIcon('o','&#9670;',d.rOre,'#7fe0ee');
   bagLog('+'+d.rCoins.toLocaleString()+' coins, +'+d.rOre+' darksteel ore (story quest)','#ffc43d');
   if(d.item&&!q.si.includes(d.item))q.si.push(d.item);
@@ -4200,7 +4232,7 @@ function qCompleteStory(){ /* v5_392 a story quest is finished: coins, ore, the 
 function qComplete(){
   if(qs().a&&qs().a.sq){qCompleteStory();return}
   const q=qs(),a=q.a,d=qDef(a),nx=W[d.next];
-  q.d[a.w]=1;q.a=null;q.t=1;
+  q.d[a.w]=1;q.a=null;q.t=1;tixGrant('qm:'+a.w); /* v5_589 Rift Ticket (+ Dungeon Ticket in every 3rd world) */
   P.coins+=d.rCoins;P.ore+=d.rOre;lootIcon('c','&#9679;',d.rCoins,'#ffc43d');lootIcon('o','&#9670;',d.rOre,'#7fe0ee');
   bagLog('+'+d.rCoins.toLocaleString()+' coins, +'+d.rOre+' darksteel ore (quest)','#ffc43d');
   const g=GEAR[Math.floor(rnd()*GEAR.length)];takeGear(rollGear(g,a.w,.9,Math.max(1,rollRarity()))); /* one piece, Rare or better */
@@ -5597,6 +5629,7 @@ function achRewText(a){
   const r=achReward(a),o=[r.c.toLocaleString()+' coins',r.p+' Health + '+r.p+' Mana Potions',r.o.toLocaleString()+' ore',r.tp+' Home Scroll'+(r.tp>1?'s':'')];
   if(r.e)o.push(r.e+' Pet Egg'+(r.e>1?'s':''));
   if(r.pet!==undefined)o.push('a special pet of Class '+PET_CLS[r.pet]+' (random species)');
+  {const x=RAID_TIX['ach:'+a.id];if(x)o.push(tixTxt(x))} /* v5_589 */
   return o.join(', ')+', title';
 }
 const achById=id=>ACH_LIST.find(a=>a.id===id);
@@ -5628,6 +5661,7 @@ function achClaim(id,quiet){
     if(!(petsObj()[petKey(sp,r.pet)]>0)&&bagCount()>=BAG_CAP){say('Your bag is full. Make room, then claim \u201c'+a.n+'\u201d again.','#ff9a7a',5000);return false}
   }
   if(r.e>0&&P.eggs===0&&bagCount()>=BAG_CAP){say('Your bag is full. Make room, then claim \u201c'+a.n+'\u201d again.','#ff9a7a',5000);return false}
+  tixGrant('ach:'+id); /* v5_589 raid tickets (the bigger achievements) */
   ACH.d[id]=1;if(a.rep){ACH.rn[id]=(ACH.rn[id]|0)+1;if(a.rs)a.rs();achSeen[id]=0}
   P.coins+=r.c;P.ore+=r.o;P.eggs=(P.eggs|0)+r.e;addPot('hp',r.p);addPot('qi',r.p);addPot('tp',r.tp);
   let pn='';if(r.pet!==undefined){petAdd(sp,r.pet,1);pn=PET_SP[sp].n+' [Class '+PET_CLS[r.pet]+']'}
@@ -5798,22 +5832,23 @@ function dqPay(r){ /* r = {c coins, o ore, p potions each, tp scrolls, e eggs, g
 function dqMul(){return 1+dqStreakBonus()}
 function dqQuestReward(q,weekly){
   const m=dqMul()*(weekly?6:1)*q.w,L=Math.max(1,P.lvl);
-  return {c:Math.round((300+L*60)*m),o:Math.round((8+L/8)*m),p:Math.max(1,Math.round((weekly?10:2)*dqMul())),tp:weekly?1:0,e:0,g:-1};
+  const x=weekly&&RAID_TIX['wq:'+q.k]||[0,0]; /* v5_589 a weekly boss / treasure quest also pays a Rift Ticket */
+  return {c:Math.round((300+L*60)*m),o:Math.round((8+L/8)*m),p:Math.max(1,Math.round((weekly?10:2)*dqMul())),tp:weekly?1:0,e:0,g:-1,rt:x[0],dt:x[1]};
 }
 function dqAllReward(weekly){
-  const m=dqMul(),L=Math.max(1,P.lvl);
-  return weekly?{c:Math.round((300+L*60)*14*m),o:Math.round((8+L/8)*14*m),p:Math.round(15*m),tp:3,e:3*EGG_MULT,g:1}:{c:Math.round((300+L*60)*3*m),o:Math.round((8+L/8)*3*m),p:Math.round(4*m),tp:1,e:1*EGG_MULT,g:-1};
+  const m=dqMul(),L=Math.max(1,P.lvl),x=RAID_TIX[weekly?'wq:all':'dq:all'];
+  return Object.assign({rt:x[0],dt:x[1]},weekly?{c:Math.round((300+L*60)*14*m),o:Math.round((8+L/8)*14*m),p:Math.round(15*m),tp:3,e:3*EGG_MULT,g:1}:{c:Math.round((300+L*60)*3*m),o:Math.round((8+L/8)*3*m),p:Math.round(4*m),tp:1,e:1*EGG_MULT,g:-1});
 }
 function dqClaimQuest(weekly,i){
   dqRefresh();const q=(weekly?DQ.wq:DQ.q)[i];if(!q||q.c||q.p<q.g)return false;
-  q.c=1;const t=dqPay(dqQuestReward(q,weekly));
+  q.c=1;const t=dqPay(dqQuestReward(q,weekly));if(weekly)tixGrant('wq:'+q.k); /* v5_589 */
   say((weekly?'Weekly':'Daily')+' quest claimed: '+q.t+' \u2014 '+t+(dqStreakBonus()>0?' (streak bonus +'+Math.round(dqStreakBonus()*100)+'%)':'')+'.','#8ff0c4',7000);
   bagLog((weekly?'Weekly':'Daily')+' quest: '+q.t,'#8ff0c4');save();dqBadge();if(typeof renderBag==='function')renderBag();return true;
 }
 function dqClaimAll(weekly){
   dqRefresh();const L=weekly?DQ.wq:DQ.q;if(!L.length||!L.every(q=>q.c)||(weekly?DQ.aw:DQ.ad))return false;
   if(weekly)DQ.aw=1;else DQ.ad=1;
-  const t=dqPay(dqAllReward(weekly));
+  const t=dqPay(dqAllReward(weekly));tixGrant(weekly?'wq:all':'dq:all'); /* v5_589 */
   say((weekly?'Weekly bonus chest: ':'All daily quests done! Bonus: ')+t+'.','#ffd24a',9000);
   bagLog((weekly?'Weekly':'Daily')+' bonus: '+t,'#ffd24a');
   pop(P.x,P.y-60,weekly?'Weekly bonus!':'Daily bonus!','#ffd24a',16);ring(P.x,P.y,90,'#ffd24a');spark(P.x,P.y,'#ffd24a',26,220,1,3.2,120);SFX('levelup');
@@ -5824,18 +5859,18 @@ const dqClaimed=()=>(DQ.c[dqMonthKey(DQ.d)]||[]);
 const dqCanLogin=()=>DQ.d&&DQ.l!==DQ.d;
 function dqLoginReward(n){ /* n = which claim of this month (1-31) */
   const m=dqMul(),L=Math.max(1,P.lvl),ms=DQ_CAL_MS.indexOf(n);
-  return {c:Math.round((200+L*40)*(1+n*.03)*m),o:Math.round((6+L/10)*(1+n*.03)*m),p:Math.round((3+Math.floor(n/7))*m),tp:ms>=0?2:0,e:ms>=0?(ms+1)*EGG_MULT:0,g:ms>=0?(ms>=2?2:1):-1};
+  return {c:Math.round((200+L*40)*(1+n*.03)*m),o:Math.round((6+L/10)*(1+n*.03)*m),p:Math.round((3+Math.floor(n/7))*m),tp:ms>=0?2:0,e:ms>=0?(ms+1)*EGG_MULT:0,g:ms>=0?(ms>=2?2:1):-1,rt:(RAID_TIX['lg:'+n]||[0,0])[0],dt:(RAID_TIX['lg:'+n]||[0,0])[1]};
 }
 function dqClaimLogin(){
   dqRefresh();if(!dqCanLogin())return false;
   const yk=DQ.l,gap=yk?dqDayNum(DQ.d)-dqDayNum(yk):99;
   if(gap===1)DQ.s++;else{DQ.s=1;DQ.ms=0}if(DQ.s>DQ.b)DQ.b=DQ.s;DQ.l=DQ.d;
   const mk=dqMonthKey(DQ.d),L=DQ.c[mk]=DQ.c[mk]||[];L.push(+DQ.d.slice(8));
-  const n=L.length,r=dqLoginReward(n);let t=dqPay(r);
+  const n=L.length,r=dqLoginReward(n);let t=dqPay(r);tixGrant('lg:'+n); /* v5_589 */
   say('Login reward (day '+n+' this month, streak '+DQ.s+(dqStreakBonus()>0?', +'+Math.round(dqStreakBonus()*100)+'%':'')+'): '+t+'.','#8ff0c4',9000);
   bagLog('Login reward #'+n+': '+t,'#8ff0c4');
   for(const m of DQ_MS)if(DQ.s>=m&&DQ.ms<m){ /* each streak milestone is paid once per run of that length (the marker resets when the streak does) */
-    DQ.ms=m;const k=Math.round(dqMul()*(1+DQ_MS.indexOf(m)));const t2=dqPay({c:Math.round((500+P.lvl*100)*k*m/7),o:Math.round((10+P.lvl/5)*k),p:5*k,tp:k,e:(1+DQ_MS.indexOf(m))*EGG_MULT,g:m>=30?2:m>=14?1:-1});
+    DQ.ms=m;tixGrant('st:'+m);const k=Math.round(dqMul()*(1+DQ_MS.indexOf(m)));const t2=dqPay({c:Math.round((500+P.lvl*100)*k*m/7),o:Math.round((10+P.lvl/5)*k),p:5*k,tp:k,e:(1+DQ_MS.indexOf(m))*EGG_MULT,g:m>=30?2:m>=14?1:-1});
     say('Streak milestone: '+m+' days in a row! '+t2+'.','#ffd24a',10000);bagLog('Streak '+m+': '+t2,'#ffd24a');
   }
   pop(P.x,P.y-60,'Day '+n+' \u00b7 streak '+DQ.s,'#8ff0c4',16);ring(P.x,P.y,80,'#8ff0c4');spark(P.x,P.y,'#8ff0c4',20,200,1,3,110);
@@ -5916,7 +5951,7 @@ function dqUi(){
 }
 function dqOpen(tab){if(!started)return;const el=dqUi();dqRefresh();if(tab!==undefined)dqTab=tab;else if(dqCanLogin())dqTab=2;$('menu').hidden=true;el.hidden=false;dqRender()}
 function dqClose(){if(DQ_UI)DQ_UI.hidden=true}
-function dqRewText(r){const o=[];if(r.c)o.push(r.c.toLocaleString()+' coins');if(r.o)o.push(r.o.toLocaleString()+' ore');if(r.p)o.push(r.p+'+'+r.p+' potions');if(r.tp)o.push(r.tp+' Home Scroll'+(r.tp>1?'s':''));if(r.e)o.push(r.e+' Pet Egg'+(r.e>1?'s':''));if(r.g>=0)o.push('a '+RAR[Math.max(r.g,0)].n+'+ gear piece');return o.join(', ')}
+function dqRewText(r){const o=[];if(r.c)o.push(r.c.toLocaleString()+' coins');if(r.o)o.push(r.o.toLocaleString()+' ore');if(r.p)o.push(r.p+'+'+r.p+' potions');if(r.tp)o.push(r.tp+' Home Scroll'+(r.tp>1?'s':''));if(r.e)o.push(r.e+' Pet Egg'+(r.e>1?'s':''));if(r.g>=0)o.push('a '+RAR[Math.max(r.g,0)].n+'+ gear piece');if(r.rt||r.dt)o.push(tixTxt([r.rt|0,r.dt|0]));return o.join(', ')}
 function dqRow(title,sub,prog,goal,btn,cls,rew){
   const r=document.createElement('div');r.className='dqr'+cls;
   const a=document.createElement('div');a.className='an';a.textContent=title;r.appendChild(a);
@@ -6626,13 +6661,20 @@ function lbCmd(a){
    An instanced boss run for a Rift party (up to 5 players, see 08_network_social.js partyCap) or a lone player. Menu > Rift (chat /rift): pick a rift, check the required PS and your
    Raid Tickets, "Create a Raid" (the party leader starts it for the whole party, everybody spends 1 ticket). Inside, a HUD shows the boss HP, the time left and the top damage.
    The server does everything (rift.go): the run is its own realm, the reward is the same {"t":"wbrw"} message as the World Boss reward. Protocol: see the top of rift.go. */
-const RF={on:false,n:'',hp:0,mx:0,e:0,tp:[],you:[0,0],gs:0,gg:0,gt:5,mn:false,tab:0,selTab:[],dg:false,mb:0,mg:-1,res:0,list:[],tk:0,tkMax:3,dk:0,dkMax:1,got:false,sel:0,inRun:false,selInit:false,lobbies:[],lobGot:false,lob:null,rw:null,rs:null,view:'list',pwFor:null,cr:{tx:'',pv:0,pw:'',ps:0},pk:{on:false,tab:0,got:false,a:[],f:[],c:[],sent:{}},inv:null,openOnJoin:false};
+const RF={on:false,n:'',hp:0,mx:0,e:0,tp:[],you:[0,0],gs:0,gg:0,gt:5,mn:false,tab:0,selTab:[],dg:false,mb:0,mg:-1,res:0,list:[],tk:0,tkMax:3,dk:0,dkMax:1,wk:0,sh:null,shopPend:null,shopChk:false,shopAsk:null,got:false,sel:0,inRun:false,selInit:false,lobbies:[],lobGot:false,lob:null,rw:null,rs:null,view:'list',pwFor:null,cr:{tx:'',pv:0,pw:'',ps:0},pk:{on:false,tab:0,got:false,a:[],f:[],c:[],sent:{}},inv:null,openOnJoin:false};
 const rfEsc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 /* the server moves you into / out of a run by itself (a plain "world" message): put the player at the arrival spot of the new realm like arriveWorld() does */
 /* v5_575 where you stand up (arrival, after a death): in a Rift strip the start pad, or the last group you cleared; anywhere else the hub */
 function rfCp(){const s=STRIP;if(!s)return{x:C,y:C+110};const k=Math.min(RF.gs|0,s.g.length);return{x:C+(Math.random()*2-1)*180,y:k>0?C-s.g[k-1]:C-s.y0-110}}
 function rfArrive(){{const q=rfCp();P.x=q.x;P.y=q.y}P.target=null;P.mv=null;P.task=null;P.mine=0;P.pvpT=0;P.fol=null;stopMine();ring(P.x,P.y,110,'#ffffff');ring(P.x,P.y,70,'#c58bff');spark(P.x,P.y,'#ffffff',26,240,.8,3.2,100)}
 /* v5_586 tabs: the best entry of a tab = the highest one your PS qualifies for, else the first */
+/* v5_589 RAID TICKETS AS REWARDS: [Rift Tickets, Dungeon Tickets] a source pays. The SERVER decides and pays each source once per period (day / week / month / once);
+   this table is for the texts and to know what to ask for. Keep it equal to tixSources in raidtix.go (node tools/check_constants.js compares them). qm:W / qc:W: see tixOf. The World Boss pays its tickets itself (server). */
+const RAID_TIX={'dq:all':[1,0],'wq:all':[2,1],'wq:boss':[1,0],'wq:chest':[1,0],'lg:7':[1,0],'lg:14':[1,0],'lg:21':[1,0],'lg:28':[2,1],'st:7':[1,0],'st:14':[1,1],'st:30':[2,1],'st:60':[3,1],'st:100':[5,2],
+  'ach:l1':[1,0],'ach:l2':[2,0],'ach:l3':[3,1],'ach:l4':[5,2],'ach:b3':[2,1],'ach:t2':[1,0],'ach:c2':[2,0],'ach:o3':[2,0],'ach:h3':[2,0],'ach:g3':[2,0],'ach:p4':[2,1],'ach:r2':[3,1],'ach:v3':[2,0],'ach:q2':[2,0],'ach:w3':[3,1]};
+function tixOf(k){if(RAID_TIX[k])return RAID_TIX[k];const m=/^q([mc]):([1-9]\d?)$/.exec(k);if(m){const w=+m[2];if(w>=1&&w<NW)return [1,(m[1]==='m'&&w%3===0)?1:0]}return null} /* qm:W main quest of world W (+1 Dungeon Ticket in every 3rd world), qc:W story chapter of world W */
+const tixTxt=r=>{const o=[];if(r[0])o.push(r[0]+' Rift Ticket'+(r[0]>1?'s':''));if(r[1])o.push(r[1]+' Dungeon Ticket'+(r[1]>1?'s':''));return o.join(', ')};
+function tixGrant(k){if(MP&&tixOf(k))netSend({t:'rift',m:'tix',tx:k})} /* ask the server for the ticket reward of source k (it pays once per period and answers "rftg") */
 const rfTk=d=>d&&d.dg?RF.dk:RF.tk; /* v5_588 a Rift costs a Rift Ticket (3 a day), a Dungeon a Dungeon Ticket (1 a day) */
 const rfTkName=d=>d&&d.dg?'Dungeon Ticket':'Rift Ticket';
 function rfBest(tab){const ps=psVal();let b=-1,f=-1;RF.list.forEach((x,i)=>{if((x.dg?1:0)!==tab)return;if(f<0)f=i;if(x.ps<=ps)b=i});return b>=0?b:f}
@@ -6644,9 +6686,29 @@ function rfTab(t){
 }
 function rfNet(m){
   switch(m.t){
+    case 'rftg':{if(!m.ok)break;RF.tk=m.tk|0;RF.dk=m.dk|0;const t=tixTxt([m.r|0,m.d|0]); /* v5_589 a ticket reward was paid */
+      if(t){say('Raid reward: '+t+'.','#c9a0ff',7000);bagLog('Raid reward: '+t,'#c9a0ff');pop(P.x,P.y-70,'+'+t,'#c9a0ff',14)}
+      rfRender();break}
+    case 'rfsh':{ /* v5_594 the ticket shop answered a purchase / a trade moved tickets (raidshop.go) */
+      if(m.k==='buy'){
+        const pd=RF.shopPend;RF.shopPend=null;RF.shopChk=false;RF.shopAsk=null;
+        if(m.ok){
+          RF.tk=m.tk|0;RF.dk=m.dk|0;if(Array.isArray(m.sh))RF.sh=m.sh;
+          const t='1 '+(m.d?'Dungeon Ticket':'Rift Ticket');
+          say('Ticket shop: bought '+t+' for '+(m.p|0).toLocaleString()+' coins.','#c9a0ff',7000);bagLog('Ticket shop: bought '+t,'#c9a0ff');pop(P.x,P.y-70,'+'+t,'#c9a0ff',14)}
+        else{
+          if(pd){P.coins=Math.min(2000000000,P.coins+pd.price);save()} /* the purchase did not happen: the coins come back */
+          say(String(m.x||'The ticket shop refused the purchase.')+' Your coins were returned.','#ff4b38',7000)}
+      }else if(m.k==='trade'&&m.ok){
+        RF.tk=m.tk|0;RF.dk=m.dk|0;if(Array.isArray(m.sh))RF.sh=m.sh;
+        const got=tixTxt([m.r|0,m.d|0]),gave=tixTxt([m.gr|0,m.gd|0]),bits=[];
+        if(got)bits.push('received '+got);if(gave)bits.push('gave '+gave);
+        if(bits.length){const t='Ticket trade: '+bits.join(', ')+'.';say(t,'#c9a0ff',7000);bagLog(t,'#c9a0ff')}}
+      rfRender(1);break}
     case 'rfl':
       RF.list=(m.r||[]).map(e=>({i:e[0]|0,n:String(e[1]),d:String(e[2]),w:e[3]|0,lv:e[4]|0,ps:e[5]|0,o:e[6]|0,f:e[7]|0,dg:e[8]|0,mx:e[9]|0||5,fr:e[10]||null,rw:e[11]||null}));
-      RF.tk=m.tk|0;RF.tkMax=m.mx|0||3;RF.dk=m.dk|0;RF.dkMax=m.dm|0||1;RF.inRun=!!m.in;RF.got=true;
+      RF.tk=m.tk|0;RF.tkMax=m.mx|0||3;RF.dk=m.dk|0;RF.dkMax=m.dm|0||1;RF.wk=m.wk|0;RF.inRun=!!m.in;RF.got=true;RF.sh=Array.isArray(m.sh)?m.sh:null;
+      rfShopSettle(); /* v5_594 a shop purchase that got no answer: the list says whether the server paid it */
       if(RF.sel>=RF.list.length)RF.sel=0;
       if(RF.list[RF.sel]&&(RF.list[RF.sel].dg?1:0)!==RF.tab){const b=rfBest(RF.tab);if(b>=0)RF.sel=b}
       if(!RF.selInit&&RF.list.length){RF.selInit=true;const b=rfBest(RF.tab);RF.sel=b>=0?b:0;rfAskLobbies();rfScroll=true} /* first time: the best rift (or dungeon, /dungeon) you qualify for */
@@ -6678,6 +6740,7 @@ function rfNet(m){
       rfHud();break;
     case 'rfr': /* the run is over: result window with your rewards, then you are taken out automatically */
       RF.rs={ok:!!m.ok,n:String(m.n||'Rift'),lv:m.lv|0,ct:m.ct|0,end:Date.now()+(m.left|0)*1000,got:!!m.rw,pt:(m.pt||[]).map(e=>({n:String(e[0]),d:+e[1]||0,s:+e[2]||0,r:e[3]|0,rw:e[4]||null,tr:e[5]|0,lh:!!e[6]})),tab:0};
+      if(m.ok&&m.rw)qRaid(!!m.dg,m.lv|0); /* v5_590 counts for the main quest's raid steps */
       rfResult();break;
     case 'rfe':
       if(m.x){RF.on=false;RF.res=0;RF.gs=0;RF.gg=0;RF.mn=false;RF.dg=false;RF.mb=0;RF.mg=-1;RF.rs=null;RF.rw=null;rfResClose();rfHud();rfArrive();break} /* taken out of the run (back in the world you came from) */
@@ -6771,6 +6834,7 @@ const RF_CSS=`
 #rfw .rfb{flex:0 0 auto;min-height:36px;padding:6px 16px;border-radius:7px;border:1px solid #4b6aa3;background:linear-gradient(180deg,#27406e,#1a2c4d);color:var(--paper);font:600 14px var(--body);cursor:pointer;white-space:nowrap}
 #rfw .rfb.go{border-color:#5fcf9b;background:linear-gradient(180deg,#2f8a63,#1f604a)}#rfw .rfb.dg{border-color:#c46a6a;background:linear-gradient(180deg,#7a3434,#53222a)}
 #rfw .rfb:disabled,#rfw .rfib:disabled{opacity:.42;cursor:default}
+#rfw .rfib.on{border-color:#c9a0ff;background:#2b2150}#rfw .rfib[hidden]{display:none}
 #rfw .rfbody{flex:1 1 auto;min-height:0;display:flex}
 #rfw .rfside{flex:0 0 31%;max-width:250px;min-width:128px;display:flex;flex-direction:column;overflow-y:auto;-webkit-overflow-scrolling:touch;border-right:1px solid #22345a;background:rgba(6,10,18,.5)}
 #rfw .rfside button{display:flex;align-items:center;justify-content:space-between;gap:6px;text-align:left;padding:9px 10px;border:0;border-bottom:1px solid rgba(80,110,160,.16);background:none;color:#c9d4e6;font:500 13px var(--body);cursor:pointer;flex:0 0 auto}
@@ -6882,10 +6946,11 @@ function rfUi(){
   if(RF_UI)return RF_UI;
   const st=document.createElement('style');st.textContent=RF_CSS;document.head.appendChild(st);
   const el=document.createElement('div');el.className='modal';el.id='rfw';el.hidden=true;
-  el.innerHTML='<div class="rfwin"><div class="rfhead"><h2 id="rfTitle">Rift Raid</h2><div class="rfst" id="rfHs"></div><button class="rfib" id="rfRef" type="button" title="Refresh">\u21bb</button><button class="rfib" id="rfX" type="button" title="Close">\u2715</button></div><div class="rftabrow" id="rfTabs" hidden></div><div class="rfbody" id="rfBody"></div></div>';
+  el.innerHTML='<div class="rfwin"><div class="rfhead"><h2 id="rfTitle">Rift Raid</h2><div class="rfst" id="rfHs"></div><button class="rfib" id="rfShop" type="button" title="Ticket Shop">\ud83c\udf9f</button><button class="rfib" id="rfRef" type="button" title="Refresh">\u21bb</button><button class="rfib" id="rfX" type="button" title="Close">\u2715</button></div><div class="rftabrow" id="rfTabs" hidden></div><div class="rfbody" id="rfBody"></div></div>';
   ($('wmap')?$('wmap').parentNode:document.body).appendChild(el);
   el.addEventListener('pointerdown',e=>{if(e.target===el)rfClose()});
   $('rfX').addEventListener('click',rfClose);
+  $('rfShop').addEventListener('click',()=>{RF.view=RF.view==='shop'?'list':'shop';RF.shopAsk=null;if(RF.view==='shop')netSend({t:'rift',m:'list'});rfRender(1)}); /* v5_594 */
   $('rfTabs').addEventListener('click',e=>{const b=e.target.closest('[data-tab]');if(b)rfTab(+b.getAttribute('data-tab'))});
   $('rfRef').addEventListener('click',()=>{netSend({t:'rift',m:'list'});rfAskLobbies();if(RF.pk.on)rfPkAsk()});
   addEventListener('keydown',e=>{if(e.key==='Escape'&&!el.hidden){if(RF.pk.on){rfPkClose();return}if(RF.pwFor||RF.view==='create'){RF.pwFor=null;if(RF.view==='create')RF.view='list';rfRender(1)}else rfClose()}});
@@ -6992,8 +7057,10 @@ function rfRender(force){
      tb.innerHTML='<button type="button" data-tab="0" class="'+(RF.tab===0?'on':'')+'">Rift <i>5 players</i></button><button type="button" data-tab="1" class="dgt '+(RF.tab===1?'on':'')+'">Dungeon <i>15 players</i></button>'}}}
   if(RF.view==='lobby'&&RF.lob)s=rfLobbyHtml(ps);
   else if(RF.view==='create'&&d)s=rfCreateHtml(ps,d);
+  else if(RF.view==='shop')s=rfShopHtml();
   else s=rfListHtml(ps,d);
-  title.textContent=RF.view==='lobby'&&RF.lob?'Create a Raid':RF.view==='create'?'Create a Raid':(RF.tab===1?'Dungeon Raid':'Rift Raid');
+  title.textContent=RF.view==='lobby'&&RF.lob?'Create a Raid':RF.view==='create'?'Create a Raid':RF.view==='shop'?'Ticket Shop':(RF.tab===1?'Dungeon Raid':'Rift Raid');
+  {const sb=$('rfShop');if(sb){sb.hidden=!(RF.view==='list'||RF.view==='shop');sb.classList.toggle('on',RF.view==='shop')}} /* v5_594 */
   b.innerHTML=s;
   if(RF.pwFor&&RF.view==='list')rfPwHtml();
   rfWire();
@@ -7044,6 +7111,46 @@ function rfListHtml(ps,d){
   }else s+='<div class="rfempty">No rifts.</div>';
   return s+'</div>';
 }
+/* ---- v5_594 TICKET SHOP: coins buy a limited number of extra Rift / Dungeon Tickets per week (price rises with every ticket bought). The SERVER owns price and limit (raidshop.go);
+   the coins go out of the character first (like the market) and come back if the server refuses. Players can also trade tickets in the trade window (09_trade_market.js). ---- */
+function rfShopRow(k){
+  const r=RF.sh&&RF.sh[k],nm=k?'Dungeon Ticket':'Rift Ticket',have=k?RF.dk:RF.tk;
+  if(!r)return '<div class="rfbox"><b>'+nm+'</b><span class="lb">Loading\u2026</span></div>';
+  const b=r[0]|0,mx=r[1]|0,pr=r[2]|0,ask=RF.shopAsk===k,left=mx-b;
+  const why=!pr?'Sold out this week':P.coins<pr?'Not enough coins':have>=99?'You hold the maximum (99)':'';
+  const dis=!!(why||RF.shopPend);
+  return '<div class="rfbox"><div class="rfrow2"><b style="font-size:15px">'+nm+'</b><span style="color:#9fb0c8">you have <b style="color:#e8e0ca">'+have+'</b></span></div>'
+   +'<div class="rfrow2"><span style="color:#9fb0c8">Bought this week <b style="color:#e8e0ca">'+b+'/'+mx+'</b>'+(left>0?' \u00b7 next price':'')+'</span>'+(pr?'<b style="color:#ffc43d">'+pr.toLocaleString()+' coins</b>':'')+'</div>'
+   +'<div class="rfrow2"><span style="font-size:11.5px;color:#ff9a6a">'+rfEsc(why)+'</span><button type="button" class="rfb go" data-shop="'+k+'"'+(dis?' disabled':'')+'>'+(RF.shopPend&&RF.shopPend.k===k?'Buying\u2026':ask?'Tap again to buy':'Buy 1')+'</button></div></div>';
+}
+function rfShopHtml(){
+  const r=RF.sh&&RF.sh[0],d=RF.sh&&RF.sh[1];
+  return '<div class="rfform"><div class="rfbox"><div class="lb">Ticket Shop</div><span style="font-size:12px;color:#b9c6dc">Extra Raid Tickets for coins, a few each week. Every ticket you buy makes the next one more expensive. The limits start again every Monday 00:00 UTC; your daily tickets are not affected.</span><div class="rfrow2"><span style="color:#9fb0c8">Your coins</span><b style="color:#ffc43d">'+(P.coins|0).toLocaleString()+'</b></div></div>'
+   +rfShopRow(0)+rfShopRow(1)
+   +'<div class="rfbox"><div class="lb">Trade tickets</div><span style="font-size:12px;color:#b9c6dc">Tickets can be traded like coins: stand next to a player, tap them and choose Trade (or type /trade name), then add tickets to your offer.'
+   +(r&&d?' By trade you can still receive <b>'+Math.max(0,(r[4]|0)-(r[3]|0))+' Rift</b> and <b>'+Math.max(0,(d[4]|0)-(d[3]|0))+' Dungeon</b> Tickets this week.':'')+'</span></div>'
+   +'<div class="rfrow2"><button class="rfb" id="rfShopBack" type="button" style="flex:1">Back</button></div></div>';
+}
+function rfShopBuy(k){
+  if(RF.shopPend)return;
+  const r=RF.sh&&RF.sh[k];if(!r)return;const pr=r[2]|0;
+  if(!pr||P.coins<pr||(k?RF.dk:RF.tk)>=99)return;
+  if(!(NET.on&&NET.joined)){rfToast('Not connected to the server');return}
+  if(RF.shopAsk!==k){RF.shopAsk=k;rfRender(1);setTimeout(()=>{if(RF.shopAsk===k){RF.shopAsk=null;rfRender(1)}},3000);return} /* two taps: the prices are high */
+  RF.shopAsk=null;
+  const pd={k:k,price:pr,b:r[0]|0};RF.shopPend=pd;RF.shopChk=false;
+  P.coins-=pr;save();
+  netSend({t:'rift',m:'shop',tx:k?'d':'r',i:pr});
+  setTimeout(()=>{if(RF.shopPend===pd){RF.shopChk=true;netSend({t:'rift',m:'list'})}},8000); /* no answer: ask the list, rfShopSettle() sees whether the server paid */
+  rfRender(1);
+}
+function rfShopSettle(){ /* only for a purchase that got no answer (RF.shopChk): the list was asked AFTER it, so the server has handled it. Bought count up = paid, unchanged = never arrived -> refund */
+  const pd=RF.shopPend;if(!pd||!RF.shopChk)return;
+  RF.shopPend=null;RF.shopChk=false;
+  const r=RF.sh&&RF.sh[pd.k];
+  if(r&&(r[0]|0)<=pd.b){P.coins=Math.min(2000000000,P.coins+pd.price);save();say('Ticket shop: the purchase never arrived. Your coins were returned.','#ffc43d',7000)}
+  else say('Ticket shop: your purchase went through.','#c9a0ff',6000);
+}
 function rfPwHtml(){
   const w=RF_UI.firstChild,l=RF.pwFor;if(!l)return;
   const e=document.createElement('div');e.className='rfpw';
@@ -7075,6 +7182,7 @@ function rfLobbyHtml(ps){
   const full=L.m.length>=L.mx;
   return '<div class="rflob">'+sl+'<div class="rfinfo"><div class="rfban"><b>'+rfEsc(L.t)+'</b><span>'+rfEsc(d.n)+' \u00b7 Boss Lv.'+d.lv+' \u00b7 '+RF_PRIV[L.pv]+'</span><span>Required PS <b style="color:#e8e0ca">'+L.ps.toLocaleString()+'</b></span></div>'
    +rfRow(d.dg?'My Dungeon Tickets':'My Rift Tickets',d.dg?RF.dk+'/'+RF.dkMax:RF.tk+'/'+RF.tkMax)
+   +(d.dg?rfRow('Weekly Dungeon bonus',RF.wk?'ready: your first Dungeon clear this week':'claimed (new one every Monday, UTC)'):'') /* v5_591 */
    +'<div class="rfrow2"><span>Auto-Start When Party Is Full</span><button type="button" class="rfsw'+(L.au?' on':'')+'" id="rfAuto"'+(lead?'':' disabled')+'><i></i></button></div>'
    +'<div class="lb" style="font-size:12px;color:#9fb0c8">Available Rewards</div>'+rfRwAll(d)
    +'<div style="font-size:11.5px;color:#7f94b8">'+(lead?'Anyone who fits can join without your approval. You can kick players.':'The leader starts the raid when ready.')+'<br>Tap + on an empty slot to invite online players, friends or clan mates.</div>'
@@ -7085,6 +7193,8 @@ function rfWire(){
   b.querySelectorAll('[data-pick]').forEach(e=>e.addEventListener('click',()=>rfPick(+e.getAttribute('data-pick'))));
   b.querySelectorAll('[data-join]').forEach(e=>e.addEventListener('click',()=>{const l=RF.lobbies[+e.getAttribute('data-join')];if(l)rfJoin(l)}));
   const nw=$('rfNew');if(nw)nw.addEventListener('click',rfCreateOpen);
+  b.querySelectorAll('[data-shop]').forEach(e=>e.addEventListener('click',()=>rfShopBuy(+e.getAttribute('data-shop')))); /* v5_594 */
+  const sbk=$('rfShopBack');if(sbk)sbk.addEventListener('click',()=>{RF.view='list';RF.shopAsk=null;rfRender(1)});
   b.querySelectorAll('[data-inv]').forEach(e=>{e.addEventListener('click',rfPkOpen);e.addEventListener('keydown',ev=>{if(ev.key==='Enter'||ev.key===' '){ev.preventDefault();rfPkOpen()}})});
   b.querySelectorAll('[data-kick]').forEach(e=>e.addEventListener('click',()=>netSend({t:'rift',m:'kick',i:+e.getAttribute('data-kick')})));
   const lv=$('rfLeave');if(lv)lv.addEventListener('click',()=>netSend({t:'rift',m:'leave'}));
@@ -7575,6 +7685,7 @@ function wbNet(m){
     case 'wbrw':{
       const r={c:Math.max(0,+m.c||0),o:Math.max(0,+m.o||0),p:Math.max(0,m.p|0),tp:Math.max(0,m.tp|0),e:Math.max(0,m.e|0)*EGG_MULT,g:m.g===undefined?-1:m.g|0,gl:Array.isArray(m.gl)?m.gl.slice(0,8).map(x=>Math.max(0,Math.min(3,x|0))):[]};
       let t=dqPay(r);for(const f of r.gl)t+=(t?', ':'')+dqGear(f); /* v5_580 Rift: one gear piece per entry of gl (its rarity floor) */
+      {const tt=tixTxt([m.rt|0,m.dt|0]);if(tt)t+=(t?', ':'')+tt} /* v5_589 the server already paid the tickets, this only shows them */
       if(RF.on){RF.rw={r,t};if(RF.rs)rfResult()} /* v5_574 a Rift reward: shown in the Rift result window */
       say(String(m.n||'World Boss reward')+': '+t+'.','#ffd24a',9000);bagLog(String(m.n||'World Boss reward')+': '+t,'#ffd24a');save();break}
   }
@@ -9302,6 +9413,8 @@ function bossGearGeo(teeth,rIn,rBase,rTip){
   for(const q of out)pos.push(Math.cos(q[0])*rIn,0,Math.sin(q[0])*rIn);
   for(let j=0;j<n;j++){const j1=(j+1)%n;idx.push(j,n+j,j1,j1,n+j,n+j1)}
   const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(pos,3));g.setIndex(idx);return g}
+function bossLineGeo(){ /* v5_593 a flat unit bar along X (length 1, width 1): the Chain Link line, scaled and turned per frame */
+  const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute([-.5,0,-.5,.5,0,-.5,.5,0,.5,-.5,0,.5],3));g.setIndex([0,1,2,0,2,3]);return g}
 function bossDiscGeo(){
   const pos=[0,0,0],idx=[],n=48;
   for(let i=0;i<n;i++){const a=i/n*6.2832;pos.push(Math.cos(a),0,Math.sin(a))}
@@ -9356,7 +9469,7 @@ function init3(){
   /* v5_588 raid boss skill rings: per slot a violet floor, an amber disc that grows to the edge, an outer gear ring and an inner gear ring (turning the other way) */
   T3.bt=[];{const gd=bossDiscGeo(),g1=bossGearGeo(22,.88,.98,1.08),g2=bossGearGeo(14,.78,.9,.99),
       mk=(g,c)=>{const m=new THREE.Mesh(g,new THREE.MeshBasicMaterial({color:c,transparent:true,depthWrite:false,side:THREE.DoubleSide,polygonOffset:true,polygonOffsetFactor:-3,polygonOffsetUnits:-3}));m.visible=false;m.frustumCulled=false;m.renderOrder=60;T3.sc.add(m);return m};
-    for(let i=0;i<10;i++)T3.bt.push({b:mk(gd,'#7a2cff'),p:mk(gd,'#ffb02e'),g1:mk(g1,'#ffc43d'),g2:mk(g2,'#ff8a2d')})}
+    for(let i=0;i<10;i++)T3.bt.push({b:mk(gd,'#7a2cff'),p:mk(gd,'#ffb02e'),g1:mk(g1,'#ffc43d'),g2:mk(g2,'#ff8a2d'),l:mk(bossLineGeo(),'#ffd84a')})}
   T3.dest=new THREE.Mesh(G3.ring,bm());T3.dest.material.color.set('#8fffd0');T3.dest.visible=false;T3.sc.add(T3.dest);
   T3.sel=new THREE.Mesh(G3.ring,bm());T3.sel.material.color.set('#ffc43d');T3.sc.add(T3.sel);
   const geo=new THREE.BufferGeometry();geo.setAttribute('position',new THREE.BufferAttribute(new Float32Array(3600),3));geo.setAttribute('color',new THREE.BufferAttribute(new Float32Array(3600),3));
@@ -9790,11 +9903,12 @@ function render3D(){
       if(e.k==='c'){o.r.visible=true;o.r.material.color.set('#ffffff');o.r.material.opacity=ea}
     }
     for(let i=0;i<T3.bt.length;i++){   /* v5_588 raid boss rings (btele): lie flat on the highest ground under the ring */
-      const o=T3.bt[i],e=btele[i];o.b.visible=o.p.visible=o.g1.visible=o.g2.visible=false;if(!e)continue;
+      const o=T3.bt[i],e=btele[i];o.b.visible=o.p.visible=o.g1.visible=o.g2.visible=o.l.visible=false;if(!e)continue;
       const k=Math.min(1,e.t/e.max),env=Math.min(1,e.t*6),pl=.5+.5*Math.sin(e.t*9+k*10);
       let gy=gh3(e.x,e.y);for(let j=0;j<8;j++){const a=j*.7854,h=gh3(e.x+Math.cos(a)*e.r,e.y+Math.sin(a)*e.r);if(h>gy)gy=h}
       const y=gy+7,put=(m,s,ry,op)=>{m.visible=true;m.position.set(e.x-C,y,e.y-C);m.scale.set(s,1,s);m.rotation.y=ry;m.material.opacity=op};
-      put(o.b,e.r,0,env*(.17+.07*pl));put(o.p,Math.max(1,e.r*k),0,env*(.26+.14*k));put(o.g1,e.r,e.t*.9,env*.95);put(o.g2,e.r*.72,-e.t*1.3,env*.9)
+      put(o.b,e.r,0,env*(.17+.07*pl));put(o.p,Math.max(1,e.r*k),0,env*(.26+.14*k));put(o.g1,e.r,e.t*.9,env*.95);put(o.g2,e.r*.72,-e.t*1.3,env*.9);
+      if(e.f){const dx=e.x-e.f[0],dy=e.y-e.f[1],L=Math.hypot(dx,dy);if(L>1){const m=o.l;m.visible=true;m.position.set((e.x+e.f[0])/2-C,y+3,(e.y+e.f[1])/2-C);m.scale.set(L,1,12);m.rotation.y=-Math.atan2(dy,dx);m.material.opacity=env*(.55+.3*pl)}} /* v5_593 Chain Link line */
     }
     if(P.mv&&P.dead<=0){const d=T3.dest,k=(time*1.6)%1;d.visible=true;d.position.set(P.mv.x-C,gh3(P.mv.x,P.mv.y)+5,P.mv.y-C);d.scale.setScalar(16+k*22);d.material.opacity=.95-k*.7} else T3.dest.visible=false; /* v5_110 where you are walking to */
     const tg=P.target||P.sel;T3.sel.visible=!!(tg&&!tg.dead);if(T3.sel.visible){T3.sel.position.set(tg.x-C,gh3(tg.x,tg.y)+5,tg.y-C);T3.sel.scale.setScalar(tg.r+12);T3.sel.material.opacity=.8;const atk=!!(P.target&&!P.target.dead);if(T3.selAtk!==atk){T3.selAtk=atk;T3.sel.material.color.set(atk?'#ff3a2a':'#ffc43d')}} /* v5_112 red ring while attacking, gold while only selected */
@@ -11099,7 +11213,8 @@ function netMsg(m){
     case 'bsk':if(MP){ /* v5_588 a raid boss starts a skill: gear rings on the ground, then the hit */
       const id=m.id|0,w=Math.max(.5,Math.min(5,+m.w||2)),zs=[];
       for(const q of (Array.isArray(m.z)?m.z.slice(0,8):[])){if(!Array.isArray(q))continue;const x=+q[0],y=+q[1],r=+q[2];if(!isFinite(x)||!isFinite(y)||!isFinite(r))continue;zs.push([x,y,clamp(r,30,600)])}
-      for(const q of zs)if(btele.length<10)btele.push({x:q[0],y:q[1],r:q[2],t:0,max:w,id});
+      const lf=Array.isArray(m.f)&&m.f.length>=2&&isFinite(+m.f[0])&&isFinite(+m.f[1])?[+m.f[0],+m.f[1]]:null; /* v5_593 Chain Link: the ring jumped here from the ring at f */
+      for(const q of zs)if(btele.length<10)btele.push({x:q[0],y:q[1],r:q[2],t:0,max:w,id,f:lf});
       bskRec.set(id,{z:zs,at:performance.now()});
       const o=monAt(m.i);if(o&&!o.dead)pop(o.x,o.y-o.r-34,String(m.n||'Skill').slice(0,24),'#ffb02e',15)}break;
     case 'bhit':if(MP&&P.dead<=0&&!inTown()){ /* v5_588 the ring landed on me: dodged on MY screen = no hit */
@@ -11107,6 +11222,8 @@ function netMsg(m){
       if(rec&&!rec.z.some(q=>dist(P.x,P.y,q[0],q[1])<q[2]+24))break;
       const o=monAt(m.i);if(o)o.atkT=.25;hurtPlayer(Math.max(1,m.d|0),false,o?o.lvl:P.lvl,o)}break;
     case 'bskc':btele.length=0;break;
+    case 'bph':if(MP){const t=String(m.n||'').slice(0,40),o=monAt(m.i); /* v5_592 a raid / world boss entered a new HP phase */
+      if(t){say(t,'#ffb02e',6500);if(o&&!o.dead){pop(o.x,o.y-o.r-56,t,'#ff8a2d',17);ring(o.x,o.y,200,'#ffb02e','whirl');spark(o.x,o.y,'#ffb02e',34,260,.8,3.2)}shake=Math.max(shake,.5);SFX('levelup')}}break;
     case 'o':if(ores[m.i])ores[m.i].cd=+m.cd||30;break;
     case 'pj':{const i=m.p;if(i&&i.id!==NET.id&&MP){NET.peers.set(i.id,mkPeer(i));say(String(i.n)+' entered the world.','#34e6a4')}break}
     case 'pl':{const q=NET.peers.get(m.id);if(q){NET.peers.delete(m.id);say(q.name+' left.','#8d9aa2');if(PG.id===m.id)pgClose()}break}
@@ -11157,7 +11274,7 @@ function netMsg(m){
     case 'mkt':mktNet(m);break; /* v5_364 */
     case 'freq':finvShow(m.n);break;
     case 'cl':setClan(m);break; /* v5_493 */
-    case 'rfl':case 'rfr':case 'rfo':case 'rfy':case 'rfd':case 'rfe':case 'rfc':case 'rfv':rfNet(m);break; /* v5_573 Rift runs */
+    case 'rfl':case 'rfr':case 'rfo':case 'rfy':case 'rfd':case 'rfe':case 'rfc':case 'rfv':case 'rftg':case 'rfsh':rfNet(m);break; /* v5_573 Rift runs */
     case 'wbs':case 'wbn':case 'wbd':case 'wbc':case 'wbg':case 'wbl':case 'wbx':case 'wbok':case 'wbrw':wbNet(m);break; /* v5_571 World Boss */
     case 'lbd':lbNet(m);break; /* v5_570 Leaderboards */
     case 'cw':case 'cwb':case 'cwpay':case 'cwno':case 'cwrw':cwNet(m);break; /* v5_557 Clan War */
@@ -12322,10 +12439,10 @@ setInterval(()=>{if(!CU.box.hidden)cwTick()},1000);
    Tradable: spare gear in the bag, coins, ore, pet eggs, pets. Not tradable: equipped gear, potions, the warehouse, premium gold, anything flagged bound (it.bd).
    The server never opens the character save, so the things that are "in flight" sit in the server's escrow and arrive through the DELIVERY BOX:
    boxApply() adds what the box holds to the character, saves, and only then tells the server what it took ("ack"), so nothing is lost if the page closes in between. */
-const TRS={peer:'',a:null,b:null,ra:false,rb:false,ph:0,stage:0,pick:false,inv:'',invTimer:0};
+const TRS={tk:[0,0],tl:[0,0],peer:'',a:null,b:null,ra:false,rb:false,ph:0,stage:0,pick:false,inv:'',invTimer:0};
 const TRR={x0:0,y0:0,sk0:0,abort:false}; /* v5_368 where you stood when the trade opened */
 const trOpen=()=>!!TRS.a;
-const trNew=()=>({u:[],c:0,o:0,e:0,pt:{}});
+const trNew=()=>({u:[],c:0,o:0,e:0,pt:{},rt:0,dt:0}); /* v5_594 rt / dt = Rift / Dungeon Tickets (held by the server, not in the bag) */
 const MK={lastAck:null,ackN:0,ackWait:false,ackT:0,seen:new Set(),tab:'b',list:[],t0:0,q:'',rar:'',sort:'new',pend:null,sellU:null,price:'',hrs:24,box:null,claiming:false,warned:0};
 const trFmt=n=>(+n||0).toLocaleString();
 const trQ=(u)=>bagArr().find(x=>x.u===u);
@@ -12345,9 +12462,10 @@ function trBtn(txt,fn,cls){const b=document.createElement('button');b.type='butt
 const trOnline=()=>NET.on&&NET.joined;
 /* ---------------- the offer of this player ---------------- */
 function trMine(){ /* the offer as it would be sent now; null when the character no longer owns something in it */
-  const m=TRS.a,out={it:[],c:m.c|0,o:m.o|0,e:m.e|0,pt:{}};
+  const m=TRS.a,out={it:[],c:m.c|0,o:m.o|0,e:m.e|0,pt:{},rt:m.rt|0,dt:m.dt|0};
   for(const u of m.u){const it=trQ(u);if(!it||it.bd)return null;out.it.push(trOut(it))}
   if(out.c>P.coins||out.o>P.ore||out.e>(P.eggs|0)||out.c<0||out.o<0||out.e<0)return null;
+  if(out.rt<0||out.dt<0||out.rt>TRS.tk[0]||out.dt>TRS.tk[1])return null; /* v5_594 */
   for(const k in m.pt){const n=m.pt[k]|0;if(n<=0)continue;if(n>(petsObj()[k]||0))return null;out.pt[k]=n}
   return out}
 function trSend(m,tr){netSend(tr===undefined?{t:'trade',m:m}:{t:'trade',m:m,tr:tr})}
@@ -12359,7 +12477,7 @@ function trTakeOut(o){ /* the offer leaves the character (it is now held by the 
   for(const k in o.pt){const p=petParse(k);petTake(p.s,p.c,o.pt[k])}
   if(typeof nestRender==='function')try{nestRender()}catch(e){}
   if(!$('bag').hidden)try{renderBag()}catch(e){}}
-function trOpenUi(){const m=$('trade');if(m)m.hidden=false;trRender()}
+function trOpenUi(){const m=$('trade');if(m)m.hidden=false;trRender();trChatDraw()}
 function trCloseUi(){const m=$('trade');if(m)m.hidden=true}
 function tradeRequest(name){
   if(!trOnline()){say('Trading needs the multiplayer server.','#8d9aa2');return}
@@ -12384,68 +12502,215 @@ function tradeNet(m){
     case 'st':{
       TRS.peer=String(m.n);TRS.ra=!!m.ra;TRS.rb=!!m.rb;TRS.ph=m.ph|0;
       /* my side keeps its own uid list; only the amounts echoed by the server are used to check it is in sync */
-      if(!TRS.a){TRS.a=trNew();trLockStart()}
-      const b=m.b||{};TRS.b={it:(b.it||[]).map(trSan).filter(Boolean),c:+b.c||0,o:+b.o||0,e:+b.e||0,pt:b.pt&&typeof b.pt==='object'?b.pt:{}};
+      if(!TRS.a){TRS.a=trNew();trLockStart();TRS.chat=[];trChatDraw()}
+      const b=m.b||{};TRS.b={it:(b.it||[]).map(trSan).filter(Boolean),c:+b.c||0,o:+b.o||0,e:+b.e||0,pt:b.pt&&typeof b.pt==='object'?b.pt:{},rt:Math.max(0,b.rt|0),dt:Math.max(0,b.dt|0)};
+      TRS.tk=Array.isArray(m.tk)?[Math.max(0,m.tk[0]|0),Math.max(0,m.tk[1]|0)]:[0,0];TRS.tl=Array.isArray(m.tl)?[Math.max(0,m.tl[0]|0),Math.max(0,m.tl[1]|0)]:[0,0]; /* v5_594 tickets I hold / can still receive this week */
       trInvHide();if($('trade').hidden){TRS.stage=0;TRS.pick=false}trOpenUi();break}
     case 'go':{
       const o=trMine();
       if(!o){say('Your offer changed, so the trade was cancelled.','#ff4b38');trSend('can');return}
       trTakeOut(o);TRS.stage=1;save();trSend('put',{o:o});trRender();break}
+    case 'chat':{ /* v5_597 a line of trade chat (relayed by the server to both players) */
+      if(!TRS.a)break;TRS.chat=(TRS.chat||[]).concat([{n:String(m.n||'?').slice(0,24),x:String(m.x||'').slice(0,120)}]).slice(-40);trChatDraw();break}
     case 'done':say('Trade complete. Collecting your items...','#8ff0b0',6000);trFinish();break;
     case 'end':say('Trade ended: '+String(m.x||''),'#ffc43d',6000);trFinish();break;
   }}
-function trFinish(){TRR.abort=false;TRS.a=null;TRS.b=null;TRS.stage=0;TRS.ph=0;TRS.ra=TRS.rb=false;trCloseUi();setTimeout(mktBoxPoll,250);setTimeout(mktBoxPoll,2500)}
+function trFinish(){TRS.chat=[];trChatDraw();TRR.abort=false;TRS.a=null;TRS.b=null;TRS.stage=0;TRS.ph=0;TRS.ra=TRS.rb=false;trCloseUi();setTimeout(mktBoxPoll,250);setTimeout(mktBoxPoll,2500)}
 function trInvShow(n){
   trInvHide();TRS.inv=n;const t=$('trInvT');t.innerHTML='<b></b> wants to trade with you.';t.firstChild.textContent=n;
   $('trInv').hidden=false;TRS.invTimer=setTimeout(trInvHide,30000);say(n+' wants to trade. Accept or decline at the top of the screen.','#ffc43d',8000)}
 function trInvHide(){clearTimeout(TRS.invTimer);TRS.inv='';const e=$('trInv');if(e)e.hidden=true}
 /* ---------------- the trade window ---------------- */
-function trAddPet(k,n){const have=petsObj()[k]||0,cur=TRS.a.pt[k]||0;n=Math.max(0,Math.min(n|0,have-cur));if(n<=0)return;TRS.a.pt[k]=cur+n;trSendOffer()}
-function trAmtRow(lbl,key,max){
-  const w=document.createElement('label');w.className='tram';w.appendChild(document.createTextNode(lbl+' '));
-  const i=document.createElement('input');i.type='number';i.min=0;i.max=max;i.value=TRS.a[key]||0;i.disabled=TRS.stage>0||TRS.ra;
-  i.addEventListener('change',()=>{TRS.a[key]=clamp(Math.floor(+i.value||0),0,max);trSendOffer()});w.appendChild(i);
-  const s=document.createElement('small');s.textContent=' / '+trFmt(max);w.appendChild(s);return w}
-function trSide(body,off,mine){
+/* v5_596 LAYOUT: "Your bag" on the LEFT (everything the bag window shows that can be traded: spare gear, coins, ore, pet eggs, pets, plus your Rift / Dungeon Tickets),
+   "You offer" and "<name> offers" on the RIGHT. Everything is an ICON tile (no text rows). Tap a tile (yours or theirs) to select it: its name, stats and, for your own stacks,
+   an amount editor show in the details strip under the grids. DRAG a tile from the bag onto "You offer" (or tap it and press "Add to offer"); drag an offered tile back onto the bag
+   (or press "Remove"). Pointer events, so it works with a mouse and with a finger (touch: press and hold ~0.25 s, then drag; a quick swipe still scrolls the list).
+   Tile ids: 'g:<uid>' gear, 'c' coins, 'o' ore, 'e' pet eggs, 'p:<s:c>' a pet stack, 'rt' / 'dt' tickets. Potions and equipped gear are not tradable (as before). */
+const TRD={endT:0,ghost:null},TRSEL={side:'',id:''};
+const trJustDragged=()=>Date.now()-TRD.endT<350;
+const trIsGear=id=>id.slice(0,2)==='g:',trIsPet=id=>id.slice(0,2)==='p:';
+const trTkIc=col=>svgW('<path d="M7 19h50v10a4 4 0 0 0 0 8v10H7V37a4 4 0 0 0 0-8z" fill="'+col+'" stroke="#fff" stroke-width="2.5" stroke-linejoin="round"/><path d="M23 19v28" stroke="#fff" stroke-width="2.5" stroke-dasharray="3 3"/><path d="M38 27l3 6 6 1-4.5 4 1.5 6-6-3.5L32 44l1.5-6-4.5-4 6-1z" fill="#fff" opacity=".9"/>');
+function trTotal(id){ /* how many of this you own in all (what is in the offer is still counted: it only leaves the character when the trade is handed over) */
+  if(id==='c')return P.coins|0;if(id==='o')return P.ore|0;if(id==='e')return P.eggs|0;
+  if(id==='rt')return TRS.tk[0]|0;if(id==='dt')return TRS.tk[1]|0;
+  if(trIsPet(id))return petsObj()[id.slice(2)]|0;
+  return trIsGear(id)&&trGearByid(id)?1:0}
+function trGearByid(id){return bagArr().find(x=>'g:'+x.u===id)||null}
+function trOffered(id,m){m=m||TRS.a;
+  if(id==='c'||id==='o'||id==='e'||id==='rt'||id==='dt')return m[id]|0;
+  if(trIsPet(id))return m.pt[id.slice(2)]|0;
+  return trIsGear(id)&&m.u.some(u=>'g:'+u===id)?1:0}
+function trInfo(id,it){ /* what a tile shows: icon, rarity class, little corner text, name, description, name colour */
+  if(trIsGear(id)){const q=GEAR.find(z=>z.k===it.slot),rc=RAR[it.r]||RAR[0],set=it.set>0&&setOk(it.set)?it.set:0;
+    return{ic:ICONS[q.k](rc.c),cls:rc.cls||'rare',n:trName(it)+' (G'+it.g+')',d:statTxt(it.st,0,null),col:set?SETS[set-1].c:rc.c,set:set,t:'G'+it.g}}
+  if(id==='c')return{ic:ICONS.coin(),cls:'leg',n:'Coins',d:'Spend them at the Potion Merchant.',col:'#ffd27a'};
+  if(id==='o')return{ic:ICONS.ore(),cls:'leg',n:'Darksteel Ore',d:'Temper your gear at the Lotus Forge (O in a hub).',col:'#7fe0ee'};
+  if(id==='e')return{ic:ICONS.egg(),cls:'pu',n:'Pet Egg',d:'Open the Pet Nest to hatch it: '+EGG_SPECIAL_CHANCE+'% a special pet (Dragon, Fairy, Phoenix, Tiger or Wolf, Class F), '+(100-EGG_SPECIAL_CHANCE)+'% a Chicken.',col:'#c79bff'};
+  if(id==='rt')return{ic:trTkIc('#9a55e0'),cls:'pu',n:'Rift Ticket',d:'One Raid Ticket for a Rift. By trade you can still receive '+TRS.tl[0]+' this week (max 99 held).',col:'#c79bff'};
+  if(id==='dt')return{ic:trTkIc('#d4452c'),cls:'epic',n:'Dungeon Ticket',d:'One Raid Ticket for a Dungeon. By trade you can still receive '+TRS.tl[1]+' this week (max 99 held).',col:'#ff9a6a'};
+  if(trIsPet(id)){const p=petParse(id.slice(2));
+    return{ic:petIcon(p.s,p.c),cls:p.s===0?'cm':PET_CLS_SLOT[p.c],n:p.s===0?'Chicken':PET_SP[p.s].n+' (Class '+PET_CLS[p.c]+')',d:(p.s===0?'A common pet.':'Class '+PET_CLS[p.c]+' pet.')+petInfoText(p.s,p.c),col:petCol(p.s,p.c)}}
+  return null}
+function trGearU(id){const x=trGearByid(id);return x?x.u:null}
+function trAddGear(u){
+  if(!TRS.a||TRS.stage>0||TRS.ra||TRS.a.u.includes(u)||!trQ(u))return;
+  if(TRS.a.u.length>=12){say('You can offer 12 gear pieces at most.','#8d9aa2',2500);return}
+  TRS.a.u.push(u);TRSEL.side='me';TRSEL.id='g:'+u;trSendOffer();trRender()}
+function trDelGear(u){if(!TRS.a||TRS.stage>0||TRS.ra||!TRS.a.u.includes(u))return;TRS.a.u=TRS.a.u.filter(x=>x!==u);TRSEL.side='bag';TRSEL.id='g:'+u;trSendOffer();trRender()}
+const trLocked=()=>!TRS.a||TRS.stage>0||TRS.ra;
+function trPut(id){ /* bag -> offer. Gear: the piece. Coins / ore: the whole stack (lower it in the details strip). Eggs, pets, tickets: one more each time. */
+  if(trLocked())return;const A=TRS.a;
+  if(trIsGear(id)){const u=trGearU(id);if(u!==null)trAddGear(u);return}
+  const tot=trTotal(id),cur=trOffered(id);if(cur>=tot)return;
+  if(id==='c'||id==='o')A[id]=tot;
+  else if(id==='e')A.e=cur+1;
+  else if(id==='rt'||id==='dt')A[id]=cur+1;
+  else if(trIsPet(id)){const k=id.slice(2);
+    if(!(cur>0)&&Object.keys(A.pt).filter(x=>A.pt[x]>0).length>=8){say('You can offer 8 kinds of pet at most.','#8d9aa2',2500);return}
+    A.pt[k]=cur+1}
+  TRSEL.side='me';TRSEL.id=id;trSendOffer();trRender()}
+function trSetAmt(id,n){ /* the amount editor of a stack in your offer */
+  if(trLocked()||trIsGear(id))return;const A=TRS.a;n=clamp(Math.floor(+n||0),0,trTotal(id));
+  if(trIsPet(id)){const k=id.slice(2);
+    if(n>0&&!(A.pt[k]>0)&&Object.keys(A.pt).filter(x=>A.pt[x]>0).length>=8){say('You can offer 8 kinds of pet at most.','#8d9aa2',2500);return}
+    if(n>0)A.pt[k]=n;else delete A.pt[k]}
+  else A[id]=n;
+  if(n<=0){TRSEL.side='bag';TRSEL.id=id}
+  trSendOffer();trRender()}
+function trTake(id){ /* offer -> bag: the whole stack goes back */
+  if(trLocked())return;
+  if(trIsGear(id)){const u=trGearU(id);if(u!==null)trDelGear(u);return}
+  if(trOffered(id)>0)trSetAmt(id,0)}
+function trDropAt(x,y){const e=document.elementFromPoint(x,y);return e?e.closest('[data-trdrop]'):null}
+function trDragBind(el,id,from){ /* from: 'bag' (a tile of the bag panel) or 'offer' (a tile of your offer) */
+  el.addEventListener('contextmenu',e=>e.preventDefault());
+  el.addEventListener('pointerdown',e=>{
+    if(e.button>0||TRD.ghost||trLocked())return;
+    const sx=e.clientX,sy=e.clientY,touch=e.pointerType!=='mouse',pid=e.pointerId;
+    let drag=false,timer=0,over=null,x=sx,y=sy;
+    const block=ev=>{if(drag&&ev.cancelable)ev.preventDefault()}; /* once the drag started, the finger must not scroll the page */
+    const place=()=>{const g=TRD.ghost;if(g){g.style.left=x+'px';g.style.top=y+'px'}};
+    const mark=z=>{if(over===z)return;if(over)over.classList.remove('dropon');over=z;if(z)z.classList.add('dropon')};
+    const begin=()=>{
+      if(drag||!el.isConnected)return;drag=true;clearTimeout(timer);
+      const g=el.cloneNode(true);g.className=(g.className||'')+' trdrag';g.classList.remove('sel');g.removeAttribute('title');document.body.appendChild(g);TRD.ghost=g;
+      el.classList.add('dragsrc');place();
+      if(navigator.vibrate)try{navigator.vibrate(12)}catch(_){}};
+    const move=ev=>{
+      if(ev.pointerId!==pid)return;x=ev.clientX;y=ev.clientY;
+      if(!drag){
+        const d=Math.hypot(x-sx,y-sy);
+        if(touch){if(d>9)stop(false)} /* a finger that moved before the hold = scrolling, not dragging */
+        else if(d>5)begin();
+        return}
+      place();mark(trDropAt(x,y))};
+    const up=ev=>{
+      if(ev.pointerId!==pid)return;
+      const z=drag?trDropAt(ev.clientX,ev.clientY):null,did=drag;
+      stop(true);
+      if(did){TRD.endT=Date.now();
+        const k=z&&z.getAttribute('data-trdrop');
+        if(k==='offer'&&from==='bag')trPut(id);
+        else if(k==='bag'&&from==='offer')trTake(id)}};
+    const stop=()=>{
+      clearTimeout(timer);mark(null);
+      document.removeEventListener('pointermove',move,true);document.removeEventListener('pointerup',up,true);document.removeEventListener('pointercancel',cancel,true);document.removeEventListener('touchmove',block,true);
+      if(TRD.ghost){TRD.ghost.remove();TRD.ghost=null}el.classList.remove('dragsrc')};
+    const cancel=ev=>{if(ev.pointerId===pid){if(drag)TRD.endT=Date.now();stop()}};
+    document.addEventListener('pointermove',move,true);document.addEventListener('pointerup',up,true);document.addEventListener('pointercancel',cancel,true);
+    document.addEventListener('touchmove',block,{capture:true,passive:false});
+    if(touch)timer=setTimeout(begin,260);
+  })}
+/* the three lists the window draws: [{id,it,qty}] */
+function trBagList(){
+  const A=TRS.a,out=[],add=(id,it)=>{const n=trTotal(id)-trOffered(id);if(n>0)out.push({id:id,it:it||null,qty:n})};
+  add('c');add('o');add('rt');add('dt');
+  for(const it of bagArr())if(!it.bd&&!A.u.includes(it.u))out.push({id:'g:'+it.u,it:it,qty:1});
+  add('e');
+  const po=petsObj();for(const k of Object.keys(po).filter(k=>po[k]>0).sort((x,y)=>{const a=petParse(x),b=petParse(y);return b.c-a.c||a.s-b.s}))add('p:'+k);
+  return out}
+function trOfferList(off,mine){
+  const out=[];
+  if(mine){for(const u of off.u){const it=trQ(u);if(it)out.push({id:'g:'+u,it:it,qty:1})}}
+  else off.it.forEach((it,i)=>out.push({id:'g:x'+i,it:it,qty:1}));
+  if(off.c>0)out.push({id:'c',qty:off.c});if(off.o>0)out.push({id:'o',qty:off.o});if(off.e>0)out.push({id:'e',qty:off.e});
+  for(const k in off.pt){const n=Math.min(99999,off.pt[k]|0);if(n>0&&petKeyClean(k))out.push({id:'p:'+k,qty:n})}
+  if(off.rt>0)out.push({id:'rt',qty:off.rt});if(off.dt>0)out.push({id:'dt',qty:off.dt});
+  return out}
+function trTile(e,side){ /* one icon tile (the same look as a bag slot) */
+  const inf=trInfo(e.id,e.it);if(!inf)return null;
+  const d=document.createElement('div');d.className='bslot mkbs trtile '+inf.cls+(TRSEL.side===side&&TRSEL.id===e.id?' sel':'');d.setAttribute('data-tid',e.id);d.innerHTML=inf.ic;
+  const q=document.createElement('span');q.className='q';q.textContent=trIsGear(e.id)?inf.t:fmtQ(e.qty);d.appendChild(q);
+  if(inf.set){const sg=document.createElement('span');sg.className='stg';sg.textContent='SET';sg.style.background=SETS[inf.set-1].c;d.appendChild(sg)}
+  d.addEventListener('click',()=>{if(trJustDragged())return;TRSEL.side=side;TRSEL.id=e.id;trRender()});
+  return d}
+function trBagPanel(list,gs){ /* LEFT: "Your bag"; also the drop zone for pieces taken back out of the offer */
+  const p=document.createElement('div');p.className='trbag'+(trLocked()?' lock':'');if(!trLocked())p.setAttribute('data-trdrop','bag');
+  const h=document.createElement('h3');h.textContent='Your bag ';const n=document.createElement('small');n.textContent=trLocked()?'(locked while ready)':'drag into your offer';h.appendChild(n);p.appendChild(h);
+  const g=document.createElement('div');g.className='trgrid';
+  if(!list.length){const e=document.createElement('div');e.className='trempty';e.textContent='Nothing left to offer.';g.appendChild(e)}
+  for(const e of list){const t=trTile(e,'bag');if(!t)continue;if(!trLocked())trDragBind(t,e.id,'bag');g.appendChild(t)}
+  p.appendChild(g);g.scrollTop=gs|0;return p}
+function trOfferCol(list,mine){ /* RIGHT: "You offer" / "<name> offers": icons only */
   const col=document.createElement('div');col.className='trcol'+(mine?' me':'');
   const h=document.createElement('h3');h.textContent=mine?'You offer':(TRS.peer||'?')+' offers';col.appendChild(h);
-  const ok=mine?!(TRS.stage>0||TRS.ra):false;
-  const items=mine?off.u.map(trQ).filter(Boolean):off.it;
-  if(!items.length&&!off.c&&!off.o&&!off.e&&!Object.keys(off.pt).length){const e=document.createElement('div');e.className='trempty';e.textContent='Nothing yet';col.appendChild(e)}
-  for(const it of items){const x=ok?trBtn('\u2715',()=>{TRS.a.u=TRS.a.u.filter(u=>u!==it.u);trSendOffer()},'sm'):null;col.appendChild(trItemRow(it,x))}
-  const line=(t)=>{const d=document.createElement('div');d.className='trline';d.textContent=t;col.appendChild(d)};
-  if(!mine){if(off.c)line('Coins: '+trFmt(off.c));if(off.o)line('Ore: '+trFmt(off.o));if(off.e)line('Pet Eggs: '+trFmt(off.e))}
-  for(const k in off.pt){if(!(off.pt[k]>0))continue;const p=petParse(k);if(p.s<0||p.s>=PET_SP.length)continue;
-    const d=document.createElement('div');d.className='trline';d.textContent=petName(p.s,p.c)+' x'+off.pt[k];
-    if(ok){d.appendChild(trBtn('\u2715',()=>{delete TRS.a.pt[k];trSendOffer()},'sm'))}col.appendChild(d)}
-  if(mine&&ok){
-    col.appendChild(trAmtRow('Coins','c',P.coins));col.appendChild(trAmtRow('Ore','o',P.ore));col.appendChild(trAmtRow('Pet Eggs','e',P.eggs|0));
-    const stacks=Object.keys(petsObj()).filter(k=>(petsObj()[k]||0)-(TRS.a.pt[k]||0)>0);
-    if(stacks.length){
-      const w=document.createElement('div');w.className='tram';const s=document.createElement('select');
-      for(const k of stacks){const p=petParse(k),o=document.createElement('option');o.value=k;o.textContent=petName(p.s,p.c)+' (have '+((petsObj()[k]||0)-(TRS.a.pt[k]||0))+')';s.appendChild(o)}
-      const n=document.createElement('input');n.type='number';n.min=1;n.value=1;n.style.width='52px';
-      w.appendChild(s);w.appendChild(n);w.appendChild(trBtn('Add pet',()=>trAddPet(s.value,+n.value||1),'sm'));col.appendChild(w)}
-    col.appendChild(trBtn(TRS.pick?'Hide gear list':'Add gear from bag',()=>{TRS.pick=!TRS.pick;trRender()},'sm'));
-    if(TRS.pick){
-      const box=document.createElement('div');box.className='trpick';
-      const spare=bagArr().filter(it=>!it.bd&&!TRS.a.u.includes(it.u));
-      if(!spare.length){const e=document.createElement('div');e.className='trempty';e.textContent='No spare gear in the bag.';box.appendChild(e)}
-      for(const it of spare){const r=trItemRow(it,null);r.classList.add('click');r.addEventListener('click',()=>{if(TRS.a.u.length>=12){say('You can offer 12 gear pieces at most.','#8d9aa2');return}TRS.a.u.push(it.u);trSendOffer()});box.appendChild(r)}
-      col.appendChild(box)}
-  }
-  body.appendChild(col)}
+  const ok=mine&&!trLocked();if(ok)col.setAttribute('data-trdrop','offer');
+  const g=document.createElement('div');g.className='trgrid troff';
+  if(!list.length){const e=document.createElement('div');e.className='trempty';e.textContent=ok?'Drag items here':'Nothing yet';g.appendChild(e)}
+  for(const e of list){const t=trTile(e,mine?'me':'peer');if(!t)continue;if(ok)trDragBind(t,e.id,'offer');g.appendChild(t)}
+  col.appendChild(g);return col}
+function trAmtBox(id){ /* amount editor of one stack in your offer: - [n] + All Remove */
+  const w=document.createElement('div'),tot=trTotal(id),cur=trOffered(id);w.className='tram';
+  w.appendChild(trBtn('\u2212',()=>trSetAmt(id,cur-1),'sm'));
+  const i=document.createElement('input');i.type='number';i.min=0;i.max=tot;i.value=cur;i.addEventListener('change',()=>trSetAmt(id,i.value));w.appendChild(i);
+  w.appendChild(trBtn('+',()=>trSetAmt(id,cur+1),'sm'));w.appendChild(trBtn('All',()=>trSetAmt(id,tot),'sm'));
+  const s=document.createElement('small');s.textContent=' / '+trFmt(tot);w.appendChild(s);return w}
+function trDetails(bagL,meL,peL){ /* the strip under the grids: what the selected tile is */
+  const box=document.createElement('div');box.className='trdet';
+  const L=TRSEL.side==='bag'?bagL:TRSEL.side==='me'?meL:TRSEL.side==='peer'?peL:[],e=L.find(x=>x.id===TRSEL.id);
+  if(!e){TRSEL.side='';TRSEL.id='';const t=document.createElement('div');t.className='tdt';t.style.color='#8d9aa2';t.textContent='Tap an item to see what it is. Drag items from your bag into your offer.';box.appendChild(t);return box}
+  const inf=trInfo(e.id,e.it),t=document.createElement('div');t.className='tdt';
+  const nm=document.createElement('b');nm.textContent=inf.n+(trIsGear(e.id)?'':' \u00d7 '+trFmt(e.qty));nm.style.color=inf.col;t.appendChild(nm);
+  const sm=document.createElement('small');sm.textContent=inf.d;t.appendChild(sm);
+  if(inf.set){const bx=document.createElement('div');bx.innerHTML=setTipHTML(inf.set);if(bx.firstChild)t.appendChild(bx.firstChild)}
+  box.appendChild(t);
+  const b=document.createElement('div');b.className='tdb';
+  if(!trLocked()){
+    if(TRSEL.side==='bag')b.appendChild(trBtn('Add to offer',()=>trPut(e.id),'pri'));
+    else if(TRSEL.side==='me'){if(!trIsGear(e.id))b.appendChild(trAmtBox(e.id));b.appendChild(trBtn('Remove',()=>trTake(e.id)))}}
+  if(b.childNodes.length)box.appendChild(b);
+  return box}
 function trRender(){
-  const body=$('trBody');if(!body||$('trade').hidden)return;body.innerHTML='';
+  const body=$('trBody');if(!body||$('trade').hidden)return;const og=body.querySelector('.trbag .trgrid'),gs=og?og.scrollTop:0;body.innerHTML='';
   if(!TRS.a){const m=document.createElement('div');m.className='trempty';m.textContent='No trade open. Tap a player and choose Trade, or type /trade name.';body.appendChild(m);return}
-  const wrap=document.createElement('div');wrap.className='trwrap';
-  trSide(wrap,TRS.a,true);trSide(wrap,TRS.b,false);body.appendChild(wrap);
+  const bagL=trBagList(),meL=trOfferList(TRS.a,true),peL=trOfferList(TRS.b,false);
+  const main=document.createElement('div');main.className='trmain';
+  main.appendChild(trBagPanel(bagL,gs));
+  const wrap=document.createElement('div');wrap.className='trwrap';wrap.appendChild(trOfferCol(meL,true));wrap.appendChild(trOfferCol(peL,false));main.appendChild(wrap);
+  body.appendChild(main);
+  body.appendChild(trDetails(bagL,meL,peL));
+  const nt=document.createElement('small');nt.className='trnote';nt.textContent='Tickets you can still receive by trade this week: '+TRS.tl[0]+' Rift, '+TRS.tl[1]+' Dungeon.';body.appendChild(nt);
   const st=document.createElement('div');st.className='trstat';
   st.textContent=TRS.stage>0?'Handing over... please wait.':TRS.ra&&TRS.rb?'Both ready':TRS.ra?'You are ready. Waiting for '+TRS.peer+'...':TRS.rb?TRS.peer+' is ready. Check their offer, then press Ready.':'Stay still: moving, using a skill or being attacked cancels the trade. Build your offer, check theirs, then press Ready.';
   body.appendChild(st);
   const bt=document.createElement('div');bt.className='bagbtns';
   if(TRS.stage===0){bt.appendChild(trBtn(TRS.ra?'Not ready':'Ready',()=>{if(!TRS.ra&&!trMine()){say('Something in your offer is no longer yours.','#ff4b38');return}trSend('rdy',{r:TRS.ra?0:1})},'pri'));bt.appendChild(trBtn('Cancel trade',()=>trSend('can')))}
   body.appendChild(bt)}
+/* ---------------- v5_597 simple trade chat: a log and one line to type, under the grids (markup #trChat in index.html, server: "say" in trade.go) ---------------- */
+function trChatDraw(){
+  const box=$('trChat'),log=$('trLog');if(!box||!log)return;
+  box.hidden=!TRS.a;log.innerHTML='';
+  const L=TRS.chat||[];
+  if(!L.length){const e=document.createElement('div');e.className='trempty';e.textContent='Chat with '+(TRS.peer||'the other player')+' here.';log.appendChild(e)}
+  for(const c of L){const d=document.createElement('div'),b=document.createElement('b');d.className='trmsg';
+    const me=c.n!==TRS.peer;b.textContent=(me?'You':c.n)+': ';b.style.color=me?'#ffd27a':'#7fe0ee';d.appendChild(b);d.appendChild(document.createTextNode(c.x));log.appendChild(d)}
+  log.scrollTop=log.scrollHeight}
+function trChatSend(){
+  const i=$('trMsg');if(!i||!TRS.a)return;const t=i.value.replace(/[\u0000-\u001f]/g,'').trim().slice(0,120);if(!t)return;
+  trSend('say',{x:t});i.value=''}
+$('trSay').addEventListener('click',trChatSend);
+$('trMsg').addEventListener('keydown',e=>{e.stopPropagation();if(e.key==='Enter'){e.preventDefault();trChatSend()}});
+$('trMsg').addEventListener('keyup',e=>e.stopPropagation());
 /* ---------------- delivery box ---------------- */
 function mktBoxPoll(){if(trOnline()&&started)netSend({t:'mkt',m:'box'})}
 function boxHas(b){return !!(b&&((b.it&&b.it.length)||(b.cr&&b.cr.length)||b.c||b.o||b.e||(b.pt&&Object.keys(b.pt).length)))}
@@ -12875,6 +13140,22 @@ for(const g of ['gesturestart','gesturechange','gestureend'])document.addEventLi
     lt=n;lx=t.clientX;ly=t.clientY;
   },{passive:false});
   document.addEventListener('touchmove',e=>{if(e.touches.length>1&&e.scale!==undefined&&e.scale!==1&&e.cancelable)e.preventDefault()},{passive:false});
+})();
+/* v5_598 if the page IS zoomed anyway (iOS Safari can still do it, and then offers no way back because it ignores user-scalable=no), put it back: when the visual viewport scale is above 1 and no field is being typed in,
+   re-write the viewport tag (that makes iOS re-apply initial-scale=1) and scroll to the top-left. Checked on viewport resize and when a field loses focus. */
+(function(){
+  const vv=window.visualViewport,VP='width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover';
+  let busy=false;
+  function unzoom(){
+    if(busy||!vv||vv.scale<=1.02)return;
+    const a=document.activeElement;if(a&&/^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName))return;
+    busy=true;
+    const m=document.querySelector('meta[name=viewport]');
+    if(m){m.setAttribute('content','width=device-width,initial-scale=1,maximum-scale=1.0001,user-scalable=yes');
+      setTimeout(()=>{m.setAttribute('content',VP);window.scrollTo(0,0);busy=false},120)}
+    else busy=false}
+  if(vv)vv.addEventListener('resize',()=>setTimeout(unzoom,60));
+  document.addEventListener('focusout',()=>setTimeout(unzoom,350),true);
 })();
 netConnect();
 /* v5_120 read-only bridge for tutorial.js (the guided tutorial). It only exposes state for reading; nothing here changes the game. */
