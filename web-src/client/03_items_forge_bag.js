@@ -5,8 +5,10 @@ function forgeChance(lv){
   if(lv>=75)return 5;
   return Math.round((30-(lv-8)*25/67)*10)/10;
 }
+const FORGE_COST_MULT=5;
 function forgeCost(lv,armor){
-  return {ore:2+lv*2+(armor?1:0),coins:Math.round(40*Math.pow(lv+1,1.4)*(armor?1.2:1)),chance:forgeChance(lv)};
+  /* v5_599: forge cost x5 (ore and coins) */
+  return {ore:FORGE_COST_MULT*(2+lv*2+(armor?1:0)),coins:FORGE_COST_MULT*Math.round(40*Math.pow(lv+1,1.4)*(armor?1.2:1)),chance:forgeChance(lv)};
 }
 function gearDesc(q,o){
   const ks=Object.keys(q.st);
@@ -186,13 +188,14 @@ $('forge').addEventListener('click',e=>{if(e.target===$('forge')){$('forge').hid
 $('worlds').addEventListener('click',e=>{if(e.target===$('worlds'))$('worlds').hidden=true});
 
 /* ---------- bag, potions and the Potion Merchant ---------- */
-const POTS={hp:{n:'Health Potion',c:'#ff8a80',d:'Restores 5% of your max HP (5 s cooldown)'},qi:{n:'Mana Potion',c:'#8fd0ff',d:'Restores 10% of your max mana'},tp:{n:'Home Scroll',c:'#d2b4ff',d:'Teleports you to your hub after a 3s channel (moving or taking damage cancels it)'},ck:{n:'Fried Chicken',c:'#f0b25a',d:'Instantly restores 50% of your max HP (60 s cooldown). Made by frying a Chicken pet in the bag'}};
-const POT_SH={hp:'HP potion',qi:'MP potion',tp:'Home Scroll',ck:'Fried Chicken'};
-const TP_DROP=.03,TP_CHANNEL=3,TP_CD=10,tpPrice=()=>Math.max(50,Math.round(P.lvl*8)),priceOf=k=>k==='tp'?tpPrice():potPrice();
+const POTS={hp:{n:'Health Potion',c:'#ff8a80',d:'Restores 5% of your max HP (5 s cooldown)'},qi:{n:'Mana Potion',c:'#8fd0ff',d:'Restores 10% of your max mana'},tp:{n:'Home Scroll',c:'#d2b4ff',d:'Teleports you to your hub after a 3s channel (moving or taking damage cancels it)'},pf:{n:'Pet Food',c:'#9ee08a',d:'Feeds your summoned pet for instant pet EXP (the pet must be below the highest level its class can reach). Use it in the bag, or Feed 10 at once'},ck:{n:'Fried Chicken',c:'#f0b25a',d:'Instantly restores 50% of your max HP (60 s cooldown). Made by frying a Chicken pet in the bag'}};
+const POT_SH={hp:'HP potion',qi:'MP potion',tp:'Home Scroll',ck:'Fried Chicken',pf:'Pet Food'};
+const TP_DROP=.03,TP_CHANNEL=3,TP_CD=10,tpPrice=()=>Math.max(50,Math.round(P.lvl*8)),priceOf=k=>k==='tp'?tpPrice():k==='pf'?pfPrice():potPrice();
 const MP_POT_PCT=.1; /* v5_139 Mana Potion restores 10% of max Qi (v5_138: 5%, originally 40%) */
 const CK_PCT=.5,CK_CD=60; /* Fried Chicken: instant 50% max HP, own 60 s cooldown (separate from the HP potion's 5 s). Made from a Chicken pet (fryChicken in 03_pets.js) */
 const HP_POT_PCT=.05,POT_CD=5; /* v5_72: Health Potion heals 5% of max HP (was 35%), shared 5 s cooldown */
 const POT_MAX=9999,POT_DROP=.1,potPrice=()=>Math.max(10,Math.round(P.lvl*4));
+const PF_DROP=.05,PF_PRICE_K=6,pfPrice=()=>potPrice()*PF_PRICE_K; /* v5_602 PET FOOD: 5% of monsters drop one (a boss 2-4), the Potion Merchant sells it at 6x a potion's price; each one gives the summoned pet PET_FOOD_U EXP units (03_pets.js) */
 const NPC={x:C-165,y:C-105}; /* behind the pagoda (hub is 1.5x) */
 /* loot feed: small icon chips above the joystick (same item within 4s stacks) */
 const lootChips=new Map();
@@ -311,6 +314,7 @@ function emoteCmd(n){
 }
 function usePot(k,auto){
   if(k==='tp'){useTp();return}
+  if(k==='pf'){petFeed(1);return} /* v5_602 */
   if(!started||P.dead>0||pot[k]>0)return;
   if(P.pots[k]<=0){if(!auto)say(k==='ck'?'No Fried Chicken. Fry a Chicken pet in your bag (Bag > Chicken > Fry).':'No '+POTS[k].n+'s left. Buy some from the Potion Merchant (N in your hub).','#8d9aa2');return}
   if(k==='ck'){if(P.hp>=maxHp()){say('HP is already full.','#8d9aa2');return}const h=healP(Math.round(maxHp()*CK_PCT));P.hp=Math.min(maxHp(),P.hp+h);pop(P.x,P.y-30,'+'+h,'#f0b25a',17);spark(P.x,P.y,'#f0b25a',16,90,.9,2.8,60);ring(P.x,P.y,60,'#f0b25a')}
@@ -348,7 +352,7 @@ function bagItems(){
   const a=[];
   if(P.coins>0)a.push({id:'coins',n:'Coins',v:P.coins,t:fmtQ(P.coins),r:'leg',ic:ICONS.coin(),d:'Spend them at the Potion Merchant.'});
   if(P.ore>0)a.push({id:'ore',n:'Darksteel Ore',v:P.ore,t:fmtQ(P.ore),r:'leg',ic:ICONS.ore(),d:'Temper your gear at the Lotus Forge (O in a hub).'});
-  for(const k of ['hp','ck','qi','tp'])if(P.pots[k]>0)a.push({id:k,n:POTS[k].n,v:P.pots[k],t:fmtQ(P.pots[k]),r:k==='hp'||k==='ck'?'epic':(k==='tp'?'leg':''),ic:ICONS[k](),d:POTS[k].d+'.',pot:k});
+  for(const k of ['hp','ck','qi','tp','pf'])if(P.pots[k]>0)a.push({id:k,n:POTS[k].n,v:P.pots[k],t:fmtQ(P.pots[k]),r:k==='hp'||k==='ck'||k==='pf'?'epic':(k==='tp'?'leg':''),ic:ICONS[k](),d:POTS[k].d+'.',pot:k});
   if(P.wlv>0&&P.gear.wpn.g===0)a.push({id:'blade',n:'Primary Weapon (Blade)',v:P.wlv,t:'+'+P.wlv,r:'epic',eq:1,ic:ICONS.blade('#ffc43d'),d:'Your starting Blade, forge level +'+P.wlv+'. A boss-dropped Primary Weapon can replace it. Temper it at the Lotus Forge.'});
   if(P.alv>0&&P.gear.robe.g===0)a.push({id:'robe',n:'Robe',v:P.alv,t:'+'+P.alv,r:'epic',eq:1,ic:ICONS.robe(skinOf(SKIN).robe),d:'Your starting Robe, forge level +'+P.alv+'. A boss-dropped Robe can replace it. Temper it at the Lotus Forge.'});
   for(const q of GEAR){const o=P.gear[q.k];if(o.g>0)a.push({id:'g_'+q.k,n:gearName(q,o),v:o.r*1e6+Math.round(gearScore(o)*100)+o.lv,t:'+'+o.lv,r:RAR[o.r].cls||'rare',eq:1,ic:ICONS[q.k](RAR[o.r].c),d:gearDesc(q,o),set:o.set|0})}
@@ -484,7 +488,8 @@ function renderBag(){
     if(sel.eq&&sel.id.slice(0,2)==='g_'){const k=sel.id.slice(2),w=document.createElement('div'),b=document.createElement('button');w.className='bagact';b.type='button';b.className='btn';b.textContent='Unequip';b.addEventListener('click',()=>unequipGear(k));w.appendChild(b);info.appendChild(w)}
     if(sel.egg||sel.pet)petBagActions(sel,info);
     {const ba=info.querySelector('.bagact'),cb=$('bagClose'),wd=cb&&cb.offsetWidth;if(ba&&wd)ba.style.flexBasis='min('+wd+'px,55%)'} /* v5_243: buttons right of the description, as wide as Close */
-    if(sel.pot){const k=sel.pot,b=document.createElement('button');b.type='button';b.className='btn pri';b.textContent=pot[k]>0?Math.ceil(pot[k])+'s':(k==='tp'&&P.tp>0?'...':'Use');b.disabled=pot[k]>0;b.addEventListener('click',()=>{usePot(k);renderBag()});info.appendChild(b)}
+    if(sel.pot){const k=sel.pot,b=document.createElement('button');b.type='button';b.className='btn pri';b.textContent=pot[k]>0?Math.ceil(pot[k])+'s':(k==='tp'&&P.tp>0?'...':'Use');b.disabled=pot[k]>0;b.addEventListener('click',()=>{usePot(k);renderBag()});info.appendChild(b);
+      if(k==='pf'){const b2=document.createElement('button');b2.type='button';b2.className='btn';b2.textContent='Feed 10';b2.disabled=P.pots.pf<2;b2.addEventListener('click',()=>{petFeed(10);renderBag()});info.appendChild(b2)}}
   }
 }
 /* ---------- Warehouse: private storage in the hub (100 slots, spare gear only; saved with your character) ---------- */
@@ -651,10 +656,10 @@ $('buyPad').addEventListener('click',()=>{
 let shopSel='hp';
 function renderShop(){
   $('shopCoins').textContent='Coins: '+P.coins.toLocaleString()+' \u00b7 Gold: '+P.gold.toLocaleString();renderGoldBox();
-  $('shopInfo').textContent=potPrice().toLocaleString()+' coins per potion \u00b7 '+tpPrice().toLocaleString()+' per Home Scroll';
+  $('shopInfo').textContent=potPrice().toLocaleString()+' coins per potion \u00b7 '+tpPrice().toLocaleString()+' per Home Scroll \u00b7 '+pfPrice().toLocaleString()+' per Pet Food';
   const g=$('shopGrid');g.innerHTML='';
-  for(const k of ['hp','qi','tp']){
-    const b=document.createElement('button');b.type='button';b.className='bslot '+(k==='hp'?'epic':(k==='tp'?'leg':''))+(shopSel===k?' sel':'');b.title=POTS[k].n;b.innerHTML=ICONS[k]();
+  for(const k of ['hp','qi','tp','pf']){
+    const b=document.createElement('button');b.type='button';b.className='bslot '+(k==='hp'||k==='pf'?'epic':(k==='tp'?'leg':''))+(shopSel===k?' sel':'');b.title=POTS[k].n;b.innerHTML=ICONS[k]();
     const q=document.createElement('span');q.className='q';q.textContent=fmtQ(P.pots[k]);b.appendChild(q);
     b.addEventListener('click',()=>{shopSel=k;renderShop()});g.appendChild(b);
   }

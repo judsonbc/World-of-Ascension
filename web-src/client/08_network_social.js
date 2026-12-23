@@ -639,6 +639,7 @@ function netMsg(m){
       CP.log=CP.log.filter(x=>!(x.k==='cln'&&x.old));
       const old=(m.l||[]).map(e=>({k:'cln',n:String(e[0]),m:String(e[1]),me:String(e[0]).toLowerCase()===String(NET.name).toLowerCase(),sk:0,lv:0,rk:e[3]|0,ts:cpFmt(e[2]|0),old:1}));
       CP.log.unshift(...old);cpSched();break}
+    case 'clview':lvSet(m);break; /* v5_599 a clan visited from the Clan List */
     case 'clall':lsSet(m);break; /* v5_506 every clan, for the Clan List window */
     case 'creq':clinvShow(m.n,m.f);break;
     case 'cmd':runCmd(String(m.m));break;

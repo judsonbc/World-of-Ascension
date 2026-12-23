@@ -30,7 +30,8 @@ REASONS TO LOG IN EVERY DAY
 
 PROGRESS AND CUSTOMIZATION
 [ ] Gear sets and enchant effects: set bonuses and special effects on forge items.  [forge]
-[ ] Pet growth: pet skills, evolution, pet battles or races.  [pets]
+[x] (v5_601) Pet growth part 1: pet levels with EXP (class caps F 10 ... S 100), pet skills at levels 10 / 25 / 50, and pets that attack other players in PvP.
+[ ] Pet growth, still open: evolution, bond / happiness, pet equipment, expeditions, pet battles or races.  [pets]
 [ ] Cosmetics: outfits, auras, trails (including dodge roll / double jump effects).  [3D avatars, skillfx]
 [ ] Housing: a small plot or room to decorate and invite friends into.
 

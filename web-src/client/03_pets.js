@@ -7,7 +7,7 @@ const EGG_SPECIAL_CHANCE=20;                                    /* % chance a ha
 const PET_CLS=['F','E','D','C','B','A','S'],PET_CLS_COL=['#c4cdd2','#5aa9ff','#c07bff','#ff6a4a','#ffb02e','#4de3b0','#ff7ae0'],PET_CLS_SLOT=['cm','','pu','epic','leg','pa','ps'];
 const PET_UP=[20,16,12,8,4,2];                                    /* % chance to combine class i + class i into class i+1 (v5_482 x4: F>E 20, E>D 16, D>C 12, C>B 8, B>A 4, A>S 2; original 5 / 4 / 3 / 2 / 1 / .5) */
 const PET_SP=[{n:'Chicken',col:'#f3e6c4'},{n:'Dragon',col:'#f4b6cc'},{n:'Fairy',col:'#ff9ad5'},{n:'Phoenix',col:'#ff7a2a'},{n:'Tiger',col:'#ffb347'},{n:'Wolf',col:'#b9a38a'}];
-P.eggs=0;P.pets={};P.pet=null;P.pf=null;P.mnt=false; /* P.pet = key of the summoned pet ('s:c') or null; P.pf = where it is (follows you) */
+P.eggs=0;P.pets={};P.petLv={};P.pet=null;P.pf=null;P.mnt=false; /* P.pet = key of the summoned pet ('s:c') or null; P.pf = where it is (follows you) */
 let petComb=null; /* combine mode: {a:'s:c' first pet, b:'s:c' second pet or null} */
 const petKey=(s,c)=>s+':'+c,petParse=k=>{const a=k.split(':');return{s:a[0]|0,c:a[1]|0}};
 const petsObj=()=>P.pets||(P.pets={});
@@ -17,7 +17,7 @@ const petStacks=()=>Object.keys(petsObj()).filter(k=>petsObj()[k]>0).length;
 const petName=(s,c)=>s===0?'Chicken':PET_SP[s].n+' [Class '+PET_CLS[c]+']';
 const petCol=(s,c)=>s===0?PET_SP[0].col:PET_CLS_COL[c];
 function petAdd(s,c,n){const o=petsObj(),k=petKey(s,c);o[k]=(o[k]||0)+n}
-function petTake(s,c,n){const o=petsObj(),k=petKey(s,c);o[k]=(o[k]||0)-n;if(o[k]<=0)delete o[k]}
+function petTake(s,c,n){const o=petsObj(),k=petKey(s,c);o[k]=(o[k]||0)-n;if(o[k]<=0){delete o[k];if(P.petLv)delete P.petLv[k]}} /* v5_601 the last copy of a type is gone: its level goes with it */
 function parsePets(o){const out={};if(o&&typeof o==='object')for(const k in o){const p=petParse(k);if(p.s<0||p.s>=PET_SP.length||p.c<0||p.c>=PET_CLS.length)continue;if(p.s===0&&p.c!==0)continue;const n=Math.min(99999,o[k]|0);if(n>0)out[petKey(p.s,p.c)]=n}return out}
 /* ---- icons ---- */
 ICONS.egg=()=>svgW('<path d="M32 5C20 5 11 28 11 40c0 12 9 19 21 19s21-7 21-19C53 28 44 5 32 5z" fill="#f4ecd8" stroke="#8a7a56" stroke-width="2"/><circle cx="24" cy="38" r="4" fill="#ffc43d"/><circle cx="39" cy="30" r="3.5" fill="#7fb0e8"/><circle cx="36" cy="47" r="4" fill="#e88aa8"/><path d="M20 22q4-9 10-12" stroke="#fff" stroke-width="3" fill="none" opacity=".7" stroke-linecap="round"/>');
@@ -171,7 +171,7 @@ const PET_FIGHT=[
 const petHitDmg=()=>{ /* damage of one pet hit before the monster's own defence, 0 when there is no pet */
   if(!P.pet)return 0;const p=petParse(P.pet),F=PET_FIGHT[p.s];if(!F)return 0;
   const atk=atkVal()/(1+petPct('atk'));
-  return atk*PET_ATK_PCT[p.s===0?0:p.c]/100*F.f*(P.cls===4?PET_SUMMONER_K:1)*PET_DMG_K};
+  return atk*PET_ATK_PCT[p.s===0?0:p.c]/100*F.f*(P.cls===4?PET_SUMMONER_K:1)*PET_DMG_K*petAtkMul(petLvOf(P.pet))};
 let petCd=0,petHc=0,petFightAt=-99,petAtkN=0,petTgt=null; /* petFightAt (v5_221): game time of the pet's last attack, drives the dragon's take-off / landing */
 /* v5_281 MELEE PETS: Tiger (claw) and Wolf (bite) run up to the enemy, strike from right beside it, and stay there until it dies or is out of reach, then run back to you.
    PET_LUNGE = run speed (units/s), PET_STAND = gap between the enemy's edge and the pet, PET_HIT_REACH = how close it must be to land a hit, PET_CHASE = the enemy must be within this of YOU or the pet gives up. */
@@ -188,7 +188,7 @@ function petPlayerMoving(dt){
   if(petLx!==null&&dt>0&&Math.hypot(P.x-petLx,P.y-petLy)>dt*12)petMvT=PET_MOVE_HOLD;else petMvT=Math.max(0,petMvT-dt);
   petLx=P.x;petLy=P.y;return petMvT>0;
 }
-const petTgtOk=m=>!!m&&!m.dead&&!m.pend&&!m.isPl&&dist(m.x,m.y,P.x,P.y)<PET_CHASE;
+const petTgtOk=m=>!!m&&!m.dead&&!m.pend&&dist(m.x,m.y,P.x,P.y)<PET_CHASE&&(!m.isPl||petPlOk(m)); /* v5_601 a player counts when you may hit him (PvP) */
 function petMeleeStep(f,m,dt){ /* v5_284 SMOOTH MELEE: the pet keeps ONE slot on a ring round the enemy (the side it came from, fixed per enemy) and moves its velocity smoothly toward it:
      ease-in (accelerates), ease-out (slows down on arrival, no sudden stop), follows a moving enemy without jitter, and only backs off (slowly) if the enemy walks into it. */
   const ox=f.x,oy=f.y,st=m.r+PET_STAND;
@@ -206,6 +206,118 @@ function petMeleeStep(f,m,dt){ /* v5_284 SMOOTH MELEE: the pet keeps ONE slot on
   f.ph=(f.ph||0)+dt*(2.5+f.mv*7);
   return f.mv>.05?Math.abs(Math.sin(f.ph))*7*f.mv+2:Math.sin(f.ph)*1.6+2.5;
 }
+/* ---------- PET LEVELS (v5_601) ----------
+   The SUMMONED pet earns PET_XP_SHARE of the progress you make: every EXP you gain counts as (EXP / EXP needed for your level) player levels, and the pet gets that fraction x PET_XP_SHARE.
+   Pet level L -> L+1 needs petLvNeed(L) of those units (tune the two numbers), so it stays the same speed whatever your own level is. The class caps the level (PET_LV_CAP in 01_core.js: F 10 ... S 100).
+   Each level: +PET_LV_STAT_K stats given to you and +PET_LV_ATK_K attack damage. The level belongs to the pet TYPE (species + class), shared by every copy of it. Saved as pl in the save. */
+const PET_XP_SHARE=.5,petLvNeed=l=>.4+.05*l;
+function parsePetLv(o,pets){const out={};if(o&&typeof o==='object')for(const k in o){if(!(pets&&pets[k]>0))continue;const p=petParse(k);if(p.s<0||p.s>=PET_SP.length||p.c<0||p.c>=PET_CLS.length)continue;const e=o[k];if(!e||typeof e!=='object')continue;const cap=PET_LV_CAP[p.c],lv=Math.max(1,Math.min(cap,e.lv|0)),xp=+e.xp;out[k]={lv,xp:lv>=cap||!isFinite(xp)?0:Math.max(0,Math.min(xp,petLvNeed(lv)))}}return out}
+function petAddUnits(k,u){ /* adds EXP units to the pet type k, levels it up inside its class cap; returns the level before and after */
+  const p=petParse(k),cap=PET_LV_CAP[p.c],o=(P.petLv||(P.petLv={}))[k]||(P.petLv[k]={lv:1,xp:0}),from=o.lv;
+  if(o.lv>=cap){o.xp=0;return {from,to:from}}
+  o.xp+=u;while(o.lv<cap&&o.xp>=petLvNeed(o.lv)){o.xp-=petLvNeed(o.lv);o.lv++}
+  if(o.lv>=cap)o.xp=0;
+  return {from,to:o.lv};
+}
+function petGainXp(n){
+  const k=P.pet;if(!k||!(n>0)||!(petsObj()[k]>0))return;
+  const r=petAddUnits(k,n/Math.max(1,expNext())*PET_XP_SHARE);
+  if(r.to>r.from)petLvUp(k,r.from,r.to);
+}
+/* v5_602 PET FOOD (potion key 'pf' in P.pots, stock / shop / drops in 03_items_forge_bag.js + 02_combat.js): each one is PET_FOOD_U EXP units, the same units as petLvNeed(L) (.45 at level 1, 5.35 at level 99),
+   so a level-1 pet needs 2 foods per level and a level-99 pet 18. Fed to the SUMMONED pet; nothing is used up when the pet is already at its class cap. */
+const PET_FOOD_U=.3,ICON_PF=()=>svgW('<path d="M10 30h44q-1 20-22 24Q11 50 10 30z" fill="#b9854f" stroke="#5a3a18" stroke-width="2"/><ellipse cx="32" cy="30" rx="22" ry="6" fill="#d9a46a" stroke="#5a3a18" stroke-width="2"/><circle cx="22" cy="24" r="5" fill="#9a5a2a" stroke="#4a2a0c" stroke-width="1.5"/><circle cx="33" cy="20" r="5.5" fill="#b8723a" stroke="#4a2a0c" stroke-width="1.5"/><circle cx="43" cy="25" r="5" fill="#9a5a2a" stroke="#4a2a0c" stroke-width="1.5"/><path d="M20 38q12 8 24 0" stroke="#7a4a20" stroke-width="2" fill="none" opacity=".6"/>');
+ICONS.pf=ICON_PF;
+function petFeed(n){
+  n=Math.max(1,n|0);const k=P.pet;
+  if(!k||!(petsObj()[k]>0)){say('Summon a pet first, then feed it.','#8d9aa2');return}
+  const p=petParse(k),nm=p.s===0?'Chicken':PET_SP[p.s].n,cap=PET_LV_CAP[p.c];
+  if(P.pots.pf<=0){say('No Pet Food. Monsters drop it and the Potion Merchant sells it (N in your hub).','#8d9aa2');return}
+  if(petLvOf(k)>=cap){say('Your '+nm+' is at the highest level its class can reach ('+cap+'). Combine it into a higher class to raise the cap.','#8d9aa2',5000);return}
+  const from=petLvOf(k);let used=0,to=from;
+  while(used<n&&P.pots.pf>0&&to<cap){P.pots.pf--;used++;to=petAddUnits(k,PET_FOOD_U).to}
+  const col=PET_SP[p.s].col;SFX('potion');
+  if(P.pf)spark(P.pf.x,P.pf.y,'#9ee08a',10,100,.6,3);pop(P.x,P.y-50,'-'+used+' Pet Food','#9ee08a',13);
+  say('Fed '+used+' Pet Food to your '+nm+(to>from?'.':'. It is still level '+to+' ('+Math.min(99,Math.floor(((P.petLv[k]&&P.petLv[k].xp)||0)/petLvNeed(to)*100))+'% to the next).'),'#9ee08a',3500);
+  if(to>from)petLvUp(k,from,to);else{save();if(!$('bag').hidden)renderBag()}
+}
+function petLvUp(k,from,to){
+  const p=petParse(k),nm=p.s===0?'Chicken':PET_SP[p.s].n,col=petCol(p.s,p.c);
+  say('Your '+nm+' reached level '+to+'!',col,4500);pop(P.x,P.y-62,'PET LV '+to,col,15);
+  if(P.pf)spark(P.pf.x,P.pf.y,col,14,140,.6,3);
+  for(const sk of (PET_SK[p.s]||[]))if(sk.lv>from&&sk.lv<=to)say('Your '+nm+' learned '+sk.n+'!','#ffe14a',7000);
+  petValidate();P.hp=Math.min(P.hp,maxHp());save();if(!$('bag').hidden)renderBag();
+}
+function petLvLine(s,c){
+  const k=petKey(s,c),L=petLvOf(k),cap=PET_LV_CAP[c],o=P.petLv&&P.petLv[k],pc=o&&L<cap?Math.min(99,Math.floor(o.xp/petLvNeed(L)*100)):0,sks=PET_SK[s]||[];
+  return ' Level '+L+'/'+cap+(L<cap?' (EXP '+pc+'%)':' (the most this class can reach)')+'. While summoned it earns '+Math.round(PET_XP_SHARE*100)+'% of your EXP progress, and Pet Food gives it EXP at once; each level adds stats and damage.'+
+    (sks.length?' Skills: '+sks.map(sk=>sk.n+' (Lv '+sk.lv+(L>=sk.lv?', learned':sk.lv>cap?', needs a higher class':'')+') '+petSkDesc(sk,c)).join('; ')+'.':'');
+}
+/* ---------- PET SKILLS (v5_601) ----------
+   Each species has up to 3 skills that the pet casts BY ITSELF, each with its own cooldown, once the pet's level reaches the skill's level (Lv 10 / 25 / 50; a class only reaches the later ones if its cap allows it).
+   Kinds: hit = one big hit (m x the pet's hit) | nova = a hit on the target and everything within rad | dot = a hit, then t ticks of tm x the hit every .8 s | multi = h quick hits (a nova each when rad is set) |
+   heal = heals YOU p% of max HP (only when below 75%) | shield = gives YOU a p% max HP shield (when you were just hit). Damage skills follow your attack rules (not while you move; players only when you may hit them).
+   Heal / shield % scale with the pet's class (half at F ... full at S). All numbers are here. */
+const PET_SK=[
+ [{lv:10,n:'Lucky Peck',k:'hit',m:3,cd:12,col:'#f3e6c4'}],
+ [{lv:10,n:'Flame Nova',k:'nova',m:2.2,rad:130,cd:10,col:'#ff7a22'},{lv:25,n:'Dragon Scales',k:'shield',p:8,cd:20,col:'#f4b6cc'},{lv:50,n:'Inferno',k:'multi',m:1.5,h:5,rad:140,cd:30,col:'#ff5a1a'}],
+ [{lv:10,n:'Healing Light',k:'heal',p:12,cd:16,col:'#7dffb0'},{lv:25,n:'Fairy Ward',k:'shield',p:10,cd:22,col:'#ff9ad5'},{lv:50,n:'Starfall',k:'nova',m:3,rad:150,cd:28,col:'#ffe9a0'}],
+ [{lv:10,n:'Ember Burst',k:'dot',m:2.5,t:4,tm:.6,cd:9,col:'#ffb02e'},{lv:25,n:'Rebirth Ash',k:'heal',p:10,cd:24,col:'#ff9a3a'},{lv:50,n:'Solar Flare',k:'nova',m:4,rad:160,cd:40,col:'#ffd23a'}],
+ [{lv:10,n:'Pounce',k:'hit',m:3.5,cd:8,col:'#ffb347'},{lv:25,n:'Savage Roar',k:'shield',p:6,cd:22,col:'#ffb347'},{lv:50,n:'Rending Frenzy',k:'multi',m:1.4,h:5,cd:25,col:'#ff8a3a'}],
+ [{lv:10,n:'Bleeding Bite',k:'dot',m:2,t:4,tm:.5,cd:9,col:'#e04a4a'},{lv:25,n:'Pack Howl',k:'shield',p:7,cd:22,col:'#aab7c4'},{lv:50,n:'Alpha Hunt',k:'multi',m:1.6,h:4,cd:24,col:'#c9d4de'}]];
+function petSkDesc(sk,c){
+  const pc=sk.p?Math.round(sk.p*(.5+.5*PET_GF[c])*10)/10:0,cd=' every '+sk.cd+' s';
+  return {hit:Math.round(sk.m*100)+'% pet damage in one hit'+cd,nova:Math.round(sk.m*100)+'% damage to the target and everything within '+sk.rad+cd,dot:Math.round(sk.m*100)+'% damage, then '+sk.t+' ticks of '+Math.round(sk.tm*100)+'%'+cd,
+    multi:sk.h+' quick hits of '+Math.round(sk.m*100)+'%'+(sk.rad?' (area)':'')+cd,heal:'heals you '+pc+'% max HP when you are hurt'+cd,shield:'a '+pc+'% max HP shield when you are hit'+cd}[sk.k];
+}
+const PET_PVP_K=1,PET_PVP_REACH=380; /* v5_601 pet hits on players: damage factor (1 = as on monsters) and how close YOU must be (the server accepts player hits up to your class range + 160) */
+const petHitPl=(q,d)=>hitPeer(q,Math.max(1,Math.round(d*PET_PVP_K)),false); /* goes through hitPeer: PvP rules, the server's damage rules and its hit rate limit apply as for your own hits */
+function petPlOk(q){return !!q&&!!q.isPl&&!q.dead&&dist(q.x,q.y,P.x,P.y)<PET_PVP_REACH&&foes().includes(q)} /* a player you may hit right now (PvP mode, Arena or the one you targeted) */
+function petNearFoe(){ /* nearest player I may hit, in Players Only mode and in the Arena */
+  if(!(pvpOnly()||curWorld===ARENA))return null;
+  let b=null,bd=PET_RANGE;for(const q of foes()){const d=dist(q.x,q.y,P.x,P.y);if(d<bd&&d<PET_PVP_REACH){bd=d;b=q}}return b;
+}
+function petPickFoe(){ /* what the pet shoots at: your target (monster or a player you may hit), else the nearest player (PvP / Arena), else the nearest monster */
+  const T=P.target;
+  if(T&&!T.dead&&!T.pend&&dist(T.x,T.y,P.x,P.y)<PET_RANGE&&(!T.isPl||petPlOk(T)))return T;
+  const a=petNearFoe();if(a)return a;
+  if(pvpOnly())return null;
+  let b=null,bd=PET_RANGE;for(const m of mons){if(m.dead||m.pend||m.isPl)continue;const d=dist(m.x,m.y,P.x,P.y);if(d<bd){bd=d;b=m}}return b;
+}
+const petSkCd=[0,0,0];let petSkKey='';
+function petSkHit(b,d){ /* one skill hit on a monster or a player; returns damage dealt (0 = nothing) */
+  if(!b||b.dead||b.pend)return 0;
+  if(b.isPl)return petPlOk(b)?petHitPl(b,d):0;
+  const r=hitMonster(b,d,false,true);if(r>0&&P.pf)monHitFx(b,false,false,P.pf.x,P.pf.y);return r;
+}
+function petSkArea(b,rad){const a=[b];if(b.isPl){for(const q of foes())if(q!==b&&dist(q.x,q.y,b.x,b.y)<rad)a.push(q)}else for(const m of mons)if(m!==b&&!m.dead&&!m.pend&&!m.isPl&&dist(m.x,m.y,b.x,b.y)<rad)a.push(m);return a}
+function petSkillStep(f,p,dt,moving){
+  if(petSkKey!==P.pet){petSkKey=P.pet;petSkCd[0]=petSkCd[1]=petSkCd[2]=3} /* a freshly summoned pet waits 3 s before its first cast */
+  for(let i=0;i<3;i++)if(petSkCd[i]>0)petSkCd[i]-=dt;
+  const sks=PET_SK[p.s]||[],L=petLvOf(P.pet);
+  for(let i=0;i<sks.length;i++){
+    const sk=sks[i];if(L<sk.lv||petSkCd[i]>0)continue;
+    const pc=sk.p?sk.p*(.5+.5*PET_GF[p.c]):0,mh=maxHp();
+    if(sk.k==='heal'){
+      if(P.hp>=mh*.75)continue;
+      const h=Math.max(1,Math.round(mh*pc/100));P.hp=Math.min(mh,P.hp+h);
+      pop(P.x,P.y-40,'+'+h,'#7dffb0',13);ring(P.x,P.y,46,sk.col);spark(f.x,f.y,sk.col,12,120,.5,3);
+    }else if(sk.k==='shield'){
+      if(!(P.slowT>0)||(P.shT>0&&P.sh>0))continue;
+      sigShield(pc/100,6);ring(P.x,P.y,50,sk.col);spark(P.x,P.y,sk.col,12,140,.4,2.6);
+    }else{
+      if(moving)continue;
+      const b=petPickFoe();if(!b)continue;
+      const base=petHitDmg(),dm=m=>Math.max(1,Math.round(base*m*(.9+rnd()*.2)));
+      if(sk.k==='hit'){petSkHit(b,dm(sk.m));ring(b.x,b.y,40,sk.col);spark(b.x,b.y,sk.col,14,170,.4,3)}
+      else if(sk.k==='nova'){for(const t of petSkArea(b,sk.rad))petSkHit(t,dm(sk.m*(t===b?1:.7)));ring(b.x,b.y,sk.rad,sk.col,'whirl');spark(b.x,b.y,sk.col,22,sk.rad*1.4,.5,3)}
+      else if(sk.k==='dot'){petSkHit(b,dm(sk.m));spark(b.x,b.y,sk.col,12,150,.4,3);const tk=dm(sk.tm);for(let j=1;j<=sk.t;j++)delayed.push({t:.8*j,f:()=>{if(!b.dead&&!b.pend){petSkHit(b,tk);spark(b.x,b.y,sk.col,5,90,.3,2.6)}}})}
+      else if(sk.k==='multi'){for(let j=0;j<sk.h;j++){const d1=dm(sk.m);delayed.push({t:.3*j,f:()=>{if(b.dead||b.pend||P.dead>0)return;if(sk.rad){for(const t of petSkArea(b,sk.rad))petSkHit(t,Math.round(d1*(t===b?1:.7)));ring(b.x,b.y,sk.rad*.8,sk.col)}else petSkHit(b,d1);spark(b.x,b.y,sk.col,9,150,.3,2.8)}})}}
+      petFightAt=time;petAtkN++;petTgt=b.isPl?petTgt:b;
+    }
+    petSkCd[i]=sk.cd;pop(f.x,f.y-46,sk.n,sk.col,13);return; /* one cast per frame */
+  }
+}
 function petFight(dt){
   if(P.pf)P.pf.tgt=null; /* melee target is set again below every frame it still applies */
   const moving=petPlayerMoving(dt);
@@ -213,43 +325,44 @@ function petFight(dt){
   if(!P.pet||!P.pf||P.dead>0||inTown())return;
   const p=petParse(P.pet),F=PET_FIGHT[p.s];if(!F)return;
   const f=P.pf;petCd-=dt;
+  petSkillStep(f,p,dt,moving); /* v5_601 pet skills (own cooldowns) */
   if(petIsMelee(F)){
-    if(pvpOnly()||moving)return; /* v5_283 you are moving: no target, the pet follows you instead (petStep) */
+    if(moving)return; /* v5_283 you are moving: no target, the pet follows you instead (petStep) */
     let b=petTgtOk(P.target)?P.target:(petTgtOk(petTgt)&&!petTgt.dead?petTgt:null);
-    if(!b){let bd=PET_RANGE;for(const m of mons){if(m.dead||m.pend)continue;const d=dist(m.x,m.y,P.x,P.y);if(d<bd){bd=d;b=m}}}
+    if(!b&&(pvpOnly()||curWorld===ARENA))b=petNearFoe(); /* v5_601 PvP: players first in Players Only mode and in the Arena */
+    if(!b&&!pvpOnly()){let bd=PET_RANGE;for(const m of mons){if(m.dead||m.pend)continue;const d=dist(m.x,m.y,P.x,P.y);if(d<bd){bd=d;b=m}}}
     if(!b)return;
     f.tgt=b;petTgt=b;
     if(petCd>0||dist(f.x,f.y,b.x,b.y)>b.r+PET_HIT_REACH)return; /* still running up to it, or recovering */
     petCd=F.iv;petFightAt=time;petAtkN++;
-    const d=Math.max(1,Math.round(petHitDmg()*(.9+rnd()*.2)));if(hitMonster(b,d,false)>0)monHitFx(b,false,false,f.x,f.y); /* v5_380 the enemy recoils away from the pet */
+    const d=Math.max(1,Math.round(petHitDmg()*(.9+rnd()*.2)));if(b.isPl)petHitPl(b,d);else if(hitMonster(b,d,false)>0)monHitFx(b,false,false,f.x,f.y); /* v5_380 the enemy recoils away from the pet */
     spark(b.x,b.y,F.col,8,150,.35,3);
     return;
   }
   if(F.heal){petHc-=dt;if(petHc<=0){petHc=F.hiv;const mh=maxHp();if(P.hp<mh*.95){const h=Math.max(1,Math.round(mh*F.heal[p.c]/100));P.hp=Math.min(mh,P.hp+h);pop(P.x,P.y-40,'+'+h,'#7dffb0',13);spark(f.x,f.y,'#ff9ad5',10,110,.5,3);ring(P.x,P.y,40,'#7dffb0')}}}
-  if(petCd>0||pvpOnly()||moving)return; /* v5_283 no attacks while you are moving */
-  let b=(P.target&&!P.target.isPl&&!P.target.dead&&!P.target.pend&&dist(P.target.x,P.target.y,P.x,P.y)<PET_RANGE)?P.target:null,bd=PET_RANGE;
-  if(!b)for(const m of mons){if(m.dead||m.pend)continue;const d=dist(m.x,m.y,P.x,P.y);if(d<bd){bd=d;b=m}}
+  if(petCd>0||moving)return; /* v5_283 no attacks while you are moving */
+  const b=petPickFoe();
   if(!b)return;
   petCd=F.iv;petFightAt=time;petAtkN++;petTgt=b;
-  const base=petHitDmg(),one=(m,mul)=>{const d=Math.max(1,Math.round(base*(mul||1)*(.9+rnd()*.2)));if(hitMonster(m,d,false)>0)monHitFx(m,false,false,f.x,f.y);return d};
+  const base=petHitDmg(),one=(m,mul)=>{const d=Math.max(1,Math.round(base*(mul||1)*(.9+rnd()*.2)));if(m.isPl)return petHitPl(m,d)>0?d:0;if(hitMonster(m,d,false)>0)monHitFx(m,false,false,f.x,f.y);return d};
   sigLine(f.x,f.y,b.x,b.y,F.col,6);spark(b.x,b.y,F.col,8,150,.35,3);
   const d=one(b);
-  if(F.kind==='fire'){ /* breath also scorches up to 2 other enemies near the target */
+  if(F.kind==='fire'&&!b.isPl){ /* breath also scorches up to 2 other enemies near the target */
     ring(b.x,b.y,90,F.col);let n=0;
     for(const m of mons){if(n>=2)break;if(m===b||m.dead||m.pend)continue;if(dist(m.x,m.y,b.x,b.y)<110){one(m,.6);spark(m.x,m.y,F.col,6,120,.3,3);n++}}
   }else if(F.kind==='burn'&&d>0){ /* 3 burn ticks (no accuracy roll) */
     const tick=Math.max(1,Math.round(base*.25));
-    for(let j=1;j<=3;j++)delayed.push({t:.8*j,f:()=>{if(!b.dead&&!b.pend){hitMonster(b,tick,false,true);spark(b.x,b.y,'#ff5a2a',5,90,.3,2.6)}}});
+    for(let j=1;j<=3;j++)delayed.push({t:.8*j,f:()=>{if(b.dead||b.pend)return;if(b.isPl){if(petPlOk(b)){petHitPl(b,tick);spark(b.x,b.y,'#ff5a2a',5,90,.3,2.6)}}else{hitMonster(b,tick,false,true);spark(b.x,b.y,'#ff5a2a',5,90,.3,2.6)}}});
   }
 }
 /* text for the bag panel: what this pet gives YOU (fixed by its species) and how it attacks */
 function petInfoText(s,c){
-  const g=PET_GF[c]*(s===0?PET_CHICKEN_K:1),st=PET_PAIR[s]||[],lbl={atk:'ATK',hp:'HP',def:'DEF',acc:'accuracy',eva:'evasion'};
+  const g=PET_GF[c]*(s===0?PET_CHICKEN_K:1)*petStatMul(petLvOf(petKey(s,c))),st=PET_PAIR[s]||[],lbl={atk:'ATK',hp:'HP',def:'DEF',acc:'accuracy',eva:'evasion'};
   const gives=st.map(k=>'+'+(Math.round(PET_STAT_S[k]*g*10)/10)+(PET_FLAT[k]?(k==='eva'?'% ':' '):'% ')+lbl[k]).join(', ');
-  const F=PET_FIGHT[s],pc=PET_ATK_PCT[s===0?0:c]*F.f*(P.cls===4?PET_SUMMONER_K:1)*PET_DMG_K;
+  const F=PET_FIGHT[s],pc=PET_ATK_PCT[s===0?0:c]*F.f*(P.cls===4?PET_SUMMONER_K:1)*PET_DMG_K*petAtkMul(petLvOf(petKey(s,c)));
   const how=F.kind==='spark'?'weak sparks and heals you '+F.heal[c]+'% HP every '+F.hiv+' s when hurt':{peck:'weak pecks',fire:'fire breath that also scorches 2 nearby enemies',burn:'hits that also burn',claw:'fast claw strikes: it runs up to the enemy',bite:'fast bites: it runs up to the enemy'}[F.kind];
   const ride=petMountable(s,c)?' You can ride it (Mount button): +'+Math.round((mountSpdFor(s,c)-1)*100)+'% move speed, nothing else.':(' From Class '+PET_CLS[MOUNT_MIN_CLS]+' it can be ridden (+'+Math.round((mountSpdFor(s,c)-1)*100)+'% move speed).');
-  return ' Gives you '+gives+'. It attacks for about '+(Math.round(pc*10)/10)+'% of your ATK every '+F.iv+' s ('+how+').'+(petMountable(s,c)?' You can ride it (Mount button): +'+Math.round((mountSpdFor(s,c)-1)*100)+'% move speed, nothing else.':((s===4||s===5)?' From Class D it can be ridden (+'+Math.round((mountSpdFor(s,c)-1)*100)+'% move speed).':''));
+  return petLvLine(s,c)+' Gives you '+gives+'. It attacks for about '+(Math.round(pc*10)/10)+'% of your ATK every '+F.iv+' s ('+how+').'+(petMountable(s,c)?' You can ride it (Mount button): +'+Math.round((mountSpdFor(s,c)-1)*100)+'% move speed, nothing else.':((s===4||s===5)?' From Class D it can be ridden (+'+Math.round((mountSpdFor(s,c)-1)*100)+'% move speed).':''));
 }
 
 /* ---------- summon: ONE pet follows beside you (any pet, common or special). Summoning another replaces it. Summoning does not use the pet up. ---------- */

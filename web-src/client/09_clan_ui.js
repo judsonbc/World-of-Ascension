@@ -203,6 +203,7 @@ function lsOpen(v){
   const show=v===undefined?LS.box.hidden:!!v;
   LS.box.hidden=!show;
   if(LS.timer){clearInterval(LS.timer);LS.timer=0}
+  lvClose();
   if(show){LS.got=false;lsRender();if(NET.on&&NET.joined){clSend('all');LS.timer=setInterval(()=>{if(NET.joined&&!LS.box.hidden)clSend('all')},10000)}}
 }
 function lsSet(m){ /* v5_507 rows have a Join button while you are not in a clan */
@@ -242,12 +243,60 @@ function lsRender(){
     else if(!CL.c&&c.m<50){const jb=document.createElement('button');jb.type='button';jb.className='ls-j';jb.textContent=c.mj?'Request':'Join';jb.title=c.mj?'Ask to join the clan '+c.n+' (a Leader or Officer must approve)':'Join the clan '+c.n;jb.addEventListener('click',()=>{if(confirm(c.mj?'Ask to join the clan '+c.n+'? A Leader or Officer must approve you.':'Join the clan '+c.n+'?'))clSend('join',c.n)});jn.appendChild(jb)}
     else if(c.m>=50&&c.n!==LS.me)jn.textContent='Full';
     r.append(rk,nm,ld,ps,mm,on,jn);list.appendChild(r);
+    r.title='Tap to visit '+c.n;
+    r.addEventListener('click',e=>{if(e.target.closest('button'))return;lvOpen(c.n)}); /* v5_599 visit any clan */
   }
 }
+
+/* v5_599 VISIT A CLAN: tap a row in the Clan List to see that clan's details and members (read-only). Data: {t:'clview',ok,n,lv,cp,w,l,d,mj,mp,f:[[name,online,level,world,position,lastSeen],...]} from clans.go (clanViewMsg). */
+const LV={name:'',data:null,timer:0};
+function lvOpen(name){
+  LV.name=name;LV.data=null;LS.box.classList.add('viewing');$('lsView').hidden=false;lvRender();
+  if(NET.on&&NET.joined){clSend('view',name);if(LV.timer)clearInterval(LV.timer);LV.timer=setInterval(()=>{if(NET.joined&&!LS.box.hidden&&LS.box.classList.contains('viewing'))clSend('view',LV.name)},10000)}
+}
+function lvClose(){
+  LS.box.classList.remove('viewing');$('lsView').hidden=true;LV.data=null;LV.name='';
+  if(LV.timer){clearInterval(LV.timer);LV.timer=0}
+}
+function lvSet(m){
+  if(String(m.n||'').toLowerCase()!==LV.name.toLowerCase()||!LS.box.classList.contains('viewing'))return; /* a late answer for a clan you already left */
+  LV.data=m;lvRender();
+}
+function lvRender(){
+  const d=LV.data,list=$('lvList'),st=$('lvStats');
+  $('lvName').textContent=d&&d.ok?d.n:LV.name;
+  $('lvLvl').textContent=d&&d.ok?'Clan Lv '+(d.lv|0):'';
+  st.innerHTML='';list.innerHTML='';
+  const empty=t=>{const e=document.createElement('div');e.className='ls-empty';e.textContent=t;list.appendChild(e)};
+  if(!d){empty(!(NET.on&&NET.joined)?'Clans need the multiplayer server.':'Loading...');return}
+  if(!d.ok){empty('This clan no longer exists.');return}
+  const f=Array.isArray(d.f)?d.f:[],on=f.filter(x=>x[1]).length,lead=f.find(x=>(x[4]|0)===3),lvs=f.map(x=>x[2]|0).filter(v=>v>0);
+  const add=(k,v,cls)=>{const r=document.createElement('div'),a=document.createElement('span'),b=document.createElement('b');a.textContent=k;b.textContent=v;if(cls)b.className=cls;r.append(a,b);st.appendChild(r)};
+  add('Leader',lead?lead[0]:'\u2014');
+  add('Members',f.length+'/50');
+  add('Online',on+' online');
+  add('Avg level',lvs.length?String(Math.round(lvs.reduce((a,v)=>a+v,0)/lvs.length)):'\u2014');
+  add('Top level',lvs.length?String(Math.max(...lvs)):'\u2014');
+  add('War record',(d.w|0)+'W / '+(d.l|0)+'L / '+(d.d|0)+'D');
+  add('Joining',d.mj?'Manual approve':'Auto approve');
+  const mp=d.mp|0;add('PS needed',mp>0?mp.toLocaleString():'None',mp>0?(psVal()>=mp?'ok':'no'):'');
+  if(!f.length){empty('No members to show.');return}
+  const cls=['n','m','o','l'];
+  for(const x of f){
+    const k=Math.max(0,Math.min(3,x[4]|0));
+    const r=document.createElement('div');r.className='lv-row '+(x[1]?'on':'off');
+    const rk=document.createElement('span');rk.className='lv-rk '+cls[k];rk.textContent=CL_RK[k];
+    const nm=document.createElement('span');nm.className='lv-nm';nm.appendChild(document.createElement('i'));nm.appendChild(document.createTextNode(String(x[0])));
+    const lv=document.createElement('span');lv.className='lv-lv';lv.textContent=(x[2]|0)>0?String(x[2]|0):'\u2014';
+    const ls=document.createElement('span');ls.className='lv-ls';ls.textContent=x[1]?'Online':cuAgo(x[5]|0);
+    r.append(rk,nm,lv,ls);list.appendChild(r);
+  }
+}
+$('lvBack').addEventListener('click',lvClose);
 LS.box.querySelector('.cu-back').addEventListener('click',()=>lsOpen(false));
 LS.box.querySelector('.cu-x').addEventListener('click',()=>lsOpen(false));
 {const f=$('lsFind');f.addEventListener('keydown',e=>{e.stopPropagation();if(e.key==='Escape')f.blur()});f.addEventListener('keyup',e=>e.stopPropagation());f.addEventListener('input',()=>{LS.q=f.value;lsRender()})}
-addEventListener('keydown',e=>{if(e.key==='Escape'&&!LS.box.hidden)lsOpen(false)});
+addEventListener('keydown',e=>{if(e.key==='Escape'&&!LS.box.hidden){if(LS.box.classList.contains('viewing'))lvClose();else lsOpen(false)}});
 { /* v5_508 found a new clan from the Clan List */
   const f=$('lsName'),go=()=>{const v=f.value.trim().replace(/\s+/g,' ');if(!v)return;if(!(NET.on&&NET.joined)){say('Clans need the multiplayer server.','#8d9aa2');return}clSend('create',v);f.value='';setTimeout(()=>{if(NET.joined&&!LS.box.hidden)clSend('all')},700)};
   $('lsCreate').addEventListener('click',go);

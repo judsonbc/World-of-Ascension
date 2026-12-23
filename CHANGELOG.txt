@@ -1,3 +1,26 @@
+v5_602  PET FOOD (web-src/client/01_core.js, 02_combat.js, 03_items_forge_bag.js, 03_pets.js, 09_chat_ui.js, VERSION; client only, no server rebuild)
+  - New item Pet Food (stored with the potions as P.pots.pf, saved, counted in the bag, new green kibble-bowl icon). Use it in the Bag: "Use" feeds 1, "Feed 10" feeds up to 10 to the SUMMONED pet, which gets instant pet EXP (PET_FOOD_U = .3 units, same units as the level cost: 2 foods for a level-1 pet's level, 18 at level 99). Nothing is used when the pet is at its class cap or no pet is summoned.
+  - Drops: 5% of monsters drop one (PF_DROP), every boss drops 2-4.
+  - Shop: the Potion Merchant sells it at 6x the price of a potion (PF_PRICE_K; player level x 24 coins), with the normal quantity dialog.
+  - /pots now also adds Pet Food. Pet bag text mentions it.
+
+v5_601  PET LEVELS + PET SKILLS + PETS ATTACK PLAYERS (web-src/client/01_core.js, 02_combat.js, 03_pets.js, 09_chat_ui.js, TODO.txt, VERSION; client only, no server rebuild)
+  - Pet levels: the SUMMONED pet earns 50% of your EXP progress (PET_XP_SHARE; the same speed at any player level) and levels up. The class sets the level cap: F 10, E 20, D 30, C 45, B 60, A 80, S 100 (PET_LV_CAP). Each level adds +2% to the stats the pet gives you (PET_LV_STAT_K) and +2% to its attack damage (PET_LV_ATK_K). Level-up message, "PET LV" pop-up, level + EXP % + skills shown in the bag text of the pet.
+  - The level belongs to the pet TYPE (species + class): all copies of that type share it; it is dropped when the last copy is gone (combined, traded, sold). New pets / combined pets start at level 1. Saved in the save as "pl".
+  - Pet skills (cast by themselves, own cooldowns, table PET_SK in 03_pets.js): each species has up to 3 skills at pet level 10 / 25 / 50 (a class only gets the later ones if its cap reaches them). Chicken: Lucky Peck. Dragon: Flame Nova, Dragon Scales (shield), Inferno. Fairy: Healing Light, Fairy Ward (shield), Starfall. Phoenix: Ember Burst (burn), Rebirth Ash (heal), Solar Flare. Tiger: Pounce, Savage Roar (shield), Rending Frenzy. Wolf: Bleeding Bite (bleed), Pack Howl (shield), Alpha Hunt. Damage skills follow the pet attack rules (not while you move); heal needs you under 75% HP, shield needs you to have just been hit.
+  - Pets attack OTHER PLAYERS too, wherever you may hit them: in ATK Players Only mode and in the Arena (nearest player), or the player you targeted. Normal attacks, burn ticks and skills all work; the Dragon's splash is monsters only. Pet hits go through hitPeer, so PvP rules, the server's damage rules and its hit rate limit apply as for your own hits; your distance to the victim must be under PET_PVP_REACH (380). PET_PVP_K (1) scales pet damage against players.
+  - Not tested in a live game. /petreset also clears the levels.
+
+v5_600  HIT = DISMOUNT (web-src/client/02_combat.js, VERSION; client only)
+  - While riding your pet, any hit that actually damages you (a monster, a boss or another player; all go through hurtPlayer) throws you off: "You were knocked off your <pet>." (Fairy: "knocked out of the air"). Dodged hits, invulnerability and hits fully soaked by a shield / absorb do not dismount you. You can mount again straight away with the Mount button.
+  - Other players see you dismount automatically (your ride state is already broadcast).
+
+v5_599  FORGE COST x5 + VISIT A CLAN (web-src/client/03_items_forge_bag.js, 09_clan_ui.js, 08_network_social.js, web/index.html, clans.go, VERSION; needs the new server build)
+  - Forge: the Darksteel Ore and the coins for every forge strike cost 5 times as much (forgeCost: FORGE_COST_MULT = 5 at the top of the forge part of 03_items_forge_bag.js; change that one number to tune it). Success chances are unchanged.
+  - Clan List: tap any clan row (not the Join button) to visit it. The window shows the clan name, clan level, Leader, members, online, average / top level, war record (W / L / D), how it takes new members (Auto / Manual approve), the PS needed to join, and the full member list with position, level and last online. Read-only; works whether or not you are in a clan. Back button / Esc returns to the list.
+  - Server: new clan message {"t":"clan","m":"view","name":"Clan"} answered by {"t":"clview",...} (clanViewMsg in clans.go). Nothing is saved.
+  - Not compiled here (no Go in this sandbox): please run build.bat and check the first start-up lines.
+
 v5_598  IPHONE ZOOM FIX (web/index.html, web-src/client/10_main_loop.js, VERSION; client only)
   - Double-tap / focus zoom on iPhone Safari (page zooms in and cannot be zoomed out). Three holes closed on top of v5_235 / v5_584: (1) touch-action:manipulation is now set on every element (it was only on buttons; it is not inherited; rules that set none / pan-y still win),
     (2) on iOS every input / select / textarea is 16px (iOS zooms the page when a smaller field gets focus, e.g. the trade chat and amount boxes, and then offers no way back), (3) if the page is zoomed anyway (visualViewport scale > 1, no field being typed in) the viewport tag is re-written and the page scrolls to the top-left, which makes iOS go back to scale 1.

@@ -13,6 +13,7 @@ package main
 //                   {"t":"clan","m":"kick","name":"Player"}         remove a member from the clan (LEADER ONLY; v5_502; the Leader cannot be kicked)
 //                   {"t":"clan","m":"list"}                         refresh the list (the client does this while the window is open)
 //                   {"t":"clan","m":"all"}                          v5_506: ask for every clan on the server (Clan List window)
+//                   {"t":"clan","m":"view","name":"Clan Name"}       v5_599: visit any clan from the Clan List (read-only details + members; answer {"t":"clview",...})
 //                   {"t":"clan","m":"join","name":"Clan Name"}      v5_507: join a clan from the Clan List (you must not be in a clan; joins as a New Member). v5_509: only when the clan is on AUTO approve; on MANUAL approve this sends a join request instead
 //                   {"t":"clan","m":"mode","tx":"auto"|"manual"}     v5_509: set how the clan takes join requests from the Clan List (LEADER ONLY). Auto = anybody joins at once (the default, and what every older clan keeps). Manual = a Leader or Officer approves each request. Switching to auto admits everybody who is waiting (as far as there is room)
 //                   {"t":"clan","m":"minps","tx":"5000"}            v5_510: the PS (Power) a player needs to join the clan from the Clan List (LEADER ONLY; "0" / "off" = no requirement). Checked against the joining player's own PS, which the client reports in its join / info messages as "ps"; invites ignore it
@@ -510,6 +511,70 @@ func (h *Hub) clanOffline(p *Player) {
 	}
 }
 
+// clanViewMsg (v5_599) is the read-only profile of ANY clan for the Clan List "visit" window: name, level, war record, join rules and the member rows.
+// {"t":"clview","ok":1,"n":name,"lv":clanLevel,"cp":points,"w":won,"l":lost,"d":drawn,"mj":manual,"mp":minPS,"f":[[name,online,level,world,position,lastSeenUnix],...]}   or {"t":"clview","ok":0,"n":name} when the clan is gone.
+func (h *Hub) clanViewMsg(name string) []byte {
+	var rec clRec
+	var mem []string
+	var roles map[string]int
+	found := false
+	cls.mu.Lock()
+	if r := cls.m[strings.ToLower(name)]; r != nil {
+		found = true
+		rec = clRec{Name: r.Name, Manual: r.Manual, MinPS: r.MinPS, CP: r.CP, Won: r.Won, Lost: r.Lost, Drawn: r.Drawn}
+		mem = append([]string(nil), r.Members...)
+		roles = make(map[string]int, len(mem))
+		for _, e := range mem {
+			roles[e] = r.rank(e)
+		}
+	}
+	cls.mu.Unlock()
+	if !found {
+		return jsonBytes(map[string]interface{}{"t": "clview", "ok": 0, "n": name})
+	}
+	type row struct {
+		n      string
+		on, lv int
+		w, rk  int
+		seen   int64
+	}
+	var rows []row
+	for _, e := range mem {
+		n := accts.ignOf(e)
+		if n == "" {
+			continue
+		}
+		r := row{n: n, rk: roles[e]}
+		if q := h.byEmail(e); q != nil {
+			r.on, r.lv = 1, q.lv
+			if q.realm != nil {
+				r.w = q.realm.wi
+			}
+		} else {
+			r.seen, r.lv = accts.seenOf(e)
+		}
+		rows = append(rows, r)
+	}
+	sort.Slice(rows, func(i, j int) bool {
+		if rows[i].rk != rows[j].rk {
+			return rows[i].rk > rows[j].rk
+		}
+		if rows[i].on != rows[j].on {
+			return rows[i].on > rows[j].on
+		}
+		return strings.ToLower(rows[i].n) < strings.ToLower(rows[j].n)
+	})
+	f := make([][]interface{}, 0, len(rows))
+	for _, r := range rows {
+		f = append(f, []interface{}{r.n, r.on, r.lv, r.w, r.rk, r.seen})
+	}
+	mj := 0
+	if rec.Manual {
+		mj = 1
+	}
+	return jsonBytes(map[string]interface{}{"t": "clview", "ok": 1, "n": rec.Name, "lv": cwLevel(rec.CP), "cp": rec.CP, "w": rec.Won, "l": rec.Lost, "d": rec.Drawn, "mj": mj, "mp": rec.MinPS, "f": f})
+}
+
 func (h *Hub) onClan(p *Player, in *inMsg) {
 	if cls == nil {
 		return
@@ -536,6 +601,14 @@ func (h *Hub) onClan(p *Player, in *inMsg) {
 	if in.M == "all" { // v5_506 Clan List window
 		if p.joined && !p.gone {
 			p.send(h.clanAllMsg(strings.ToLower(p.email)))
+		}
+		return
+	}
+	if in.M == "view" { // v5_599 visit any clan from the Clan List: its details and members
+		if p.joined && !p.gone {
+			if nm := strings.TrimSpace(in.Name); len([]rune(nm)) <= 40 {
+				p.send(h.clanViewMsg(nm))
+			}
 		}
 		return
 	}
