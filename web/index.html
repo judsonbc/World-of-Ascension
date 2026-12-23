@@ -526,6 +526,26 @@ html.phone #pgear .pgn{font-size:9.5px;line-height:1.15}html.phone #pgear .pgr{f
 .ngrid .bslot{width:50px;height:50px}.ngrid .bslot.dim{opacity:.35}
 /* multi-combine: pets on the left, 10 slots on the right */
 #nest.wide .nestwin{width:min(820px,100%)}
+/* v5_603 My Pets tab of the Pet Nest */
+#nest .pwc{display:flex;gap:10px;align-items:center;padding:8px;border:1px solid rgba(232,224,202,.16);border-radius:8px;background:rgba(255,255,255,.04)}
+#nest .pwi{flex:0 0 auto;width:64px;height:64px;border-radius:10px;border:2px solid var(--pc,#c4cdd2);background:rgba(0,0,0,.28);padding:4px;box-sizing:border-box}#nest .pwi svg{width:100%;height:100%}
+#nest .pwm{flex:1;min-width:0;display:flex;flex-direction:column;gap:4px}
+#nest .pwn{font-weight:700;font-size:15px;color:var(--pc,#fff);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#nest .pwl{font-size:12px;color:#cfd8e3;display:flex;justify-content:space-between;gap:6px}
+#nest .pwx{height:9px;border-radius:5px;background:rgba(255,255,255,.1);overflow:hidden}#nest .pwx i{display:block;height:100%;width:0;background:linear-gradient(90deg,#4de3b0,#9ee08a);transition:width .3s}
+#nest .pwch{display:flex;flex-wrap:wrap;gap:4px}#nest .pwch span{font-size:11px;padding:2px 7px;border-radius:10px;background:rgba(255,255,255,.07);color:#e8e0ca;white-space:nowrap}
+#nest .pwb{display:flex;flex-wrap:wrap;gap:6px;align-items:center}#nest .pwb small{font-size:11.5px;color:#9ee08a;margin-left:auto}
+#nest .pwh{font-size:11px;letter-spacing:.08em;text-transform:uppercase;color:#8d9aa2;margin:2px 2px 0}
+#nest .pws{display:flex;flex-direction:column;gap:4px}
+#nest .pwk{display:flex;align-items:center;gap:8px;padding:5px 8px;border-radius:6px;border:1px solid rgba(232,224,202,.1);background:rgba(255,255,255,.03)}#nest .pwk.lock{opacity:.5}
+#nest .pwk b{font-size:12.5px;white-space:nowrap}#nest .pwk small{flex:1;min-width:0;font-size:11px;color:#b9c6dc;line-height:1.25}#nest .pwk em{font-style:normal;font-size:11px;white-space:nowrap;color:#8d9aa2}#nest .pwk em.ok{color:#34e6a4}#nest .pwk em.cd{color:#ffc43d}
+#nest .pwg{display:grid;grid-template-columns:repeat(auto-fill,minmax(78px,1fr));gap:6px;max-height:176px;overflow-y:auto;-webkit-overflow-scrolling:touch;overscroll-behavior:contain;padding:2px}
+#nest .pwt{display:flex;flex-direction:column;align-items:center;gap:2px;padding:5px 2px;border-radius:8px;border:1px solid rgba(232,224,202,.14);background:rgba(255,255,255,.04);color:#e8e0ca;font:inherit;cursor:pointer;min-width:0}
+#nest .pwt:hover{border-color:var(--gold)}#nest .pwt.sel{border-color:#34e6a4;background:rgba(52,230,164,.1)}
+#nest .pwt .bslot{width:38px;height:38px}#nest .pwt .bslot svg{width:100%;height:100%}
+#nest .pwt .pn{font-size:10.5px;line-height:1.1;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}#nest .pwt .pl{font-size:10.5px;color:#b9c6dc}
+#nest .pwe{padding:14px;text-align:center;color:#8d9aa2;font-size:12.5px}
+
 .ncomb{display:flex;gap:8px;min-height:0;height:min(430px,calc(100dvh - 190px))}
 .nleft{flex:0 0 40%;display:flex;flex-direction:column;gap:5px;min-height:0;padding:6px;border-radius:10px;background:radial-gradient(circle at 50% 30%,#16315a,#0a1424);border:1px solid #2a4a7a}
 .nright{flex:1;display:flex;flex-direction:column;gap:5px;min-height:0;min-width:0;padding:6px;border-radius:10px;background:rgba(255,255,255,.04);border:1px solid #2a4a7a}
@@ -805,6 +825,25 @@ html.phone #finv button{min-height:36px;padding:6px 12px;font-size:13px}
 html.phone #clanLS .ls-new input{font-size:16px}
 #clanLS .ls-empty{padding:calc(16*var(--u)) calc(8*var(--u));color:var(--mist);text-align:center}
 #clanLS :focus-visible{outline:2px solid var(--gold);outline-offset:1px}
+#clanLS.viewing .ls-tool,#clanLS.viewing .ls-lh,#clanLS.viewing .ls-list,#clanLS.viewing .ls-new{display:none}
+#clanLS .ls-view{flex:1 1 auto;min-height:0;display:flex;flex-direction:column}#clanLS .ls-view[hidden]{display:none}
+#clanLS .lv-top{display:flex;align-items:center;gap:calc(8*var(--u));margin-bottom:calc(8*var(--u))}
+#clanLS .lv-back{flex:0 0 auto;padding:calc(3*var(--u)) calc(9*var(--u));border-radius:calc(5*var(--u));border:1px solid rgba(232,224,202,.28);background:rgba(255,255,255,.05);color:var(--paper);font:700 calc(11.5*var(--u)) var(--body)}#clanLS .lv-back:hover{border-color:var(--gold);color:var(--gold)}
+#clanLS .lv-top h2{margin:0;flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font:400 calc(20*var(--u))/1.15 var(--display);letter-spacing:.04em;color:#fff}
+#clanLS .lv-lvl{flex:0 0 auto;font:700 calc(15*var(--u))/1 var(--body);color:#ffc43d;white-space:nowrap}
+#clanLS .lv-stats{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:calc(4*var(--u)) calc(12*var(--u));margin-bottom:calc(10*var(--u));padding:calc(8*var(--u)) calc(10*var(--u));border:1px solid rgba(232,224,202,.12);border-radius:calc(6*var(--u));background:rgba(255,255,255,.03)}
+#clanLS .lv-stats div{display:flex;justify-content:space-between;gap:calc(8*var(--u));min-width:0;color:var(--mist)}#clanLS .lv-stats b{color:#f3f6f8;font-weight:600;text-align:right;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}#clanLS .lv-stats b.ok{color:#34e6a4}#clanLS .lv-stats b.no{color:#ff6a4a}
+#clanLS .lv-lh,#clanLS .lv-row{display:grid;grid-template-columns:calc(70*var(--u)) minmax(0,1fr) calc(32*var(--u)) calc(88*var(--u));align-items:center;gap:calc(6*var(--u))}
+#clanLS .lv-lh{padding:calc(4*var(--u)) calc(8*var(--u));border-bottom:1px solid rgba(232,224,202,.16);color:var(--mist);font:600 calc(10.5*var(--u)) var(--body)}
+#clanLS .lv-lh span:nth-child(3),#clanLS .lv-row .lv-lv{text-align:right}
+#clanLS .lv-list{flex:1 1 auto;min-height:0;overflow-y:auto}#clanLS .lv-list::-webkit-scrollbar{width:6px}#clanLS .lv-list::-webkit-scrollbar-thumb{background:rgba(255,196,61,.5);border-radius:3px}
+#clanLS .lv-row{padding:calc(6*var(--u)) calc(8*var(--u));border-bottom:1px solid rgba(232,224,202,.07);font-variant-numeric:tabular-nums}#clanLS .lv-row:nth-child(odd){background:rgba(255,255,255,.025)}
+#clanLS .lv-rk{font:700 calc(10.5*var(--u)) var(--body);white-space:nowrap}#clanLS .lv-rk.l{color:var(--gold)}#clanLS .lv-rk.o{color:var(--jade)}#clanLS .lv-rk.m{color:var(--paper)}#clanLS .lv-rk.n{color:var(--mist)}
+#clanLS .lv-nm{display:flex;align-items:center;gap:calc(6*var(--u));min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:#f3f6f8;font-weight:600}#clanLS .lv-nm i{flex:0 0 auto;width:calc(7*var(--u));height:calc(7*var(--u));border-radius:50%;background:#5b656c}
+#clanLS .lv-row.on .lv-nm i{background:#34e6a4;box-shadow:0 0 calc(5*var(--u)) #34e6a4}#clanLS .lv-row.off .lv-nm{color:#b4bfc6}
+#clanLS .lv-ls{color:var(--mist);font-size:calc(10.5*var(--u));white-space:nowrap}#clanLS .lv-row.on .lv-ls{color:#34e6a4}
+#clanLS .ls-row{cursor:pointer}#clanLS .ls-nm{text-decoration:underline;text-decoration-color:rgba(255,196,61,.4);text-underline-offset:2px}
+@media (max-width:520px){#clanLS .lv-lh,#clanLS .lv-row{grid-template-columns:calc(56*var(--u)) minmax(0,1fr) calc(26*var(--u)) calc(70*var(--u))}}
 html.phone #clanLS{width:min(96%,calc(452*var(--u)));max-height:98%}
 html.phone #clanLS button{min-height:32px}
 html.phone #clanLS .ls-find{font-size:16px}
@@ -1245,6 +1284,9 @@ html.phone .modal #bag .bagwin,html.phone #bag .bagwin{zoom:1}
 .bslot svg{position:absolute;left:10%;top:6%;width:80%;height:80%;filter:drop-shadow(0 2px 3px rgba(0,0,0,.55));pointer-events:none}
 .bslot .q{position:absolute;right:2px;bottom:0;font:600 8px var(--body);text-shadow:0 1px 3px #000,0 0 2px #000;pointer-events:none}
 .bslot .eqr{position:absolute;left:0;top:0;background:#2e9e6a;color:#fff;font:700 5px var(--body);letter-spacing:0;padding:0 6px 0 2px;clip-path:polygon(0 0,100% 0,88% 100%,0 100%);pointer-events:none;z-index:1}
+/* v5_604 the summoned pet in the bag: a clear green badge and outline (the old 5px OUT was unreadable) */
+.bslot .pout{position:absolute;left:0;top:0;background:#1fae74;color:#fff;font:700 8px/1 var(--body);letter-spacing:.02em;padding:2px 4px 2px 3px;border-radius:0 0 7px 0;pointer-events:none;z-index:2;box-shadow:0 0 4px rgba(0,0,0,.5)}
+.bslot.pout-on{box-shadow:0 0 0 2px #34e6a4 inset,0 0 8px rgba(52,230,164,.55)}
 .bslot .stg{position:absolute;left:0;bottom:0;color:#0d1114;font:800 5px var(--body);letter-spacing:0;padding:0 5px 0 2px;clip-path:polygon(0 0,82% 0,100% 100%,0 100%);pointer-events:none;z-index:1}
 .setbox{margin-top:6px;padding:5px 7px;border:1px solid rgba(255,196,61,.35);border-radius:6px;background:rgba(255,196,61,.06);font-size:12px;line-height:1.35;color:var(--mist,#8d9aa2)}.setbox .setn{font-size:11px;color:#c9d4da}.setbox .setp{font-size:11px;margin:2px 0 3px;color:#8d9aa2}.setbox .setl{margin-top:1px;color:#8d9aa2}.setbox .setl b{color:#c9d4da}.setbox .setl.on{color:#8ff0b0}.setbox .setl.on b{color:#d8ffe6}
 .bslot .ad{position:absolute;left:0;top:0;background:#e8872a;color:#fff;font:700 5px var(--body);letter-spacing:0;padding:0 6px 0 2px;clip-path:polygon(0 0,100% 0,82% 100%,0 100%);pointer-events:none}
@@ -1739,6 +1781,12 @@ html.phone #sysWin{width:min(300px,calc(100vw - 16px - env(safe-area-inset-left,
         <div class="ls-lh"><span>#</span><span>Clan</span><span>Leader</span><span title="PS (Power) a player needs to join">PS</span><span>Members</span><span>Online</span><span></span></div>
         <div class="ls-list" id="lsList"></div>
         <div class="ls-new" id="lsNew"><input type="text" id="lsName" placeholder="New clan name" aria-label="New clan name" maxlength="16"><button type="button" id="lsCreate" title="Found a clan with this name">Create clan</button></div>
+        <div class="ls-view" id="lsView" hidden>
+          <div class="lv-top"><button type="button" class="lv-back" id="lvBack" title="Back to the clan list">&#8249; Clans</button><h2 id="lvName"></h2><span class="lv-lvl" id="lvLvl"></span></div>
+          <div class="lv-stats" id="lvStats"></div>
+          <div class="lv-lh"><span>Position</span><span>Name</span><span>Lv</span><span>Last online</span></div>
+          <div class="lv-list" id="lvList"></div>
+        </div>
       </div>
     </div>
     <div id="clanUI" class="panel" hidden role="dialog" aria-label="Clan info">
@@ -2088,7 +2136,7 @@ html.phone #sysWin{width:min(300px,calc(100vw - 16px - env(safe-area-inset-left,
   <div class="modal" id="nest" hidden>
     <div class="card panel nestwin">
       <div class="bagtop"><h2>Pet Nest</h2><span id="nestCnt"></span></div>
-      <div class="nesttabs"><button class="btn" id="nTabH" type="button">Hatch</button><button class="btn" id="nTabC" type="button">Combine</button></div>
+      <div class="nesttabs"><button class="btn" id="nTabP" type="button">My Pets</button><button class="btn" id="nTabH" type="button">Hatch</button><button class="btn" id="nTabC" type="button">Combine</button></div>
       <div id="nestBody"></div>
       <div class="bagbtns"><button class="btn" id="nestClose" type="button">Close</button></div>
     </div>

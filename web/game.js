@@ -211,7 +211,7 @@ function stripIn(x,y,m){m=m||0;const dx=Math.abs(x-C);return y<=C-STRIP.y0+m&&y>
 function stripClamp(x,y){let yy=clamp(y,C-STRIP.y2,C-STRIP.y0);const gy=stripGateY();if(gy!==null&&yy<gy)yy=gy; /* v5_577 the gate of the first group that is not cleared (stripGateY in 04_rift.js) */
   const w=yy<C-STRIP.y1?STRIP.w2:STRIP.w1;return{x:clamp(x,C-w,C+w),y:yy}} /* keep equal to riftPlayerClamp in riftstrip.go */
 function stripPts(){const s=STRIP;return[[C-s.w1,C-s.y0],[C-s.w1,C-s.y1],[C-s.w2,C-s.y1],[C-s.w2,C-s.y2],[C+s.w2,C-s.y2],[C+s.w2,C-s.y1],[C+s.w1,C-s.y1],[C+s.w1,C-s.y0]]}
-const GAME_VERSION='v5_598'; /* v5_444 filled in by tools/build_client.js from the file VERSION (the same number as in the zip name) */
+const GAME_VERSION='v5_606'; /* v5_444 filled in by tools/build_client.js from the file VERSION (the same number as in the zip name) */
 (function(){try{const mk=()=>{const e=document.createElement('div');e.id='verTag';e.textContent=GAME_VERSION;e.style.cssText='position:fixed;right:8px;bottom:3px;z-index:101;font:600 10px/1 Figtree,Arial,sans-serif;letter-spacing:.04em;color:#ffc43d;opacity:.55;pointer-events:none;text-shadow:0 1px 2px #000;user-select:none';document.body.appendChild(e)};if(document.body)mk();else document.addEventListener('DOMContentLoaded',mk)}catch(e){}})();
 const NW=16,ARENA=0,ARENA_R=2250; /* World 0 (Arena) is the PvP arena, worlds 1-15 are the hunting worlds; keep equal to arenaWi / arenaR in game.go */
 const WORLDS=[
@@ -330,13 +330,19 @@ const CLB=[{crit:.05,qi:1.2,def:1.1},{crit:.10,hp:.9},{hp:1.25,def:1.4,spd:1.1},
 const PET_GF=[.2,.3,.42,.56,.72,.88,1],PET_CHICKEN_K=.5;
 const PET_STAT_S={atk:10,hp:12,def:12,acc:8,eva:4};
 const PET_PAIR=[['hp','eva'],['atk','def'],['def','acc'],['hp','eva'],['atk','eva'],['hp','acc']];
+/* v5_601 PET LEVELS: every pet TYPE (species + class, the 's:c' key) has its own level and EXP in P.petLv[key]={lv,xp}; all copies of that type share it. The class sets the level cap (PET_LV_CAP, F..S),
+   each level adds PET_LV_STAT_K to the stats the pet gives you and PET_LV_ATK_K to its attack damage (see 03_pets.js for the EXP, the skills and the PvP attack). */
+const PET_LV_CAP=[10,20,30,45,60,80,100],PET_LV_STAT_K=.02,PET_LV_ATK_K=.02;
+const petLvOf=k=>{const o=P.petLv&&P.petLv[k];return o?Math.max(1,Math.min(100,o.lv|0)):1};
+const petStatMul=l=>1+(Math.max(1,l)-1)*PET_LV_STAT_K,petAtkMul=l=>1+(Math.max(1,l)-1)*PET_LV_ATK_K;
 const PET_FLAT={acc:1,eva:1}; /* these two are added as points; ATK / HP / DEF are multipliers (1 + pct/100) */
 let _pcK='',_pcV={};
 /* the owner's bonus from the summoned pet for one stat: a fraction for atk / hp / def (0.1 = +10%), points for acc / eva; 0 when no pet or the stat is not in the pet's pair */
 function petPct(k){
   const pk=P.pet;if(!pk)return 0;
-  if(pk!==_pcK){
-    _pcK=pk;_pcV={};const a=pk.split(':'),s=a[0]|0,c=a[1]|0,g=PET_GF[Math.max(0,Math.min(6,c))]*(s===0?PET_CHICKEN_K:1);
+  const pl=petLvOf(pk),ck=pk+'#'+pl;
+  if(ck!==_pcK){
+    _pcK=ck;_pcV={};const a=pk.split(':'),s=a[0]|0,c=a[1]|0,g=PET_GF[Math.max(0,Math.min(6,c))]*(s===0?PET_CHICKEN_K:1)*petStatMul(pl);
     for(const st of (PET_PAIR[s]||[]))_pcV[st]=PET_STAT_S[st]*g*(PET_FLAT[st]?1:.01);
   }
   return _pcV[k]||0;
@@ -517,7 +523,7 @@ const P={x:C,y:C+110,r:14,lvl:1,exp:0,hp:100,qi:60,coins:0,gold:0,ore:0,wlv:0,al
   face:0,anim:0,mvAmt:0,dir:1,atkCd:0,bf:0,bfT:0,sh:0,shT:0,inv:0,hurt:0,dead:0,swing:0,target:null,mv:null,task:null,mine:0,qiT:0,pvpT:0,pvpKills:0};
 let PVPLVL=0,PVPMODE=false; /* v5_158 PvP mode 0 Peaceful / 1 Lawful / 2 Hostile / 3 Carnal (saved, sent to the server), and the 'ATK Players Only' toggle */
 P.gear={};for(const g of GEAR){P.gear[g.k]={g:0,lv:0,r:0,st:{}};if(g.core)Object.defineProperty(P.gear[g.k],'lv',{enumerable:true,get:()=>P[g.core],set:v=>{P[g.core]=v}})}
-P.cls=0;P.rsv=-1;P.rsvT=0;P.rsvA=-1;P.vlT=0;P.drT=0;P.dr=0;P.ceT=0;P.spirits=[];P.dcd=0;P.dashT=0;P.dvx=0;P.dvy=0;P.pots={hp:0,qi:0,tp:0,ck:0};P.tp=0;P.tpx=0;P.tpy=0;P.autoPot=true;P.apHp=35;P.apQi=20;P.fightBack=true;P.tapMove=true;P.joySmall=false;P.recent=[];
+P.cls=0;P.rsv=-1;P.rsvT=0;P.rsvA=-1;P.vlT=0;P.drT=0;P.dr=0;P.ceT=0;P.spirits=[];P.dcd=0;P.dashT=0;P.dvx=0;P.dvy=0;P.pots={hp:0,qi:0,tp:0,ck:0,pf:0};P.tp=0;P.tpx=0;P.tpy=0;P.autoPot=true;P.apHp=35;P.apQi=20;P.fightBack=true;P.tapMove=true;P.joySmall=false;P.recent=[];
 /* the core slots (weapon / robe) already add their ATK / DEF / HP forge bonus in atkVal / defVal / maxHp; every other stat gets it here */
 const CORE_FORGED={atk:1,def:1,hp:1};
 /* v5_148 PERCENT FORGE (replaces the v5_143 exponential flat forge). The forge no longer adds a flat amount of ATK / HP / DEF: that was huge at level 1 (+100 gave x200 power)
@@ -1072,7 +1078,7 @@ document.addEventListener('visibilitychange',()=>{if(document.hidden)saveNow()})
 window.addEventListener('pagehide',saveNow);window.addEventListener('beforeunload',saveNow);
 function save(){
   if(!AUTH.ok)return;
-  const str=JSON.stringify({v:2,pm:PVPLVL,ts:Date.now(),gv:GEAR_VER,sv:AUTH.ver===null?undefined:AUTH.ver,lvl:P.lvl,exp:P.exp,coins:P.coins,ore:P.ore,wlv:P.wlv,alv:P.alv,wv:2,wi:curWorld===ARENA?1:curWorld,eq:EQ,as:AUTOSK.map(x=>x?1:0),sk:SKIN,lkv:2,lk:LOOKS.map((v,i)=>i===P.cls?SKIN:v),gear:P.gear,bag:bagArr(),pots:P.pots,wh:whArr(),eg:P.eggs|0,pt:P.pets,sp:P.pet||'',fb:P.fightBack?1:0,tm:P.tapMove?1:0,js:P.joySmall?1:0,mk:1,sg:1,q:qSave(),wp:wpSave(),wx:wpxSave(),tr:treSave(),ac:achSave(),dq:dqSave(),cl:P.cls,cs:CLS_STORE.map(x=>x?{e:x.e,a:x.a.map(y=>y?1:0)}:null),ap:P.autoPot?1:0,ah:P.apHp,aq:P.apQi});
+  const str=JSON.stringify({v:2,pm:PVPLVL,ts:Date.now(),gv:GEAR_VER,sv:AUTH.ver===null?undefined:AUTH.ver,lvl:P.lvl,exp:P.exp,coins:P.coins,ore:P.ore,wlv:P.wlv,alv:P.alv,wv:2,wi:curWorld===ARENA?1:curWorld,eq:EQ,as:AUTOSK.map(x=>x?1:0),sk:SKIN,lkv:2,lk:LOOKS.map((v,i)=>i===P.cls?SKIN:v),gear:P.gear,bag:bagArr(),pots:P.pots,wh:whArr(),eg:P.eggs|0,pt:P.pets,pl:P.petLv||{},sp:P.pet||'',fb:P.fightBack?1:0,tm:P.tapMove?1:0,js:P.joySmall?1:0,mk:1,sg:1,q:qSave(),wp:wpSave(),wx:wpxSave(),tr:treSave(),ac:achSave(),dq:dqSave(),cl:P.cls,cs:CLS_STORE.map(x=>x?{e:x.e,a:x.a.map(y=>y?1:0)}:null),ap:P.autoPot?1:0,ah:P.apHp,aq:P.apQi});
   try{localStorage.setItem(saveKey(),str)}catch(e){}
   cloudPush(str);
   netInfo();
@@ -1085,9 +1091,9 @@ function load(){
     const gm=s.gv===GEAR_VER?()=>1:GEAR_OLD[s.gv]?gearMulFrom(s.gv):gearMul; /* older saves: rolled stats were on the old scale, bring them to the new one (v3 saves are already scaled, so only the ratio is applied) */
     if(s.gear&&typeof s.gear==='object')for(const q of GEAR){const o=s.gear[q.k];if(o){const t=P.gear[q.k];t.g=clamp(o.g|0,0,NW);t.lv=clamp(o.lv|0,0,FORGE_MAX);t.r=clamp(o.r|0,0,RAR.length-1);t.st={};delete t.set;if(setOk(o.set|0)&&t.r>=2)t.set=o.set|0;if(o.st&&typeof o.st==='object')for(const k in o.st)if(k in STATBASE||k in SPECIAL){const v=+o.st[k];if(v>=0&&v<1e6)t.st[k]=r2(v*gm(k))}fixGear(t,q)}}
     const parseGear=(arr,cap)=>{const out=[];if(Array.isArray(arr))for(const o of arr.slice(0,cap)){const q=o&&GEAR.find(z=>z.k===o.slot);if(!q)continue;const it={slot:q.k,g:clamp(o.g|0,1,NW),r:clamp(o.r|0,0,RAR.length-1),st:{}};if(o.st&&typeof o.st==='object')for(const k in o.st)if(k in STATBASE||k in SPECIAL){const v=+o.st[k];if(v>=0&&v<1e6)it.st[k]=r2(v*gm(k))}if(setOk(o.set|0)&&it.r>=2)it.set=o.set|0;addQrg(it,q);it.col=RAR[it.r].c;it.u=bagUid++;out.push(it)}return out};
-    P.bag=parseGear(s.bag,200);P.wh=parseGear(s.wh,WH_CAP);P.eggs=clamp(s.eg|0,0,99999);P.pets=parsePets(s.pt);P.pet=petLoad(s.sp);P.pf=null;
+    P.bag=parseGear(s.bag,200);P.wh=parseGear(s.wh,WH_CAP);P.eggs=clamp(s.eg|0,0,99999);P.pets=parsePets(s.pt);P.petLv=parsePetLv(s.pl,P.pets);P.pet=petLoad(s.sp);P.pf=null;
     PVPLVL=clamp(s.pm|0,0,3);
-    if(s.pots)P.pots={hp:clamp(s.pots.hp|0,0,9999),qi:clamp(s.pots.qi|0,0,9999),tp:clamp(s.pots.tp|0,0,9999),ck:clamp(s.pots.ck|0,0,9999)};P.autoPot=s.ap!==0;P.apHp=clamp((s.ah|0)||35,5,95);P.apQi=clamp((s.aq|0)||20,5,95);P.fightBack=s.fb!==0;P.tapMove=s.tm!==0;P.joySmall=s.js===1;applyJoySize();
+    if(s.pots)P.pots={hp:clamp(s.pots.hp|0,0,9999),qi:clamp(s.pots.qi|0,0,9999),tp:clamp(s.pots.tp|0,0,9999),ck:clamp(s.pots.ck|0,0,9999),pf:clamp(s.pots.pf|0,0,9999)};P.autoPot=s.ap!==0;P.apHp=clamp((s.ah|0)||35,5,95);P.apQi=clamp((s.aq|0)||20,5,95);P.fightBack=s.fb!==0;P.tapMove=s.tm!==0;P.joySmall=s.js===1;applyJoySize();
     wpLoad(s.wp);wpxLoad(s.wx);treLoad(s.tr);achLoad(s.ac);dqLoad(s.dq); /* v5_469 waypoints, v5_470 bought waypoints */
     qLoad(s); /* v5_384 quests: before the saved world is checked against the world locks */
     let wi=s.wi|0;if(s.wv!==2&&wi<=10)wi++; /* older saves: world numbers started at 0 for Ashen Reach */
@@ -1204,6 +1210,7 @@ function lvBanner(lv,gained,realm){
   clearTimeout(lvUpT);clearTimeout(lvUpT2);lvUpT=setTimeout(()=>{b.className='fade'},1900);lvUpT2=setTimeout(()=>{b.hidden=true;b.className=''},2450);
 }
 function gainExp(n,party){ /* party = true: your share of a party member's kill (08_network_social.js 'kp') */
+  petGainXp(n); /* v5_601 the summoned pet earns a share of every EXP you gain (also at max level) */
   if(P.lvl>=MAXLV)return;
   /* v5_455 EXP chip next to the coin chip: the quest star, "+N". Your own EXP and the party share are two separate chips (gold / green), each adding up while kills keep coming. */
   if(n>=1)lootIcon(party?'xpp':'xp','&#9733;',Math.round(n),party?'#8ff0b0':'#f6d27a',party?'Party share EXP':'EXP',party?QIC_STAR_P:QIC_STAR,party?6:5);
@@ -1274,6 +1281,7 @@ function rewardKill(m,noLoot){
   if(m.boss||rnd()<.12){const o=m.boss?4+Math.floor(m.lvl/100):1;P.ore+=o;lootIcon('o','&#9670;',o,'#7fe0ee');pop(P.x+14,P.y-44,'+'+o+' ore','#7fe0ee',12);bagLog('+'+o+' darksteel ore','#7fe0ee')}
   addPot('hp',m.boss?3+Math.floor(rnd()*4):(rnd()<POT_DROP?1:0));
   addPot('qi',m.boss?3+Math.floor(rnd()*4):(rnd()<POT_DROP?1:0));
+  addPot('pf',m.boss?2+Math.floor(rnd()*3):(rnd()<PF_DROP?1:0)); /* v5_602 Pet Food */
   addPot('tp',m.boss?1+Math.floor(rnd()*2):(rnd()<TP_DROP?1:0));
   if(m.boss&&rnd()<GEAR_DROP_CHANCE)dropGear(m);
   if(m.boss&&rnd()<EGG_DROP_CHANCE)giveEgg(m);
@@ -1296,7 +1304,7 @@ const BAG_CAP=100,WH_CAP=100;let bagUid=1; /* v5_232 bag holds 100 slots (was 50
 const bagArr=()=>P.bag||(P.bag=[]);
 const whArr=()=>P.wh||(P.wh=[]);
 const oreOf=it=>(2+it.g*2)*(1+it.r);
-function bagCount(){let n=(P.coins>0)+(P.ore>0)+(P.wlv>0&&P.gear.wpn.g===0)+(P.alv>0&&P.gear.robe.g===0)+(P.eggs>0)+petStacks()+bagArr().length;for(const k of ['hp','ck','qi','tp'])if(P.pots[k]>0)n++;for(const q of GEAR)if(P.gear[q.k].g>0)n++;return n}
+function bagCount(){let n=(P.coins>0)+(P.ore>0)+(P.wlv>0&&P.gear.wpn.g===0)+(P.alv>0&&P.gear.robe.g===0)+(P.eggs>0)+petStacks()+bagArr().length;for(const k of ['hp','ck','qi','tp','pf'])if(P.pots[k]>0)n++;for(const q of GEAR)if(P.gear[q.k].g>0)n++;return n}
 /* the bag used to hold 100: anything over the cap moves to the warehouse (up to its 100 slots) */
 function fixBagOverflow(){const A=bagArr(),W=whArr();let n=0;while(bagCount()>BAG_CAP&&A.length&&W.length<WH_CAP){W.push(A.pop());n++}if(n){bagLog(n+' spare piece'+(n>1?'s':'')+' moved to the Warehouse (bag is now '+BAG_CAP+' slots)','#8d9aa2');save()}}
 function takeGear(it){
@@ -1987,7 +1995,8 @@ function hurtPlayer(dmg,byPlayer,atkLv,mon,pvpCrit){
   if(P.rfT>0&&mon&&!mon.dead&&!byPlayer){const rd=Math.round(dmg*P.rf);if(rd>0){sigBusy=true;try{hitMonster(mon,rd,false)}finally{sigBusy=false}}} /* v5_160 reflect */
   if(P.sh>0&&D<1){const b=Math.min(P.sh*(1-D),dmg);P.sh-=b;dmg-=b;if(dmg<=0){spark(P.x,P.y,'#a9b8ff',6,120,.3,2.4);SFX('block');combatPing();return}}
   if(P.absT>0&&D<1){const room=Math.max(0,maxHp()*SIG_ABS_CAP-P.abs),b=Math.min(room*(1-D),dmg);if(b>0){P.abs+=b;dmg-=b;spark(P.x,P.y,'#c8d4dc',6,120,.3,2.4);if(dmg<=0){pop(P.x,P.y-24,'ABSORBED','#c8d4dc',13);SFX('block');combatPing();return}}} /* v5_160 Unyielding Vessel */
-  P.hp-=dmg;P.slowT=SLOW_HIT_T;P.sprT=0;P.runT=0; /* v5_279 a hit ends the sprint, hides the Sprint button until you run 3 s again, and slows you 10% */ P.hurt=.25;P.task=null;P.mine=0;combatPing();SFX(P.hp<=0?'die':'hurt'); /* home scroll keeps channelling when hit */
+  P.hp-=dmg;if(P.mnt&&P.pet){const ps=petParse(P.pet).s;petUnmount(P.hp>0?(ps===2?'You were knocked out of the air.':'You were knocked off your '+PET_SP[ps].n.toLowerCase()+'.'):'')} /* v5_600 any hit that deals damage (monster, boss or player) throws you off your mount; dodged / fully absorbed hits do not */
+  P.slowT=SLOW_HIT_T;P.sprT=0;P.runT=0; /* v5_279 a hit ends the sprint, hides the Sprint button until you run 3 s again, and slows you 10% */ P.hurt=.25;P.task=null;P.mine=0;combatPing();SFX(P.hp<=0?'die':'hurt'); /* home scroll keeps channelling when hit */
   spark(P.x,P.y,'#ff6a5a',8,150,.35,2.4);shake=Math.max(shake,.3);
   pop(P.x,P.y-24,'-'+dmg+(tCrit?'!':''),tCrit?'#ffb02e':'#ff7a6a',tCrit?17:14);
   if(P.hp>0)setOnHurt(dmg,mon,byPlayer); /* v5_487 set thorns / barrier / second wind */
@@ -2155,8 +2164,10 @@ function forgeChance(lv){
   if(lv>=75)return 5;
   return Math.round((30-(lv-8)*25/67)*10)/10;
 }
+const FORGE_COST_MULT=5;
 function forgeCost(lv,armor){
-  return {ore:2+lv*2+(armor?1:0),coins:Math.round(40*Math.pow(lv+1,1.4)*(armor?1.2:1)),chance:forgeChance(lv)};
+  /* v5_599: forge cost x5 (ore and coins) */
+  return {ore:FORGE_COST_MULT*(2+lv*2+(armor?1:0)),coins:FORGE_COST_MULT*Math.round(40*Math.pow(lv+1,1.4)*(armor?1.2:1)),chance:forgeChance(lv)};
 }
 function gearDesc(q,o){
   const ks=Object.keys(q.st);
@@ -2336,13 +2347,14 @@ $('forge').addEventListener('click',e=>{if(e.target===$('forge')){$('forge').hid
 $('worlds').addEventListener('click',e=>{if(e.target===$('worlds'))$('worlds').hidden=true});
 
 /* ---------- bag, potions and the Potion Merchant ---------- */
-const POTS={hp:{n:'Health Potion',c:'#ff8a80',d:'Restores 5% of your max HP (5 s cooldown)'},qi:{n:'Mana Potion',c:'#8fd0ff',d:'Restores 10% of your max mana'},tp:{n:'Home Scroll',c:'#d2b4ff',d:'Teleports you to your hub after a 3s channel (moving or taking damage cancels it)'},ck:{n:'Fried Chicken',c:'#f0b25a',d:'Instantly restores 50% of your max HP (60 s cooldown). Made by frying a Chicken pet in the bag'}};
-const POT_SH={hp:'HP potion',qi:'MP potion',tp:'Home Scroll',ck:'Fried Chicken'};
-const TP_DROP=.03,TP_CHANNEL=3,TP_CD=10,tpPrice=()=>Math.max(50,Math.round(P.lvl*8)),priceOf=k=>k==='tp'?tpPrice():potPrice();
+const POTS={hp:{n:'Health Potion',c:'#ff8a80',d:'Restores 5% of your max HP (5 s cooldown)'},qi:{n:'Mana Potion',c:'#8fd0ff',d:'Restores 10% of your max mana'},tp:{n:'Home Scroll',c:'#d2b4ff',d:'Teleports you to your hub after a 3s channel (moving or taking damage cancels it)'},pf:{n:'Pet Food',c:'#9ee08a',d:'Feeds your summoned pet for instant pet EXP (the pet must be below the highest level its class can reach). Use it in the bag, or Feed 10 at once'},ck:{n:'Fried Chicken',c:'#f0b25a',d:'Instantly restores 50% of your max HP (60 s cooldown). Made by frying a Chicken pet in the bag'}};
+const POT_SH={hp:'HP potion',qi:'MP potion',tp:'Home Scroll',ck:'Fried Chicken',pf:'Pet Food'};
+const TP_DROP=.03,TP_CHANNEL=3,TP_CD=10,tpPrice=()=>Math.max(50,Math.round(P.lvl*8)),priceOf=k=>k==='tp'?tpPrice():k==='pf'?pfPrice():potPrice();
 const MP_POT_PCT=.1; /* v5_139 Mana Potion restores 10% of max Qi (v5_138: 5%, originally 40%) */
 const CK_PCT=.5,CK_CD=60; /* Fried Chicken: instant 50% max HP, own 60 s cooldown (separate from the HP potion's 5 s). Made from a Chicken pet (fryChicken in 03_pets.js) */
 const HP_POT_PCT=.05,POT_CD=5; /* v5_72: Health Potion heals 5% of max HP (was 35%), shared 5 s cooldown */
 const POT_MAX=9999,POT_DROP=.1,potPrice=()=>Math.max(10,Math.round(P.lvl*4));
+const PF_DROP=.05,PF_PRICE_K=6,pfPrice=()=>potPrice()*PF_PRICE_K; /* v5_602 PET FOOD: 5% of monsters drop one (a boss 2-4), the Potion Merchant sells it at 6x a potion's price; each one gives the summoned pet PET_FOOD_U EXP units (03_pets.js) */
 const NPC={x:C-165,y:C-105}; /* behind the pagoda (hub is 1.5x) */
 /* loot feed: small icon chips above the joystick (same item within 4s stacks) */
 const lootChips=new Map();
@@ -2461,6 +2473,7 @@ function emoteCmd(n){
 }
 function usePot(k,auto){
   if(k==='tp'){useTp();return}
+  if(k==='pf'){petFeed(1);return} /* v5_602 */
   if(!started||P.dead>0||pot[k]>0)return;
   if(P.pots[k]<=0){if(!auto)say(k==='ck'?'No Fried Chicken. Fry a Chicken pet in your bag (Bag > Chicken > Fry).':'No '+POTS[k].n+'s left. Buy some from the Potion Merchant (N in your hub).','#8d9aa2');return}
   if(k==='ck'){if(P.hp>=maxHp()){say('HP is already full.','#8d9aa2');return}const h=healP(Math.round(maxHp()*CK_PCT));P.hp=Math.min(maxHp(),P.hp+h);pop(P.x,P.y-30,'+'+h,'#f0b25a',17);spark(P.x,P.y,'#f0b25a',16,90,.9,2.8,60);ring(P.x,P.y,60,'#f0b25a')}
@@ -2498,7 +2511,7 @@ function bagItems(){
   const a=[];
   if(P.coins>0)a.push({id:'coins',n:'Coins',v:P.coins,t:fmtQ(P.coins),r:'leg',ic:ICONS.coin(),d:'Spend them at the Potion Merchant.'});
   if(P.ore>0)a.push({id:'ore',n:'Darksteel Ore',v:P.ore,t:fmtQ(P.ore),r:'leg',ic:ICONS.ore(),d:'Temper your gear at the Lotus Forge (O in a hub).'});
-  for(const k of ['hp','ck','qi','tp'])if(P.pots[k]>0)a.push({id:k,n:POTS[k].n,v:P.pots[k],t:fmtQ(P.pots[k]),r:k==='hp'||k==='ck'?'epic':(k==='tp'?'leg':''),ic:ICONS[k](),d:POTS[k].d+'.',pot:k});
+  for(const k of ['hp','ck','qi','tp','pf'])if(P.pots[k]>0)a.push({id:k,n:POTS[k].n,v:P.pots[k],t:fmtQ(P.pots[k]),r:k==='hp'||k==='ck'||k==='pf'?'epic':(k==='tp'?'leg':''),ic:ICONS[k](),d:POTS[k].d+'.',pot:k});
   if(P.wlv>0&&P.gear.wpn.g===0)a.push({id:'blade',n:'Primary Weapon (Blade)',v:P.wlv,t:'+'+P.wlv,r:'epic',eq:1,ic:ICONS.blade('#ffc43d'),d:'Your starting Blade, forge level +'+P.wlv+'. A boss-dropped Primary Weapon can replace it. Temper it at the Lotus Forge.'});
   if(P.alv>0&&P.gear.robe.g===0)a.push({id:'robe',n:'Robe',v:P.alv,t:'+'+P.alv,r:'epic',eq:1,ic:ICONS.robe(skinOf(SKIN).robe),d:'Your starting Robe, forge level +'+P.alv+'. A boss-dropped Robe can replace it. Temper it at the Lotus Forge.'});
   for(const q of GEAR){const o=P.gear[q.k];if(o.g>0)a.push({id:'g_'+q.k,n:gearName(q,o),v:o.r*1e6+Math.round(gearScore(o)*100)+o.lv,t:'+'+o.lv,r:RAR[o.r].cls||'rare',eq:1,ic:ICONS[q.k](RAR[o.r].c),d:gearDesc(q,o),set:o.set|0})}
@@ -2564,7 +2577,7 @@ function renderBag(){
     const b=document.createElement('button');b.type='button';
     b.className='bslot '+it.r+(bagMulti?(it.stored&&bagPick.has(it.stored.u)?' msel':''):(bagSel===it.id?' sel':'')+(petComb&&it.pet&&petComb.b===it.pet.key?' msel':''));b.title=it.n;b.innerHTML=it.ic;
     if(!it.eq&&it.v>(bagSeen[it.id]||0)){const ad=document.createElement('span');ad.className='ad';ad.textContent='NEW';b.appendChild(ad)}
-    if(it.pet&&P.pet===it.pet.key){const ad=document.createElement('span');ad.className='eqr';ad.textContent='OUT';b.appendChild(ad)}
+    if(it.pet&&P.pet===it.pet.key){const ad=document.createElement('span');ad.className='pout';ad.textContent='OUT';b.appendChild(ad);b.classList.add('pout-on');b.title=it.n+' - summoned, Lv '+petLvOf(it.pet.key)} /* v5_604 */
     const q=document.createElement('span');q.className='q';q.textContent=it.t;b.appendChild(q);
     if(it.set>0&&setOk(it.set)){const sg=document.createElement('span');sg.className='stg';sg.textContent='SET';sg.style.background=SETS[it.set-1].c;b.appendChild(sg)}
     b.addEventListener('click',()=>pick(it));return b};
@@ -2634,7 +2647,8 @@ function renderBag(){
     if(sel.eq&&sel.id.slice(0,2)==='g_'){const k=sel.id.slice(2),w=document.createElement('div'),b=document.createElement('button');w.className='bagact';b.type='button';b.className='btn';b.textContent='Unequip';b.addEventListener('click',()=>unequipGear(k));w.appendChild(b);info.appendChild(w)}
     if(sel.egg||sel.pet)petBagActions(sel,info);
     {const ba=info.querySelector('.bagact'),cb=$('bagClose'),wd=cb&&cb.offsetWidth;if(ba&&wd)ba.style.flexBasis='min('+wd+'px,55%)'} /* v5_243: buttons right of the description, as wide as Close */
-    if(sel.pot){const k=sel.pot,b=document.createElement('button');b.type='button';b.className='btn pri';b.textContent=pot[k]>0?Math.ceil(pot[k])+'s':(k==='tp'&&P.tp>0?'...':'Use');b.disabled=pot[k]>0;b.addEventListener('click',()=>{usePot(k);renderBag()});info.appendChild(b)}
+    if(sel.pot){const k=sel.pot,b=document.createElement('button');b.type='button';b.className='btn pri';b.textContent=pot[k]>0?Math.ceil(pot[k])+'s':(k==='tp'&&P.tp>0?'...':'Use');b.disabled=pot[k]>0;b.addEventListener('click',()=>{usePot(k);renderBag()});info.appendChild(b);
+      if(k==='pf'){const b2=document.createElement('button');b2.type='button';b2.className='btn';b2.textContent='Feed 10';b2.disabled=P.pots.pf<2;b2.addEventListener('click',()=>{petFeed(10);renderBag()});info.appendChild(b2)}}
   }
 }
 /* ---------- Warehouse: private storage in the hub (100 slots, spare gear only; saved with your character) ---------- */
@@ -2801,10 +2815,10 @@ $('buyPad').addEventListener('click',()=>{
 let shopSel='hp';
 function renderShop(){
   $('shopCoins').textContent='Coins: '+P.coins.toLocaleString()+' \u00b7 Gold: '+P.gold.toLocaleString();renderGoldBox();
-  $('shopInfo').textContent=potPrice().toLocaleString()+' coins per potion \u00b7 '+tpPrice().toLocaleString()+' per Home Scroll';
+  $('shopInfo').textContent=potPrice().toLocaleString()+' coins per potion \u00b7 '+tpPrice().toLocaleString()+' per Home Scroll \u00b7 '+pfPrice().toLocaleString()+' per Pet Food';
   const g=$('shopGrid');g.innerHTML='';
-  for(const k of ['hp','qi','tp']){
-    const b=document.createElement('button');b.type='button';b.className='bslot '+(k==='hp'?'epic':(k==='tp'?'leg':''))+(shopSel===k?' sel':'');b.title=POTS[k].n;b.innerHTML=ICONS[k]();
+  for(const k of ['hp','qi','tp','pf']){
+    const b=document.createElement('button');b.type='button';b.className='bslot '+(k==='hp'||k==='pf'?'epic':(k==='tp'?'leg':''))+(shopSel===k?' sel':'');b.title=POTS[k].n;b.innerHTML=ICONS[k]();
     const q=document.createElement('span');q.className='q';q.textContent=fmtQ(P.pots[k]);b.appendChild(q);
     b.addEventListener('click',()=>{shopSel=k;renderShop()});g.appendChild(b);
   }
@@ -2832,7 +2846,7 @@ const EGG_SPECIAL_CHANCE=20;                                    /* % chance a ha
 const PET_CLS=['F','E','D','C','B','A','S'],PET_CLS_COL=['#c4cdd2','#5aa9ff','#c07bff','#ff6a4a','#ffb02e','#4de3b0','#ff7ae0'],PET_CLS_SLOT=['cm','','pu','epic','leg','pa','ps'];
 const PET_UP=[20,16,12,8,4,2];                                    /* % chance to combine class i + class i into class i+1 (v5_482 x4: F>E 20, E>D 16, D>C 12, C>B 8, B>A 4, A>S 2; original 5 / 4 / 3 / 2 / 1 / .5) */
 const PET_SP=[{n:'Chicken',col:'#f3e6c4'},{n:'Dragon',col:'#f4b6cc'},{n:'Fairy',col:'#ff9ad5'},{n:'Phoenix',col:'#ff7a2a'},{n:'Tiger',col:'#ffb347'},{n:'Wolf',col:'#b9a38a'}];
-P.eggs=0;P.pets={};P.pet=null;P.pf=null;P.mnt=false; /* P.pet = key of the summoned pet ('s:c') or null; P.pf = where it is (follows you) */
+P.eggs=0;P.pets={};P.petLv={};P.pet=null;P.pf=null;P.mnt=false; /* P.pet = key of the summoned pet ('s:c') or null; P.pf = where it is (follows you) */
 let petComb=null; /* combine mode: {a:'s:c' first pet, b:'s:c' second pet or null} */
 const petKey=(s,c)=>s+':'+c,petParse=k=>{const a=k.split(':');return{s:a[0]|0,c:a[1]|0}};
 const petsObj=()=>P.pets||(P.pets={});
@@ -2842,7 +2856,7 @@ const petStacks=()=>Object.keys(petsObj()).filter(k=>petsObj()[k]>0).length;
 const petName=(s,c)=>s===0?'Chicken':PET_SP[s].n+' [Class '+PET_CLS[c]+']';
 const petCol=(s,c)=>s===0?PET_SP[0].col:PET_CLS_COL[c];
 function petAdd(s,c,n){const o=petsObj(),k=petKey(s,c);o[k]=(o[k]||0)+n}
-function petTake(s,c,n){const o=petsObj(),k=petKey(s,c);o[k]=(o[k]||0)-n;if(o[k]<=0)delete o[k]}
+function petTake(s,c,n){const o=petsObj(),k=petKey(s,c);o[k]=(o[k]||0)-n;if(o[k]<=0){delete o[k];if(P.petLv)delete P.petLv[k]}} /* v5_601 the last copy of a type is gone: its level goes with it */
 function parsePets(o){const out={};if(o&&typeof o==='object')for(const k in o){const p=petParse(k);if(p.s<0||p.s>=PET_SP.length||p.c<0||p.c>=PET_CLS.length)continue;if(p.s===0&&p.c!==0)continue;const n=Math.min(99999,o[k]|0);if(n>0)out[petKey(p.s,p.c)]=n}return out}
 /* ---- icons ---- */
 ICONS.egg=()=>svgW('<path d="M32 5C20 5 11 28 11 40c0 12 9 19 21 19s21-7 21-19C53 28 44 5 32 5z" fill="#f4ecd8" stroke="#8a7a56" stroke-width="2"/><circle cx="24" cy="38" r="4" fill="#ffc43d"/><circle cx="39" cy="30" r="3.5" fill="#7fb0e8"/><circle cx="36" cy="47" r="4" fill="#e88aa8"/><path d="M20 22q4-9 10-12" stroke="#fff" stroke-width="3" fill="none" opacity=".7" stroke-linecap="round"/>');
@@ -2925,7 +2939,7 @@ function petBagItems(a){
   const o=petsObj(),ks=Object.keys(o).filter(k=>o[k]>0).sort((x,y)=>{const a=petParse(x),b=petParse(y);return b.c-a.c||a.s-b.s});
   for(const k of ks){const p=petParse(k),n=o[k];
     a.push({id:'pet_'+k,n:p.s===0?'Chicken':PET_SP[p.s].n+' (Class '+PET_CLS[p.c]+')',v:n,t:p.s===0?'\u00d7'+fmtQ(n):PET_CLS[p.c]+(n>1?' \u00d7'+n:''),r:p.s===0?'cm':PET_CLS_SLOT[p.c],ic:petIcon(p.s,p.c),
-      d:(p.s===0?'A common pet. It cannot be combined.':'Class '+PET_CLS[p.c]+' pet.')+petInfoText(p.s,p.c)+(p.s===0?'':(petCanCombine(p)?' In the Pet Nest, combine two Class '+PET_CLS[p.c]+' '+PET_SP[p.s].n+'s (same pet only) for a '+PET_UP[p.c]+'% chance of a Class '+PET_CLS[p.c+1]+' pet; on failure 1 of the 2 is destroyed.':' The highest class.')),pet:{key:k,s:p.s,c:p.c,n:n}})}
+      d:(P.pet===k?'SUMMONED: this pet is out and fighting beside you. ':'')+(p.s===0?'A common pet. It cannot be combined.':'Class '+PET_CLS[p.c]+' pet.')+petInfoText(p.s,p.c)+(p.s===0?'':(petCanCombine(p)?' In the Pet Nest, combine two Class '+PET_CLS[p.c]+' '+PET_SP[p.s].n+'s (same pet only) for a '+PET_UP[p.c]+'% chance of a Class '+PET_CLS[p.c+1]+' pet; on failure 1 of the 2 is destroyed.':' The highest class.')),pet:{key:k,s:p.s,c:p.c,n:n}})}
   return a;
 }
 /* returns true when the tap was a combine-mode tap (and was handled) */
@@ -2969,7 +2983,7 @@ function petBagActions(sel,info){
     mk(on?'Dismiss':'Summon',on?'':'pri',()=>on?petDismiss():petSummon(sel.pet.key));
     if(petMountable(sel.pet.s,sel.pet.c)&&on)mk(P.mnt?'Dismount':'Mount','pri',petMountToggle);
     if(sel.pet.s===0){mk('Fry (\u2192 Fried Chicken)','pri',()=>fryChicken(1));if(sel.pet.n>1)mk('Fry all ('+sel.pet.n+')','',()=>fryChicken(sel.pet.n))}
-    if(petCanCombine(sel.pet))mk('Pet Nest','',()=>nestOpen('combine',sel.pet.key))
+    mk('Pet Menu','',()=>nestOpen('pets')) /* v5_603 one button for pets (v5_605: the separate Pet Nest button was the same window); Combine is inside it */
   }
   if(w.children.length){info.appendChild(w);
     const cb=$('bagClose'),wd=cb&&cb.offsetWidth;if(wd)w.style.flexBasis='min('+wd+'px,55%)'; /* v5_242: same width as the Close button */
@@ -2996,7 +3010,7 @@ const PET_FIGHT=[
 const petHitDmg=()=>{ /* damage of one pet hit before the monster's own defence, 0 when there is no pet */
   if(!P.pet)return 0;const p=petParse(P.pet),F=PET_FIGHT[p.s];if(!F)return 0;
   const atk=atkVal()/(1+petPct('atk'));
-  return atk*PET_ATK_PCT[p.s===0?0:p.c]/100*F.f*(P.cls===4?PET_SUMMONER_K:1)*PET_DMG_K};
+  return atk*PET_ATK_PCT[p.s===0?0:p.c]/100*F.f*(P.cls===4?PET_SUMMONER_K:1)*PET_DMG_K*petAtkMul(petLvOf(P.pet))};
 let petCd=0,petHc=0,petFightAt=-99,petAtkN=0,petTgt=null; /* petFightAt (v5_221): game time of the pet's last attack, drives the dragon's take-off / landing */
 /* v5_281 MELEE PETS: Tiger (claw) and Wolf (bite) run up to the enemy, strike from right beside it, and stay there until it dies or is out of reach, then run back to you.
    PET_LUNGE = run speed (units/s), PET_STAND = gap between the enemy's edge and the pet, PET_HIT_REACH = how close it must be to land a hit, PET_CHASE = the enemy must be within this of YOU or the pet gives up. */
@@ -3013,7 +3027,7 @@ function petPlayerMoving(dt){
   if(petLx!==null&&dt>0&&Math.hypot(P.x-petLx,P.y-petLy)>dt*12)petMvT=PET_MOVE_HOLD;else petMvT=Math.max(0,petMvT-dt);
   petLx=P.x;petLy=P.y;return petMvT>0;
 }
-const petTgtOk=m=>!!m&&!m.dead&&!m.pend&&!m.isPl&&dist(m.x,m.y,P.x,P.y)<PET_CHASE;
+const petTgtOk=m=>!!m&&!m.dead&&!m.pend&&dist(m.x,m.y,P.x,P.y)<PET_CHASE&&(!m.isPl||petPlOk(m)); /* v5_601 a player counts when you may hit him (PvP) */
 function petMeleeStep(f,m,dt){ /* v5_284 SMOOTH MELEE: the pet keeps ONE slot on a ring round the enemy (the side it came from, fixed per enemy) and moves its velocity smoothly toward it:
      ease-in (accelerates), ease-out (slows down on arrival, no sudden stop), follows a moving enemy without jitter, and only backs off (slowly) if the enemy walks into it. */
   const ox=f.x,oy=f.y,st=m.r+PET_STAND;
@@ -3031,6 +3045,118 @@ function petMeleeStep(f,m,dt){ /* v5_284 SMOOTH MELEE: the pet keeps ONE slot on
   f.ph=(f.ph||0)+dt*(2.5+f.mv*7);
   return f.mv>.05?Math.abs(Math.sin(f.ph))*7*f.mv+2:Math.sin(f.ph)*1.6+2.5;
 }
+/* ---------- PET LEVELS (v5_601) ----------
+   The SUMMONED pet earns PET_XP_SHARE of the progress you make: every EXP you gain counts as (EXP / EXP needed for your level) player levels, and the pet gets that fraction x PET_XP_SHARE.
+   Pet level L -> L+1 needs petLvNeed(L) of those units (tune the two numbers), so it stays the same speed whatever your own level is. The class caps the level (PET_LV_CAP in 01_core.js: F 10 ... S 100).
+   Each level: +PET_LV_STAT_K stats given to you and +PET_LV_ATK_K attack damage. The level belongs to the pet TYPE (species + class), shared by every copy of it. Saved as pl in the save. */
+const PET_XP_SHARE=.5,petLvNeed=l=>.4+.05*l;
+function parsePetLv(o,pets){const out={};if(o&&typeof o==='object')for(const k in o){if(!(pets&&pets[k]>0))continue;const p=petParse(k);if(p.s<0||p.s>=PET_SP.length||p.c<0||p.c>=PET_CLS.length)continue;const e=o[k];if(!e||typeof e!=='object')continue;const cap=PET_LV_CAP[p.c],lv=Math.max(1,Math.min(cap,e.lv|0)),xp=+e.xp;out[k]={lv,xp:lv>=cap||!isFinite(xp)?0:Math.max(0,Math.min(xp,petLvNeed(lv)))}}return out}
+function petAddUnits(k,u){ /* adds EXP units to the pet type k, levels it up inside its class cap; returns the level before and after */
+  const p=petParse(k),cap=PET_LV_CAP[p.c],o=(P.petLv||(P.petLv={}))[k]||(P.petLv[k]={lv:1,xp:0}),from=o.lv;
+  if(o.lv>=cap){o.xp=0;return {from,to:from}}
+  o.xp+=u;while(o.lv<cap&&o.xp>=petLvNeed(o.lv)){o.xp-=petLvNeed(o.lv);o.lv++}
+  if(o.lv>=cap)o.xp=0;
+  return {from,to:o.lv};
+}
+function petGainXp(n){
+  const k=P.pet;if(!k||!(n>0)||!(petsObj()[k]>0))return;
+  const r=petAddUnits(k,n/Math.max(1,expNext())*PET_XP_SHARE);
+  if(r.to>r.from)petLvUp(k,r.from,r.to);
+}
+/* v5_602 PET FOOD (potion key 'pf' in P.pots, stock / shop / drops in 03_items_forge_bag.js + 02_combat.js): each one is PET_FOOD_U EXP units, the same units as petLvNeed(L) (.45 at level 1, 5.35 at level 99),
+   so a level-1 pet needs 2 foods per level and a level-99 pet 18. Fed to the SUMMONED pet; nothing is used up when the pet is already at its class cap. */
+const PET_FOOD_U=.3,ICON_PF=()=>svgW('<path d="M10 30h44q-1 20-22 24Q11 50 10 30z" fill="#b9854f" stroke="#5a3a18" stroke-width="2"/><ellipse cx="32" cy="30" rx="22" ry="6" fill="#d9a46a" stroke="#5a3a18" stroke-width="2"/><circle cx="22" cy="24" r="5" fill="#9a5a2a" stroke="#4a2a0c" stroke-width="1.5"/><circle cx="33" cy="20" r="5.5" fill="#b8723a" stroke="#4a2a0c" stroke-width="1.5"/><circle cx="43" cy="25" r="5" fill="#9a5a2a" stroke="#4a2a0c" stroke-width="1.5"/><path d="M20 38q12 8 24 0" stroke="#7a4a20" stroke-width="2" fill="none" opacity=".6"/>');
+ICONS.pf=ICON_PF;
+function petFeed(n){
+  n=Math.max(1,n|0);const k=P.pet;
+  if(!k||!(petsObj()[k]>0)){say('Summon a pet first, then feed it.','#8d9aa2');return}
+  const p=petParse(k),nm=p.s===0?'Chicken':PET_SP[p.s].n,cap=PET_LV_CAP[p.c];
+  if(P.pots.pf<=0){say('No Pet Food. Monsters drop it and the Potion Merchant sells it (N in your hub).','#8d9aa2');return}
+  if(petLvOf(k)>=cap){say('Your '+nm+' is at the highest level its class can reach ('+cap+'). Combine it into a higher class to raise the cap.','#8d9aa2',5000);return}
+  const from=petLvOf(k);let used=0,to=from;
+  while(used<n&&P.pots.pf>0&&to<cap){P.pots.pf--;used++;to=petAddUnits(k,PET_FOOD_U).to}
+  const col=PET_SP[p.s].col;SFX('potion');
+  if(P.pf)spark(P.pf.x,P.pf.y,'#9ee08a',10,100,.6,3);pop(P.x,P.y-50,'-'+used+' Pet Food','#9ee08a',13);
+  say('Fed '+used+' Pet Food to your '+nm+(to>from?'.':'. It is still level '+to+' ('+Math.min(99,Math.floor(((P.petLv[k]&&P.petLv[k].xp)||0)/petLvNeed(to)*100))+'% to the next).'),'#9ee08a',3500);
+  if(to>from)petLvUp(k,from,to);else{save();if(!$('bag').hidden)renderBag()}
+}
+function petLvUp(k,from,to){
+  const p=petParse(k),nm=p.s===0?'Chicken':PET_SP[p.s].n,col=petCol(p.s,p.c);
+  say('Your '+nm+' reached level '+to+'!',col,4500);pop(P.x,P.y-62,'PET LV '+to,col,15);
+  if(P.pf)spark(P.pf.x,P.pf.y,col,14,140,.6,3);
+  for(const sk of (PET_SK[p.s]||[]))if(sk.lv>from&&sk.lv<=to)say('Your '+nm+' learned '+sk.n+'!','#ffe14a',7000);
+  petValidate();P.hp=Math.min(P.hp,maxHp());save();if(!$('bag').hidden)renderBag();
+}
+function petLvLine(s,c){
+  const k=petKey(s,c),L=petLvOf(k),cap=PET_LV_CAP[c],o=P.petLv&&P.petLv[k],pc=o&&L<cap?Math.min(99,Math.floor(o.xp/petLvNeed(L)*100)):0,sks=PET_SK[s]||[];
+  return ' Level '+L+'/'+cap+(L<cap?' (EXP '+pc+'%)':' (the most this class can reach)')+'. While summoned it earns '+Math.round(PET_XP_SHARE*100)+'% of your EXP progress, and Pet Food gives it EXP at once; each level adds stats and damage.'+
+    (sks.length?' Skills: '+sks.map(sk=>sk.n+' (Lv '+sk.lv+(L>=sk.lv?', learned':sk.lv>cap?', needs a higher class':'')+') '+petSkDesc(sk,c)).join('; ')+'.':'');
+}
+/* ---------- PET SKILLS (v5_601) ----------
+   Each species has up to 3 skills that the pet casts BY ITSELF, each with its own cooldown, once the pet's level reaches the skill's level (Lv 10 / 25 / 50; a class only reaches the later ones if its cap allows it).
+   Kinds: hit = one big hit (m x the pet's hit) | nova = a hit on the target and everything within rad | dot = a hit, then t ticks of tm x the hit every .8 s | multi = h quick hits (a nova each when rad is set) |
+   heal = heals YOU p% of max HP (only when below 75%) | shield = gives YOU a p% max HP shield (when you were just hit). Damage skills follow your attack rules (not while you move; players only when you may hit them).
+   Heal / shield % scale with the pet's class (half at F ... full at S). All numbers are here. */
+const PET_SK=[
+ [{lv:10,n:'Lucky Peck',k:'hit',m:3,cd:12,col:'#f3e6c4'}],
+ [{lv:10,n:'Flame Nova',k:'nova',m:2.2,rad:130,cd:10,col:'#ff7a22'},{lv:25,n:'Dragon Scales',k:'shield',p:8,cd:20,col:'#f4b6cc'},{lv:50,n:'Inferno',k:'multi',m:1.5,h:5,rad:140,cd:30,col:'#ff5a1a'}],
+ [{lv:10,n:'Healing Light',k:'heal',p:12,cd:16,col:'#7dffb0'},{lv:25,n:'Fairy Ward',k:'shield',p:10,cd:22,col:'#ff9ad5'},{lv:50,n:'Starfall',k:'nova',m:3,rad:150,cd:28,col:'#ffe9a0'}],
+ [{lv:10,n:'Ember Burst',k:'dot',m:2.5,t:4,tm:.6,cd:9,col:'#ffb02e'},{lv:25,n:'Rebirth Ash',k:'heal',p:10,cd:24,col:'#ff9a3a'},{lv:50,n:'Solar Flare',k:'nova',m:4,rad:160,cd:40,col:'#ffd23a'}],
+ [{lv:10,n:'Pounce',k:'hit',m:3.5,cd:8,col:'#ffb347'},{lv:25,n:'Savage Roar',k:'shield',p:6,cd:22,col:'#ffb347'},{lv:50,n:'Rending Frenzy',k:'multi',m:1.4,h:5,cd:25,col:'#ff8a3a'}],
+ [{lv:10,n:'Bleeding Bite',k:'dot',m:2,t:4,tm:.5,cd:9,col:'#e04a4a'},{lv:25,n:'Pack Howl',k:'shield',p:7,cd:22,col:'#aab7c4'},{lv:50,n:'Alpha Hunt',k:'multi',m:1.6,h:4,cd:24,col:'#c9d4de'}]];
+function petSkDesc(sk,c){
+  const pc=sk.p?Math.round(sk.p*(.5+.5*PET_GF[c])*10)/10:0,cd=' every '+sk.cd+' s';
+  return {hit:Math.round(sk.m*100)+'% pet damage in one hit'+cd,nova:Math.round(sk.m*100)+'% damage to the target and everything within '+sk.rad+cd,dot:Math.round(sk.m*100)+'% damage, then '+sk.t+' ticks of '+Math.round(sk.tm*100)+'%'+cd,
+    multi:sk.h+' quick hits of '+Math.round(sk.m*100)+'%'+(sk.rad?' (area)':'')+cd,heal:'heals you '+pc+'% max HP when you are hurt'+cd,shield:'a '+pc+'% max HP shield when you are hit'+cd}[sk.k];
+}
+const PET_PVP_K=1,PET_PVP_REACH=380; /* v5_601 pet hits on players: damage factor (1 = as on monsters) and how close YOU must be (the server accepts player hits up to your class range + 160) */
+const petHitPl=(q,d)=>hitPeer(q,Math.max(1,Math.round(d*PET_PVP_K)),false); /* goes through hitPeer: PvP rules, the server's damage rules and its hit rate limit apply as for your own hits */
+function petPlOk(q){return !!q&&!!q.isPl&&!q.dead&&dist(q.x,q.y,P.x,P.y)<PET_PVP_REACH&&foes().includes(q)} /* a player you may hit right now (PvP mode, Arena or the one you targeted) */
+function petNearFoe(){ /* nearest player I may hit, in Players Only mode and in the Arena */
+  if(!(pvpOnly()||curWorld===ARENA))return null;
+  let b=null,bd=PET_RANGE;for(const q of foes()){const d=dist(q.x,q.y,P.x,P.y);if(d<bd&&d<PET_PVP_REACH){bd=d;b=q}}return b;
+}
+function petPickFoe(){ /* what the pet shoots at: your target (monster or a player you may hit), else the nearest player (PvP / Arena), else the nearest monster */
+  const T=P.target;
+  if(T&&!T.dead&&!T.pend&&dist(T.x,T.y,P.x,P.y)<PET_RANGE&&(!T.isPl||petPlOk(T)))return T;
+  const a=petNearFoe();if(a)return a;
+  if(pvpOnly())return null;
+  let b=null,bd=PET_RANGE;for(const m of mons){if(m.dead||m.pend||m.isPl)continue;const d=dist(m.x,m.y,P.x,P.y);if(d<bd){bd=d;b=m}}return b;
+}
+const petSkCd=[0,0,0];let petSkKey='';
+function petSkHit(b,d){ /* one skill hit on a monster or a player; returns damage dealt (0 = nothing) */
+  if(!b||b.dead||b.pend)return 0;
+  if(b.isPl)return petPlOk(b)?petHitPl(b,d):0;
+  const r=hitMonster(b,d,false,true);if(r>0&&P.pf)monHitFx(b,false,false,P.pf.x,P.pf.y);return r;
+}
+function petSkArea(b,rad){const a=[b];if(b.isPl){for(const q of foes())if(q!==b&&dist(q.x,q.y,b.x,b.y)<rad)a.push(q)}else for(const m of mons)if(m!==b&&!m.dead&&!m.pend&&!m.isPl&&dist(m.x,m.y,b.x,b.y)<rad)a.push(m);return a}
+function petSkillStep(f,p,dt,moving){
+  if(petSkKey!==P.pet){petSkKey=P.pet;petSkCd[0]=petSkCd[1]=petSkCd[2]=3} /* a freshly summoned pet waits 3 s before its first cast */
+  for(let i=0;i<3;i++)if(petSkCd[i]>0)petSkCd[i]-=dt;
+  const sks=PET_SK[p.s]||[],L=petLvOf(P.pet);
+  for(let i=0;i<sks.length;i++){
+    const sk=sks[i];if(L<sk.lv||petSkCd[i]>0)continue;
+    const pc=sk.p?sk.p*(.5+.5*PET_GF[p.c]):0,mh=maxHp();
+    if(sk.k==='heal'){
+      if(P.hp>=mh*.75)continue;
+      const h=Math.max(1,Math.round(mh*pc/100));P.hp=Math.min(mh,P.hp+h);
+      pop(P.x,P.y-40,'+'+h,'#7dffb0',13);ring(P.x,P.y,46,sk.col);spark(f.x,f.y,sk.col,12,120,.5,3);
+    }else if(sk.k==='shield'){
+      if(!(P.slowT>0)||(P.shT>0&&P.sh>0))continue;
+      sigShield(pc/100,6);ring(P.x,P.y,50,sk.col);spark(P.x,P.y,sk.col,12,140,.4,2.6);
+    }else{
+      if(moving)continue;
+      const b=petPickFoe();if(!b)continue;
+      const base=petHitDmg(),dm=m=>Math.max(1,Math.round(base*m*(.9+rnd()*.2)));
+      if(sk.k==='hit'){petSkHit(b,dm(sk.m));ring(b.x,b.y,40,sk.col);spark(b.x,b.y,sk.col,14,170,.4,3)}
+      else if(sk.k==='nova'){for(const t of petSkArea(b,sk.rad))petSkHit(t,dm(sk.m*(t===b?1:.7)));ring(b.x,b.y,sk.rad,sk.col,'whirl');spark(b.x,b.y,sk.col,22,sk.rad*1.4,.5,3)}
+      else if(sk.k==='dot'){petSkHit(b,dm(sk.m));spark(b.x,b.y,sk.col,12,150,.4,3);const tk=dm(sk.tm);for(let j=1;j<=sk.t;j++)delayed.push({t:.8*j,f:()=>{if(!b.dead&&!b.pend){petSkHit(b,tk);spark(b.x,b.y,sk.col,5,90,.3,2.6)}}})}
+      else if(sk.k==='multi'){for(let j=0;j<sk.h;j++){const d1=dm(sk.m);delayed.push({t:.3*j,f:()=>{if(b.dead||b.pend||P.dead>0)return;if(sk.rad){for(const t of petSkArea(b,sk.rad))petSkHit(t,Math.round(d1*(t===b?1:.7)));ring(b.x,b.y,sk.rad*.8,sk.col)}else petSkHit(b,d1);spark(b.x,b.y,sk.col,9,150,.3,2.8)}})}}
+      petFightAt=time;petAtkN++;petTgt=b.isPl?petTgt:b;
+    }
+    petSkCd[i]=sk.cd;pop(f.x,f.y-46,sk.n,sk.col,13);return; /* one cast per frame */
+  }
+}
 function petFight(dt){
   if(P.pf)P.pf.tgt=null; /* melee target is set again below every frame it still applies */
   const moving=petPlayerMoving(dt);
@@ -3038,43 +3164,44 @@ function petFight(dt){
   if(!P.pet||!P.pf||P.dead>0||inTown())return;
   const p=petParse(P.pet),F=PET_FIGHT[p.s];if(!F)return;
   const f=P.pf;petCd-=dt;
+  petSkillStep(f,p,dt,moving); /* v5_601 pet skills (own cooldowns) */
   if(petIsMelee(F)){
-    if(pvpOnly()||moving)return; /* v5_283 you are moving: no target, the pet follows you instead (petStep) */
+    if(moving)return; /* v5_283 you are moving: no target, the pet follows you instead (petStep) */
     let b=petTgtOk(P.target)?P.target:(petTgtOk(petTgt)&&!petTgt.dead?petTgt:null);
-    if(!b){let bd=PET_RANGE;for(const m of mons){if(m.dead||m.pend)continue;const d=dist(m.x,m.y,P.x,P.y);if(d<bd){bd=d;b=m}}}
+    if(!b&&(pvpOnly()||curWorld===ARENA))b=petNearFoe(); /* v5_601 PvP: players first in Players Only mode and in the Arena */
+    if(!b&&!pvpOnly()){let bd=PET_RANGE;for(const m of mons){if(m.dead||m.pend)continue;const d=dist(m.x,m.y,P.x,P.y);if(d<bd){bd=d;b=m}}}
     if(!b)return;
     f.tgt=b;petTgt=b;
     if(petCd>0||dist(f.x,f.y,b.x,b.y)>b.r+PET_HIT_REACH)return; /* still running up to it, or recovering */
     petCd=F.iv;petFightAt=time;petAtkN++;
-    const d=Math.max(1,Math.round(petHitDmg()*(.9+rnd()*.2)));if(hitMonster(b,d,false)>0)monHitFx(b,false,false,f.x,f.y); /* v5_380 the enemy recoils away from the pet */
+    const d=Math.max(1,Math.round(petHitDmg()*(.9+rnd()*.2)));if(b.isPl)petHitPl(b,d);else if(hitMonster(b,d,false)>0)monHitFx(b,false,false,f.x,f.y); /* v5_380 the enemy recoils away from the pet */
     spark(b.x,b.y,F.col,8,150,.35,3);
     return;
   }
   if(F.heal){petHc-=dt;if(petHc<=0){petHc=F.hiv;const mh=maxHp();if(P.hp<mh*.95){const h=Math.max(1,Math.round(mh*F.heal[p.c]/100));P.hp=Math.min(mh,P.hp+h);pop(P.x,P.y-40,'+'+h,'#7dffb0',13);spark(f.x,f.y,'#ff9ad5',10,110,.5,3);ring(P.x,P.y,40,'#7dffb0')}}}
-  if(petCd>0||pvpOnly()||moving)return; /* v5_283 no attacks while you are moving */
-  let b=(P.target&&!P.target.isPl&&!P.target.dead&&!P.target.pend&&dist(P.target.x,P.target.y,P.x,P.y)<PET_RANGE)?P.target:null,bd=PET_RANGE;
-  if(!b)for(const m of mons){if(m.dead||m.pend)continue;const d=dist(m.x,m.y,P.x,P.y);if(d<bd){bd=d;b=m}}
+  if(petCd>0||moving)return; /* v5_283 no attacks while you are moving */
+  const b=petPickFoe();
   if(!b)return;
   petCd=F.iv;petFightAt=time;petAtkN++;petTgt=b;
-  const base=petHitDmg(),one=(m,mul)=>{const d=Math.max(1,Math.round(base*(mul||1)*(.9+rnd()*.2)));if(hitMonster(m,d,false)>0)monHitFx(m,false,false,f.x,f.y);return d};
+  const base=petHitDmg(),one=(m,mul)=>{const d=Math.max(1,Math.round(base*(mul||1)*(.9+rnd()*.2)));if(m.isPl)return petHitPl(m,d)>0?d:0;if(hitMonster(m,d,false)>0)monHitFx(m,false,false,f.x,f.y);return d};
   sigLine(f.x,f.y,b.x,b.y,F.col,6);spark(b.x,b.y,F.col,8,150,.35,3);
   const d=one(b);
-  if(F.kind==='fire'){ /* breath also scorches up to 2 other enemies near the target */
+  if(F.kind==='fire'&&!b.isPl){ /* breath also scorches up to 2 other enemies near the target */
     ring(b.x,b.y,90,F.col);let n=0;
     for(const m of mons){if(n>=2)break;if(m===b||m.dead||m.pend)continue;if(dist(m.x,m.y,b.x,b.y)<110){one(m,.6);spark(m.x,m.y,F.col,6,120,.3,3);n++}}
   }else if(F.kind==='burn'&&d>0){ /* 3 burn ticks (no accuracy roll) */
     const tick=Math.max(1,Math.round(base*.25));
-    for(let j=1;j<=3;j++)delayed.push({t:.8*j,f:()=>{if(!b.dead&&!b.pend){hitMonster(b,tick,false,true);spark(b.x,b.y,'#ff5a2a',5,90,.3,2.6)}}});
+    for(let j=1;j<=3;j++)delayed.push({t:.8*j,f:()=>{if(b.dead||b.pend)return;if(b.isPl){if(petPlOk(b)){petHitPl(b,tick);spark(b.x,b.y,'#ff5a2a',5,90,.3,2.6)}}else{hitMonster(b,tick,false,true);spark(b.x,b.y,'#ff5a2a',5,90,.3,2.6)}}});
   }
 }
 /* text for the bag panel: what this pet gives YOU (fixed by its species) and how it attacks */
 function petInfoText(s,c){
-  const g=PET_GF[c]*(s===0?PET_CHICKEN_K:1),st=PET_PAIR[s]||[],lbl={atk:'ATK',hp:'HP',def:'DEF',acc:'accuracy',eva:'evasion'};
+  const g=PET_GF[c]*(s===0?PET_CHICKEN_K:1)*petStatMul(petLvOf(petKey(s,c))),st=PET_PAIR[s]||[],lbl={atk:'ATK',hp:'HP',def:'DEF',acc:'accuracy',eva:'evasion'};
   const gives=st.map(k=>'+'+(Math.round(PET_STAT_S[k]*g*10)/10)+(PET_FLAT[k]?(k==='eva'?'% ':' '):'% ')+lbl[k]).join(', ');
-  const F=PET_FIGHT[s],pc=PET_ATK_PCT[s===0?0:c]*F.f*(P.cls===4?PET_SUMMONER_K:1)*PET_DMG_K;
+  const F=PET_FIGHT[s],pc=PET_ATK_PCT[s===0?0:c]*F.f*(P.cls===4?PET_SUMMONER_K:1)*PET_DMG_K*petAtkMul(petLvOf(petKey(s,c)));
   const how=F.kind==='spark'?'weak sparks and heals you '+F.heal[c]+'% HP every '+F.hiv+' s when hurt':{peck:'weak pecks',fire:'fire breath that also scorches 2 nearby enemies',burn:'hits that also burn',claw:'fast claw strikes: it runs up to the enemy',bite:'fast bites: it runs up to the enemy'}[F.kind];
   const ride=petMountable(s,c)?' You can ride it (Mount button): +'+Math.round((mountSpdFor(s,c)-1)*100)+'% move speed, nothing else.':(' From Class '+PET_CLS[MOUNT_MIN_CLS]+' it can be ridden (+'+Math.round((mountSpdFor(s,c)-1)*100)+'% move speed).');
-  return ' Gives you '+gives+'. It attacks for about '+(Math.round(pc*10)/10)+'% of your ATK every '+F.iv+' s ('+how+').'+(petMountable(s,c)?' You can ride it (Mount button): +'+Math.round((mountSpdFor(s,c)-1)*100)+'% move speed, nothing else.':((s===4||s===5)?' From Class D it can be ridden (+'+Math.round((mountSpdFor(s,c)-1)*100)+'% move speed).':''));
+  return petLvLine(s,c)+' Gives you '+gives+'. It attacks for about '+(Math.round(pc*10)/10)+'% of your ATK every '+F.iv+' s ('+how+').'+(petMountable(s,c)?' You can ride it (Mount button): +'+Math.round((mountSpdFor(s,c)-1)*100)+'% move speed, nothing else.':((s===4||s===5)?' From Class D it can be ridden (+'+Math.round((mountSpdFor(s,c)-1)*100)+'% move speed).':''));
 }
 
 /* ---------- summon: ONE pet follows beside you (any pet, common or special). Summoning another replaces it. Summoning does not use the pet up. ---------- */
@@ -3107,6 +3234,14 @@ function petSummon(k){
   bagLog('Summoned '+petName(p.s,p.c).replace(/ \[Class (.)\]/,' (Class $1)'),petCol(p.s,p.c));save();netInfo(true);renderBag();
 }
 function petDismiss(){if(!P.pet)return;const p=petParse(P.pet);P.mnt=false;P.pet=null;P.pf=null;P.hp=Math.min(P.hp,maxHp());say('Pet dismissed.','#8d9aa2',3000);bagLog('Dismissed pet','#8d9aa2');save();netInfo(true);renderBag()}
+/* v5_606 the bag follows the pet: whatever changes the summoned pet, its level, your Pet Food, riding or your pet list (Nest, bag, a hatch, a combine, a level-up), an open bag redraws within 0.4 s */
+let petSyncSig='';
+setInterval(()=>{
+  if(!started)return;
+  const sig=(P.pet||'-')+'#'+(P.pet?petLvOf(P.pet):0)+'#'+(P.pots.pf|0)+'#'+(P.mnt?1:0)+'#'+Object.keys(petsObj()).filter(k=>petsObj()[k]>0).join(',')+'#'+(P.eggs|0);
+  if(sig===petSyncSig)return;petSyncSig=sig;
+  if(!$('bag').hidden)renderBag();
+},400);
 /* sprite: the pet's icon on a canvas (class-coloured glow behind special pets). Used by the 2D view directly and by the 3D view as a billboard sprite. */
 const PET_SPR={};
 function petSprite(k){
@@ -3346,17 +3481,83 @@ function nestOpen(tab,key){
   if(key&&nestTab==='combine'&&petsObj()[key]>0&&petCanCombine(petParse(key)))nestPick(key);
   nestRender();
 }
-function nestClose(){clearTimeout(nestT);nestBusy=false;nestRes=null;nestInit();const n=$('nest');if(n)n.hidden=true}
+function nestClose(){clearTimeout(nestT);nestBusy=false;nestRes=null;nestInit();const n=$('nest');if(n)n.hidden=true;if(!$('bag').hidden)renderBag()} /* v5_604 the bag shows what the Nest changed (summoned pet, levels, Pet Food) */
 function nestRender(){
   const w=$('nest');if(!w||w.hidden)return;
   if(nestTab==='combine')nestValidate();
   w.classList.toggle('wide',nestTab==='combine');
   w.classList.toggle('hatchtab',nestTab==='hatch');   /* v5_272: hook for the compact landscape-phone hatch layout */
-  $('nTabH').classList.toggle('on',nestTab==='hatch');$('nTabC').classList.toggle('on',nestTab==='combine');
-  $('nestCnt').textContent='Eggs: '+P.eggs;
+  $('nTabH').classList.toggle('on',nestTab==='hatch');$('nTabC').classList.toggle('on',nestTab==='combine');$('nTabP').classList.toggle('on',nestTab==='pets');
+  $('nestCnt').textContent=nestTab==='pets'?'Pet Food: '+(P.pots.pf|0):'Eggs: '+P.eggs;
   const b=$('nestBody');b.textContent='';
-  if(nestTab==='hatch')nestHatchUi(b);else nestCombUi(b);
+  if(nestTab==='hatch')nestHatchUi(b);else if(nestTab==='pets')nestPetsUi(b);else nestCombUi(b);
 }
+/* ---- v5_603 MY PETS tab: the summoned pet (level, EXP bar, stats, Pet Food), its skills and every pet you own (tap one to summon it) ---- */
+let nestPSnap='';
+const nestPetSnap=()=>(P.pet||'-')+'#'+(P.pet?petLvOf(P.pet):0)+'#'+(P.pots.pf|0)+'#'+(P.mnt?1:0)+'#'+Object.keys(petsObj()).length;
+function nestPetsUi(b){
+  nestPSnap=nestPetSnap();
+  const k=P.pet,own=petsObj(),have=k&&own[k]>0;
+  const card=nestEl('div','pwc');b.appendChild(card);
+  if(!have){
+    card.appendChild(nestEl('div','pwe','No pet is summoned. Tap one of your pets below to summon it. A summoned pet fights beside you, gives you stats and earns EXP.'));
+  }else{
+    const p=petParse(k),F=PET_FIGHT[p.s],L=petLvOf(k),cap=PET_LV_CAP[p.c],o=P.petLv&&P.petLv[k],col=petCol(p.s,p.c);
+    card.style.setProperty('--pc',col);
+    const ic=nestEl('div','pwi');ic.innerHTML=petIcon(p.s,p.c);card.appendChild(ic);
+    const m=nestEl('div','pwm');card.appendChild(m);
+    m.appendChild(nestEl('div','pwn',petName(p.s,p.c)));
+    const lr=nestEl('div','pwl'),lv=nestEl('span','','Level '+L+' / '+cap),ex=nestEl('span','');lv.id='pwLv';ex.id='pwEx';lr.append(lv,ex);m.appendChild(lr);
+    const bar=nestEl('div','pwx'),fill=nestEl('i');fill.id='pwFill';bar.appendChild(fill);m.appendChild(bar);
+    const g=PET_GF[p.c]*(p.s===0?PET_CHICKEN_K:1)*petStatMul(L),lbl={atk:'ATK',hp:'HP',def:'DEF',acc:'accuracy',eva:'evasion'};
+    const ch=nestEl('div','pwch');
+    for(const st of (PET_PAIR[p.s]||[]))ch.appendChild(nestEl('span','','+'+(Math.round(PET_STAT_S[st]*g*10)/10)+(PET_FLAT[st]&&st==='eva'?'%':PET_FLAT[st]?'':'%')+' '+lbl[st]));
+    const pc=PET_ATK_PCT[p.s===0?0:p.c]*F.f*(P.cls===4?PET_SUMMONER_K:1)*PET_DMG_K*petAtkMul(L);
+    ch.appendChild(nestEl('span','','Hits '+(Math.round(pc*10)/10)+'% ATK / '+F.iv+' s'));
+    if(petMountable(p.s,p.c))ch.appendChild(nestEl('span','','Ride +'+Math.round((mountSpdFor(p.s,p.c)-1)*100)+'% speed'));
+    m.appendChild(ch);
+    const bt=nestEl('div','pwb');
+    bt.appendChild(nestBtn('Feed 1','pri',()=>{petFeed(1);nestRender()},(P.pots.pf|0)<1||L>=cap));
+    bt.appendChild(nestBtn('Feed 10','',()=>{petFeed(10);nestRender()},(P.pots.pf|0)<2||L>=cap));
+    bt.appendChild(nestBtn('Feed all','',()=>{petFeed(9999);nestRender()},(P.pots.pf|0)<1||L>=cap));
+    if(petMountable(p.s,p.c))bt.appendChild(nestBtn(P.mnt?'Dismount':'Mount','',()=>{petMountToggle();nestRender()}));
+    if(petCanCombine(p))bt.appendChild(nestBtn('Combine','',()=>nestOpen('combine',k))); /* v5_605 */
+    bt.appendChild(nestBtn('Dismiss','',()=>{petDismiss();nestRender()}));
+    const pf=nestEl('small','','Pet Food: '+(P.pots.pf|0));bt.appendChild(pf);
+    m.appendChild(bt);
+    /* skills */
+    const sks=PET_SK[p.s]||[];
+    if(sks.length){
+      b.appendChild(nestEl('div','pwh','Skills (cast by themselves)'));
+      const sl=nestEl('div','pws');b.appendChild(sl);
+      sks.forEach((sk,i)=>{
+        const got=L>=sk.lv,row=nestEl('div','pwk'+(got?'':' lock')),nm=nestEl('b','',sk.n);nm.style.color=got?sk.col:'#b9c6dc';
+        const st=nestEl('em',got?'ok':'',got?'Ready':(sk.lv>cap?'Needs a higher class':'Unlocks at Lv '+sk.lv));if(got)st.id='pwSk'+i;
+        row.append(nm,nestEl('small','',petSkDesc(sk,p.c)),st);sl.appendChild(row);
+      });
+    }
+    nestPetsLive();
+  }
+  /* every pet you own */
+  b.appendChild(nestEl('div','pwh','Your pets ('+Object.keys(own).filter(x=>own[x]>0).length+')'));
+  const keys=Object.keys(own).filter(x=>own[x]>0).sort((x,y)=>{const a=petParse(x),c=petParse(y);return (c.c-a.c)||(a.s-c.s)});
+  if(!keys.length){b.appendChild(nestEl('div','pwe','You have no pets yet. World bosses drop Pet Eggs: hatch them in the Hatch tab.'));return}
+  const grid=nestEl('div','pwg');b.appendChild(grid);
+  for(const x of keys){
+    const p=petParse(x),t=nestEl('button','pwt'+(x===k?' sel':''));t.type='button';t.title=petName(p.s,p.c);
+    const sl=nestEl('div','bslot '+PET_CLS_SLOT[p.c]);sl.innerHTML=petIcon(p.s,p.c);t.appendChild(sl);
+    const n=nestEl('span','pn',p.s===0?'Chicken':PET_SP[p.s].n+' '+PET_CLS[p.c]);n.style.color=petCol(p.s,p.c);t.appendChild(n);
+    t.appendChild(nestEl('span','pl','Lv '+petLvOf(x)+(own[x]>1?' \u00d7'+own[x]:'')));
+    t.addEventListener('click',()=>{if(x!==P.pet)petSummon(x);nestRender()});grid.appendChild(t);
+  }
+}
+function nestPetsLive(){ /* refresh the EXP bar and the skill cooldowns without redrawing the tab */
+  const k=P.pet;if(!k||!petsObj()[k])return;
+  const p=petParse(k),L=petLvOf(k),cap=PET_LV_CAP[p.c],o=P.petLv&&P.petLv[k],f=$('pwFill'),e=$('pwEx');
+  if(f&&e){const pc=L>=cap?100:Math.max(0,Math.min(100,(o?o.xp:0)/petLvNeed(L)*100));f.style.width=pc+'%';e.textContent=L>=cap?'MAX for this class':'EXP '+Math.floor(pc)+'%'}
+  (PET_SK[p.s]||[]).forEach((sk,i)=>{const el=$('pwSk'+i);if(!el)return;const cd=petSkCd[i]||0;el.textContent=cd>0?Math.ceil(cd)+' s':'Ready';el.className=cd>0?'cd':'ok'});
+}
+setInterval(()=>{const w=$('nest');if(!w||w.hidden||nestTab!=='pets'||nestBusy)return;if(nestPetSnap()!==nestPSnap)nestRender();else nestPetsLive()},500);
 /* ---- hatch tab ---- */
 function nestHatchUi(b){
   /* v5_271: a special pet is shown IN the egg area: the egg glows gold while it shakes, then it bursts and the pet(s) pop out with rays + a pulsing glow */
@@ -3542,6 +3743,7 @@ function nestCombineAll(){
   clearTimeout(nestT);nestT=setTimeout(()=>{nestBusy=false;nestSnap=null;if(ok)SFX('levelup');nestRender()},1000);
 }
 $('nTabH').addEventListener('click',()=>{if(nestBusy)return;nestTab='hatch';nestRes=null;nestRender()});
+$('nTabP').addEventListener('click',()=>{if(nestBusy)return;nestTab='pets';nestRes=null;nestRender()}); /* v5_603 */
 $('nTabC').addEventListener('click',()=>{if(nestBusy)return;nestTab='combine';nestRes=null;nestOut=[];nestRender()});
 $('nestClose').addEventListener('click',nestClose);
 $('nest').addEventListener('click',e=>{if(e.target===$('nest'))nestClose()});
@@ -11290,6 +11492,7 @@ function netMsg(m){
       CP.log=CP.log.filter(x=>!(x.k==='cln'&&x.old));
       const old=(m.l||[]).map(e=>({k:'cln',n:String(e[0]),m:String(e[1]),me:String(e[0]).toLowerCase()===String(NET.name).toLowerCase(),sk:0,lv:0,rk:e[3]|0,ts:cpFmt(e[2]|0),old:1}));
       CP.log.unshift(...old);cpSched();break}
+    case 'clview':lvSet(m);break; /* v5_599 a clan visited from the Clan List */
     case 'clall':lsSet(m);break; /* v5_506 every clan, for the Clan List window */
     case 'creq':clinvShow(m.n,m.f);break;
     case 'cmd':runCmd(String(m.m));break;
@@ -11590,8 +11793,8 @@ const CMDS={
     save();if(!$('bag').hidden)renderBag();
     say('Added '+(n>1?n+' pets: ':'a pet: ')+given.map(k=>{const p=petParse(k);return petName(p.s,p.c)}).join(', ')+'.','#ffe14a',6000)},
   egg(a){const n=clamp(CMDNUM(a[0],1)|0,1,9999);P.eggs=clamp((P.eggs|0)+n,0,99999);save();if(!$('bag').hidden)renderBag();say('Pet Eggs: '+P.eggs.toLocaleString(),'#f4ecd8')},
-  petreset(){P.pets={};P.eggs=0;P.pet=null;P.pf=null;petComb=null;if(typeof bagSel==='string'&&(bagSel==='egg'||bagSel.indexOf('pet_')===0))bagSel=null;save();if(!$('bag').hidden)renderBag();say('All pets and eggs removed.','#ffc43d')},
-  pots(a){const n=CMDNUM(a[0],10)|0;for(const k of ['hp','ck','qi','tp'])P.pots[k]=clamp(P.pots[k]+n,0,POT_MAX);save();say('Potions and scrolls '+(n>=0?'+':'')+n+' each.','#ffc43d')},
+  petreset(){P.pets={};P.petLv={};P.eggs=0;P.pet=null;P.pf=null;petComb=null;if(typeof bagSel==='string'&&(bagSel==='egg'||bagSel.indexOf('pet_')===0))bagSel=null;save();if(!$('bag').hidden)renderBag();say('All pets and eggs removed.','#ffc43d')},
+  pots(a){const n=CMDNUM(a[0],10)|0;for(const k of ['hp','ck','qi','tp','pf'])P.pots[k]=clamp(P.pots[k]+n,0,POT_MAX);save();say('Potions and scrolls '+(n>=0?'+':'')+n+' each.','#ffc43d')},
   minimap(a){const w=String(a[0]||'').toLowerCase();MINI_MAX=w==='max';if(!MINI_MAX)MINI_R=w==='min'?500:clamp(CMDNUM(a[0],2000),500,3080*MAP_K);say('Minimap range: '+(MINI_MAX?RIM+' units (maximum radius = whole map)':MINI_R+' units.'),'#ffc43d')},
   boss(a){bossNear(clamp(CMDNUM(a[0],1)|0,1,BOSS_MAX),CMDNUM(a[1],0)|0)},
   bossclear(){let n=0;for(const m of mons)if(m.boss&&!m.dead){m.dead=true;m.dieT=0;m.respawn=1e9;n++}say('Removed '+n+' boss(es).','#ffc43d')},
@@ -12295,6 +12498,7 @@ function lsOpen(v){
   const show=v===undefined?LS.box.hidden:!!v;
   LS.box.hidden=!show;
   if(LS.timer){clearInterval(LS.timer);LS.timer=0}
+  lvClose();
   if(show){LS.got=false;lsRender();if(NET.on&&NET.joined){clSend('all');LS.timer=setInterval(()=>{if(NET.joined&&!LS.box.hidden)clSend('all')},10000)}}
 }
 function lsSet(m){ /* v5_507 rows have a Join button while you are not in a clan */
@@ -12334,12 +12538,60 @@ function lsRender(){
     else if(!CL.c&&c.m<50){const jb=document.createElement('button');jb.type='button';jb.className='ls-j';jb.textContent=c.mj?'Request':'Join';jb.title=c.mj?'Ask to join the clan '+c.n+' (a Leader or Officer must approve)':'Join the clan '+c.n;jb.addEventListener('click',()=>{if(confirm(c.mj?'Ask to join the clan '+c.n+'? A Leader or Officer must approve you.':'Join the clan '+c.n+'?'))clSend('join',c.n)});jn.appendChild(jb)}
     else if(c.m>=50&&c.n!==LS.me)jn.textContent='Full';
     r.append(rk,nm,ld,ps,mm,on,jn);list.appendChild(r);
+    r.title='Tap to visit '+c.n;
+    r.addEventListener('click',e=>{if(e.target.closest('button'))return;lvOpen(c.n)}); /* v5_599 visit any clan */
   }
 }
+
+/* v5_599 VISIT A CLAN: tap a row in the Clan List to see that clan's details and members (read-only). Data: {t:'clview',ok,n,lv,cp,w,l,d,mj,mp,f:[[name,online,level,world,position,lastSeen],...]} from clans.go (clanViewMsg). */
+const LV={name:'',data:null,timer:0};
+function lvOpen(name){
+  LV.name=name;LV.data=null;LS.box.classList.add('viewing');$('lsView').hidden=false;lvRender();
+  if(NET.on&&NET.joined){clSend('view',name);if(LV.timer)clearInterval(LV.timer);LV.timer=setInterval(()=>{if(NET.joined&&!LS.box.hidden&&LS.box.classList.contains('viewing'))clSend('view',LV.name)},10000)}
+}
+function lvClose(){
+  LS.box.classList.remove('viewing');$('lsView').hidden=true;LV.data=null;LV.name='';
+  if(LV.timer){clearInterval(LV.timer);LV.timer=0}
+}
+function lvSet(m){
+  if(String(m.n||'').toLowerCase()!==LV.name.toLowerCase()||!LS.box.classList.contains('viewing'))return; /* a late answer for a clan you already left */
+  LV.data=m;lvRender();
+}
+function lvRender(){
+  const d=LV.data,list=$('lvList'),st=$('lvStats');
+  $('lvName').textContent=d&&d.ok?d.n:LV.name;
+  $('lvLvl').textContent=d&&d.ok?'Clan Lv '+(d.lv|0):'';
+  st.innerHTML='';list.innerHTML='';
+  const empty=t=>{const e=document.createElement('div');e.className='ls-empty';e.textContent=t;list.appendChild(e)};
+  if(!d){empty(!(NET.on&&NET.joined)?'Clans need the multiplayer server.':'Loading...');return}
+  if(!d.ok){empty('This clan no longer exists.');return}
+  const f=Array.isArray(d.f)?d.f:[],on=f.filter(x=>x[1]).length,lead=f.find(x=>(x[4]|0)===3),lvs=f.map(x=>x[2]|0).filter(v=>v>0);
+  const add=(k,v,cls)=>{const r=document.createElement('div'),a=document.createElement('span'),b=document.createElement('b');a.textContent=k;b.textContent=v;if(cls)b.className=cls;r.append(a,b);st.appendChild(r)};
+  add('Leader',lead?lead[0]:'\u2014');
+  add('Members',f.length+'/50');
+  add('Online',on+' online');
+  add('Avg level',lvs.length?String(Math.round(lvs.reduce((a,v)=>a+v,0)/lvs.length)):'\u2014');
+  add('Top level',lvs.length?String(Math.max(...lvs)):'\u2014');
+  add('War record',(d.w|0)+'W / '+(d.l|0)+'L / '+(d.d|0)+'D');
+  add('Joining',d.mj?'Manual approve':'Auto approve');
+  const mp=d.mp|0;add('PS needed',mp>0?mp.toLocaleString():'None',mp>0?(psVal()>=mp?'ok':'no'):'');
+  if(!f.length){empty('No members to show.');return}
+  const cls=['n','m','o','l'];
+  for(const x of f){
+    const k=Math.max(0,Math.min(3,x[4]|0));
+    const r=document.createElement('div');r.className='lv-row '+(x[1]?'on':'off');
+    const rk=document.createElement('span');rk.className='lv-rk '+cls[k];rk.textContent=CL_RK[k];
+    const nm=document.createElement('span');nm.className='lv-nm';nm.appendChild(document.createElement('i'));nm.appendChild(document.createTextNode(String(x[0])));
+    const lv=document.createElement('span');lv.className='lv-lv';lv.textContent=(x[2]|0)>0?String(x[2]|0):'\u2014';
+    const ls=document.createElement('span');ls.className='lv-ls';ls.textContent=x[1]?'Online':cuAgo(x[5]|0);
+    r.append(rk,nm,lv,ls);list.appendChild(r);
+  }
+}
+$('lvBack').addEventListener('click',lvClose);
 LS.box.querySelector('.cu-back').addEventListener('click',()=>lsOpen(false));
 LS.box.querySelector('.cu-x').addEventListener('click',()=>lsOpen(false));
 {const f=$('lsFind');f.addEventListener('keydown',e=>{e.stopPropagation();if(e.key==='Escape')f.blur()});f.addEventListener('keyup',e=>e.stopPropagation());f.addEventListener('input',()=>{LS.q=f.value;lsRender()})}
-addEventListener('keydown',e=>{if(e.key==='Escape'&&!LS.box.hidden)lsOpen(false)});
+addEventListener('keydown',e=>{if(e.key==='Escape'&&!LS.box.hidden){if(LS.box.classList.contains('viewing'))lvClose();else lsOpen(false)}});
 { /* v5_508 found a new clan from the Clan List */
   const f=$('lsName'),go=()=>{const v=f.value.trim().replace(/\s+/g,' ');if(!v)return;if(!(NET.on&&NET.joined)){say('Clans need the multiplayer server.','#8d9aa2');return}clSend('create',v);f.value='';setTimeout(()=>{if(NET.joined&&!LS.box.hidden)clSend('all')},700)};
   $('lsCreate').addEventListener('click',go);
