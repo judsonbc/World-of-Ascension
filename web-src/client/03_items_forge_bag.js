@@ -418,7 +418,7 @@ function renderBag(){
     const b=document.createElement('button');b.type='button';
     b.className='bslot '+it.r+(bagMulti?(it.stored&&bagPick.has(it.stored.u)?' msel':''):(bagSel===it.id?' sel':'')+(petComb&&it.pet&&petComb.b===it.pet.key?' msel':''));b.title=it.n;b.innerHTML=it.ic;
     if(!it.eq&&it.v>(bagSeen[it.id]||0)){const ad=document.createElement('span');ad.className='ad';ad.textContent='NEW';b.appendChild(ad)}
-    if(it.pet&&P.pet===it.pet.key){const ad=document.createElement('span');ad.className='eqr';ad.textContent='OUT';b.appendChild(ad)}
+    if(it.pet&&P.pet===it.pet.key){const ad=document.createElement('span');ad.className='pout';ad.textContent='OUT';b.appendChild(ad);b.classList.add('pout-on');b.title=it.n+' - summoned, Lv '+petLvOf(it.pet.key)} /* v5_604 */
     const q=document.createElement('span');q.className='q';q.textContent=it.t;b.appendChild(q);
     if(it.set>0&&setOk(it.set)){const sg=document.createElement('span');sg.className='stg';sg.textContent='SET';sg.style.background=SETS[it.set-1].c;b.appendChild(sg)}
     b.addEventListener('click',()=>pick(it));return b};

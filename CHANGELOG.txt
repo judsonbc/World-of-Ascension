@@ -1,3 +1,17 @@
+v5_606  BAG KEEPS UP WITH THE PET (web-src/client/03_pets.js, VERSION; client code, but the web/ folder is EMBEDDED in the exe: run build.bat and restart the server, then reload the page)
+  - An open bag redraws within 0.4 s whenever the summoned pet, its level, your Pet Food, riding or your pet list changes, from any window (Nest, bag, hatch, combine, level-up).
+  - NOTE: every change since v5_599 (forge x5, pet levels, skills, Pet Food, My Pets tab, one pet button) lives in web/ (game.js, index.html), so the exe must be rebuilt with build.bat (needs Node + Go) for players to get it. Only clans.go (v5_599 clan visit) needed Go on top of that.
+
+v5_605  ONE PET BUTTON IN THE BAG (web-src/client/03_pets.js, 03_pets_nest.js, VERSION; client only)
+  - A pet selected in the bag had two buttons (Pet Menu and Pet Nest) that opened the same window. Now only "Pet Menu" is left (the egg still has "Pet Nest" for hatching). A "Combine" button on the summoned pet's card in My Pets opens the Combine tab with that pet picked, as the old Pet Nest button did.
+
+v5_604  SUMMONED PET SHOWN IN THE BAG (web-src/client/03_items_forge_bag.js, 03_pets.js, 03_pets_nest.js, web/index.html, VERSION; client only)
+  - The summoned pet's bag slot now has a clear green "OUT" badge (the old one was a 5 px font, nearly invisible), a green outline and "summoned, Lv n" in its tooltip; its description starts with "SUMMONED: ...". Closing the Pet Nest refreshes an open bag.
+
+v5_603  MY PETS WINDOW (web-src/client/03_pets_nest.js, 03_pets.js, web/index.html, VERSION; client only)
+  - The Pet Nest (key U, Menu > Pet Nest) has a new first tab "My Pets": the summoned pet's card (icon, name + class, Level x / cap, live EXP bar, the stats it gives you, its hit, ride speed) with Feed 1 / Feed 10 / Feed all (Pet Food count shown), Mount / Dismount and Dismiss; its skills with the level they unlock at, "Ready" or the live cooldown; and a grid of every pet you own (class colour, level, count) - tap one to summon it.
+  - The bag's pet screen has a "Pet Menu" button that opens it. The EXP bar and cooldowns update live while the tab is open; the tab redraws by itself when the pet, its level, your Pet Food or your pet list changes.
+
 v5_602  PET FOOD (web-src/client/01_core.js, 02_combat.js, 03_items_forge_bag.js, 03_pets.js, 09_chat_ui.js, VERSION; client only, no server rebuild)
   - New item Pet Food (stored with the potions as P.pots.pf, saved, counted in the bag, new green kibble-bowl icon). Use it in the Bag: "Use" feeds 1, "Feed 10" feeds up to 10 to the SUMMONED pet, which gets instant pet EXP (PET_FOOD_U = .3 units, same units as the level cost: 2 foods for a level-1 pet's level, 18 at level 99). Nothing is used when the pet is at its class cap or no pet is summoned.
   - Drops: 5% of monsters drop one (PF_DROP), every boss drops 2-4.

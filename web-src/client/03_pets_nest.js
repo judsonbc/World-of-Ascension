@@ -15,17 +15,83 @@ function nestOpen(tab,key){
   if(key&&nestTab==='combine'&&petsObj()[key]>0&&petCanCombine(petParse(key)))nestPick(key);
   nestRender();
 }
-function nestClose(){clearTimeout(nestT);nestBusy=false;nestRes=null;nestInit();const n=$('nest');if(n)n.hidden=true}
+function nestClose(){clearTimeout(nestT);nestBusy=false;nestRes=null;nestInit();const n=$('nest');if(n)n.hidden=true;if(!$('bag').hidden)renderBag()} /* v5_604 the bag shows what the Nest changed (summoned pet, levels, Pet Food) */
 function nestRender(){
   const w=$('nest');if(!w||w.hidden)return;
   if(nestTab==='combine')nestValidate();
   w.classList.toggle('wide',nestTab==='combine');
   w.classList.toggle('hatchtab',nestTab==='hatch');   /* v5_272: hook for the compact landscape-phone hatch layout */
-  $('nTabH').classList.toggle('on',nestTab==='hatch');$('nTabC').classList.toggle('on',nestTab==='combine');
-  $('nestCnt').textContent='Eggs: '+P.eggs;
+  $('nTabH').classList.toggle('on',nestTab==='hatch');$('nTabC').classList.toggle('on',nestTab==='combine');$('nTabP').classList.toggle('on',nestTab==='pets');
+  $('nestCnt').textContent=nestTab==='pets'?'Pet Food: '+(P.pots.pf|0):'Eggs: '+P.eggs;
   const b=$('nestBody');b.textContent='';
-  if(nestTab==='hatch')nestHatchUi(b);else nestCombUi(b);
+  if(nestTab==='hatch')nestHatchUi(b);else if(nestTab==='pets')nestPetsUi(b);else nestCombUi(b);
 }
+/* ---- v5_603 MY PETS tab: the summoned pet (level, EXP bar, stats, Pet Food), its skills and every pet you own (tap one to summon it) ---- */
+let nestPSnap='';
+const nestPetSnap=()=>(P.pet||'-')+'#'+(P.pet?petLvOf(P.pet):0)+'#'+(P.pots.pf|0)+'#'+(P.mnt?1:0)+'#'+Object.keys(petsObj()).length;
+function nestPetsUi(b){
+  nestPSnap=nestPetSnap();
+  const k=P.pet,own=petsObj(),have=k&&own[k]>0;
+  const card=nestEl('div','pwc');b.appendChild(card);
+  if(!have){
+    card.appendChild(nestEl('div','pwe','No pet is summoned. Tap one of your pets below to summon it. A summoned pet fights beside you, gives you stats and earns EXP.'));
+  }else{
+    const p=petParse(k),F=PET_FIGHT[p.s],L=petLvOf(k),cap=PET_LV_CAP[p.c],o=P.petLv&&P.petLv[k],col=petCol(p.s,p.c);
+    card.style.setProperty('--pc',col);
+    const ic=nestEl('div','pwi');ic.innerHTML=petIcon(p.s,p.c);card.appendChild(ic);
+    const m=nestEl('div','pwm');card.appendChild(m);
+    m.appendChild(nestEl('div','pwn',petName(p.s,p.c)));
+    const lr=nestEl('div','pwl'),lv=nestEl('span','','Level '+L+' / '+cap),ex=nestEl('span','');lv.id='pwLv';ex.id='pwEx';lr.append(lv,ex);m.appendChild(lr);
+    const bar=nestEl('div','pwx'),fill=nestEl('i');fill.id='pwFill';bar.appendChild(fill);m.appendChild(bar);
+    const g=PET_GF[p.c]*(p.s===0?PET_CHICKEN_K:1)*petStatMul(L),lbl={atk:'ATK',hp:'HP',def:'DEF',acc:'accuracy',eva:'evasion'};
+    const ch=nestEl('div','pwch');
+    for(const st of (PET_PAIR[p.s]||[]))ch.appendChild(nestEl('span','','+'+(Math.round(PET_STAT_S[st]*g*10)/10)+(PET_FLAT[st]&&st==='eva'?'%':PET_FLAT[st]?'':'%')+' '+lbl[st]));
+    const pc=PET_ATK_PCT[p.s===0?0:p.c]*F.f*(P.cls===4?PET_SUMMONER_K:1)*PET_DMG_K*petAtkMul(L);
+    ch.appendChild(nestEl('span','','Hits '+(Math.round(pc*10)/10)+'% ATK / '+F.iv+' s'));
+    if(petMountable(p.s,p.c))ch.appendChild(nestEl('span','','Ride +'+Math.round((mountSpdFor(p.s,p.c)-1)*100)+'% speed'));
+    m.appendChild(ch);
+    const bt=nestEl('div','pwb');
+    bt.appendChild(nestBtn('Feed 1','pri',()=>{petFeed(1);nestRender()},(P.pots.pf|0)<1||L>=cap));
+    bt.appendChild(nestBtn('Feed 10','',()=>{petFeed(10);nestRender()},(P.pots.pf|0)<2||L>=cap));
+    bt.appendChild(nestBtn('Feed all','',()=>{petFeed(9999);nestRender()},(P.pots.pf|0)<1||L>=cap));
+    if(petMountable(p.s,p.c))bt.appendChild(nestBtn(P.mnt?'Dismount':'Mount','',()=>{petMountToggle();nestRender()}));
+    if(petCanCombine(p))bt.appendChild(nestBtn('Combine','',()=>nestOpen('combine',k))); /* v5_605 */
+    bt.appendChild(nestBtn('Dismiss','',()=>{petDismiss();nestRender()}));
+    const pf=nestEl('small','','Pet Food: '+(P.pots.pf|0));bt.appendChild(pf);
+    m.appendChild(bt);
+    /* skills */
+    const sks=PET_SK[p.s]||[];
+    if(sks.length){
+      b.appendChild(nestEl('div','pwh','Skills (cast by themselves)'));
+      const sl=nestEl('div','pws');b.appendChild(sl);
+      sks.forEach((sk,i)=>{
+        const got=L>=sk.lv,row=nestEl('div','pwk'+(got?'':' lock')),nm=nestEl('b','',sk.n);nm.style.color=got?sk.col:'#b9c6dc';
+        const st=nestEl('em',got?'ok':'',got?'Ready':(sk.lv>cap?'Needs a higher class':'Unlocks at Lv '+sk.lv));if(got)st.id='pwSk'+i;
+        row.append(nm,nestEl('small','',petSkDesc(sk,p.c)),st);sl.appendChild(row);
+      });
+    }
+    nestPetsLive();
+  }
+  /* every pet you own */
+  b.appendChild(nestEl('div','pwh','Your pets ('+Object.keys(own).filter(x=>own[x]>0).length+')'));
+  const keys=Object.keys(own).filter(x=>own[x]>0).sort((x,y)=>{const a=petParse(x),c=petParse(y);return (c.c-a.c)||(a.s-c.s)});
+  if(!keys.length){b.appendChild(nestEl('div','pwe','You have no pets yet. World bosses drop Pet Eggs: hatch them in the Hatch tab.'));return}
+  const grid=nestEl('div','pwg');b.appendChild(grid);
+  for(const x of keys){
+    const p=petParse(x),t=nestEl('button','pwt'+(x===k?' sel':''));t.type='button';t.title=petName(p.s,p.c);
+    const sl=nestEl('div','bslot '+PET_CLS_SLOT[p.c]);sl.innerHTML=petIcon(p.s,p.c);t.appendChild(sl);
+    const n=nestEl('span','pn',p.s===0?'Chicken':PET_SP[p.s].n+' '+PET_CLS[p.c]);n.style.color=petCol(p.s,p.c);t.appendChild(n);
+    t.appendChild(nestEl('span','pl','Lv '+petLvOf(x)+(own[x]>1?' \u00d7'+own[x]:'')));
+    t.addEventListener('click',()=>{if(x!==P.pet)petSummon(x);nestRender()});grid.appendChild(t);
+  }
+}
+function nestPetsLive(){ /* refresh the EXP bar and the skill cooldowns without redrawing the tab */
+  const k=P.pet;if(!k||!petsObj()[k])return;
+  const p=petParse(k),L=petLvOf(k),cap=PET_LV_CAP[p.c],o=P.petLv&&P.petLv[k],f=$('pwFill'),e=$('pwEx');
+  if(f&&e){const pc=L>=cap?100:Math.max(0,Math.min(100,(o?o.xp:0)/petLvNeed(L)*100));f.style.width=pc+'%';e.textContent=L>=cap?'MAX for this class':'EXP '+Math.floor(pc)+'%'}
+  (PET_SK[p.s]||[]).forEach((sk,i)=>{const el=$('pwSk'+i);if(!el)return;const cd=petSkCd[i]||0;el.textContent=cd>0?Math.ceil(cd)+' s':'Ready';el.className=cd>0?'cd':'ok'});
+}
+setInterval(()=>{const w=$('nest');if(!w||w.hidden||nestTab!=='pets'||nestBusy)return;if(nestPetSnap()!==nestPSnap)nestRender();else nestPetsLive()},500);
 /* ---- hatch tab ---- */
 function nestHatchUi(b){
   /* v5_271: a special pet is shown IN the egg area: the egg glows gold while it shakes, then it bursts and the pet(s) pop out with rays + a pulsing glow */
@@ -211,6 +277,7 @@ function nestCombineAll(){
   clearTimeout(nestT);nestT=setTimeout(()=>{nestBusy=false;nestSnap=null;if(ok)SFX('levelup');nestRender()},1000);
 }
 $('nTabH').addEventListener('click',()=>{if(nestBusy)return;nestTab='hatch';nestRes=null;nestRender()});
+$('nTabP').addEventListener('click',()=>{if(nestBusy)return;nestTab='pets';nestRes=null;nestRender()}); /* v5_603 */
 $('nTabC').addEventListener('click',()=>{if(nestBusy)return;nestTab='combine';nestRes=null;nestOut=[];nestRender()});
 $('nestClose').addEventListener('click',nestClose);
 $('nest').addEventListener('click',e=>{if(e.target===$('nest'))nestClose()});
