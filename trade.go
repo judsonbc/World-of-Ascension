@@ -142,6 +142,7 @@ type mListing struct {
 
 type Market struct {
 	mu       sync.Mutex
+	wmu      sync.Mutex
 	Listings []*mListing
 	Box      map[string]*mBox
 	Next     int64
@@ -173,6 +174,8 @@ func loadMarket() *Market {
 }
 
 func (m *Market) flush() {
+	m.wmu.Lock() // v5_608 one file write at a time, so a backup never reads an older file
+	defer m.wmu.Unlock()
 	m.mu.Lock()
 	if !m.dirty {
 		m.mu.Unlock()

@@ -188,15 +188,25 @@ const PET_PAIR=[['hp','eva'],['atk','def'],['def','acc'],['hp','eva'],['atk','ev
    each level adds PET_LV_STAT_K to the stats the pet gives you and PET_LV_ATK_K to its attack damage (see 03_pets.js for the EXP, the skills and the PvP attack). */
 const PET_LV_CAP=[10,20,30,45,60,80,100],PET_LV_STAT_K=.02,PET_LV_ATK_K=.02;
 const petLvOf=k=>{const o=P.petLv&&P.petLv[k];return o?Math.max(1,Math.min(100,o.lv|0)):1};
+/* v5_611 PET EVOLUTION: a pet type at its class level cap can evolve once (P.petEv[key]=1): x PET_EV_MUL stats and attack. Costs Pet Food + coins by class. */
+const PET_EV_MUL=1.25,PET_EV_FOOD=[20,40,60,90,120,160,200];
+const petEvolved=k=>!!(P.petEv&&P.petEv[k]),petEvMul=k=>petEvolved(k)?PET_EV_MUL:1;
+/* v5_612 PET BOND (P.petBd[key], 0..PET_BD_MAX points): grows while the pet is summoned (+1 per EXP gain) and when fed (+PET_BD_FOOD). Each heart adds PET_BD_K to stats and attack. No decay. */
+const PET_BD_MAX=1000,PET_BD_STEP=200,PET_BD_FOOD=5,PET_BD_K=.02;
+const petBond=k=>(P.petBd&&P.petBd[k])||0,petHearts=k=>Math.floor(petBond(k)/PET_BD_STEP);
+const petGrowMul=k=>petEvMul(k)*(1+petHearts(k)*PET_BD_K);
+/* v5_613 PET EQUIPMENT (P.petEq[key]=[collar,armor,charm], levels 0..PET_EQ_MAX): collar = attack, armor = stats given, charm = shorter skill cooldowns. Upgraded with Darksteel Ore + coins. */
+const PET_EQ=[{n:'Collar',k:.03,d:'attack'},{n:'Armor',k:.03,d:'stats'},{n:'Charm',k:.04,d:'faster skills'}],PET_EQ_MAX=5,PET_EQ_ORE=[10,25,50,100,200],PET_EQ_COIN=[20,40,80,160,320];
+const petEqLv=(k,i)=>(P.petEq&&P.petEq[k]&&P.petEq[k][i])|0,petEqMul=(k,i)=>1+petEqLv(k,i)*PET_EQ[i].k,petCdMul=k=>1-petEqLv(k,2)*PET_EQ[2].k;
 const petStatMul=l=>1+(Math.max(1,l)-1)*PET_LV_STAT_K,petAtkMul=l=>1+(Math.max(1,l)-1)*PET_LV_ATK_K;
 const PET_FLAT={acc:1,eva:1}; /* these two are added as points; ATK / HP / DEF are multipliers (1 + pct/100) */
 let _pcK='',_pcV={};
 /* the owner's bonus from the summoned pet for one stat: a fraction for atk / hp / def (0.1 = +10%), points for acc / eva; 0 when no pet or the stat is not in the pet's pair */
 function petPct(k){
   const pk=P.pet;if(!pk)return 0;
-  const pl=petLvOf(pk),ck=pk+'#'+pl;
+  const pl=petLvOf(pk),ck=pk+'#'+pl+'#'+petGrowMul(pk)+'#'+petEqLv(pk,1);
   if(ck!==_pcK){
-    _pcK=ck;_pcV={};const a=pk.split(':'),s=a[0]|0,c=a[1]|0,g=PET_GF[Math.max(0,Math.min(6,c))]*(s===0?PET_CHICKEN_K:1)*petStatMul(pl);
+    _pcK=ck;_pcV={};const a=pk.split(':'),s=a[0]|0,c=a[1]|0,g=PET_GF[Math.max(0,Math.min(6,c))]*(s===0?PET_CHICKEN_K:1)*petStatMul(pl)*petGrowMul(pk)*petEqMul(pk,1);
     for(const st of (PET_PAIR[s]||[]))_pcV[st]=PET_STAT_S[st]*g*(PET_FLAT[st]?1:.01);
   }
   return _pcV[k]||0;
@@ -932,7 +942,7 @@ document.addEventListener('visibilitychange',()=>{if(document.hidden)saveNow()})
 window.addEventListener('pagehide',saveNow);window.addEventListener('beforeunload',saveNow);
 function save(){
   if(!AUTH.ok)return;
-  const str=JSON.stringify({v:2,pm:PVPLVL,ts:Date.now(),gv:GEAR_VER,sv:AUTH.ver===null?undefined:AUTH.ver,lvl:P.lvl,exp:P.exp,coins:P.coins,ore:P.ore,wlv:P.wlv,alv:P.alv,wv:2,wi:curWorld===ARENA?1:curWorld,eq:EQ,as:AUTOSK.map(x=>x?1:0),sk:SKIN,lkv:2,lk:LOOKS.map((v,i)=>i===P.cls?SKIN:v),gear:P.gear,bag:bagArr(),pots:P.pots,wh:whArr(),eg:P.eggs|0,pt:P.pets,pl:P.petLv||{},sp:P.pet||'',fb:P.fightBack?1:0,tm:P.tapMove?1:0,js:P.joySmall?1:0,mk:1,sg:1,q:qSave(),wp:wpSave(),wx:wpxSave(),tr:treSave(),ac:achSave(),dq:dqSave(),cl:P.cls,cs:CLS_STORE.map(x=>x?{e:x.e,a:x.a.map(y=>y?1:0)}:null),ap:P.autoPot?1:0,ah:P.apHp,aq:P.apQi});
+  const str=JSON.stringify({v:2,pm:PVPLVL,ts:Date.now(),gv:GEAR_VER,sv:AUTH.ver===null?undefined:AUTH.ver,lvl:P.lvl,exp:P.exp,coins:P.coins,ore:P.ore,wlv:P.wlv,alv:P.alv,wv:2,wi:curWorld===ARENA?1:curWorld,eq:EQ,as:AUTOSK.map(x=>x?1:0),sk:SKIN,lkv:2,lk:LOOKS.map((v,i)=>i===P.cls?SKIN:v),gear:P.gear,bag:bagArr(),pots:P.pots,wh:whArr(),eg:P.eggs|0,pt:P.pets,pl:P.petLv||{},pe:P.petEv||{},pb:P.petBd||{},pq:P.petEq||{},px:P.petEx||[],pr:P.petRc||{},sp:P.pet||'',fb:P.fightBack?1:0,tm:P.tapMove?1:0,js:P.joySmall?1:0,mk:1,sg:1,q:qSave(),wp:wpSave(),wx:wpxSave(),tr:treSave(),ac:achSave(),dq:dqSave(),cl:P.cls,cs:CLS_STORE.map(x=>x?{e:x.e,a:x.a.map(y=>y?1:0)}:null),ap:P.autoPot?1:0,ah:P.apHp,aq:P.apQi});
   try{localStorage.setItem(saveKey(),str)}catch(e){}
   cloudPush(str);
   netInfo();
@@ -945,7 +955,7 @@ function load(){
     const gm=s.gv===GEAR_VER?()=>1:GEAR_OLD[s.gv]?gearMulFrom(s.gv):gearMul; /* older saves: rolled stats were on the old scale, bring them to the new one (v3 saves are already scaled, so only the ratio is applied) */
     if(s.gear&&typeof s.gear==='object')for(const q of GEAR){const o=s.gear[q.k];if(o){const t=P.gear[q.k];t.g=clamp(o.g|0,0,NW);t.lv=clamp(o.lv|0,0,FORGE_MAX);t.r=clamp(o.r|0,0,RAR.length-1);t.st={};delete t.set;if(setOk(o.set|0)&&t.r>=2)t.set=o.set|0;if(o.st&&typeof o.st==='object')for(const k in o.st)if(k in STATBASE||k in SPECIAL){const v=+o.st[k];if(v>=0&&v<1e6)t.st[k]=r2(v*gm(k))}fixGear(t,q)}}
     const parseGear=(arr,cap)=>{const out=[];if(Array.isArray(arr))for(const o of arr.slice(0,cap)){const q=o&&GEAR.find(z=>z.k===o.slot);if(!q)continue;const it={slot:q.k,g:clamp(o.g|0,1,NW),r:clamp(o.r|0,0,RAR.length-1),st:{}};if(o.st&&typeof o.st==='object')for(const k in o.st)if(k in STATBASE||k in SPECIAL){const v=+o.st[k];if(v>=0&&v<1e6)it.st[k]=r2(v*gm(k))}if(setOk(o.set|0)&&it.r>=2)it.set=o.set|0;addQrg(it,q);it.col=RAR[it.r].c;it.u=bagUid++;out.push(it)}return out};
-    P.bag=parseGear(s.bag,200);P.wh=parseGear(s.wh,WH_CAP);P.eggs=clamp(s.eg|0,0,99999);P.pets=parsePets(s.pt);P.petLv=parsePetLv(s.pl,P.pets);P.pet=petLoad(s.sp);P.pf=null;
+    P.bag=parseGear(s.bag,200);P.wh=parseGear(s.wh,WH_CAP);P.eggs=clamp(s.eg|0,0,99999);P.pets=parsePets(s.pt);P.petLv=parsePetLv(s.pl,P.pets);P.petEv=parsePetEv(s.pe,P.pets);P.petBd=parsePetBd(s.pb,P.pets);P.petEq=parsePetEq(s.pq,P.pets);P.petEx=parsePetEx(s.px);P.petRc=parsePetRc(s.pr);P.pet=petLoad(s.sp);P.pf=null;
     PVPLVL=clamp(s.pm|0,0,3);
     if(s.pots)P.pots={hp:clamp(s.pots.hp|0,0,9999),qi:clamp(s.pots.qi|0,0,9999),tp:clamp(s.pots.tp|0,0,9999),ck:clamp(s.pots.ck|0,0,9999),pf:clamp(s.pots.pf|0,0,9999)};P.autoPot=s.ap!==0;P.apHp=clamp((s.ah|0)||35,5,95);P.apQi=clamp((s.aq|0)||20,5,95);P.fightBack=s.fb!==0;P.tapMove=s.tm!==0;P.joySmall=s.js===1;applyJoySize();
     wpLoad(s.wp);wpxLoad(s.wx);treLoad(s.tr);achLoad(s.ac);dqLoad(s.dq); /* v5_469 waypoints, v5_470 bought waypoints */

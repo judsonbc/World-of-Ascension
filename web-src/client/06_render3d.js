@@ -106,10 +106,10 @@ function init3(){
   T3.tl=[];{const tm=()=>new THREE.MeshBasicMaterial({transparent:true,depthWrite:false,side:THREE.DoubleSide,polygonOffset:true,polygonOffsetFactor:-2,polygonOffsetUnits:-2});
     for(let i=0;i<12;i++){const o={d:new THREE.Mesh(new THREE.BufferGeometry(),tm()),r:new THREE.Mesh(new THREE.BufferGeometry(),tm()),e:null};
       for(const k of ['d','r']){o[k].visible=false;o[k].frustumCulled=false;o[k].renderOrder=59;T3.sc.add(o[k])}T3.tl.push(o)}}
-  /* v5_588 raid boss skill rings: per slot a violet floor, an amber disc that grows to the edge, an outer gear ring and an inner gear ring (turning the other way) */
+  /* v5_588 raid boss skill rings (v5_625 cool colours): per slot a deep blue floor, a soft teal disc that grows to the edge, an outer gear ring and an inner gear ring (turning the other way) */
   T3.bt=[];{const gd=bossDiscGeo(),g1=bossGearGeo(22,.88,.98,1.08),g2=bossGearGeo(14,.78,.9,.99),
       mk=(g,c)=>{const m=new THREE.Mesh(g,new THREE.MeshBasicMaterial({color:c,transparent:true,depthWrite:false,side:THREE.DoubleSide,polygonOffset:true,polygonOffsetFactor:-3,polygonOffsetUnits:-3}));m.visible=false;m.frustumCulled=false;m.renderOrder=60;T3.sc.add(m);return m};
-    for(let i=0;i<10;i++)T3.bt.push({b:mk(gd,'#7a2cff'),p:mk(gd,'#ffb02e'),g1:mk(g1,'#ffc43d'),g2:mk(g2,'#ff8a2d'),l:mk(bossLineGeo(),'#ffd84a')})}
+    for(let i=0;i<10;i++)T3.bt.push({b:mk(gd,'#24466e'),p:mk(gd,'#5fc7d6'),g1:mk(g1,'#d4f3f7'),g2:mk(g2,'#8fb4ee'),l:mk(bossLineGeo(),'#e6fbff')})}
   T3.dest=new THREE.Mesh(G3.ring,bm());T3.dest.material.color.set('#8fffd0');T3.dest.visible=false;T3.sc.add(T3.dest);
   T3.sel=new THREE.Mesh(G3.ring,bm());T3.sel.material.color.set('#ffc43d');T3.sc.add(T3.sel);
   const geo=new THREE.BufferGeometry();geo.setAttribute('position',new THREE.BufferAttribute(new Float32Array(3600),3));geo.setAttribute('color',new THREE.BufferAttribute(new Float32Array(3600),3));
@@ -487,6 +487,7 @@ function fx3dFrame(dl){
 function skfxCast(o){try{if(window.SKFX)SKFX.cast(o)}catch(e){}}
 function skfxFrame(){if(!window.SKFX)return;try{SKFX.frame({THREE,T3,C,gh3,LOW})}catch(e){console.warn('SKFX off:',e);try{SKFX.dispose()}catch(_){}window.SKFX=null}}
 function render3D(){
+  if(petR3)return; /* v5_621 the pet race draws its own view */
   try{
     if(!T3.r)init3();
     {const nt=performance.now();if(T3.t0){const d=nt-T3.t0;if(d<250)T3.ft=T3.ft?T3.ft+(d-T3.ft)*.04:d}T3.t0=nt;
@@ -544,10 +545,10 @@ function render3D(){
     }
     for(let i=0;i<T3.bt.length;i++){   /* v5_588 raid boss rings (btele): lie flat on the highest ground under the ring */
       const o=T3.bt[i],e=btele[i];o.b.visible=o.p.visible=o.g1.visible=o.g2.visible=o.l.visible=false;if(!e)continue;
-      const k=Math.min(1,e.t/e.max),env=Math.min(1,e.t*6),pl=.5+.5*Math.sin(e.t*9+k*10);
+      const k=Math.min(1,e.t/e.max),env=Math.min(1,e.t*6),pl=.5+.5*Math.sin(e.t*5+k*4);
       let gy=gh3(e.x,e.y);for(let j=0;j<8;j++){const a=j*.7854,h=gh3(e.x+Math.cos(a)*e.r,e.y+Math.sin(a)*e.r);if(h>gy)gy=h}
       const y=gy+7,put=(m,s,ry,op)=>{m.visible=true;m.position.set(e.x-C,y,e.y-C);m.scale.set(s,1,s);m.rotation.y=ry;m.material.opacity=op};
-      put(o.b,e.r,0,env*(.17+.07*pl));put(o.p,Math.max(1,e.r*k),0,env*(.26+.14*k));put(o.g1,e.r,e.t*.9,env*.95);put(o.g2,e.r*.72,-e.t*1.3,env*.9);
+      put(o.b,e.r,0,env*(.17+.07*pl));put(o.p,Math.max(1,e.r*k),0,env*(.26+.14*k));put(o.g1,e.r,e.t*.9,env*.85);put(o.g2,e.r*.72,-e.t*1.3,env*.7);
       if(e.f){const dx=e.x-e.f[0],dy=e.y-e.f[1],L=Math.hypot(dx,dy);if(L>1){const m=o.l;m.visible=true;m.position.set((e.x+e.f[0])/2-C,y+3,(e.y+e.f[1])/2-C);m.scale.set(L,1,12);m.rotation.y=-Math.atan2(dy,dx);m.material.opacity=env*(.55+.3*pl)}} /* v5_593 Chain Link line */
     }
     if(P.mv&&P.dead<=0){const d=T3.dest,k=(time*1.6)%1;d.visible=true;d.position.set(P.mv.x-C,gh3(P.mv.x,P.mv.y)+5,P.mv.y-C);d.scale.setScalar(16+k*22);d.material.opacity=.95-k*.7} else T3.dest.visible=false; /* v5_110 where you are walking to */

@@ -194,6 +194,15 @@ func main() {
 		signal.Notify(c, os.Interrupt, syscall.SIGTERM)
 		<-c
 		accts.flush()
+		if lbs != nil {
+			lbs.flush() // v5_607 ranking
+		}
+		if mkt != nil {
+			mkt.flush() // v5_608
+		}
+		if wbs != nil {
+			wbs.flush() // v5_608
+		}
 		if ghConfigured() { // v5_274 a deploy / restart sends this signal: push the newest data to GitHub before the disk is lost (the host waits ~30 s)
 			done := make(chan struct{})
 			go func() {

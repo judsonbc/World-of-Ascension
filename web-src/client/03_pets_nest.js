@@ -2,7 +2,7 @@
    Same rules as the bag (hatchRoll / EGG_SPECIAL_CHANCE / PET_UP / petAdd / petTake in 03_pets.js); the roll is made at once and saved, the animation only reveals it,
    so closing the window during the animation loses nothing. */
 const NEST_ROWS=10;
-let nestTab='hatch',nestBusy=false,nestRes=null,nestT=0,nestRows=[],nestOut=[],nestSnap=null;
+let nestTab='hatch',nestBusy=false,nestRes=null,nestT=0,nestRows=[],nestOut=[],nestSnap=null,nestGearSel=-1,nestTouch=false;
 const nestEl=(t,c,x)=>{const e=document.createElement(t);if(c)e.className=c;if(x!==undefined)e.textContent=x;return e};
 const nestBtn=(t,c,f,dis)=>{const b=nestEl('button','btn'+(c?' '+c:''),t);b.type='button';b.disabled=!!dis;b.addEventListener('click',f);return b};
 function nestInit(){nestRows=[];for(let i=0;i<NEST_ROWS;i++)nestRows.push({a:null,b:null});nestOut=[];nestSnap=null}
@@ -15,20 +15,35 @@ function nestOpen(tab,key){
   if(key&&nestTab==='combine'&&petsObj()[key]>0&&petCanCombine(petParse(key)))nestPick(key);
   nestRender();
 }
-function nestClose(){clearTimeout(nestT);nestBusy=false;nestRes=null;nestInit();const n=$('nest');if(n)n.hidden=true;if(!$('bag').hidden)renderBag()} /* v5_604 the bag shows what the Nest changed (summoned pet, levels, Pet Food) */
+function nestClose(){nestGearSel=-1;clearTimeout(nestT);nestBusy=false;nestRes=null;nestInit();const n=$('nest');if(n)n.hidden=true;if(!$('bag').hidden)renderBag()} /* v5_604 the bag shows what the Nest changed (summoned pet, levels, Pet Food) */
+/* v5_616: details open below the icon; above only if there is no room below. Keeps them out from under the tabs. */
+function nestTipPlace(g){
+  const b=$('nestBody'),t=g.querySelector('.pgt');g.classList.remove('up');
+  if(!t.offsetHeight)return;
+  const v=b.getBoundingClientRect(),r=g.getBoundingClientRect(),over=t.getBoundingClientRect().bottom-v.bottom;
+  if(over<=0)return;
+  if(r.top-v.top>=t.offsetHeight+6)g.classList.add('up');else b.scrollTop+=Math.min(over,r.top-v.top);
+}
 function nestRender(){
   const w=$('nest');if(!w||w.hidden)return;
   if(nestTab==='combine')nestValidate();
-  w.classList.toggle('wide',nestTab==='combine');
+  w.classList.toggle('wide',nestTab==='combine');w.classList.toggle('petstab',nestTab==='pets'||nestTab==='adv');$('nTabA').classList.toggle('on',nestTab==='adv');
   w.classList.toggle('hatchtab',nestTab==='hatch');   /* v5_272: hook for the compact landscape-phone hatch layout */
   $('nTabH').classList.toggle('on',nestTab==='hatch');$('nTabC').classList.toggle('on',nestTab==='combine');$('nTabP').classList.toggle('on',nestTab==='pets');
   $('nestCnt').textContent=nestTab==='pets'?'Pet Food: '+(P.pots.pf|0):'Eggs: '+P.eggs;
   const b=$('nestBody');b.textContent='';
-  if(nestTab==='hatch')nestHatchUi(b);else if(nestTab==='pets')nestPetsUi(b);else nestCombUi(b);
+  if(nestTab==='hatch')nestHatchUi(b);else if(nestTab==='pets')nestPetsUi(b);else if(nestTab==='adv')nestAdvUi(b);else nestCombUi(b);
+  const tip=b.querySelector('.pg.show');if(tip)nestTipPlace(tip);
 }
 /* ---- v5_603 MY PETS tab: the summoned pet (level, EXP bar, stats, Pet Food), its skills and every pet you own (tap one to summon it) ---- */
+const PET_EQ_TXT=['pet attack','pet stats','skill cooldown'];
+const PET_EQ_IC=[
+ '<svg viewBox="0 0 24 24" fill="none" stroke="#ff8a6a" stroke-width="2.4" stroke-linecap="round"><ellipse cx="12" cy="9" rx="9" ry="5"/><circle cx="12" cy="17.5" r="3" fill="#ffd36b" stroke="none"/></svg>',
+ '<svg viewBox="0 0 24 24" fill="#5aa9ff" stroke="#cfe6ff" stroke-width="1.6" stroke-linejoin="round"><path d="M12 2l8 3v6c0 5-3.5 9-8 11-4.500-2-8-6-8-11V5z"/></svg>',
+ '<svg viewBox="0 0 24 24" fill="#c07bff" stroke="#ecd9ff" stroke-width="1.6" stroke-linejoin="round"><path d="M12 2l2.6 6.8L22 12l-7.400 3.200L12 22l-2.600-6.800L2 12l7.400-3.200z"/></svg>'];
 let nestPSnap='';
-const nestPetSnap=()=>(P.pet||'-')+'#'+(P.pet?petLvOf(P.pet):0)+'#'+(P.pots.pf|0)+'#'+(P.mnt?1:0)+'#'+Object.keys(petsObj()).length;
+const nestPetSnap=()=>(P.pet||'-')+'#'+(P.pet?petLvOf(P.pet):0)+'#'+(P.pots.pf|0)+'#'+(P.mnt?1:0)+'#'+Object.keys(P.petEv||{}).join(',')+JSON.stringify(P.petEq||{})+'#'+(P.pet?petHearts(P.pet):0)+'#'+Object.keys(petsObj()).length+'#'+(P.pet?PET_EQ.map((e,i)=>petEqLv(P.pet,i)<PET_EQ_MAX&&petEqAfford(P.pet,i)?1:0).join(''):'');
+const petEqAfford=(k,i)=>{const q=petEqCost(k,i);return P.ore>=q.ore&&P.coins>=q.coins};
 function nestPetsUi(b){
   nestPSnap=nestPetSnap();
   const k=P.pet,own=petsObj(),have=k&&own[k]>0;
@@ -40,21 +55,44 @@ function nestPetsUi(b){
     card.style.setProperty('--pc',col);
     const ic=nestEl('div','pwi');ic.innerHTML=petIcon(p.s,p.c);card.appendChild(ic);
     const m=nestEl('div','pwm');card.appendChild(m);
-    m.appendChild(nestEl('div','pwn',petName(p.s,p.c)));
+    m.appendChild(nestEl('div','pwn',petName(p.s,p.c)+(petEvolved(k)?' \u2605 Evolved':'')));
     const lr=nestEl('div','pwl'),lv=nestEl('span','','Level '+L+' / '+cap),ex=nestEl('span','');lv.id='pwLv';ex.id='pwEx';lr.append(lv,ex);m.appendChild(lr);
     const bar=nestEl('div','pwx'),fill=nestEl('i');fill.id='pwFill';bar.appendChild(fill);m.appendChild(bar);
-    const g=PET_GF[p.c]*(p.s===0?PET_CHICKEN_K:1)*petStatMul(L),lbl={atk:'ATK',hp:'HP',def:'DEF',acc:'accuracy',eva:'evasion'};
+    const g=PET_GF[p.c]*(p.s===0?PET_CHICKEN_K:1)*petStatMul(L)*petGrowMul(k)*petEqMul(k,1),lbl={atk:'ATK',hp:'HP',def:'DEF',acc:'accuracy',eva:'evasion'};
     const ch=nestEl('div','pwch');
+    ch.appendChild(nestEl('span','','Bond '+'\u2665'.repeat(petHearts(k))+'\u2661'.repeat(PET_BD_MAX/PET_BD_STEP-petHearts(k))));
     for(const st of (PET_PAIR[p.s]||[]))ch.appendChild(nestEl('span','','+'+(Math.round(PET_STAT_S[st]*g*10)/10)+(PET_FLAT[st]&&st==='eva'?'%':PET_FLAT[st]?'':'%')+' '+lbl[st]));
-    const pc=PET_ATK_PCT[p.s===0?0:p.c]*F.f*(P.cls===4?PET_SUMMONER_K:1)*PET_DMG_K*petAtkMul(L);
+    const pc=PET_ATK_PCT[p.s===0?0:p.c]*F.f*(P.cls===4?PET_SUMMONER_K:1)*PET_DMG_K*petAtkMul(L)*petGrowMul(k)*petEqMul(k,0);
     ch.appendChild(nestEl('span','','Hits '+(Math.round(pc*10)/10)+'% ATK / '+F.iv+' s'));
     if(petMountable(p.s,p.c))ch.appendChild(nestEl('span','','Ride +'+Math.round((mountSpdFor(p.s,p.c)-1)*100)+'% speed'));
     m.appendChild(ch);
+    /* v5_615 pet gear: three icons, details on hover (touch: first tap shows them, second tap upgrades) */
+    const gr=nestEl('div','pgr');m.appendChild(gr);
+    PET_EQ.forEach((e,i)=>{
+      const l=petEqLv(k,i),full=l>=PET_EQ_MAX,q=full?null:petEqCost(k,i),sg=i===2?'-':'+';
+      const g2=nestEl('button','pg'+(l?' on':'')+(!full&&petEqAfford(k,i)?' can':'')+(nestGearSel===i?' show':''));g2.type='button';
+      g2.innerHTML=PET_EQ_IC[i];g2.appendChild(nestEl('b','',l+'/'+PET_EQ_MAX));
+      const t=nestEl('span','pgt');
+      t.appendChild(nestEl('strong','',e.n+' \u00b7 Lv '+l+'/'+PET_EQ_MAX));
+      t.appendChild(nestEl('span','','Now: '+sg+Math.round(l*e.k*100)+'% '+PET_EQ_TXT[i]));
+      if(full)t.appendChild(nestEl('span','ok','Max level'));
+      else{
+        t.appendChild(nestEl('span','','Next: '+sg+Math.round((l+1)*e.k*100)+'%'));
+        t.appendChild(nestEl('span',petEqAfford(k,i)?'ok':'no','Cost: '+q.ore+' Ore + '+q.coins.toLocaleString()+' coins'));
+        t.appendChild(nestEl('small','',nestTouch?'Tap again to upgrade':'Click to upgrade'));
+      }
+      g2.setAttribute('aria-label',t.textContent);g2.appendChild(t);
+      g2.addEventListener('pointerdown',ev=>{nestTouch=ev.pointerType==='touch'});
+      g2.addEventListener('pointerenter',()=>nestTipPlace(g2));g2.addEventListener('focus',()=>nestTipPlace(g2));
+      g2.addEventListener('click',ev=>{if(t.contains(ev.target))return; /* v5_616 a tap on the details box itself never spends */if(nestTouch&&nestGearSel!==i){nestGearSel=i;nestRender();return}if(!full)petEqUp(k,i);nestRender()});
+      gr.appendChild(g2);
+    });
     const bt=nestEl('div','pwb');
-    bt.appendChild(nestBtn('Feed 1','pri',()=>{petFeed(1);nestRender()},(P.pots.pf|0)<1||L>=cap));
-    bt.appendChild(nestBtn('Feed 10','',()=>{petFeed(10);nestRender()},(P.pots.pf|0)<2||L>=cap));
-    bt.appendChild(nestBtn('Feed all','',()=>{petFeed(9999);nestRender()},(P.pots.pf|0)<1||L>=cap));
+    bt.appendChild(nestBtn('Feed 1','pri',()=>{petFeed(1);nestRender()},(P.pots.pf|0)<1||(L>=cap&&petBond(k)>=PET_BD_MAX)));
+    bt.appendChild(nestBtn('Feed 10','',()=>{petFeed(10);nestRender()},(P.pots.pf|0)<2||(L>=cap&&petBond(k)>=PET_BD_MAX)));
+    bt.appendChild(nestBtn('Feed all','',()=>{petFeed(9999);nestRender()},(P.pots.pf|0)<1||(L>=cap&&petBond(k)>=PET_BD_MAX)));
     if(petMountable(p.s,p.c))bt.appendChild(nestBtn(P.mnt?'Dismount':'Mount','',()=>{petMountToggle();nestRender()}));
+    if(!petEvolved(k)){const q=petEvCost(k);bt.appendChild(nestBtn(L<cap?'Evolve at Lv '+cap:'Evolve: '+q.food+' Food + '+q.coins.toLocaleString()+' coins','',()=>{petEvolve(k);nestRender()},L<cap))} /* v5_611 */
     if(petCanCombine(p))bt.appendChild(nestBtn('Combine','',()=>nestOpen('combine',k))); /* v5_605 */
     bt.appendChild(nestBtn('Dismiss','',()=>{petDismiss();nestRender()}));
     const pf=nestEl('small','','Pet Food: '+(P.pots.pf|0));bt.appendChild(pf);

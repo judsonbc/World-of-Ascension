@@ -5,6 +5,7 @@ const CMDHELP=[
  'Stats:  /lvl N  \u00b7 /exp N  \u00b7 /coins N  \u00b7 /ore N  \u00b7 /pots N  \u00b7 /gear [grade] [common|rare|epic|legendary] [count] \u00b7 /set list|status|clear|wear|1-10 ...',
  'Reset:  /coinsreset (coins to 0)  \u00b7 /orereset (ore to 0)  \u00b7 /walletreset (both)   also /coins reset  \u00b7 /ore reset',
  'Pets:  /pet [species] [class] [count] (species: chicken dragon fairy phoenix tiger wolf random \u00b7 class: F E D C B A S)  \u00b7 /egg [count]  \u00b7 /petreset (remove every pet and egg)',
+ 'Pet equipment:  /petgear (show)  \u00b7 /petgear [collar|armor|charm|all] 0-5|max [every]  \u00b7 /petgear reset [every]',
  'Forge:  /forge (show levels)  \u00b7 /forge [slot|all] 0-'+FORGE_MAX+' (set forge level)  \u00b7 /forgereset [slot|all] (back to 0)  \u00b7 slots: wpn wpn2 robe ear neck ring brace glove belt legs boot',
  'View:  /minimap 500-'+3080*MAP_K+' | max | min (radar range, default 2000; max = full map radius)',
  'Party:  /invite name [rift|dungeon]  \u00b7 /accept  \u00b7 /decline  \u00b7 /leave  \u00b7 /p message or the Party chat tab  \u00b7 leader: /ptype rift|dungeon  \u00b7 /kick name  \u00b7 /leader name  \u00b7 /disband  (Rift party = 5 players, Dungeon party = 15)',
@@ -75,7 +76,25 @@ const CMDS={
     save();if(!$('bag').hidden)renderBag();
     say('Added '+(n>1?n+' pets: ':'a pet: ')+given.map(k=>{const p=petParse(k);return petName(p.s,p.c)}).join(', ')+'.','#ffe14a',6000)},
   egg(a){const n=clamp(CMDNUM(a[0],1)|0,1,9999);P.eggs=clamp((P.eggs|0)+n,0,99999);save();if(!$('bag').hidden)renderBag();say('Pet Eggs: '+P.eggs.toLocaleString(),'#f4ecd8')},
-  petreset(){P.pets={};P.petLv={};P.eggs=0;P.pet=null;P.pf=null;petComb=null;if(typeof bagSel==='string'&&(bagSel==='egg'||bagSel.indexOf('pet_')===0))bagSel=null;save();if(!$('bag').hidden)renderBag();say('All pets and eggs removed.','#ffc43d')},
+  petreset(){P.pets={};P.petLv={};P.petEv={};P.petBd={};P.petEq={};P.eggs=0;P.pet=null;P.pf=null;petComb=null;if(typeof bagSel==='string'&&(bagSel==='egg'||bagSel.indexOf('pet_')===0))bagSel=null;save();if(!$('bag').hidden)renderBag();say('All pets and eggs removed.','#ffc43d')},
+  /* v5_614 admin: /petgear (show) | /petgear [collar|armor|charm|all] 0-5|max [every] | /petgear reset [every].  Free (no Ore / coins).  Summoned pet unless "every". */
+  petgear(a){
+    const usage=()=>say('Usage: /petgear [collar|armor|charm|all] 0-'+PET_EQ_MAX+'|max [every]   or  /petgear reset [every]','#ff4b38');
+    let slot=-1,lv=null,every=false;
+    for(const w0 of a){const w=String(w0).toLowerCase(),i=PET_EQ.findIndex(e=>e.n.toLowerCase()===w);
+      if(i>=0)slot=i;else if(w==='all')slot=-1;else if(w==='every')every=true;
+      else if(w==='max')lv=PET_EQ_MAX;else if(w==='reset')lv=0;
+      else if(/^\d+$/.test(w))lv=clamp(parseInt(w,10),0,PET_EQ_MAX);
+      else{usage();return}}
+    const own=petsObj(),keys=every?Object.keys(own).filter(k=>own[k]>0):(P.pet&&own[P.pet]>0?[P.pet]:[]);
+    if(!keys.length){say(every?'You have no pets. Use /pet first.':'Summon a pet first, or add "every".','#8d9aa2');return}
+    const nm=k=>{const p=petParse(k);return petName(p.s,p.c)},line=k=>nm(k)+': '+PET_EQ.map((e,i)=>e.n+' '+petEqLv(k,i)+'/'+PET_EQ_MAX).join(', ');
+    if(lv===null){if(a.some(w=>!/^every$/i.test(w))){usage();return}for(const k of keys)say(line(k),'#ffc43d',9000);return}
+    if(!P.petEq)P.petEq={};
+    for(const k of keys){const q=P.petEq[k]||(P.petEq[k]=[0,0,0]);PET_EQ.forEach((e,i)=>{if(slot<0||slot===i)q[i]=lv})}
+    P.hp=Math.min(P.hp,maxHp());save();if(!$('bag').hidden)renderBag();
+    say((slot<0?'All pet equipment':'Pet '+PET_EQ[slot].n)+' set to '+lv+' on '+(every?keys.length+' pet type(s)':nm(keys[0]))+'.','#ffc43d')},
+  peteq(a){CMDS.petgear(a)},
   pots(a){const n=CMDNUM(a[0],10)|0;for(const k of ['hp','ck','qi','tp','pf'])P.pots[k]=clamp(P.pots[k]+n,0,POT_MAX);save();say('Potions and scrolls '+(n>=0?'+':'')+n+' each.','#ffc43d')},
   minimap(a){const w=String(a[0]||'').toLowerCase();MINI_MAX=w==='max';if(!MINI_MAX)MINI_R=w==='min'?500:clamp(CMDNUM(a[0],2000),500,3080*MAP_K);say('Minimap range: '+(MINI_MAX?RIM+' units (maximum radius = whole map)':MINI_R+' units.'),'#ffc43d')},
   boss(a){bossNear(clamp(CMDNUM(a[0],1)|0,1,BOSS_MAX),CMDNUM(a[1],0)|0)},

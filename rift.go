@@ -446,7 +446,8 @@ type riftRun struct {
 	// v5_575 strip map
 	cleared [riftGroupsMax]bool // monster groups wiped out
 	midBy   map[int]bool       // v5_586 Dungeon: players who hit the medium boss
-	midDead bool               // v5_586 the medium boss fell
+	midDead bool               // v5_586 the medium boss fell (v5_630: all of them)
+	twin    bool               // v5_630 featured dungeon: two medium bosses, more coins and ore
 	stage   int              // how many
 	minOn   bool             // the boss is fighting: minions come
 	minAt   time.Time        // next minion wave
@@ -581,7 +582,7 @@ func (h *Hub) riftSendList(p *Player) {
 	open := h.riftOpenCounts(p)
 	var rs [][]interface{}
 	for i, d := range riftDefs {
-		rs = append(rs, []interface{}{i, d.name, d.desc, d.wi, d.lvl, d.ps, open[i], b2i(!riftGet(p).cleared(d.clrKey())), b2i(d.dg), d.maxN(), riftFirstClearView(d), riftRewardView(d)}) // v5_581 [7] = 1: the first-clear reward is still open; v5_586 [8] Dungeon, [9] max players; v5_587 [10] the first-clear reward itself (a wbRew: c, o, p, tp, e, gl), [11] riftRewardView (the other rewards)
+		rs = append(rs, []interface{}{i, d.name, d.desc, d.wi, d.lvl, d.ps, open[i], b2i(!riftGet(p).cleared(d.clrKey())), b2i(d.dg), d.maxN(), riftFirstClearView(d), riftRewardView(d), b2i(dgFeatured(&d))}) // v5_581 [7] = 1: the first-clear reward is still open; v5_586 [8] Dungeon, [9] max players; v5_587 [10] the first-clear reward itself (a wbRew: c, o, p, tp, e, gl), [11] riftRewardView (the other rewards)
 	}
 	inRun := 0
 	if p.realm != nil && p.realm.rift != nil {
@@ -622,6 +623,10 @@ func (h *Hub) riftLaunch(d *riftDef, team []*Player, party *Party) {
 	run := &riftRun{def: d, start: time.Now(), end: time.Now().Add(time.Duration(d.dur()) * time.Second), back: map[int]int{}, dmg: map[int]*riftDmg{}, party: party}
 	r := &Realm{wi: d.wi, key: key, rift: run, players: map[int]*Player{}, oreCd: make([]float64, nOre), bossT: 1e18}
 	r.mons = riftStripMons(d, len(team)) // v5_575 the strip map: boss (index 0), 5 groups, minion slots
+	if dgFeatured(d) {
+		run.twin = true
+		r.mons = dgAddTwin(d, len(team), r.mons)
+	}
 	boss := r.mons[0]
 	h.realms[key] = r
 	for _, q := range team {
@@ -636,6 +641,9 @@ func (h *Hub) riftLaunch(d *riftDef, team []*Player, party *Party) {
 			q.sysMsg("Dungeon Raid: " + d.name + " (boss Lv " + itoa(boss.lvl) + "). Fight through the " + itoa(dgGroups) + " monster groups (the medium boss guards group " + itoa(d.geo().mid+1) + "), then defeat the boss within " + itoa(d.dur()/60) + " minutes. 1 Dungeon Ticket spent.")
 		} else {
 			q.sysMsg("Rift run: " + d.name + " (boss Lv " + itoa(boss.lvl) + "). Fight through the 5 monster groups and defeat the boss within " + itoa(d.dur()/60) + " minutes. 1 Rift Ticket spent.")
+		}
+		if run.twin {
+			q.sysMsg("Featured this week: TWO medium bosses guard group " + itoa(d.geo().mid+1) + ", and a clear pays 50% more coins and ore.")
 		}
 		h.riftSendList(q)
 	}
@@ -717,7 +725,7 @@ func (h *Hub) riftDamageMsgs(r *Realm, m *Mon) {
 		if e := run.dmg[p.id]; e != nil {
 			my = e.d
 		}
-		p.send(jsonBytes(map[string]interface{}{"t": "rfd", "n": run.def.name, "hp": math.Round(m.hp), "mx": math.Round(m.maxhp), "e": run.end.Unix(), "tp": tp, "you": []interface{}{math.Round(my), rank[p.id]}, "gs": run.stage, "gg": riftFirstOpen(run), "gt": run.geo().groups, "mn": b2i(run.minOn), "dg": b2i(run.def.dg), "mb": run.midState(), "mg": run.geo().mid}))
+		p.send(jsonBytes(map[string]interface{}{"t": "rfd", "n": run.def.name, "hp": math.Round(m.hp), "mx": math.Round(m.maxhp), "e": run.end.Unix(), "tp": tp, "you": []interface{}{math.Round(my), rank[p.id]}, "gs": run.stage, "gg": riftFirstOpen(run), "gt": run.geo().groups, "mn": b2i(run.minOn), "dg": b2i(run.def.dg), "mb": run.midState(), "mg": run.geo().mid, "tw": b2i(run.twin)}))
 	}
 }
 
@@ -788,6 +796,11 @@ func (h *Hub) riftFinish(r *Realm, killed bool) {
 			tier = 1
 		}
 		rw := riftRewardForD(run.def.dg, run.def.wi, tier, rank, lastHit, killed, mid)
+		featured := killed && run.twin
+		if featured { // before the first-clear and weekly bonuses: those are not raised
+			rw.C += int64(math.Round(float64(rw.C) * dgFeaturedCoin))
+			rw.O += int64(math.Round(float64(rw.O) * dgFeaturedCoin))
+		}
 		if first {
 			riftFirstClearAddD(run.def.dg, rw, run.def.wi)
 			tk.Clr = append(tk.Clr, run.def.clrKey())
@@ -815,6 +828,9 @@ func (h *Hub) riftFinish(r *Realm, killed bool) {
 			}
 			if mid {
 				rw.N += " (Medium boss bonus)"
+			}
+			if featured {
+				rw.N += " (Featured dungeon bonus)"
 			}
 		} else {
 			rw.N = run.def.kind() + ": time ran out, thanks for fighting"

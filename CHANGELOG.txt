@@ -1,3 +1,86 @@
+v5_633  PET DEPARTURE OVER YOUR WORLD (web-src/client/03_pets_nest_adventure.js, web/game.js, VERSION; client only)
+  - The departure clip uses a picture of where you stand as its background. Run build.bat / re-deploy.
+
+v5_632  PLAY TIME AND DAYS LOGGED IN BONUSES (web-src/client/04_daily.js, web/game.js, VERSION; client only)
+  - Daily bonuses at 15 / 30 / 60 minutes played, weekly bonuses at 3 / 5 / 7 days logged in. Run build.bat / re-deploy.
+
+v5_631  MORE DAILY AND WEEKLY BONUSES (web-src/client/04_daily.js, web/game.js, VERSION; client only)
+  - 5 daily and 5 weekly quests (was 3), plus a new bonus for claiming 3 of them. Run build.bat / re-deploy.
+
+v5_630  DUNGEONS: WEEKLY ROTATION, TWIN MEDIUM BOSSES (dungeon_rotation.go, rift.go, riftstrip.go, web-src/client/04_rift.js, web/game.js, TODO.txt, VERSION; client + server)
+  - A third of the dungeons is featured each week: two medium bosses, +50% coins and ore. Run build.bat and restart the server.
+
+v5_629  PET EXPEDITION DEPARTURE CLIP (web-src/client/03_pets_nest_adventure.js, web/index.html, web/game.js, VERSION; client only)
+  - Sending a pet shows it running off (about 3 s, Skip button). Run build.bat / re-deploy.
+
+v5_628  PET RACE: SMALL LOBBY, WINNERS BANNER (web-src/client/03_pets_nest_adventure.js, web/index.html, web/game.js, VERSION; client only)
+  - The lobby is a small centred window; a results banner closes the race after 8 s or on Close. Run build.bat / re-deploy.
+
+v5_627  PET RACE: GEAR BOSS SLAM, SMOOTH RUNNING (web-src/client/03_pets_nest_adventure.js, web/game.js, VERSION; client only)
+  - The boss slam shows large gear rings over the whole hit area; pets move and turn in smooth curves. Run build.bat / re-deploy.
+
+v5_626  PET RACE: SMALL STAR STUN (web-src/client/03_pets_nest_adventure.js, web/game.js, VERSION; client only)
+  - A stunned pet stays standing with small stars over its head. Run build.bat / re-deploy.
+
+v5_625  BOSS SKILL COLOURS (02_combat.js, 03_pets_nest_adventure.js, 06_render3d.js, 08_network_social.js, web/game.js, VERSION; client only)
+  - Boss skill rings, impacts and the pet race slam warning use soft blue / teal with a slower pulse. Run build.bat / re-deploy.
+
+v5_624  PET RACE: NEW STUN, SCATTERED MONSTERS (petrace.go, web-src/client/03_pets_nest_adventure.js, web/game.js, VERSION; client + server)
+  - Stunned pets tumble over with circling stars; 8 monsters per lane at random spots plus many more over the map. Run build.bat and restart the server.
+
+v5_623  PET RACE: LIVE MONSTERS, ROTATING CAMERA (web-src/client/03_pets_nest_adventure.js, web/index.html, web/game.js, VERSION; client only)
+  - Monsters wander in packs, walk at approaching pets and attack; drag to rotate, wheel/pinch to zoom, double tap to reset. Run build.bat / re-deploy.
+
+v5_622  PET RACE: THE RIFT'S OWN MONSTERS, SOLID PROPS (petrace.go, web-src/client/03_pets_nest_adventure.js, web/game.js, VERSION; client + server)
+  - Monsters use the Rift's type, colour and size; pets run around props, buildings and the boss and stop or jump before a monster. Run build.bat and restart the server.
+
+v5_621  PET RACE: RAID-STYLE LOBBY + THE REAL RIFT MAP (petrace.go, web-src/client/03_pets_nest_adventure.js, 06_render3d.js, 08_network_social.js, web/index.html, web/game.js, VERSION; client + server)
+  - Lobby with 6 slots, invites, auto-start and rewards; the race runs on the game's own Rift strip terrain and scenery. Run build.bat and restart the server.
+
+v5_620  PET RACE ON THE RIFT STRIP (petrace.go, web-src/client/03_pets_nest_adventure.js, web/game.js, VERSION; client + server)
+  - 5 monster groups that can knock pets down, the boss arena with slam attacks, catch-up for pets behind. Run build.bat and restart the server.
+
+v5_619  PET RACE IN 3D (web-src/client/03_pets_nest_adventure.js, web/index.html, web/game.js, VERSION; client only)
+  - The live race now uses the 3D pet models in a 3D Rift-style corridor. Run build.bat / re-deploy.
+
+v5_618  LIVE PET RACES (petrace.go, game.go, web-src/client/03_pets_nest_adventure.js, 08_network_social.js, web/index.html, web/game.js, VERSION; client + server)
+  - Lobby (2-6 players), random Rift map name/colour, live 2D race view. Run build.bat and restart the server.
+
+v5_617  PET ADVENTURES (web-src/client/03_pets_nest_adventure.js, 01_core.js, 03_pets.js, 03_pets_nest.js, web/index.html, web/game.js, TODO.txt, VERSION; client only)
+  - Pet Nest > Adventures: up to 3 expeditions (1 / 4 / 8 h) and 5 pet races a day. Run build.bat / re-deploy.
+
+v5_616  PET GEAR DETAILS NO LONGER HIDDEN (web-src/client/03_pets_nest.js, web/index.html, web/game.js, VERSION; client only)
+  - On phones the Collar / Armor / Charm details were cut off under the tabs. They now open below the icon (above only if there is no room). Run build.bat / re-deploy.
+
+v5_615  PET GEAR ICONS (web-src/client/03_pets_nest.js, web/index.html, web/game.js, VERSION; client only)
+  - Collar / Armor / Charm are three icons with details on hover (tap on phones). Smaller pet buttons; My Pets scrolls instead of running under Close. Run build.bat / re-deploy.
+
+v5_614  PET EQUIPMENT ADMIN COMMAND (web-src/client/09_chat_ui.js, web/game.js, VERSION; client only)
+  - /petgear (alias /peteq): show or set Collar / Armor / Charm levels on the summoned pet, or every pet. Run build.bat / re-deploy.
+
+v5_613  PET EQUIPMENT (web-src/client/01_core.js, 03_pets.js, 03_pets_nest.js, 09_chat_ui.js, TODO.txt, VERSION; client only)
+  - Pet Menu > My Pets: Collar (+3% attack per level), Armor (+3% stats), Charm (-4% skill cooldown), levels 0-5, upgraded with Darksteel Ore and coins. Run build.bat / re-deploy.
+
+v5_612  PET BOND (web-src/client/01_core.js, 03_pets.js, 03_pets_nest.js, 09_chat_ui.js, TODO.txt, VERSION; client only)
+  - Pets have a bond of 0-5 hearts, +2% stats and attack per heart (up to +10%). It grows while the pet is summoned and you earn EXP, and by feeding (now also at the level cap). No decay. Run build.bat / re-deploy.
+
+v5_611  PET EVOLUTION (web-src/client/01_core.js, 03_pets.js, 03_pets_nest.js, 09_chat_ui.js, TODO.txt, VERSION; client only)
+  - A pet at its class level cap can evolve once in Pet Menu > My Pets: +25% to the stats it gives and its attack. Costs Pet Food (20 F ... 200 S) and coins (food x potion price).
+  - Evolved pets show a star on their card and give off gold sparkles (on your screen only). Run build.bat / re-deploy.
+
+v5_610  MONSTERS NO LONGER KNOCK YOU OFF (web-src/client/02_combat.js, VERSION; client only)
+  - Monster and boss hits still hurt and slow you, but you stay mounted. Only a damaging hit from another player throws you off (or dying).
+  - "Fight back" does not start attacking a monster while you ride (attacking would dismount you). Run build.bat, restart the server, reload the page.
+
+v5_609  MOUNTING NO LONGER STOPS YOUR TRIP (web/game.js, VERSION)
+  - Mounting while walking to a location keeps the destination. Run build.bat / re-deploy.
+
+v5_608  ALL PLAYER DATA IS BACKED UP (ghbackup.go, main.go, trade.go, worldboss.go, VERSION; server only)
+  - market.json, worldboss.json and rift.json are now backed up to GitHub and restored on start.
+
+v5_607  RANKING SURVIVES A RE-DEPLOY (ghbackup.go, leaderboard.go, main.go, VERSION; server only)
+  - leaderboard.json is now backed up to GitHub and restored on start, like the player saves. Run build.bat / re-deploy.
+
 v5_606  BAG KEEPS UP WITH THE PET (web-src/client/03_pets.js, VERSION; client code, but the web/ folder is EMBEDDED in the exe: run build.bat and restart the server, then reload the page)
   - An open bag redraws within 0.4 s whenever the summoned pet, its level, your Pet Food, riding or your pet list changes, from any window (Nest, bag, hatch, combine, level-up).
   - NOTE: every change since v5_599 (forge x5, pet levels, skills, Pet Food, My Pets tab, one pet button) lives in web/ (game.js, index.html), so the exe must be rebuilt with build.bat (needs Node + Go) for players to get it. Only clans.go (v5_599 clan visit) needed Go on top of that.

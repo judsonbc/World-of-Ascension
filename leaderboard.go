@@ -42,6 +42,7 @@ type lbData struct {
 
 type LB struct {
 	mu    sync.Mutex
+	wmu   sync.Mutex // one file write at a time: a backup must not read while a save is still being written
 	d     lbData
 	dirty bool
 }
@@ -75,6 +76,8 @@ func loadLB() *LB {
 }
 
 func (l *LB) flush() {
+	l.wmu.Lock()
+	defer l.wmu.Unlock()
 	l.mu.Lock()
 	if !l.dirty {
 		l.mu.Unlock()

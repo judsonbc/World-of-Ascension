@@ -10,7 +10,8 @@ package main
 //   GITHUB_BACKUP_DIR     optional folder inside the repository, default "woa-data"
 //   GITHUB_BACKUP_MINUTES optional: also back up every N minutes (only when something changed). Default 0 = only /backup and on shutdown
 //
-// Backed up: users.json (accounts + character saves), friends.json, coupons.json, whispers.json. NOT backed up: secret.key (players just log in
+// Backed up: users.json (accounts + character saves), friends.json, clans.json, coupons.json, whispers.json,
+// leaderboard.json (weekly ranking), market.json (listings + delivery boxes), worldboss.json, rift.json (Raid Tickets). NOT backed up: secret.key (players just log in
 // again after a restore). A file is only restored when it is MISSING in the data folder, so a restore never overwrites newer data.
 
 import (
@@ -32,7 +33,7 @@ import (
 	"time"
 )
 
-var ghFiles = []string{"users.json", "friends.json", "clans.json", "coupons.json", "whispers.json"}
+var ghFiles = []string{"users.json", "friends.json", "clans.json", "coupons.json", "whispers.json", "leaderboard.json", "market.json", "worldboss.json", "rift.json"}
 
 var (
 	ghMu     sync.Mutex
@@ -156,6 +157,15 @@ func ghBackup() (string, error) {
 	if accts != nil {
 		accts.flush() // write the newest saves to users.json first
 	}
+	if lbs != nil {
+		lbs.flush() // v5_607 and the newest ranking to leaderboard.json
+	}
+	if mkt != nil {
+		mkt.flush() // v5_608
+	}
+	if wbs != nil {
+		wbs.flush() // v5_608
+	}
 	pushed, same := 0, 0
 	for _, n := range ghFiles {
 		data, err := os.ReadFile(filepath.Join(dataDir, n))
@@ -205,7 +215,7 @@ func ghRestoreMissing() {
 			log.Printf("GitHub restore of %s failed: status %d %s", n, code, ghShort(body))
 			continue
 		}
-		if n == "users.json" || n == "friends.json" || n == "clans.json" || n == "coupons.json" || n == "whispers.json" {
+		if strings.HasSuffix(n, ".json") {
 			var probe interface{}
 			if json.Unmarshal(body, &probe) != nil {
 				log.Printf("GitHub restore of %s skipped: the file in the repository is not valid JSON", n)

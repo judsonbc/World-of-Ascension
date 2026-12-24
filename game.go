@@ -979,6 +979,8 @@ type Hub struct {
 	parties   map[int]*Party
 	nextParty int
 	nextRift  int // v5_573 counter for the keys of Rift run realms
+	petRooms   map[int]*petRoom // v5_618 petrace.go
+	petRoomSeq int
 	lobbies   map[int]*riftLobby // v5_574 open Rift raid lobbies (riftlobby.go)
 	nextLobby int
 }
@@ -1063,6 +1065,7 @@ func (h *Hub) step(dt float64, tick int) {
 		_, online := h.counts()
 		statOnline.Store(int32(online)) // read by /api/status (directory.go)
 	}
+	h.petRaceStep(dt)
 	for _, r := range h.realms {
 		for _, p := range r.players {
 			p.tokens = math.Min(60, p.tokens+40*dt)
@@ -1228,6 +1231,7 @@ func (h *Hub) onLeave(p *Player) {
 		return
 	}
 	h.leaveRealm(p)
+	h.petRaceLeave(p)
 	h.riftLobbyLeave(p, "") // v5_574 a Rift raid lobby is left at once (no kept seat)
 	h.partyDrop(p) // v5_316 keeps the party seat for partyGraceSecs instead of leaving the party at once
 	p.inv = nil
@@ -1645,6 +1649,8 @@ func (h *Hub) onMsg(p *Player, raw []byte) {
 		h.onWBChest(p, &in)
 	case "wb":
 		p.send(h.wbStateMsg())
+	case "prc": // v5_618 pet races
+		h.onPetRace(p, &in)
 	case "rift": // v5_573 Rift runs
 		h.onRift(p, &in)
 	case "lb": // v5_570

@@ -13,7 +13,7 @@ TOP 3 (suggested first)
 [x] (v5_588) Raid boss skills: telegraphed AoE with gear-ring markers (violet floor, amber fill, two turning gear rings), different from the red player skill area. Rift boss 2 skills, Dungeon medium boss 2, Dungeon boss 5 (bossskills.go).  [bosses, telegraphs]
 [x] (v5_589) Raid Tickets as rewards: daily / weekly bonus, login calendar and streak, main and story quests, 15 achievements, World Boss (server pays once per period, raidtix.go).  [quests, achievements, world boss]
 [x] (v5_590) Rift and Dungeon raid steps in the main seal quests of worlds 2-14 (table QRAID in 03_quests.js).  [quest system]
-[ ] Dungeons, still open: a weekly rotation / weekly bonus, floors with more than one boss.  [dungeons]
+[x] (v5_630) Dungeons: weekly rotation (a third of the dungeons is featured each week: two medium bosses on the middle floor, +50% coins and ore). The weekly bonus was done in v5_591.  [dungeons]
 [x] (v5_591) Weekly Dungeon bonus: the first Dungeon clear of every UTC week pays extra coins, gear, eggs and tickets.
 [x] (v5_592) Boss skill phases (HP below 70% / 40% / 15%: new skills, faster, harder) for Rift and Dungeon bosses, and the World Boss now uses the same gear-ring skills.
 [x] (v5_593) Chain Link boss skill: a ring on one player that jumps to the nearest player not hit yet (gold link line).
@@ -31,7 +31,10 @@ REASONS TO LOG IN EVERY DAY
 PROGRESS AND CUSTOMIZATION
 [ ] Gear sets and enchant effects: set bonuses and special effects on forge items.  [forge]
 [x] (v5_601) Pet growth part 1: pet levels with EXP (class caps F 10 ... S 100), pet skills at levels 10 / 25 / 50, and pets that attack other players in PvP.
-[ ] Pet growth, still open: evolution, bond / happiness, pet equipment, expeditions, pet battles or races.  [pets]
+[x] (v5_611) Pet evolution: one step at the class level cap, +25% stats and attack.
+[x] (v5_612) Pet bond: 0-5 hearts, +2% stats and attack each.
+[x] (v5_613) Pet equipment: Collar / Armor / Charm, levels 0-5.
+[x] (v5_617) Pet expeditions and pet races (Pet Nest > Adventures). Ideas for later: pet battles, racing other players.  [pets]
 [ ] Cosmetics: outfits, auras, trails (including dodge roll / double jump effects).  [3D avatars, skillfx]
 [ ] Housing: a small plot or room to decorate and invite friends into.
 

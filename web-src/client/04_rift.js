@@ -52,7 +52,7 @@ function rfNet(m){
         if(bits.length){const t='Ticket trade: '+bits.join(', ')+'.';say(t,'#c9a0ff',7000);bagLog(t,'#c9a0ff')}}
       rfRender(1);break}
     case 'rfl':
-      RF.list=(m.r||[]).map(e=>({i:e[0]|0,n:String(e[1]),d:String(e[2]),w:e[3]|0,lv:e[4]|0,ps:e[5]|0,o:e[6]|0,f:e[7]|0,dg:e[8]|0,mx:e[9]|0||5,fr:e[10]||null,rw:e[11]||null}));
+      RF.list=(m.r||[]).map(e=>({i:e[0]|0,n:String(e[1]),d:String(e[2]),w:e[3]|0,lv:e[4]|0,ps:e[5]|0,o:e[6]|0,f:e[7]|0,dg:e[8]|0,mx:e[9]|0||5,fr:e[10]||null,rw:e[11]||null,ft:e[12]|0}));
       RF.tk=m.tk|0;RF.tkMax=m.mx|0||3;RF.dk=m.dk|0;RF.dkMax=m.dm|0||1;RF.wk=m.wk|0;RF.inRun=!!m.in;RF.got=true;RF.sh=Array.isArray(m.sh)?m.sh:null;
       rfShopSettle(); /* v5_594 a shop purchase that got no answer: the list says whether the server paid it */
       if(RF.sel>=RF.list.length)RF.sel=0;
@@ -82,7 +82,7 @@ function rfNet(m){
     case 'rfd':
       if(!RF.on){rfArrive();rfClose()}
       RF.on=true;RF.res=0;RF.n=String(m.n||(m.dg?'Dungeon':'Rift'));RF.hp=+m.hp||0;RF.mx=+m.mx||0;RF.e=+m.e||0;
-      RF.tp=(m.tp||[]).map(e=>({n:String(e[0]),d:+e[1]||0}));RF.you=m.you||[0,0];RF.gs=m.gs|0;RF.gg=m.gg===undefined?RF.gs:(m.gg|0);RF.gt=m.gt|0||5;RF.mn=!!m.mn;RF.dg=!!m.dg;RF.mb=m.mb|0;RF.mg=m.mg===undefined?-1:(m.mg|0);
+      RF.tp=(m.tp||[]).map(e=>({n:String(e[0]),d:+e[1]||0}));RF.you=m.you||[0,0];RF.gs=m.gs|0;RF.gg=m.gg===undefined?RF.gs:(m.gg|0);RF.gt=m.gt|0||5;RF.mn=!!m.mn;RF.dg=!!m.dg;RF.mb=m.mb|0;RF.mg=m.mg===undefined?-1:(m.mg|0);RF.tw=!!m.tw;
       rfHud();break;
     case 'rfr': /* the run is over: result window with your rewards, then you are taken out automatically */
       RF.rs={ok:!!m.ok,n:String(m.n||'Rift'),lv:m.lv|0,ct:m.ct|0,end:Date.now()+(m.left|0)*1000,got:!!m.rw,pt:(m.pt||[]).map(e=>({n:String(e[0]),d:+e[1]||0,s:+e[2]||0,r:e[3]|0,rw:e[4]||null,tr:e[5]|0,lh:!!e[6]})),tab:0};
@@ -153,7 +153,7 @@ function rfHud(force){
   let s='<div style="height:9px;border-radius:5px;background:rgba(255,255,255,.12);overflow:hidden;margin:3px 0"><i style="display:block;height:100%;width:'+pc.toFixed(1)+'%;background:linear-gradient(90deg,#9b5cff,#ffc43d)"></i></div>'
    +'<div style="display:flex;justify-content:space-between"><span>'+lbFmt(RF.hp)+' / '+lbFmt(RF.mx)+'</span><span>You: '+lbFmt(RF.you[0])+(RF.you[1]?' ('+'#'+RF.you[1]+')':'')+'</span></div>';
   s+='<div style="margin-top:3px;color:#c9b6ff">Groups cleared '+RF.gs+'/'+RF.gt+(RF.mn?' \u00b7 boss minions are coming':(RF.gg<RF.gt?' \u00b7 clear group '+(RF.gg+1)+' to open the way':''))+'</div>'; /* v5_575 strip map progress; v5_577 which group holds the gate */
-  if(RF.mb)s+='<div style="margin-top:3px;color:'+(RF.mb===2?'#8ff0c4':'#ffb86b')+'">'+(RF.mb===2?'Medium boss down \u2713':'Medium boss in group '+(RF.mg+1)+(RF.gg===RF.mg?' \u00b7 kill it to clear the group':''))+'</div>'; /* v5_586 Dungeon */
+  if(RF.mb)s+='<div style="margin-top:3px;color:'+(RF.mb===2?'#8ff0c4':'#ffb86b')+'">'+(RF.mb===2?(RF.tw?'Both medium bosses down \u2713':'Medium boss down \u2713'):(RF.tw?'2 medium bosses in group ':'Medium boss in group ')+(RF.mg+1)+(RF.gg===RF.mg?(RF.tw?' \u00b7 kill both to clear the group':' \u00b7 kill it to clear the group'):''))+'</div>'; /* v5_586 Dungeon */
   if(RF.tp.length)s+='<div style="margin-top:3px;color:#9aa7ae">'+RF.tp.map((e,i)=>(i+1)+'. '+rfEsc(e.n)+' '+lbFmt(e.d)).join(' \u00b7 ')+'</div>';
   if(!RF.res)s+='<button type="button" class="rfleave" style="margin-top:5px;width:100%;min-height:26px;border-radius:6px;border:1px solid #c46a6a;background:linear-gradient(180deg,#7a3434,#53222a);color:var(--paper);font:600 11px var(--body);cursor:pointer">'+(Date.now()<rfLvT?'Tap again to leave (no reward)':'Leave raid')+'</button>'; /* v5_579 leave while the run is going */
   dragHudSet(h,RF.dg?'DUNGEON':'RIFT',(RF.dg?'DUNGEON':'RIFT')+' \u00b7 '+RF.n,tag,s,()=>rfHud(1),force);
@@ -445,10 +445,10 @@ function rfRwHtml(d){
 function rfRwAll(d){return '<div class="rfrwa">'+rfRwHtml(d)+rfFcHtml(d)+'</div>'}
 function rfListHtml(ps,d){
   let s='<div class="rfside">';
-  RF.list.forEach((x,i)=>{if((x.dg?1:0)!==RF.tab)return;s+='<button type="button" data-pick="'+i+'" class="'+(i===RF.sel?'on':'')+'"><span>'+rfEsc(x.n)+'</span><span style="display:flex;gap:5px;align-items:center">'+(x.f?'<span title="First clear reward still open" style="color:#ffd24a">\u2605</span>':'')+(x.o>0?'<span class="op">'+x.o+'</span>':'')+'<span class="lv">'+(x.ps>ps?'<span class="lk">\u{1F512}</span> ':'')+'Lv.'+x.lv+'</span></span></button>'});
+  RF.list.forEach((x,i)=>{if((x.dg?1:0)!==RF.tab)return;s+='<button type="button" data-pick="'+i+'" class="'+(i===RF.sel?'on':'')+'"><span>'+(x.ft?'<span title="Featured this week" style="color:#ffd24a">\u2694 </span>':'')+rfEsc(x.n)+'</span><span style="display:flex;gap:5px;align-items:center">'+(x.f?'<span title="First clear reward still open" style="color:#ffd24a">\u2605</span>':'')+(x.o>0?'<span class="op">'+x.o+'</span>':'')+'<span class="lv">'+(x.ps>ps?'<span class="lk">\u{1F512}</span> ':'')+'Lv.'+x.lv+'</span></span></button>'});
   s+='</div><div class="rfmain">';
   if(d){
-    s+='<div class="rfdesc"><span><b>'+rfEsc(d.n)+'</b> \u00b7 Boss Lv.'+d.lv+'</span><span>Max players <b>'+d.mx+'</b></span>'+(d.dg?'<span>7 groups \u00b7 medium boss in group 4</span>':'')+'<span>Required PS <b style="color:'+(ps<d.ps?'#ff7a7a':'#5fe08c')+'">'+d.ps.toLocaleString()+'</b></span></div>'+rfRwAll(d)
+    s+='<div class="rfdesc"><span><b>'+rfEsc(d.n)+'</b> \u00b7 Boss Lv.'+d.lv+'</span><span>Max players <b>'+d.mx+'</b></span>'+(d.dg?(d.ft?'<span style="color:#ffd24a">\u2694 Featured this week \u00b7 2 medium bosses in group 4 \u00b7 +50% coins and ore</span>':'<span>7 groups \u00b7 medium boss in group 4</span>'):'')+'<span>Required PS <b style="color:'+(ps<d.ps?'#ff7a7a':'#5fe08c')+'">'+d.ps.toLocaleString()+'</b></span></div>'+rfRwAll(d)
      +'<div class="rfcols"><span>Party Introduction</span><span>Members</span><span>PS Required</span><span></span></div><div class="rflist">';
     if(!RF.lobGot)s+='<div class="rfempty">Loading\u2026</div>';
     else if(!RF.lobbies.length)s+='<div class="rfempty">No open '+(d.dg?'dungeon raids':'raids')+' for '+rfEsc(d.n)+' yet.<br>Press <b>Create a Raid</b> and others can join you.</div>';

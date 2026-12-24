@@ -258,8 +258,18 @@ func (h *Hub) riftMonDown(r *Realm, m *Mon) {
 		return
 	}
 	if m.mid && !run.midDead {
-		run.midDead = true
-		h.riftNote(r, "The medium boss has fallen!", "#ffb86b")
+		left := false // v5_630 a featured dungeon has two
+		for _, o := range r.mons {
+			if o.mid && !o.dead {
+				left = true
+			}
+		}
+		if left {
+			h.riftNote(r, "One medium boss has fallen, one still stands!", "#ffb86b")
+		} else {
+			run.midDead = true
+			h.riftNote(r, "The medium boss has fallen!", "#ffb86b")
+		}
 	}
 	ng := run.geo().groups
 	if m.rg < 1 || m.rg > ng || run.cleared[m.rg-1] {

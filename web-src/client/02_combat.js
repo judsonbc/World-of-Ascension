@@ -174,7 +174,7 @@ function skillReach(t,tr,mel,mr){if(SIGR[t])return[SIGR[t],0];switch(t){
 const TELE_ON=(()=>{try{return localStorage.getItem('woa_tele')!=='0'}catch(e){return true}})();
 /* v5_349 is unit q (monster / player) inside one of the shown shapes (circle / lane / fan), counting its radius? */
 /* v5_588 RAID BOSS SKILLS: the server announces a boss AoE ("bsk": circles + wind-up). btele[] holds the rings. They look NOTHING like a player skill (red, flashing, plain edge):
-   violet floor, an amber disc that grows from the middle to the edge (= time until the hit), and two toothed GEAR rings turning in opposite directions. When the time is up the hit lands (the server sends "bhit" to everybody inside). */
+   deep blue floor, a soft teal disc that grows from the middle to the edge (= time until the hit), and two toothed GEAR rings turning in opposite directions. When the time is up the hit lands (the server sends "bhit" to everybody inside). */
 const bskRec=new Map(); /* cast id -> its circles, kept ~4 s so a "bhit" can be checked against where I stand now */
 function gearPath(c,r,n,d,rot){ /* closed outline of a gear: n teeth of height d on a circle of radius r, centre 0,0 */
   c.beginPath();const s=6.2832/n;
@@ -182,7 +182,7 @@ function gearPath(c,r,n,d,rot){ /* closed outline of a gear: n teeth of height d
     for(let j=0;j<4;j++){const q=P4[j],x=Math.cos(q[0])*q[1],y=Math.sin(q[0])*q[1];if(i===0&&j===0)c.moveTo(x,y);else c.lineTo(x,y)}}
   c.closePath()}
 function bossTeleImpact(e){ /* the moment a boss ring ends */
-  ring(e.x,e.y,e.r,'#ffb02e','whirl');spark(e.x,e.y,'#ffb02e',24,e.r*1.2,.5,3);
+  ring(e.x,e.y,e.r,'#8fdbe6','whirl');spark(e.x,e.y,'#8fdbe6',24,e.r*1.2,.5,3);
   if(dist(e.x,e.y,P.x,P.y)<e.r+700)shake=Math.max(shake,.55)}
 function bossTeleStep(dt){for(let i=btele.length-1;i>=0;i--){const e=btele[i];e.t+=dt;if(e.t>=e.max){bossTeleImpact(e);btele.splice(i,1)}}
   if(bskRec.size>12){const now=performance.now();for(const [k,v] of bskRec)if(now-v.at>4000)bskRec.delete(k)}}
@@ -190,16 +190,16 @@ function bossTeleDraw2D(ox,oy){
   if(!btele.length)return;
   ctx.save();ctx.globalCompositeOperation='source-over';ctx.lineJoin='round';
   for(const e of btele){
-    const k=Math.min(1,e.t/e.max),env=Math.min(1,e.t*6),pl=.5+.5*Math.sin(e.t*9+k*10),tn=Math.max(12,Math.round(e.r/7)),td=Math.max(7,e.r*.07);
+    const k=Math.min(1,e.t/e.max),env=Math.min(1,e.t*6),pl=.5+.5*Math.sin(e.t*5+k*4),tn=Math.max(12,Math.round(e.r/7)),td=Math.max(7,e.r*.07);
     if(e.f){ /* v5_593 the link line from the ring that just landed (Chain Link) */
       ctx.save();ctx.globalAlpha=env*.9;ctx.setLineDash([16,10]);ctx.lineDashOffset=-e.t*70;ctx.lineCap='round';
-      ctx.beginPath();ctx.moveTo(e.f[0]+ox,e.f[1]+oy);ctx.lineTo(e.x+ox,e.y+oy);ctx.lineWidth=7;ctx.strokeStyle='#2b1346';ctx.stroke();ctx.lineWidth=3.5;ctx.strokeStyle='#ffd84a';ctx.stroke();ctx.restore()}
+      ctx.beginPath();ctx.moveTo(e.f[0]+ox,e.f[1]+oy);ctx.lineTo(e.x+ox,e.y+oy);ctx.lineWidth=7;ctx.strokeStyle='#12263f';ctx.stroke();ctx.lineWidth=3.5;ctx.strokeStyle='#e6fbff';ctx.stroke();ctx.restore()}
     ctx.save();ctx.translate(e.x+ox,e.y+oy);
-    ctx.globalAlpha=env*(.17+.07*pl);ctx.fillStyle='#7a2cff';ctx.beginPath();ctx.arc(0,0,e.r,0,6.2832);ctx.fill();
-    ctx.globalAlpha=env*(.26+.14*k);ctx.fillStyle='#ffb02e';ctx.beginPath();ctx.arc(0,0,Math.max(1,e.r*k),0,6.2832);ctx.fill();
+    ctx.globalAlpha=env*(.17+.07*pl);ctx.fillStyle='#24466e';ctx.beginPath();ctx.arc(0,0,e.r,0,6.2832);ctx.fill();
+    ctx.globalAlpha=env*(.26+.14*k);ctx.fillStyle='#5fc7d6';ctx.beginPath();ctx.arc(0,0,Math.max(1,e.r*k),0,6.2832);ctx.fill();
     ctx.globalAlpha=env*.95;
-    gearPath(ctx,e.r,tn,td,e.t*.9);ctx.lineWidth=5;ctx.strokeStyle='#2b1346';ctx.stroke();ctx.lineWidth=2.4;ctx.strokeStyle='#ffc43d';ctx.stroke();
-    gearPath(ctx,e.r*.72,Math.max(8,Math.round(tn*.6)),td*.8,-e.t*1.3+.3);ctx.lineWidth=4;ctx.strokeStyle='#2b1346';ctx.stroke();ctx.lineWidth=2;ctx.strokeStyle='#ff8a2d';ctx.stroke();
+    gearPath(ctx,e.r,tn,td,e.t*.9);ctx.lineWidth=5;ctx.strokeStyle='#12263f';ctx.stroke();ctx.lineWidth=2.4;ctx.strokeStyle='#d4f3f7';ctx.stroke();
+    gearPath(ctx,e.r*.72,Math.max(8,Math.round(tn*.6)),td*.8,-e.t*1.3+.3);ctx.lineWidth=4;ctx.strokeStyle='#12263f';ctx.stroke();ctx.lineWidth=2;ctx.strokeStyle='#8fb4ee';ctx.stroke();
     ctx.restore()}
   ctx.restore()}
 function teleClearOwn(){for(let i=tele.length-1;i>=0;i--)if(tele[i].own)tele.splice(i,1)} /* v5_352 tele[] also holds other players' areas: a cast / dodge / death only clears MY entries */
@@ -774,7 +774,7 @@ function nearest(maxd){
 /* FIGHT BACK: when a monster hits you and you have no live target, you turn on it and attack with the normal attack (auto-hunt then uses your skills as usual).
    It never overrides a target you chose, a click-to-move destination, or joystick/keyboard movement (those win), and it is off in the hub and in PvP-only mode. Toggle: Bag > Fight back. */
 function retaliate(m){
-  if(!P.fightBack||!m||m.dead||m.isPl||P.dead>0||P.tp>0||inTown()||pvpOnly())return;
+  if(!P.fightBack||P.mnt||!m||m.dead||m.isPl||P.dead>0||P.tp>0||inTown()||pvpOnly())return;
   if((P.target&&!P.target.dead)||P.mv)return;
   P.target=m;P.task=null;P.mine=0;
 }
@@ -794,7 +794,7 @@ function hurtPlayer(dmg,byPlayer,atkLv,mon,pvpCrit){
   if(P.rfT>0&&mon&&!mon.dead&&!byPlayer){const rd=Math.round(dmg*P.rf);if(rd>0){sigBusy=true;try{hitMonster(mon,rd,false)}finally{sigBusy=false}}} /* v5_160 reflect */
   if(P.sh>0&&D<1){const b=Math.min(P.sh*(1-D),dmg);P.sh-=b;dmg-=b;if(dmg<=0){spark(P.x,P.y,'#a9b8ff',6,120,.3,2.4);SFX('block');combatPing();return}}
   if(P.absT>0&&D<1){const room=Math.max(0,maxHp()*SIG_ABS_CAP-P.abs),b=Math.min(room*(1-D),dmg);if(b>0){P.abs+=b;dmg-=b;spark(P.x,P.y,'#c8d4dc',6,120,.3,2.4);if(dmg<=0){pop(P.x,P.y-24,'ABSORBED','#c8d4dc',13);SFX('block');combatPing();return}}} /* v5_160 Unyielding Vessel */
-  P.hp-=dmg;if(P.mnt&&P.pet){const ps=petParse(P.pet).s;petUnmount(P.hp>0?(ps===2?'You were knocked out of the air.':'You were knocked off your '+PET_SP[ps].n.toLowerCase()+'.'):'')} /* v5_600 any hit that deals damage (monster, boss or player) throws you off your mount; dodged / fully absorbed hits do not */
+  P.hp-=dmg;if(P.mnt&&P.pet&&(byPlayer||P.hp<=0)){const ps=petParse(P.pet).s;petUnmount(P.hp>0?(ps===2?'You were knocked out of the air.':'You were knocked off your '+PET_SP[ps].n.toLowerCase()+'.'):'')} /* v5_610 only another player's damaging hit throws you off your mount (monsters and bosses do not); dying always dismounts */
   P.slowT=SLOW_HIT_T;P.sprT=0;P.runT=0; /* v5_279 a hit ends the sprint, hides the Sprint button until you run 3 s again, and slows you 10% */ P.hurt=.25;P.task=null;P.mine=0;combatPing();SFX(P.hp<=0?'die':'hurt'); /* home scroll keeps channelling when hit */
   spark(P.x,P.y,'#ff6a5a',8,150,.35,2.4);shake=Math.max(shake,.3);
   pop(P.x,P.y-24,'-'+dmg+(tCrit?'!':''),tCrit?'#ffb02e':'#ff7a6a',tCrit?17:14);

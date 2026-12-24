@@ -87,6 +87,7 @@ type wbData struct {
 }
 
 type WorldBoss struct {
+	wmu   sync.Mutex // one file write at a time
 	mu    sync.Mutex // guards data (flush goroutine)
 	data  wbData
 	dirty bool
@@ -126,6 +127,8 @@ func loadWB() *WorldBoss {
 }
 
 func (w *WorldBoss) flush() {
+	w.wmu.Lock() // v5_608 one file write at a time, so a backup never reads an older file
+	defer w.wmu.Unlock()
 	w.mu.Lock()
 	if !w.dirty {
 		w.mu.Unlock()

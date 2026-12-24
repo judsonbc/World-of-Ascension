@@ -565,14 +565,14 @@ function netMsg(m){
       const lf=Array.isArray(m.f)&&m.f.length>=2&&isFinite(+m.f[0])&&isFinite(+m.f[1])?[+m.f[0],+m.f[1]]:null; /* v5_593 Chain Link: the ring jumped here from the ring at f */
       for(const q of zs)if(btele.length<10)btele.push({x:q[0],y:q[1],r:q[2],t:0,max:w,id,f:lf});
       bskRec.set(id,{z:zs,at:performance.now()});
-      const o=monAt(m.i);if(o&&!o.dead)pop(o.x,o.y-o.r-34,String(m.n||'Skill').slice(0,24),'#ffb02e',15)}break;
+      const o=monAt(m.i);if(o&&!o.dead)pop(o.x,o.y-o.r-34,String(m.n||'Skill').slice(0,24),'#9fdbe8',15)}break;
     case 'bhit':if(MP&&P.dead<=0&&!inTown()){ /* v5_588 the ring landed on me: dodged on MY screen = no hit */
       if(overSolid())break;const rec=bskRec.get(m.id|0);
       if(rec&&!rec.z.some(q=>dist(P.x,P.y,q[0],q[1])<q[2]+24))break;
       const o=monAt(m.i);if(o)o.atkT=.25;hurtPlayer(Math.max(1,m.d|0),false,o?o.lvl:P.lvl,o)}break;
     case 'bskc':btele.length=0;break;
     case 'bph':if(MP){const t=String(m.n||'').slice(0,40),o=monAt(m.i); /* v5_592 a raid / world boss entered a new HP phase */
-      if(t){say(t,'#ffb02e',6500);if(o&&!o.dead){pop(o.x,o.y-o.r-56,t,'#ff8a2d',17);ring(o.x,o.y,200,'#ffb02e','whirl');spark(o.x,o.y,'#ffb02e',34,260,.8,3.2)}shake=Math.max(shake,.5);SFX('levelup')}}break;
+      if(t){say(t,'#9fdbe8',6500);if(o&&!o.dead){pop(o.x,o.y-o.r-56,t,'#8fb4ee',17);ring(o.x,o.y,200,'#9fdbe8','whirl');spark(o.x,o.y,'#9fdbe8',34,260,.8,3.2)}shake=Math.max(shake,.5);SFX('levelup')}}break;
     case 'o':if(ores[m.i])ores[m.i].cd=+m.cd||30;break;
     case 'pj':{const i=m.p;if(i&&i.id!==NET.id&&MP){NET.peers.set(i.id,mkPeer(i));say(String(i.n)+' entered the world.','#34e6a4')}break}
     case 'pl':{const q=NET.peers.get(m.id);if(q){NET.peers.delete(m.id);say(q.name+' left.','#8d9aa2');if(PG.id===m.id)pgClose()}break}
@@ -623,6 +623,7 @@ function netMsg(m){
     case 'mkt':mktNet(m);break; /* v5_364 */
     case 'freq':finvShow(m.n);break;
     case 'cl':setClan(m);break; /* v5_493 */
+    case 'prs':case 'prl':case 'prg':case 'prf':case 'prk':case 'pri':petRaceNet(m);break; /* v5_618 */
     case 'rfl':case 'rfr':case 'rfo':case 'rfy':case 'rfd':case 'rfe':case 'rfc':case 'rfv':case 'rftg':case 'rfsh':rfNet(m);break; /* v5_573 Rift runs */
     case 'wbs':case 'wbn':case 'wbd':case 'wbc':case 'wbg':case 'wbl':case 'wbx':case 'wbok':case 'wbrw':wbNet(m);break; /* v5_571 World Boss */
     case 'lbd':lbNet(m);break; /* v5_570 Leaderboards */

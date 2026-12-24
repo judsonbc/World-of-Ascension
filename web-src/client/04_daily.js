@@ -1,21 +1,23 @@
 /* ---------- v5_568 DAILY / WEEKLY QUESTS, LOGIN STREAK AND LOGIN CALENDAR ----------
    Window: Menu > Daily (or chat /daily). Three tabs:
-     Daily     3 quests that renew every day at local midnight (same 3 for every player, picked from the date), plus a bonus for finishing all 3.
-     Weekly    3 bigger quests that renew every Monday, plus a bonus chest (gear piece, eggs, Home Scrolls) for finishing all 3.
+     Daily     5 quests that renew every day at local midnight (same for every player, picked from the date), plus a bonus for 3 and another for all 5 (v5_631).
+     Weekly    5 bigger quests that renew every Monday, plus a bonus for 3 and a bonus chest (gear piece, eggs, Home Scrolls) for all 5.
      Calendar  this month with a stamp on every day you claimed the login reward. One claim per day. Claiming the day after the last claim keeps the STREAK going, a missed day starts it again at 1.
    STREAK BONUS: +5% on every quest reward and login reward per streak day after the first, up to +50% (streak 11+). Streak milestones (7 / 14 / 30 / 60 / 100 days) pay extra eggs and Home Scrolls once.
    Login rewards grow with the number of days claimed this month; the 7th, 14th, 21st and 28th claim also hold a gear piece (Rare or better) and Pet Eggs.
    Progress comes from small hooks (dqCount): kills / bosses (achKill), forge successes, hatches, fast travels, mined veins (achCount), potions (usePot), dodges (doDodge), treasure caches (treOpen).
    The saved block is 'dq' (older clients ignore it). The clock is the device clock, but it can never go backwards (DQ.ts keeps the latest time seen), so setting it back gains nothing.
    Tune everything in DQ_DAILY / DQ_WEEKLY (quest pools) and dqQuestReward / dqLoginReward (rewards). */
-const DQ={d:'',q:[],w:'',wq:[],ad:0,aw:0,s:0,b:0,l:'',ts:0,c:{},ms:0}; /* d day key, q daily quests, w week key (Monday), wq weekly quests, ad / aw 'all done' bonus claimed, s streak, b best streak, l last login-claim day, ts latest time seen, c {'YYYY-MM':[days claimed]}, ms last streak milestone paid */
+const DQ={d:'',q:[],w:'',wq:[],ad:0,aw:0,hd:0,hw:0,pt:0,pc:0,lc:0,s:0,b:0,l:'',ts:0,c:{},ms:0}; /* d day key, q daily quests, w week key (Monday), wq weekly quests, ad / aw 'all done' bonus claimed, s streak, b best streak, l last login-claim day, ts latest time seen, c {'YYYY-MM':[days claimed]}, ms last streak milestone paid */
 const DQ_DAILY=[ /* k = counter, n = text with {n}, lo..hi goal (multiples of st), w = reward weight */
   {k:'kill',n:'Defeat {n} monsters',lo:40,hi:100,st:10,w:1},
   {k:'boss',n:'Defeat {n} boss(es)',lo:1,hi:2,st:1,w:1.6},
   {k:'mine',n:'Mine {n} ore veins',lo:6,hi:14,st:2,w:1},
   {k:'forge',n:'Succeed at {n} forge strikes',lo:2,hi:5,st:1,w:1.1},
   {k:'pot',n:'Use {n} potions',lo:4,hi:8,st:1,w:.8},
-  {k:'dodge',n:'Dodge-roll {n} times',lo:15,hi:40,st:5,w:.8}];
+  {k:'dodge',n:'Dodge-roll {n} times',lo:15,hi:40,st:5,w:.8},
+  {k:'ft',n:'Fast travel {n} times',lo:2,hi:4,st:1,w:.8}];
+const DQ_N=5,DQ_HALF=3; /* quests per day / week, and how many claimed quests open the first bonus */
 const DQ_WEEKLY=[
   {k:'kill',n:'Defeat {n} monsters',lo:500,hi:900,st:50,w:1},
   {k:'boss',n:'Defeat {n} bosses',lo:4,hi:8,st:1,w:1.2},
@@ -45,10 +47,17 @@ function dqRoll(pool,seed,n){
 }
 const dqStreakBonus=()=>Math.min(.5,.05*Math.max(0,DQ.s-1)); /* +5% per streak day after the first, up to +50% */
 /* ---- rollover (called every second and at load) ---- */
+/* v5_631 fill a list up to DQ_N without touching the quests already in it (a save from the 3-quest days keeps its progress and claims) */
+function dqFill(list,pool,seed){
+  for(const q of dqRoll(pool,seed,pool.length)){if(list.length>=DQ_N)break;if(!list.some(x=>x.k===q.k))list.push(q)}
+  return list;
+}
 function dqRefresh(){
   const now=dqNow(),dk=dqDayKey(now),wk=dqWeekKey(now);let ch=false;
-  if(DQ.d!==dk){DQ.d=dk;DQ.q=dqRoll(DQ_DAILY,'daily'+dk,3);DQ.ad=0;ch=true}
-  if(DQ.w!==wk){DQ.w=wk;DQ.wq=dqRoll(DQ_WEEKLY,'weekly'+wk,3);DQ.aw=0;ch=true}
+  if(DQ.d!==dk){DQ.d=dk;DQ.q=dqRoll(DQ_DAILY,'daily'+dk,DQ_N);DQ.ad=0;DQ.hd=0;DQ.pt=0;DQ.pc=0;ch=true}
+  if(DQ.w!==wk){DQ.w=wk;DQ.wq=dqRoll(DQ_WEEKLY,'weekly'+wk,DQ_N);DQ.aw=0;DQ.hw=0;DQ.lc=0;ch=true}
+  if(DQ.q.length<DQ_N){dqFill(DQ.q,DQ_DAILY,'daily'+dk);ch=true}
+  if(DQ.wq.length<DQ_N){dqFill(DQ.wq,DQ_WEEKLY,'weekly'+wk);ch=true}
   /* the streak lapses when yesterday was not claimed (checked live so the window shows the truth) */
   if(DQ.s>0&&DQ.l&&dqDayNum(dk)-dqDayNum(DQ.l)>1){DQ.s=0;DQ.ms=0;ch=true}
   if(ch&&started)dqBadge();
@@ -102,6 +111,41 @@ function dqClaimAll(weekly){
   pop(P.x,P.y-60,weekly?'Weekly bonus!':'Daily bonus!','#ffd24a',16);ring(P.x,P.y,90,'#ffd24a');spark(P.x,P.y,'#ffd24a',26,220,1,3.2,120);SFX('levelup');
   save();dqBadge();if(typeof renderBag==='function')renderBag();return true;
 }
+/* v5_631 the first bonus: DQ_HALF claimed quests */
+const dqHalfOk=weekly=>(weekly?DQ.wq:DQ.q).filter(q=>q.c).length>=DQ_HALF&&!(weekly?DQ.hw:DQ.hd);
+function dqHalfReward(weekly){
+  const m=dqMul(),L=Math.max(1,P.lvl),k=weekly?7:1.5;
+  return {c:Math.round((300+L*60)*k*m),o:Math.round((8+L/8)*k*m),p:Math.round((weekly?8:2)*m),tp:weekly?2:0,e:weekly?EGG_MULT:0,g:-1};
+}
+function dqClaimHalf(weekly){
+  dqRefresh();if(!dqHalfOk(weekly))return false;
+  if(weekly)DQ.hw=1;else DQ.hd=1;
+  const t=dqPay(dqHalfReward(weekly)),n=(weekly?'Weekly':'Daily')+' '+DQ_HALF+'-quest bonus';
+  say(n+': '+t+'.','#ffd24a',8000);bagLog(n+': '+t,'#ffd24a');SFX('levelup');
+  save();dqBadge();if(typeof renderBag==='function')renderBag();return true;
+}
+/* v5_632 PLAY TIME bonuses (daily) and DAYS LOGGED IN bonuses (weekly). pc / lc = bit mask of the claimed steps. A day counts when its login reward was claimed. */
+const DQ_PLAY=[15,30,60],DQ_DAYS=[3,5,7]; /* minutes today / days this week */
+function dqWeekDays(){
+  if(!DQ.w)return 0;const p=DQ.w.split('-');let n=0;
+  for(let i=0;i<7;i++){const k=dqDayKey(new Date(+p[0],+p[1]-1,+p[2]+i,12).getTime());if((DQ.c[dqMonthKey(k)]||[]).includes(+k.slice(8)))n++}
+  return n;
+}
+const dqStepHave=weekly=>weekly?dqWeekDays():Math.floor(DQ.pt/60);
+const dqStepOk=(weekly,i)=>dqStepHave(weekly)>=(weekly?DQ_DAYS:DQ_PLAY)[i]&&!((weekly?DQ.lc:DQ.pc)>>i&1);
+const dqSteps=weekly=>[0,1,2].filter(i=>dqStepOk(weekly,i)).length;
+function dqStepReward(weekly,i){
+  const m=dqMul(),L=Math.max(1,P.lvl),k=(weekly?[3,5,8]:[.5,1,2])[i];
+  return {c:Math.round((300+L*60)*k*m),o:Math.round((8+L/8)*k*m),p:Math.round((weekly?5:2)*(i+1)*m),tp:i===2?1:0,e:weekly&&i>0?i*EGG_MULT:0,g:-1};
+}
+const dqStepName=(weekly,i)=>weekly?'Log in '+DQ_DAYS[i]+' days this week':'Play '+DQ_PLAY[i]+' minutes today';
+function dqClaimStep(weekly,i){
+  dqRefresh();if(!dqStepOk(weekly,i))return false;
+  if(weekly)DQ.lc|=1<<i;else DQ.pc|=1<<i;
+  const t=dqPay(dqStepReward(weekly,i)),n=dqStepName(weekly,i);
+  say(n+': '+t+'.','#ffd24a',8000);bagLog(n+': '+t,'#ffd24a');SFX('levelup');
+  save();dqBadge();if(typeof renderBag==='function')renderBag();return true;
+}
 /* ---- login calendar ---- */
 const dqClaimed=()=>(DQ.c[dqMonthKey(DQ.d)]||[]);
 const dqCanLogin=()=>DQ.d&&DQ.l!==DQ.d;
@@ -128,18 +172,18 @@ function dqClaimLogin(){
 function dqSave(){
   const sq=L=>L.map(q=>[q.k,q.g,Math.round(q.p),q.c,q.w,q.t]);
   const c={};for(const m of Object.keys(DQ.c).slice(-14))c[m]=DQ.c[m].slice(0,31);
-  return {d:DQ.d,q:sq(DQ.q),w:DQ.w,wq:sq(DQ.wq),ad:DQ.ad,aw:DQ.aw,s:DQ.s,b:DQ.b,l:DQ.l,ts:DQ.ts,c:c,ms:DQ.ms};
+  return {d:DQ.d,q:sq(DQ.q),w:DQ.w,wq:sq(DQ.wq),ad:DQ.ad,aw:DQ.aw,hd:DQ.hd,hw:DQ.hw,pt:Math.round(DQ.pt),pc:DQ.pc,lc:DQ.lc,s:DQ.s,b:DQ.b,l:DQ.l,ts:DQ.ts,c:c,ms:DQ.ms};
 }
 function dqLoad(o){
-  DQ.d='';DQ.q=[];DQ.w='';DQ.wq=[];DQ.ad=0;DQ.aw=0;DQ.s=0;DQ.b=0;DQ.l='';DQ.ts=0;DQ.c={};DQ.ms=0;
+  DQ.d='';DQ.q=[];DQ.w='';DQ.wq=[];DQ.ad=0;DQ.aw=0;DQ.hd=0;DQ.hw=0;DQ.pt=0;DQ.pc=0;DQ.lc=0;DQ.s=0;DQ.b=0;DQ.l='';DQ.ts=0;DQ.c={};DQ.ms=0;
   if(o&&typeof o==='object'){
     const key=v=>typeof v==='string'&&/^\d{4}-\d{2}-\d{2}$/.test(v)?v:'',n=v=>{v=+v;return isFinite(v)&&v>0?Math.floor(v):0};
-    const lq=a=>Array.isArray(a)?a.slice(0,3).filter(r=>Array.isArray(r)&&typeof r[0]==='string'&&n(r[1])>0).map(r=>({k:r[0].slice(0,8),g:n(r[1]),p:Math.min(n(r[1]),n(r[2])),c:r[3]?1:0,w:Math.min(3,Math.max(.1,+r[4]||1)),t:String(r[5]||'').slice(0,90)})):[];
-    DQ.d=key(o.d);DQ.q=lq(o.q);DQ.w=key(o.w);DQ.wq=lq(o.wq);DQ.ad=o.ad?1:0;DQ.aw=o.aw?1:0;DQ.s=n(o.s);DQ.b=n(o.b);DQ.l=key(o.l);DQ.ts=n(o.ts);DQ.ms=n(o.ms);
+    const lq=a=>Array.isArray(a)?a.slice(0,DQ_N).filter(r=>Array.isArray(r)&&typeof r[0]==='string'&&n(r[1])>0).map(r=>({k:r[0].slice(0,8),g:n(r[1]),p:Math.min(n(r[1]),n(r[2])),c:r[3]?1:0,w:Math.min(3,Math.max(.1,+r[4]||1)),t:String(r[5]||'').slice(0,90)})):[];
+    DQ.d=key(o.d);DQ.q=lq(o.q);DQ.w=key(o.w);DQ.wq=lq(o.wq);DQ.ad=o.ad?1:0;DQ.aw=o.aw?1:0;DQ.hd=o.hd?1:0;DQ.hw=o.hw?1:0;DQ.pt=n(o.pt);DQ.pc=n(o.pc)&7;DQ.lc=n(o.lc)&7;DQ.s=n(o.s);DQ.b=n(o.b);DQ.l=key(o.l);DQ.ts=n(o.ts);DQ.ms=n(o.ms);
     if(o.c&&typeof o.c==='object')for(const m of Object.keys(o.c).slice(-14))if(/^\d{4}-\d{2}$/.test(m)&&Array.isArray(o.c[m]))DQ.c[m]=o.c[m].slice(0,31).map(n).filter(x=>x>=1&&x<=31);
   }
-  if(DQ.d&&DQ.q.length!==3)DQ.d=''; /* a damaged block is simply re-rolled */
-  if(DQ.w&&DQ.wq.length!==3)DQ.w='';
+  if(DQ.d&&DQ.q.length<3)DQ.d=''; /* a damaged block is simply re-rolled */
+  if(DQ.w&&DQ.wq.length<3)DQ.w='';
   dqRefresh();
 }
 /* ---- badge: number of things to claim ---- */
@@ -147,6 +191,9 @@ function dqReady(){
   let n=dqCanLogin()?1:0;
   for(const q of DQ.q)if(q.p>=q.g&&!q.c)n++;
   for(const q of DQ.wq)if(q.p>=q.g&&!q.c)n++;
+  if(dqHalfOk(false))n++;
+  if(dqHalfOk(true))n++;
+  n+=dqSteps(false)+dqSteps(true);
   if(DQ.q.length&&DQ.q.every(q=>q.c)&&!DQ.ad)n++;
   if(DQ.wq.length&&DQ.wq.every(q=>q.c)&&!DQ.aw)n++;
   return n;
@@ -214,7 +261,7 @@ function dqRender(){
   if(!DQ_UI||DQ_UI.hidden)return;
   dqRefresh();
   const body=$('dqBody'),head=$('dqHead'),bonus=Math.round(dqStreakBonus()*100),
-    rd=L=>L.filter(q=>q.p>=q.g&&!q.c).length+((L.length&&L.every(q=>q.c)&&!(L===DQ.q?DQ.ad:DQ.aw))?1:0),n0=rd(DQ.q),n1=rd(DQ.wq),n2=dqCanLogin()?1:0;
+    rd=L=>L.filter(q=>q.p>=q.g&&!q.c).length+((L.length&&L.every(q=>q.c)&&!(L===DQ.q?DQ.ad:DQ.aw))?1:0),n0=rd(DQ.q)+(dqHalfOk(false)?1:0)+dqSteps(false),n1=rd(DQ.wq)+(dqHalfOk(true)?1:0)+dqSteps(true),n2=dqCanLogin()?1:0;
   DQ_UI.querySelectorAll('#dqTabs button').forEach(b=>b.classList.toggle('on',+b.dataset.t===dqTab));
   [n0,n1,n2].forEach((n,i)=>{const e=$('dqT'+i);e.textContent=n||'';e.style.display=n?'':'none'});
   $('dqSum').textContent='Streak '+DQ.s+' day'+(DQ.s===1?'':'s')+(bonus?' \u00b7 +'+bonus+'% rewards':'')+' \u00b7 best '+DQ.b;
@@ -229,7 +276,13 @@ function dqRender(){
       body.appendChild(dqRow(q.t+'  ('+Math.floor(q.p).toLocaleString()+' / '+q.g.toLocaleString()+')',null,q.p,q.g,btn,(rdy?' rdy':'')+(q.c?' dn':''),dqRewText(dqQuestReward(q,wk))));
     });
     const all=L.length&&L.every(q=>q.c),got=wk?DQ.aw:DQ.ad,ar=dqAllReward(wk),done=L.filter(q=>q.c).length;
+    const half=wk?DQ.hw:DQ.hd,ok=dqHalfOk(wk),hn=Math.min(done,DQ_HALF);
+    body.appendChild(dqRow((wk?'Weekly ':'Daily ')+DQ_HALF+'-quest bonus',hn+' of '+DQ_HALF+' quests claimed',hn,DQ_HALF,half?dqBtn('Claimed \u2713',null,0,1):ok?dqBtn('Claim',()=>dqClaimHalf(wk),1):dqBtn(hn+'/'+DQ_HALF,null,0,1),(ok?' rdy':'')+(half?' dn':''),dqRewText(dqHalfReward(wk))));
     body.appendChild(dqRow(wk?'Weekly bonus chest':'Daily bonus',done+' of '+L.length+' quests claimed',done,L.length||1,got?dqBtn('Claimed \u2713',null,0,1):all?dqBtn('Claim',()=>dqClaimAll(wk),1):dqBtn(done+'/'+L.length,null,0,1),(all&&!got?' rdy':'')+(got?' dn':''),dqRewText(ar)));
+    (wk?DQ_DAYS:DQ_PLAY).forEach((goal,i)=>{
+      const have=Math.min(goal,dqStepHave(wk)),got=(wk?DQ.lc:DQ.pc)>>i&1,ok=dqStepOk(wk,i);
+      body.appendChild(dqRow(dqStepName(wk,i)+'  ('+have+' / '+goal+')',null,have,goal,got?dqBtn('Claimed \u2713',null,0,1):ok?dqBtn('Claim',()=>dqClaimStep(wk,i),1):dqBtn(have+'/'+goal,null,0,1),(ok?' rdy':'')+(got?' dn':''),dqRewText(dqStepReward(wk,i))));
+    });
   }else{
     const now=dqNow(),d=new Date(now),y=d.getFullYear(),mo=d.getMonth(),dim=new Date(y,mo+1,0).getDate(),first=(new Date(y,mo,1).getDay()+6)%7,cl=dqClaimed(),today=d.getDate(),n=cl.length;
     head.innerHTML='<span><b>'+DQ_MON[mo]+' '+y+'</b> \u00b7 '+n+' day'+(n===1?'':'s')+' claimed</span>'+(dqCanLogin()?'':'<span>Today\u2019s reward is claimed. Come back tomorrow!</span>');
@@ -255,9 +308,10 @@ function dqRender(){
 /* once a second: roll the day over, announce, keep the window fresh */
 let dqT=0;
 function dqTick(dt){
-  dqT+=dt;if(dqT<1)return;dqT=0;
+  dqT+=dt;if(dqT<1)return;const sec=Math.min(5,dqT);dqT=0;
   if(!started)return;
   const ch=dqRefresh();
+  {const b=dqSteps(false);DQ.pt+=sec;if(dqSteps(false)>b){say('Play time bonus ready. Menu > Daily to claim it.','#8ff0c4',6000);dqBadge()}}
   if(ch||dqSeen!==DQ.d){
     if(dqSeen!==DQ.d){dqSeen=DQ.d;if(dqCanLogin())say('Your daily login reward is ready! Menu > Daily (or type /daily).','#8ff0c4',9000)}
     dqBadge();
@@ -272,6 +326,8 @@ function dqCmd(a){
     let n=0;if(dqClaimLogin())n++;
     for(let i=0;i<DQ.q.length;i++)if(dqClaimQuest(false,i))n++;
     for(let i=0;i<DQ.wq.length;i++)if(dqClaimQuest(true,i))n++;
+    if(dqClaimHalf(false))n++;if(dqClaimHalf(true))n++;
+    for(let i=0;i<3;i++){if(dqClaimStep(false,i))n++;if(dqClaimStep(true,i))n++}
     if(dqClaimAll(false))n++;if(dqClaimAll(true))n++;
     if(!n)say('Nothing to claim right now.','#8d9aa2');return;
   }
@@ -281,7 +337,7 @@ function dqCmd(a){
 function dqAdmin(a){
   if(!started)return;dqRefresh();
   const s=String(a[0]||'status').toLowerCase();
-  if(s==='done'){for(const q of DQ.q.concat(DQ.wq))q.p=q.g;say('All daily and weekly quests are complete.','#8ff0c4')}
+  if(s==='done'){for(const q of DQ.q.concat(DQ.wq))q.p=q.g;DQ.pt=Math.max(DQ.pt,DQ_PLAY[2]*60);say('All daily and weekly quests are complete.','#8ff0c4')}
   else if(s==='reset'){DQ.d='';DQ.w='';DQ.q=[];DQ.wq=[];DQ.l='';DQ.s=0;DQ.b=0;DQ.ms=0;DQ.c={};dqRefresh();say('Daily / weekly state reset.','#8ff0c4')}
   else if(s==='streak'){DQ.s=Math.max(0,Math.min(999,(+a[1]||0)|0));if(DQ.s>DQ.b)DQ.b=DQ.s;DQ.ms=0;if(DQ.s>0&&!DQ.l)DQ.l=dqDayKey(dqNow()-864e5);say('Streak set to '+DQ.s+'.','#8ff0c4')}
   else if(s==='day'){const n=Math.max(1,Math.min(400,(+a[1]||1)|0));DQ.ts=dqNow()+n*864e5;dqRefresh();dqSeen='';say('The game clock moved forward '+n+' day(s): it is now '+DQ.d+' (the clock never goes back).','#8ff0c4')}
