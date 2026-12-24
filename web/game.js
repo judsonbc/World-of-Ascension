@@ -211,7 +211,7 @@ function stripIn(x,y,m){m=m||0;const dx=Math.abs(x-C);return y<=C-STRIP.y0+m&&y>
 function stripClamp(x,y){let yy=clamp(y,C-STRIP.y2,C-STRIP.y0);const gy=stripGateY();if(gy!==null&&yy<gy)yy=gy; /* v5_577 the gate of the first group that is not cleared (stripGateY in 04_rift.js) */
   const w=yy<C-STRIP.y1?STRIP.w2:STRIP.w1;return{x:clamp(x,C-w,C+w),y:yy}} /* keep equal to riftPlayerClamp in riftstrip.go */
 function stripPts(){const s=STRIP;return[[C-s.w1,C-s.y0],[C-s.w1,C-s.y1],[C-s.w2,C-s.y1],[C-s.w2,C-s.y2],[C+s.w2,C-s.y2],[C+s.w2,C-s.y1],[C+s.w1,C-s.y1],[C+s.w1,C-s.y0]]}
-const GAME_VERSION='v5_606'; /* v5_444 filled in by tools/build_client.js from the file VERSION (the same number as in the zip name) */
+const GAME_VERSION='v5_633'; /* v5_444 filled in by tools/build_client.js from the file VERSION (the same number as in the zip name) */
 (function(){try{const mk=()=>{const e=document.createElement('div');e.id='verTag';e.textContent=GAME_VERSION;e.style.cssText='position:fixed;right:8px;bottom:3px;z-index:101;font:600 10px/1 Figtree,Arial,sans-serif;letter-spacing:.04em;color:#ffc43d;opacity:.55;pointer-events:none;text-shadow:0 1px 2px #000;user-select:none';document.body.appendChild(e)};if(document.body)mk();else document.addEventListener('DOMContentLoaded',mk)}catch(e){}})();
 const NW=16,ARENA=0,ARENA_R=2250; /* World 0 (Arena) is the PvP arena, worlds 1-15 are the hunting worlds; keep equal to arenaWi / arenaR in game.go */
 const WORLDS=[
@@ -334,15 +334,25 @@ const PET_PAIR=[['hp','eva'],['atk','def'],['def','acc'],['hp','eva'],['atk','ev
    each level adds PET_LV_STAT_K to the stats the pet gives you and PET_LV_ATK_K to its attack damage (see 03_pets.js for the EXP, the skills and the PvP attack). */
 const PET_LV_CAP=[10,20,30,45,60,80,100],PET_LV_STAT_K=.02,PET_LV_ATK_K=.02;
 const petLvOf=k=>{const o=P.petLv&&P.petLv[k];return o?Math.max(1,Math.min(100,o.lv|0)):1};
+/* v5_611 PET EVOLUTION: a pet type at its class level cap can evolve once (P.petEv[key]=1): x PET_EV_MUL stats and attack. Costs Pet Food + coins by class. */
+const PET_EV_MUL=1.25,PET_EV_FOOD=[20,40,60,90,120,160,200];
+const petEvolved=k=>!!(P.petEv&&P.petEv[k]),petEvMul=k=>petEvolved(k)?PET_EV_MUL:1;
+/* v5_612 PET BOND (P.petBd[key], 0..PET_BD_MAX points): grows while the pet is summoned (+1 per EXP gain) and when fed (+PET_BD_FOOD). Each heart adds PET_BD_K to stats and attack. No decay. */
+const PET_BD_MAX=1000,PET_BD_STEP=200,PET_BD_FOOD=5,PET_BD_K=.02;
+const petBond=k=>(P.petBd&&P.petBd[k])||0,petHearts=k=>Math.floor(petBond(k)/PET_BD_STEP);
+const petGrowMul=k=>petEvMul(k)*(1+petHearts(k)*PET_BD_K);
+/* v5_613 PET EQUIPMENT (P.petEq[key]=[collar,armor,charm], levels 0..PET_EQ_MAX): collar = attack, armor = stats given, charm = shorter skill cooldowns. Upgraded with Darksteel Ore + coins. */
+const PET_EQ=[{n:'Collar',k:.03,d:'attack'},{n:'Armor',k:.03,d:'stats'},{n:'Charm',k:.04,d:'faster skills'}],PET_EQ_MAX=5,PET_EQ_ORE=[10,25,50,100,200],PET_EQ_COIN=[20,40,80,160,320];
+const petEqLv=(k,i)=>(P.petEq&&P.petEq[k]&&P.petEq[k][i])|0,petEqMul=(k,i)=>1+petEqLv(k,i)*PET_EQ[i].k,petCdMul=k=>1-petEqLv(k,2)*PET_EQ[2].k;
 const petStatMul=l=>1+(Math.max(1,l)-1)*PET_LV_STAT_K,petAtkMul=l=>1+(Math.max(1,l)-1)*PET_LV_ATK_K;
 const PET_FLAT={acc:1,eva:1}; /* these two are added as points; ATK / HP / DEF are multipliers (1 + pct/100) */
 let _pcK='',_pcV={};
 /* the owner's bonus from the summoned pet for one stat: a fraction for atk / hp / def (0.1 = +10%), points for acc / eva; 0 when no pet or the stat is not in the pet's pair */
 function petPct(k){
   const pk=P.pet;if(!pk)return 0;
-  const pl=petLvOf(pk),ck=pk+'#'+pl;
+  const pl=petLvOf(pk),ck=pk+'#'+pl+'#'+petGrowMul(pk)+'#'+petEqLv(pk,1);
   if(ck!==_pcK){
-    _pcK=ck;_pcV={};const a=pk.split(':'),s=a[0]|0,c=a[1]|0,g=PET_GF[Math.max(0,Math.min(6,c))]*(s===0?PET_CHICKEN_K:1)*petStatMul(pl);
+    _pcK=ck;_pcV={};const a=pk.split(':'),s=a[0]|0,c=a[1]|0,g=PET_GF[Math.max(0,Math.min(6,c))]*(s===0?PET_CHICKEN_K:1)*petStatMul(pl)*petGrowMul(pk)*petEqMul(pk,1);
     for(const st of (PET_PAIR[s]||[]))_pcV[st]=PET_STAT_S[st]*g*(PET_FLAT[st]?1:.01);
   }
   return _pcV[k]||0;
@@ -1078,7 +1088,7 @@ document.addEventListener('visibilitychange',()=>{if(document.hidden)saveNow()})
 window.addEventListener('pagehide',saveNow);window.addEventListener('beforeunload',saveNow);
 function save(){
   if(!AUTH.ok)return;
-  const str=JSON.stringify({v:2,pm:PVPLVL,ts:Date.now(),gv:GEAR_VER,sv:AUTH.ver===null?undefined:AUTH.ver,lvl:P.lvl,exp:P.exp,coins:P.coins,ore:P.ore,wlv:P.wlv,alv:P.alv,wv:2,wi:curWorld===ARENA?1:curWorld,eq:EQ,as:AUTOSK.map(x=>x?1:0),sk:SKIN,lkv:2,lk:LOOKS.map((v,i)=>i===P.cls?SKIN:v),gear:P.gear,bag:bagArr(),pots:P.pots,wh:whArr(),eg:P.eggs|0,pt:P.pets,pl:P.petLv||{},sp:P.pet||'',fb:P.fightBack?1:0,tm:P.tapMove?1:0,js:P.joySmall?1:0,mk:1,sg:1,q:qSave(),wp:wpSave(),wx:wpxSave(),tr:treSave(),ac:achSave(),dq:dqSave(),cl:P.cls,cs:CLS_STORE.map(x=>x?{e:x.e,a:x.a.map(y=>y?1:0)}:null),ap:P.autoPot?1:0,ah:P.apHp,aq:P.apQi});
+  const str=JSON.stringify({v:2,pm:PVPLVL,ts:Date.now(),gv:GEAR_VER,sv:AUTH.ver===null?undefined:AUTH.ver,lvl:P.lvl,exp:P.exp,coins:P.coins,ore:P.ore,wlv:P.wlv,alv:P.alv,wv:2,wi:curWorld===ARENA?1:curWorld,eq:EQ,as:AUTOSK.map(x=>x?1:0),sk:SKIN,lkv:2,lk:LOOKS.map((v,i)=>i===P.cls?SKIN:v),gear:P.gear,bag:bagArr(),pots:P.pots,wh:whArr(),eg:P.eggs|0,pt:P.pets,pl:P.petLv||{},pe:P.petEv||{},pb:P.petBd||{},pq:P.petEq||{},px:P.petEx||[],pr:P.petRc||{},sp:P.pet||'',fb:P.fightBack?1:0,tm:P.tapMove?1:0,js:P.joySmall?1:0,mk:1,sg:1,q:qSave(),wp:wpSave(),wx:wpxSave(),tr:treSave(),ac:achSave(),dq:dqSave(),cl:P.cls,cs:CLS_STORE.map(x=>x?{e:x.e,a:x.a.map(y=>y?1:0)}:null),ap:P.autoPot?1:0,ah:P.apHp,aq:P.apQi});
   try{localStorage.setItem(saveKey(),str)}catch(e){}
   cloudPush(str);
   netInfo();
@@ -1091,7 +1101,7 @@ function load(){
     const gm=s.gv===GEAR_VER?()=>1:GEAR_OLD[s.gv]?gearMulFrom(s.gv):gearMul; /* older saves: rolled stats were on the old scale, bring them to the new one (v3 saves are already scaled, so only the ratio is applied) */
     if(s.gear&&typeof s.gear==='object')for(const q of GEAR){const o=s.gear[q.k];if(o){const t=P.gear[q.k];t.g=clamp(o.g|0,0,NW);t.lv=clamp(o.lv|0,0,FORGE_MAX);t.r=clamp(o.r|0,0,RAR.length-1);t.st={};delete t.set;if(setOk(o.set|0)&&t.r>=2)t.set=o.set|0;if(o.st&&typeof o.st==='object')for(const k in o.st)if(k in STATBASE||k in SPECIAL){const v=+o.st[k];if(v>=0&&v<1e6)t.st[k]=r2(v*gm(k))}fixGear(t,q)}}
     const parseGear=(arr,cap)=>{const out=[];if(Array.isArray(arr))for(const o of arr.slice(0,cap)){const q=o&&GEAR.find(z=>z.k===o.slot);if(!q)continue;const it={slot:q.k,g:clamp(o.g|0,1,NW),r:clamp(o.r|0,0,RAR.length-1),st:{}};if(o.st&&typeof o.st==='object')for(const k in o.st)if(k in STATBASE||k in SPECIAL){const v=+o.st[k];if(v>=0&&v<1e6)it.st[k]=r2(v*gm(k))}if(setOk(o.set|0)&&it.r>=2)it.set=o.set|0;addQrg(it,q);it.col=RAR[it.r].c;it.u=bagUid++;out.push(it)}return out};
-    P.bag=parseGear(s.bag,200);P.wh=parseGear(s.wh,WH_CAP);P.eggs=clamp(s.eg|0,0,99999);P.pets=parsePets(s.pt);P.petLv=parsePetLv(s.pl,P.pets);P.pet=petLoad(s.sp);P.pf=null;
+    P.bag=parseGear(s.bag,200);P.wh=parseGear(s.wh,WH_CAP);P.eggs=clamp(s.eg|0,0,99999);P.pets=parsePets(s.pt);P.petLv=parsePetLv(s.pl,P.pets);P.petEv=parsePetEv(s.pe,P.pets);P.petBd=parsePetBd(s.pb,P.pets);P.petEq=parsePetEq(s.pq,P.pets);P.petEx=parsePetEx(s.px);P.petRc=parsePetRc(s.pr);P.pet=petLoad(s.sp);P.pf=null;
     PVPLVL=clamp(s.pm|0,0,3);
     if(s.pots)P.pots={hp:clamp(s.pots.hp|0,0,9999),qi:clamp(s.pots.qi|0,0,9999),tp:clamp(s.pots.tp|0,0,9999),ck:clamp(s.pots.ck|0,0,9999),pf:clamp(s.pots.pf|0,0,9999)};P.autoPot=s.ap!==0;P.apHp=clamp((s.ah|0)||35,5,95);P.apQi=clamp((s.aq|0)||20,5,95);P.fightBack=s.fb!==0;P.tapMove=s.tm!==0;P.joySmall=s.js===1;applyJoySize();
     wpLoad(s.wp);wpxLoad(s.wx);treLoad(s.tr);achLoad(s.ac);dqLoad(s.dq); /* v5_469 waypoints, v5_470 bought waypoints */
@@ -1375,7 +1385,7 @@ function skillReach(t,tr,mel,mr){if(SIGR[t])return[SIGR[t],0];switch(t){
 const TELE_ON=(()=>{try{return localStorage.getItem('woa_tele')!=='0'}catch(e){return true}})();
 /* v5_349 is unit q (monster / player) inside one of the shown shapes (circle / lane / fan), counting its radius? */
 /* v5_588 RAID BOSS SKILLS: the server announces a boss AoE ("bsk": circles + wind-up). btele[] holds the rings. They look NOTHING like a player skill (red, flashing, plain edge):
-   violet floor, an amber disc that grows from the middle to the edge (= time until the hit), and two toothed GEAR rings turning in opposite directions. When the time is up the hit lands (the server sends "bhit" to everybody inside). */
+   deep blue floor, a soft teal disc that grows from the middle to the edge (= time until the hit), and two toothed GEAR rings turning in opposite directions. When the time is up the hit lands (the server sends "bhit" to everybody inside). */
 const bskRec=new Map(); /* cast id -> its circles, kept ~4 s so a "bhit" can be checked against where I stand now */
 function gearPath(c,r,n,d,rot){ /* closed outline of a gear: n teeth of height d on a circle of radius r, centre 0,0 */
   c.beginPath();const s=6.2832/n;
@@ -1383,7 +1393,7 @@ function gearPath(c,r,n,d,rot){ /* closed outline of a gear: n teeth of height d
     for(let j=0;j<4;j++){const q=P4[j],x=Math.cos(q[0])*q[1],y=Math.sin(q[0])*q[1];if(i===0&&j===0)c.moveTo(x,y);else c.lineTo(x,y)}}
   c.closePath()}
 function bossTeleImpact(e){ /* the moment a boss ring ends */
-  ring(e.x,e.y,e.r,'#ffb02e','whirl');spark(e.x,e.y,'#ffb02e',24,e.r*1.2,.5,3);
+  ring(e.x,e.y,e.r,'#8fdbe6','whirl');spark(e.x,e.y,'#8fdbe6',24,e.r*1.2,.5,3);
   if(dist(e.x,e.y,P.x,P.y)<e.r+700)shake=Math.max(shake,.55)}
 function bossTeleStep(dt){for(let i=btele.length-1;i>=0;i--){const e=btele[i];e.t+=dt;if(e.t>=e.max){bossTeleImpact(e);btele.splice(i,1)}}
   if(bskRec.size>12){const now=performance.now();for(const [k,v] of bskRec)if(now-v.at>4000)bskRec.delete(k)}}
@@ -1391,16 +1401,16 @@ function bossTeleDraw2D(ox,oy){
   if(!btele.length)return;
   ctx.save();ctx.globalCompositeOperation='source-over';ctx.lineJoin='round';
   for(const e of btele){
-    const k=Math.min(1,e.t/e.max),env=Math.min(1,e.t*6),pl=.5+.5*Math.sin(e.t*9+k*10),tn=Math.max(12,Math.round(e.r/7)),td=Math.max(7,e.r*.07);
+    const k=Math.min(1,e.t/e.max),env=Math.min(1,e.t*6),pl=.5+.5*Math.sin(e.t*5+k*4),tn=Math.max(12,Math.round(e.r/7)),td=Math.max(7,e.r*.07);
     if(e.f){ /* v5_593 the link line from the ring that just landed (Chain Link) */
       ctx.save();ctx.globalAlpha=env*.9;ctx.setLineDash([16,10]);ctx.lineDashOffset=-e.t*70;ctx.lineCap='round';
-      ctx.beginPath();ctx.moveTo(e.f[0]+ox,e.f[1]+oy);ctx.lineTo(e.x+ox,e.y+oy);ctx.lineWidth=7;ctx.strokeStyle='#2b1346';ctx.stroke();ctx.lineWidth=3.5;ctx.strokeStyle='#ffd84a';ctx.stroke();ctx.restore()}
+      ctx.beginPath();ctx.moveTo(e.f[0]+ox,e.f[1]+oy);ctx.lineTo(e.x+ox,e.y+oy);ctx.lineWidth=7;ctx.strokeStyle='#12263f';ctx.stroke();ctx.lineWidth=3.5;ctx.strokeStyle='#e6fbff';ctx.stroke();ctx.restore()}
     ctx.save();ctx.translate(e.x+ox,e.y+oy);
-    ctx.globalAlpha=env*(.17+.07*pl);ctx.fillStyle='#7a2cff';ctx.beginPath();ctx.arc(0,0,e.r,0,6.2832);ctx.fill();
-    ctx.globalAlpha=env*(.26+.14*k);ctx.fillStyle='#ffb02e';ctx.beginPath();ctx.arc(0,0,Math.max(1,e.r*k),0,6.2832);ctx.fill();
+    ctx.globalAlpha=env*(.17+.07*pl);ctx.fillStyle='#24466e';ctx.beginPath();ctx.arc(0,0,e.r,0,6.2832);ctx.fill();
+    ctx.globalAlpha=env*(.26+.14*k);ctx.fillStyle='#5fc7d6';ctx.beginPath();ctx.arc(0,0,Math.max(1,e.r*k),0,6.2832);ctx.fill();
     ctx.globalAlpha=env*.95;
-    gearPath(ctx,e.r,tn,td,e.t*.9);ctx.lineWidth=5;ctx.strokeStyle='#2b1346';ctx.stroke();ctx.lineWidth=2.4;ctx.strokeStyle='#ffc43d';ctx.stroke();
-    gearPath(ctx,e.r*.72,Math.max(8,Math.round(tn*.6)),td*.8,-e.t*1.3+.3);ctx.lineWidth=4;ctx.strokeStyle='#2b1346';ctx.stroke();ctx.lineWidth=2;ctx.strokeStyle='#ff8a2d';ctx.stroke();
+    gearPath(ctx,e.r,tn,td,e.t*.9);ctx.lineWidth=5;ctx.strokeStyle='#12263f';ctx.stroke();ctx.lineWidth=2.4;ctx.strokeStyle='#d4f3f7';ctx.stroke();
+    gearPath(ctx,e.r*.72,Math.max(8,Math.round(tn*.6)),td*.8,-e.t*1.3+.3);ctx.lineWidth=4;ctx.strokeStyle='#12263f';ctx.stroke();ctx.lineWidth=2;ctx.strokeStyle='#8fb4ee';ctx.stroke();
     ctx.restore()}
   ctx.restore()}
 function teleClearOwn(){for(let i=tele.length-1;i>=0;i--)if(tele[i].own)tele.splice(i,1)} /* v5_352 tele[] also holds other players' areas: a cast / dodge / death only clears MY entries */
@@ -1975,7 +1985,7 @@ function nearest(maxd){
 /* FIGHT BACK: when a monster hits you and you have no live target, you turn on it and attack with the normal attack (auto-hunt then uses your skills as usual).
    It never overrides a target you chose, a click-to-move destination, or joystick/keyboard movement (those win), and it is off in the hub and in PvP-only mode. Toggle: Bag > Fight back. */
 function retaliate(m){
-  if(!P.fightBack||!m||m.dead||m.isPl||P.dead>0||P.tp>0||inTown()||pvpOnly())return;
+  if(!P.fightBack||P.mnt||!m||m.dead||m.isPl||P.dead>0||P.tp>0||inTown()||pvpOnly())return;
   if((P.target&&!P.target.dead)||P.mv)return;
   P.target=m;P.task=null;P.mine=0;
 }
@@ -1995,7 +2005,7 @@ function hurtPlayer(dmg,byPlayer,atkLv,mon,pvpCrit){
   if(P.rfT>0&&mon&&!mon.dead&&!byPlayer){const rd=Math.round(dmg*P.rf);if(rd>0){sigBusy=true;try{hitMonster(mon,rd,false)}finally{sigBusy=false}}} /* v5_160 reflect */
   if(P.sh>0&&D<1){const b=Math.min(P.sh*(1-D),dmg);P.sh-=b;dmg-=b;if(dmg<=0){spark(P.x,P.y,'#a9b8ff',6,120,.3,2.4);SFX('block');combatPing();return}}
   if(P.absT>0&&D<1){const room=Math.max(0,maxHp()*SIG_ABS_CAP-P.abs),b=Math.min(room*(1-D),dmg);if(b>0){P.abs+=b;dmg-=b;spark(P.x,P.y,'#c8d4dc',6,120,.3,2.4);if(dmg<=0){pop(P.x,P.y-24,'ABSORBED','#c8d4dc',13);SFX('block');combatPing();return}}} /* v5_160 Unyielding Vessel */
-  P.hp-=dmg;if(P.mnt&&P.pet){const ps=petParse(P.pet).s;petUnmount(P.hp>0?(ps===2?'You were knocked out of the air.':'You were knocked off your '+PET_SP[ps].n.toLowerCase()+'.'):'')} /* v5_600 any hit that deals damage (monster, boss or player) throws you off your mount; dodged / fully absorbed hits do not */
+  P.hp-=dmg;if(P.mnt&&P.pet&&(byPlayer||P.hp<=0)){const ps=petParse(P.pet).s;petUnmount(P.hp>0?(ps===2?'You were knocked out of the air.':'You were knocked off your '+PET_SP[ps].n.toLowerCase()+'.'):'')} /* v5_610 only another player's damaging hit throws you off your mount (monsters and bosses do not); dying always dismounts */
   P.slowT=SLOW_HIT_T;P.sprT=0;P.runT=0; /* v5_279 a hit ends the sprint, hides the Sprint button until you run 3 s again, and slows you 10% */ P.hurt=.25;P.task=null;P.mine=0;combatPing();SFX(P.hp<=0?'die':'hurt'); /* home scroll keeps channelling when hit */
   spark(P.x,P.y,'#ff6a5a',8,150,.35,2.4);shake=Math.max(shake,.3);
   pop(P.x,P.y-24,'-'+dmg+(tCrit?'!':''),tCrit?'#ffb02e':'#ff7a6a',tCrit?17:14);
@@ -2846,7 +2856,7 @@ const EGG_SPECIAL_CHANCE=20;                                    /* % chance a ha
 const PET_CLS=['F','E','D','C','B','A','S'],PET_CLS_COL=['#c4cdd2','#5aa9ff','#c07bff','#ff6a4a','#ffb02e','#4de3b0','#ff7ae0'],PET_CLS_SLOT=['cm','','pu','epic','leg','pa','ps'];
 const PET_UP=[20,16,12,8,4,2];                                    /* % chance to combine class i + class i into class i+1 (v5_482 x4: F>E 20, E>D 16, D>C 12, C>B 8, B>A 4, A>S 2; original 5 / 4 / 3 / 2 / 1 / .5) */
 const PET_SP=[{n:'Chicken',col:'#f3e6c4'},{n:'Dragon',col:'#f4b6cc'},{n:'Fairy',col:'#ff9ad5'},{n:'Phoenix',col:'#ff7a2a'},{n:'Tiger',col:'#ffb347'},{n:'Wolf',col:'#b9a38a'}];
-P.eggs=0;P.pets={};P.petLv={};P.pet=null;P.pf=null;P.mnt=false; /* P.pet = key of the summoned pet ('s:c') or null; P.pf = where it is (follows you) */
+P.eggs=0;P.pets={};P.petLv={};P.petEv={};P.petBd={};P.petEq={};P.petEx=[];P.petRc={};P.pet=null;P.pf=null;P.mnt=false; /* P.pet = key of the summoned pet ('s:c') or null; P.pf = where it is (follows you) */
 let petComb=null; /* combine mode: {a:'s:c' first pet, b:'s:c' second pet or null} */
 const petKey=(s,c)=>s+':'+c,petParse=k=>{const a=k.split(':');return{s:a[0]|0,c:a[1]|0}};
 const petsObj=()=>P.pets||(P.pets={});
@@ -2856,7 +2866,7 @@ const petStacks=()=>Object.keys(petsObj()).filter(k=>petsObj()[k]>0).length;
 const petName=(s,c)=>s===0?'Chicken':PET_SP[s].n+' [Class '+PET_CLS[c]+']';
 const petCol=(s,c)=>s===0?PET_SP[0].col:PET_CLS_COL[c];
 function petAdd(s,c,n){const o=petsObj(),k=petKey(s,c);o[k]=(o[k]||0)+n}
-function petTake(s,c,n){const o=petsObj(),k=petKey(s,c);o[k]=(o[k]||0)-n;if(o[k]<=0){delete o[k];if(P.petLv)delete P.petLv[k]}} /* v5_601 the last copy of a type is gone: its level goes with it */
+function petTake(s,c,n){const o=petsObj(),k=petKey(s,c);o[k]=(o[k]||0)-n;if(o[k]<=0){delete o[k];if(P.petLv)delete P.petLv[k];if(P.petEv)delete P.petEv[k];if(P.petBd)delete P.petBd[k];if(P.petEq)delete P.petEq[k]}} /* v5_601 the last copy of a type is gone: its level goes with it */
 function parsePets(o){const out={};if(o&&typeof o==='object')for(const k in o){const p=petParse(k);if(p.s<0||p.s>=PET_SP.length||p.c<0||p.c>=PET_CLS.length)continue;if(p.s===0&&p.c!==0)continue;const n=Math.min(99999,o[k]|0);if(n>0)out[petKey(p.s,p.c)]=n}return out}
 /* ---- icons ---- */
 ICONS.egg=()=>svgW('<path d="M32 5C20 5 11 28 11 40c0 12 9 19 21 19s21-7 21-19C53 28 44 5 32 5z" fill="#f4ecd8" stroke="#8a7a56" stroke-width="2"/><circle cx="24" cy="38" r="4" fill="#ffc43d"/><circle cx="39" cy="30" r="3.5" fill="#7fb0e8"/><circle cx="36" cy="47" r="4" fill="#e88aa8"/><path d="M20 22q4-9 10-12" stroke="#fff" stroke-width="3" fill="none" opacity=".7" stroke-linecap="round"/>');
@@ -3010,7 +3020,7 @@ const PET_FIGHT=[
 const petHitDmg=()=>{ /* damage of one pet hit before the monster's own defence, 0 when there is no pet */
   if(!P.pet)return 0;const p=petParse(P.pet),F=PET_FIGHT[p.s];if(!F)return 0;
   const atk=atkVal()/(1+petPct('atk'));
-  return atk*PET_ATK_PCT[p.s===0?0:p.c]/100*F.f*(P.cls===4?PET_SUMMONER_K:1)*PET_DMG_K*petAtkMul(petLvOf(P.pet))};
+  return atk*PET_ATK_PCT[p.s===0?0:p.c]/100*F.f*(P.cls===4?PET_SUMMONER_K:1)*PET_DMG_K*petAtkMul(petLvOf(P.pet))*petGrowMul(P.pet)*petEqMul(P.pet,0)};
 let petCd=0,petHc=0,petFightAt=-99,petAtkN=0,petTgt=null; /* petFightAt (v5_221): game time of the pet's last attack, drives the dragon's take-off / landing */
 /* v5_281 MELEE PETS: Tiger (claw) and Wolf (bite) run up to the enemy, strike from right beside it, and stay there until it dies or is out of reach, then run back to you.
    PET_LUNGE = run speed (units/s), PET_STAND = gap between the enemy's edge and the pet, PET_HIT_REACH = how close it must be to land a hit, PET_CHASE = the enemy must be within this of YOU or the pet gives up. */
@@ -3058,8 +3068,14 @@ function petAddUnits(k,u){ /* adds EXP units to the pet type k, levels it up ins
   if(o.lv>=cap)o.xp=0;
   return {from,to:o.lv};
 }
+function parsePetBd(o,pets){const out={};if(o&&typeof o==='object')for(const k in o){const v=Math.min(PET_BD_MAX,o[k]|0);if(v>0&&pets&&pets[k]>0)out[k]=v}return out}
+function petAddBond(k,v){
+  const h=petHearts(k);(P.petBd||(P.petBd={}))[k]=Math.min(PET_BD_MAX,petBond(k)+v);
+  if(petHearts(k)>h){const p=petParse(k);say('Your bond with your '+petName(p.s,p.c)+' grew: '+petHearts(k)+' / '+PET_BD_MAX/PET_BD_STEP+' hearts (+'+Math.round(petHearts(k)*PET_BD_K*100)+'% stats and attack).','#ff9ad5',5000);P.hp=Math.min(P.hp,maxHp())}
+}
 function petGainXp(n){
   const k=P.pet;if(!k||!(n>0)||!(petsObj()[k]>0))return;
+  petAddBond(k,1);
   const r=petAddUnits(k,n/Math.max(1,expNext())*PET_XP_SHARE);
   if(r.to>r.from)petLvUp(k,r.from,r.to);
 }
@@ -3072,12 +3088,12 @@ function petFeed(n){
   if(!k||!(petsObj()[k]>0)){say('Summon a pet first, then feed it.','#8d9aa2');return}
   const p=petParse(k),nm=p.s===0?'Chicken':PET_SP[p.s].n,cap=PET_LV_CAP[p.c];
   if(P.pots.pf<=0){say('No Pet Food. Monsters drop it and the Potion Merchant sells it (N in your hub).','#8d9aa2');return}
-  if(petLvOf(k)>=cap){say('Your '+nm+' is at the highest level its class can reach ('+cap+'). Combine it into a higher class to raise the cap.','#8d9aa2',5000);return}
+  if(petLvOf(k)>=cap&&petBond(k)>=PET_BD_MAX){say('Your '+nm+' is at the highest level its class can reach ('+cap+'). Combine it into a higher class to raise the cap.','#8d9aa2',5000);return}
   const from=petLvOf(k);let used=0,to=from;
-  while(used<n&&P.pots.pf>0&&to<cap){P.pots.pf--;used++;to=petAddUnits(k,PET_FOOD_U).to}
+  while(used<n&&P.pots.pf>0&&(to<cap||petBond(k)<PET_BD_MAX)){P.pots.pf--;used++;petAddBond(k,PET_BD_FOOD);to=petAddUnits(k,PET_FOOD_U).to}
   const col=PET_SP[p.s].col;SFX('potion');
   if(P.pf)spark(P.pf.x,P.pf.y,'#9ee08a',10,100,.6,3);pop(P.x,P.y-50,'-'+used+' Pet Food','#9ee08a',13);
-  say('Fed '+used+' Pet Food to your '+nm+(to>from?'.':'. It is still level '+to+' ('+Math.min(99,Math.floor(((P.petLv[k]&&P.petLv[k].xp)||0)/petLvNeed(to)*100))+'% to the next).'),'#9ee08a',3500);
+  say('Fed '+used+' Pet Food to your '+nm+(to>from?'.':to>=cap?'. Your bond grows.':'. It is still level '+to+' ('+Math.min(99,Math.floor(((P.petLv[k]&&P.petLv[k].xp)||0)/petLvNeed(to)*100))+'% to the next).'),'#9ee08a',3500);
   if(to>from)petLvUp(k,from,to);else{save();if(!$('bag').hidden)renderBag()}
 }
 function petLvUp(k,from,to){
@@ -3086,6 +3102,26 @@ function petLvUp(k,from,to){
   if(P.pf)spark(P.pf.x,P.pf.y,col,14,140,.6,3);
   for(const sk of (PET_SK[p.s]||[]))if(sk.lv>from&&sk.lv<=to)say('Your '+nm+' learned '+sk.n+'!','#ffe14a',7000);
   petValidate();P.hp=Math.min(P.hp,maxHp());save();if(!$('bag').hidden)renderBag();
+}
+function parsePetEv(o,pets){const out={};if(o&&typeof o==='object')for(const k in o)if(o[k]&&pets&&pets[k]>0)out[k]=1;return out}
+const petEvCost=k=>{const food=PET_EV_FOOD[petParse(k).c];return{food,coins:food*potPrice()}};
+function petEvolve(k){
+  const p=petParse(k),cap=PET_LV_CAP[p.c],q=petEvCost(k);
+  if(!(petsObj()[k]>0)||petEvolved(k))return;
+  if(petLvOf(k)<cap){say('Your pet must be level '+cap+' to evolve.','#8d9aa2',4000);return}
+  if((P.pots.pf|0)<q.food||P.coins<q.coins){say('Evolving needs '+q.food+' Pet Food and '+q.coins.toLocaleString()+' coins.','#8d9aa2',5000);return}
+  P.pots.pf-=q.food;P.coins-=q.coins;(P.petEv||(P.petEv={}))[k]=1;P.hp=Math.min(P.hp,maxHp());
+  say('Your '+petName(p.s,p.c)+' evolved! Its stats and attack are '+Math.round((PET_EV_MUL-1)*100)+'% stronger.','#ffd36b',6000);
+  SFX('levelup');spark(P.x,P.y,'#ffd36b',40,220,.9,3.2);ring(P.x,P.y,90,'#ffd36b');save();if(!$('bag').hidden)renderBag();
+}
+function parsePetEq(o,pets){const out={};if(o&&typeof o==='object')for(const k in o)if(Array.isArray(o[k])&&pets&&pets[k]>0)out[k]=PET_EQ.map((e,i)=>clamp(o[k][i]|0,0,PET_EQ_MAX));return out}
+const petEqCost=(k,i)=>{const l=petEqLv(k,i);return{ore:PET_EQ_ORE[l],coins:PET_EQ_COIN[l]*potPrice()}};
+function petEqUp(k,i){
+  if(!(petsObj()[k]>0)||petEqLv(k,i)>=PET_EQ_MAX)return;
+  const q=petEqCost(k,i);
+  if(P.ore<q.ore||P.coins<q.coins){say('This upgrade needs '+q.ore+' Darksteel Ore and '+q.coins.toLocaleString()+' coins.','#8d9aa2',5000);return}
+  P.ore-=q.ore;P.coins-=q.coins;const a=(P.petEq||(P.petEq={}))[k]||(P.petEq[k]=[0,0,0]);a[i]++;P.hp=Math.min(P.hp,maxHp());
+  say('Pet '+PET_EQ[i].n+' is now level '+a[i]+'.','#ffd36b',4000);SFX('levelup');save();if(!$('bag').hidden)renderBag();
 }
 function petLvLine(s,c){
   const k=petKey(s,c),L=petLvOf(k),cap=PET_LV_CAP[c],o=P.petLv&&P.petLv[k],pc=o&&L<cap?Math.min(99,Math.floor(o.xp/petLvNeed(L)*100)):0,sks=PET_SK[s]||[];
@@ -3154,7 +3190,7 @@ function petSkillStep(f,p,dt,moving){
       else if(sk.k==='multi'){for(let j=0;j<sk.h;j++){const d1=dm(sk.m);delayed.push({t:.3*j,f:()=>{if(b.dead||b.pend||P.dead>0)return;if(sk.rad){for(const t of petSkArea(b,sk.rad))petSkHit(t,Math.round(d1*(t===b?1:.7)));ring(b.x,b.y,sk.rad*.8,sk.col)}else petSkHit(b,d1);spark(b.x,b.y,sk.col,9,150,.3,2.8)}})}}
       petFightAt=time;petAtkN++;petTgt=b.isPl?petTgt:b;
     }
-    petSkCd[i]=sk.cd;pop(f.x,f.y-46,sk.n,sk.col,13);return; /* one cast per frame */
+    petSkCd[i]=sk.cd*petCdMul(P.pet);pop(f.x,f.y-46,sk.n,sk.col,13);return; /* one cast per frame */
   }
 }
 function petFight(dt){
@@ -3196,9 +3232,9 @@ function petFight(dt){
 }
 /* text for the bag panel: what this pet gives YOU (fixed by its species) and how it attacks */
 function petInfoText(s,c){
-  const g=PET_GF[c]*(s===0?PET_CHICKEN_K:1)*petStatMul(petLvOf(petKey(s,c))),st=PET_PAIR[s]||[],lbl={atk:'ATK',hp:'HP',def:'DEF',acc:'accuracy',eva:'evasion'};
+  const g=PET_GF[c]*(s===0?PET_CHICKEN_K:1)*petStatMul(petLvOf(petKey(s,c)))*petGrowMul(petKey(s,c))*petEqMul(petKey(s,c),1),st=PET_PAIR[s]||[],lbl={atk:'ATK',hp:'HP',def:'DEF',acc:'accuracy',eva:'evasion'};
   const gives=st.map(k=>'+'+(Math.round(PET_STAT_S[k]*g*10)/10)+(PET_FLAT[k]?(k==='eva'?'% ':' '):'% ')+lbl[k]).join(', ');
-  const F=PET_FIGHT[s],pc=PET_ATK_PCT[s===0?0:c]*F.f*(P.cls===4?PET_SUMMONER_K:1)*PET_DMG_K*petAtkMul(petLvOf(petKey(s,c)));
+  const F=PET_FIGHT[s],pc=PET_ATK_PCT[s===0?0:c]*F.f*(P.cls===4?PET_SUMMONER_K:1)*PET_DMG_K*petAtkMul(petLvOf(petKey(s,c)))*petGrowMul(petKey(s,c))*petEqMul(petKey(s,c),0);
   const how=F.kind==='spark'?'weak sparks and heals you '+F.heal[c]+'% HP every '+F.hiv+' s when hurt':{peck:'weak pecks',fire:'fire breath that also scorches 2 nearby enemies',burn:'hits that also burn',claw:'fast claw strikes: it runs up to the enemy',bite:'fast bites: it runs up to the enemy'}[F.kind];
   const ride=petMountable(s,c)?' You can ride it (Mount button): +'+Math.round((mountSpdFor(s,c)-1)*100)+'% move speed, nothing else.':(' From Class '+PET_CLS[MOUNT_MIN_CLS]+' it can be ridden (+'+Math.round((mountSpdFor(s,c)-1)*100)+'% move speed).');
   return petLvLine(s,c)+' Gives you '+gives+'. It attacks for about '+(Math.round(pc*10)/10)+'% of your ATK every '+F.iv+' s ('+how+').'+(petMountable(s,c)?' You can ride it (Mount button): +'+Math.round((mountSpdFor(s,c)-1)*100)+'% move speed, nothing else.':((s===4||s===5)?' From Class D it can be ridden (+'+Math.round((mountSpdFor(s,c)-1)*100)+'% move speed).':''));
@@ -3229,6 +3265,7 @@ let mntDust=0;
 function petLoad(k){return typeof k==='string'&&petsObj()[k]>0?k:null}
 function petSummon(k){
   if(!(petsObj()[k]>0))return;const p=petParse(k),old=P.pet;
+  if(petAway(k)&&petsObj()[k]<2){say('That pet is away on an expedition.','#8d9aa2');return} /* v5_617 */
   P.mnt=false;P.pet=k;P.pf=null;P.hp=Math.min(P.hp,maxHp()); /* the pet's HP bonus changes max HP */
   say((old&&old!==k?'You swapped your pet. ':'')+(p.s===0?'Chicken':PET_SP[p.s].n+' (Class '+PET_CLS[p.c]+')')+' is now by your side.',petCol(p.s,p.c),5000);
   bagLog('Summoned '+petName(p.s,p.c).replace(/ \[Class (.)\]/,' (Class $1)'),petCol(p.s,p.c));save();netInfo(true);renderBag();
@@ -3238,7 +3275,7 @@ function petDismiss(){if(!P.pet)return;const p=petParse(P.pet);P.mnt=false;P.pet
 let petSyncSig='';
 setInterval(()=>{
   if(!started)return;
-  const sig=(P.pet||'-')+'#'+(P.pet?petLvOf(P.pet):0)+'#'+(P.pots.pf|0)+'#'+(P.mnt?1:0)+'#'+Object.keys(petsObj()).filter(k=>petsObj()[k]>0).join(',')+'#'+(P.eggs|0);
+  const sig=(P.pet||'-')+'#'+(P.pet?petLvOf(P.pet):0)+'#'+(P.pots.pf|0)+'#'+(P.mnt?1:0)+'#'+Object.keys(P.petEv||{}).join(',')+JSON.stringify(P.petEq||{})+'#'+(P.pet?petHearts(P.pet):0)+'#'+Object.keys(petsObj()).filter(k=>petsObj()[k]>0).join(',')+'#'+(P.eggs|0);
   if(sig===petSyncSig)return;petSyncSig=sig;
   if(!$('bag').hidden)renderBag();
 },400);
@@ -3298,6 +3335,7 @@ function petRoamStep(f,px,py,dt,trail,face){
 let petHop=0;
 function petUpdate(dt){
   petValidate();mntBtn();if(!P.pet){petHop=0;P.mk=0;P.mfly=false;return}
+  if(P.pf&&petEvolved(P.pet)&&Math.random()<dt*5)spark(P.pf.x,P.pf.y,'#ffd36b',1,45,.6,2.4); /* v5_611 */
   mountEase(P,P.mnt,dt);
   if(P.mnt)P.mfly=petParse(P.pet).s===2;else if((P.mk||0)<.02)P.mfly=false;   /* v5_527 */
   if(P.mnt&&(P.dashT>0||P.dg>0))petUnmount('You slid off your '+PET_SP[petParse(P.pet).s].n.toLowerCase()+'.');
@@ -3468,7 +3506,7 @@ function peerPetDraw2D(q){
    Same rules as the bag (hatchRoll / EGG_SPECIAL_CHANCE / PET_UP / petAdd / petTake in 03_pets.js); the roll is made at once and saved, the animation only reveals it,
    so closing the window during the animation loses nothing. */
 const NEST_ROWS=10;
-let nestTab='hatch',nestBusy=false,nestRes=null,nestT=0,nestRows=[],nestOut=[],nestSnap=null;
+let nestTab='hatch',nestBusy=false,nestRes=null,nestT=0,nestRows=[],nestOut=[],nestSnap=null,nestGearSel=-1,nestTouch=false;
 const nestEl=(t,c,x)=>{const e=document.createElement(t);if(c)e.className=c;if(x!==undefined)e.textContent=x;return e};
 const nestBtn=(t,c,f,dis)=>{const b=nestEl('button','btn'+(c?' '+c:''),t);b.type='button';b.disabled=!!dis;b.addEventListener('click',f);return b};
 function nestInit(){nestRows=[];for(let i=0;i<NEST_ROWS;i++)nestRows.push({a:null,b:null});nestOut=[];nestSnap=null}
@@ -3481,20 +3519,35 @@ function nestOpen(tab,key){
   if(key&&nestTab==='combine'&&petsObj()[key]>0&&petCanCombine(petParse(key)))nestPick(key);
   nestRender();
 }
-function nestClose(){clearTimeout(nestT);nestBusy=false;nestRes=null;nestInit();const n=$('nest');if(n)n.hidden=true;if(!$('bag').hidden)renderBag()} /* v5_604 the bag shows what the Nest changed (summoned pet, levels, Pet Food) */
+function nestClose(){nestGearSel=-1;clearTimeout(nestT);nestBusy=false;nestRes=null;nestInit();const n=$('nest');if(n)n.hidden=true;if(!$('bag').hidden)renderBag()} /* v5_604 the bag shows what the Nest changed (summoned pet, levels, Pet Food) */
+/* v5_616: details open below the icon; above only if there is no room below. Keeps them out from under the tabs. */
+function nestTipPlace(g){
+  const b=$('nestBody'),t=g.querySelector('.pgt');g.classList.remove('up');
+  if(!t.offsetHeight)return;
+  const v=b.getBoundingClientRect(),r=g.getBoundingClientRect(),over=t.getBoundingClientRect().bottom-v.bottom;
+  if(over<=0)return;
+  if(r.top-v.top>=t.offsetHeight+6)g.classList.add('up');else b.scrollTop+=Math.min(over,r.top-v.top);
+}
 function nestRender(){
   const w=$('nest');if(!w||w.hidden)return;
   if(nestTab==='combine')nestValidate();
-  w.classList.toggle('wide',nestTab==='combine');
+  w.classList.toggle('wide',nestTab==='combine');w.classList.toggle('petstab',nestTab==='pets'||nestTab==='adv');$('nTabA').classList.toggle('on',nestTab==='adv');
   w.classList.toggle('hatchtab',nestTab==='hatch');   /* v5_272: hook for the compact landscape-phone hatch layout */
   $('nTabH').classList.toggle('on',nestTab==='hatch');$('nTabC').classList.toggle('on',nestTab==='combine');$('nTabP').classList.toggle('on',nestTab==='pets');
   $('nestCnt').textContent=nestTab==='pets'?'Pet Food: '+(P.pots.pf|0):'Eggs: '+P.eggs;
   const b=$('nestBody');b.textContent='';
-  if(nestTab==='hatch')nestHatchUi(b);else if(nestTab==='pets')nestPetsUi(b);else nestCombUi(b);
+  if(nestTab==='hatch')nestHatchUi(b);else if(nestTab==='pets')nestPetsUi(b);else if(nestTab==='adv')nestAdvUi(b);else nestCombUi(b);
+  const tip=b.querySelector('.pg.show');if(tip)nestTipPlace(tip);
 }
 /* ---- v5_603 MY PETS tab: the summoned pet (level, EXP bar, stats, Pet Food), its skills and every pet you own (tap one to summon it) ---- */
+const PET_EQ_TXT=['pet attack','pet stats','skill cooldown'];
+const PET_EQ_IC=[
+ '<svg viewBox="0 0 24 24" fill="none" stroke="#ff8a6a" stroke-width="2.4" stroke-linecap="round"><ellipse cx="12" cy="9" rx="9" ry="5"/><circle cx="12" cy="17.5" r="3" fill="#ffd36b" stroke="none"/></svg>',
+ '<svg viewBox="0 0 24 24" fill="#5aa9ff" stroke="#cfe6ff" stroke-width="1.6" stroke-linejoin="round"><path d="M12 2l8 3v6c0 5-3.5 9-8 11-4.500-2-8-6-8-11V5z"/></svg>',
+ '<svg viewBox="0 0 24 24" fill="#c07bff" stroke="#ecd9ff" stroke-width="1.6" stroke-linejoin="round"><path d="M12 2l2.6 6.8L22 12l-7.400 3.200L12 22l-2.600-6.800L2 12l7.400-3.200z"/></svg>'];
 let nestPSnap='';
-const nestPetSnap=()=>(P.pet||'-')+'#'+(P.pet?petLvOf(P.pet):0)+'#'+(P.pots.pf|0)+'#'+(P.mnt?1:0)+'#'+Object.keys(petsObj()).length;
+const nestPetSnap=()=>(P.pet||'-')+'#'+(P.pet?petLvOf(P.pet):0)+'#'+(P.pots.pf|0)+'#'+(P.mnt?1:0)+'#'+Object.keys(P.petEv||{}).join(',')+JSON.stringify(P.petEq||{})+'#'+(P.pet?petHearts(P.pet):0)+'#'+Object.keys(petsObj()).length+'#'+(P.pet?PET_EQ.map((e,i)=>petEqLv(P.pet,i)<PET_EQ_MAX&&petEqAfford(P.pet,i)?1:0).join(''):'');
+const petEqAfford=(k,i)=>{const q=petEqCost(k,i);return P.ore>=q.ore&&P.coins>=q.coins};
 function nestPetsUi(b){
   nestPSnap=nestPetSnap();
   const k=P.pet,own=petsObj(),have=k&&own[k]>0;
@@ -3506,21 +3559,44 @@ function nestPetsUi(b){
     card.style.setProperty('--pc',col);
     const ic=nestEl('div','pwi');ic.innerHTML=petIcon(p.s,p.c);card.appendChild(ic);
     const m=nestEl('div','pwm');card.appendChild(m);
-    m.appendChild(nestEl('div','pwn',petName(p.s,p.c)));
+    m.appendChild(nestEl('div','pwn',petName(p.s,p.c)+(petEvolved(k)?' \u2605 Evolved':'')));
     const lr=nestEl('div','pwl'),lv=nestEl('span','','Level '+L+' / '+cap),ex=nestEl('span','');lv.id='pwLv';ex.id='pwEx';lr.append(lv,ex);m.appendChild(lr);
     const bar=nestEl('div','pwx'),fill=nestEl('i');fill.id='pwFill';bar.appendChild(fill);m.appendChild(bar);
-    const g=PET_GF[p.c]*(p.s===0?PET_CHICKEN_K:1)*petStatMul(L),lbl={atk:'ATK',hp:'HP',def:'DEF',acc:'accuracy',eva:'evasion'};
+    const g=PET_GF[p.c]*(p.s===0?PET_CHICKEN_K:1)*petStatMul(L)*petGrowMul(k)*petEqMul(k,1),lbl={atk:'ATK',hp:'HP',def:'DEF',acc:'accuracy',eva:'evasion'};
     const ch=nestEl('div','pwch');
+    ch.appendChild(nestEl('span','','Bond '+'\u2665'.repeat(petHearts(k))+'\u2661'.repeat(PET_BD_MAX/PET_BD_STEP-petHearts(k))));
     for(const st of (PET_PAIR[p.s]||[]))ch.appendChild(nestEl('span','','+'+(Math.round(PET_STAT_S[st]*g*10)/10)+(PET_FLAT[st]&&st==='eva'?'%':PET_FLAT[st]?'':'%')+' '+lbl[st]));
-    const pc=PET_ATK_PCT[p.s===0?0:p.c]*F.f*(P.cls===4?PET_SUMMONER_K:1)*PET_DMG_K*petAtkMul(L);
+    const pc=PET_ATK_PCT[p.s===0?0:p.c]*F.f*(P.cls===4?PET_SUMMONER_K:1)*PET_DMG_K*petAtkMul(L)*petGrowMul(k)*petEqMul(k,0);
     ch.appendChild(nestEl('span','','Hits '+(Math.round(pc*10)/10)+'% ATK / '+F.iv+' s'));
     if(petMountable(p.s,p.c))ch.appendChild(nestEl('span','','Ride +'+Math.round((mountSpdFor(p.s,p.c)-1)*100)+'% speed'));
     m.appendChild(ch);
+    /* v5_615 pet gear: three icons, details on hover (touch: first tap shows them, second tap upgrades) */
+    const gr=nestEl('div','pgr');m.appendChild(gr);
+    PET_EQ.forEach((e,i)=>{
+      const l=petEqLv(k,i),full=l>=PET_EQ_MAX,q=full?null:petEqCost(k,i),sg=i===2?'-':'+';
+      const g2=nestEl('button','pg'+(l?' on':'')+(!full&&petEqAfford(k,i)?' can':'')+(nestGearSel===i?' show':''));g2.type='button';
+      g2.innerHTML=PET_EQ_IC[i];g2.appendChild(nestEl('b','',l+'/'+PET_EQ_MAX));
+      const t=nestEl('span','pgt');
+      t.appendChild(nestEl('strong','',e.n+' \u00b7 Lv '+l+'/'+PET_EQ_MAX));
+      t.appendChild(nestEl('span','','Now: '+sg+Math.round(l*e.k*100)+'% '+PET_EQ_TXT[i]));
+      if(full)t.appendChild(nestEl('span','ok','Max level'));
+      else{
+        t.appendChild(nestEl('span','','Next: '+sg+Math.round((l+1)*e.k*100)+'%'));
+        t.appendChild(nestEl('span',petEqAfford(k,i)?'ok':'no','Cost: '+q.ore+' Ore + '+q.coins.toLocaleString()+' coins'));
+        t.appendChild(nestEl('small','',nestTouch?'Tap again to upgrade':'Click to upgrade'));
+      }
+      g2.setAttribute('aria-label',t.textContent);g2.appendChild(t);
+      g2.addEventListener('pointerdown',ev=>{nestTouch=ev.pointerType==='touch'});
+      g2.addEventListener('pointerenter',()=>nestTipPlace(g2));g2.addEventListener('focus',()=>nestTipPlace(g2));
+      g2.addEventListener('click',ev=>{if(t.contains(ev.target))return; /* v5_616 a tap on the details box itself never spends */if(nestTouch&&nestGearSel!==i){nestGearSel=i;nestRender();return}if(!full)petEqUp(k,i);nestRender()});
+      gr.appendChild(g2);
+    });
     const bt=nestEl('div','pwb');
-    bt.appendChild(nestBtn('Feed 1','pri',()=>{petFeed(1);nestRender()},(P.pots.pf|0)<1||L>=cap));
-    bt.appendChild(nestBtn('Feed 10','',()=>{petFeed(10);nestRender()},(P.pots.pf|0)<2||L>=cap));
-    bt.appendChild(nestBtn('Feed all','',()=>{petFeed(9999);nestRender()},(P.pots.pf|0)<1||L>=cap));
+    bt.appendChild(nestBtn('Feed 1','pri',()=>{petFeed(1);nestRender()},(P.pots.pf|0)<1||(L>=cap&&petBond(k)>=PET_BD_MAX)));
+    bt.appendChild(nestBtn('Feed 10','',()=>{petFeed(10);nestRender()},(P.pots.pf|0)<2||(L>=cap&&petBond(k)>=PET_BD_MAX)));
+    bt.appendChild(nestBtn('Feed all','',()=>{petFeed(9999);nestRender()},(P.pots.pf|0)<1||(L>=cap&&petBond(k)>=PET_BD_MAX)));
     if(petMountable(p.s,p.c))bt.appendChild(nestBtn(P.mnt?'Dismount':'Mount','',()=>{petMountToggle();nestRender()}));
+    if(!petEvolved(k)){const q=petEvCost(k);bt.appendChild(nestBtn(L<cap?'Evolve at Lv '+cap:'Evolve: '+q.food+' Food + '+q.coins.toLocaleString()+' coins','',()=>{petEvolve(k);nestRender()},L<cap))} /* v5_611 */
     if(petCanCombine(p))bt.appendChild(nestBtn('Combine','',()=>nestOpen('combine',k))); /* v5_605 */
     bt.appendChild(nestBtn('Dismiss','',()=>{petDismiss();nestRender()}));
     const pf=nestEl('small','','Pet Food: '+(P.pots.pf|0));bt.appendChild(pf);
@@ -3748,6 +3824,343 @@ $('nTabC').addEventListener('click',()=>{if(nestBusy)return;nestTab='combine';ne
 $('nestClose').addEventListener('click',nestClose);
 $('nest').addEventListener('click',e=>{if(e.target===$('nest'))nestClose()});
 $('bNest').addEventListener('click',()=>{if(started){$('menu').hidden=true;nestOpen()}});
+/* v5_617 PET ADVENTURES: expeditions (P.petEx = [{k,t:end ms,h:hours}]) and races (P.petRc = {d:UTC day,n:runs today}). Client only, saved with the character. */
+const PET_EX_MAX=3,PET_EX_H=[1,4,8],PET_RACE_DAY=5;
+let petExPick='',petAdvSnap='';
+function parsePetEx(a){return (Array.isArray(a)?a:[]).filter(x=>x&&petKeyClean(x.k)&&x.t>0&&PET_EX_H.includes(x.h)).slice(0,PET_EX_MAX).map(x=>({k:x.k,t:+x.t,h:x.h}))}
+function parsePetRc(o){return{d:(o&&o.d)|0,n:(o&&o.n)|0}}
+const petExList=()=>P.petEx||(P.petEx=[]),petAway=k=>petExList().some(x=>x.k===k);
+function petExReward(k,h){const c=petParse(k).c,m=h*(1+petLvOf(k)/100);return{food:Math.round((1+c*.5)*m),ore:Math.round((2+c)*m),coins:Math.round((1+c*.5)*m)*potPrice()}}
+const petRewTxt=r=>r.food+' Food'+(r.ore?', '+r.ore+' Ore':'')+(r.coins?', '+r.coins.toLocaleString()+' coins':'');
+function petGive(r){P.pots.pf=(P.pots.pf|0)+r.food;P.ore+=r.ore;P.coins+=r.coins}
+function petExSend(k,h){
+  if(!(petsObj()[k]>0)||k===P.pet||petAway(k)||petExList().length>=PET_EX_MAX)return;
+  petExList().push({k,t:Date.now()+h*36e5,h});petExPick='';save();petDepart(k,h);
+}
+/* v5_633 a picture of the world where you stand, without your own character and pet (they would cover the pet that leaves). '' = no picture. */
+function petShot(){
+  const hidden=[];
+  try{
+    if(!MODE3D)return cv.toDataURL('image/jpeg',.85);
+    if(!T3.r)return '';
+    for(const o of [T3.pl,T3.pr&&T3.pr.root,T3.petSp])if(o&&o.visible){o.visible=false;hidden.push(o)}
+    T3.r.render(T3.sc,T3.cam);
+    return T3.r.domElement.toDataURL('image/jpeg',.85); /* read in the same tick: the 3D canvas is cleared afterwards */
+  }catch(e){console.warn('world picture',e);return ''}
+  finally{for(const o of hidden)o.visible=true}
+}
+/* v5_629 a 3 s clip after sending a pet: it turns round, hops and runs off down the road */
+function petDepart(k,h){
+  const T=window.THREE;if(!T||!window.PET3D)return;
+  let rd=null,pr=null,raf=0,done=false;const el=nestEl('div'),geos=[],mats=[];el.id='petDep';
+  const shut=()=>{if(done)return;done=true;cancelAnimationFrame(raf);if(pr)pr.dispose();geos.forEach(g=>g.dispose());mats.forEach(m=>m.dispose());if(rd){rd.dispose();rd.forceContextLoss()}el.remove()};
+  try{
+    if(!petRigFor.ok){PET3D.init(T,LOW);petRigFor.ok=1}
+    const p=petParse(k),w=el.appendChild(nestEl('div','pdw'));
+    const shot=petShot();
+    rd=new T.WebGLRenderer({antialias:true,alpha:!!shot});rd.setPixelRatio(Math.min(2,window.devicePixelRatio||1));w.appendChild(rd.domElement);
+    if(shot)rd.domElement.style.background='center/cover no-repeat url('+shot+')';
+    w.appendChild(nestEl('b','',petName(p.s,p.c)+' sets out on a '+h+' h expedition'));w.appendChild(nestBtn('Skip','',shut));document.body.appendChild(el);
+    const W=rd.domElement.clientWidth,H=rd.domElement.clientHeight;rd.setSize(W,H,false);
+    const sc=new T.Scene(),cam=new T.PerspectiveCamera(45,W/H,1,3000);if(!shot){sc.background=new T.Color('#8cc4e8');sc.fog=new T.Fog('#8cc4e8',350,900)}
+    cam.position.set(0,105,250);cam.lookAt(0,30,-60);
+    sc.add(new T.AmbientLight(0xffffff,.75*LK));const sun=new T.DirectionalLight(0xfff1d8,.8*LK);sun.position.set(200,400,250);sc.add(sun);
+    const geo=g=>(geos.push(g),g),mat=c=>{const m=new T.MeshLambertMaterial({color:c});mats.push(m);return m};
+    const add=(g,m,x,y,z)=>{const o=new T.Mesh(g,m);o.position.set(x,y,z);sc.add(o);return o};
+    let shadow=null;
+    if(shot){const m=new T.MeshBasicMaterial({color:0x000000,transparent:true,opacity:.35,depthWrite:false});mats.push(m);shadow=add(geo(new T.CircleGeometry(20,20).rotateX(-Math.PI/2)),m,0,.5,40)}
+    else{ /* no picture: a simple road with trees */
+    add(geo(new T.PlaneGeometry(2400,2400).rotateX(-Math.PI/2)),mat('#5f9c4a'),0,0,-600);
+    add(geo(new T.PlaneGeometry(90,1600).rotateX(-Math.PI/2)),mat('#c9a86a'),0,.6,-600);
+    const leaf=geo(new T.ConeGeometry(30,85,7)),lm=mat('#2f6b3a'),trunk=geo(new T.CylinderGeometry(6,8,24,6)),tm=mat('#6b4a2f');
+    for(let i=0;i<14;i++){const x=(i%2?1:-1)*(95+(i*37)%80),z=80-i*58;add(trunk,tm,x,12,z);add(leaf,lm,x,62,z)}
+    }
+    const puff=geo(new T.SphereGeometry(6,8,6)),puffs=[];
+    for(let i=0;i<10;i++){const m=new T.MeshBasicMaterial({color:0xf3e6c4,transparent:true,opacity:0,depthWrite:false});mats.push(m);puffs.push(add(puff,m,0,-50,0))}
+    pr=PET3D.make(p.s,p.c);const o=pr.root;o.scale.setScalar(34/(pr.fr||1));sc.add(o);
+    let t0=0,next=0,n=0;
+    const frame=ms=>{
+      if(done)return;raf=requestAnimationFrame(frame);if(!t0)t0=ms;
+      const t=(ms-t0)/1000,run=Math.max(0,t-1.1),z=40-run*run*150-run*90;
+      o.rotation.y=Math.PI*Math.max(0,Math.min(1,(t-.7)/.4));
+      o.position.set(Math.sin(run*3)*10,t<.7?Math.abs(Math.sin(t*Math.PI/.35))*22:0,z);
+      pr.anim(t,run>0?1:0,0);
+      if(shadow)shadow.position.set(o.position.x,.5,z);
+      if(run>0&&t>next){next=t+.09;const q=puffs[n++%puffs.length];q.position.set(o.position.x+(Math.random()-.5)*18,6,z+14);q.userData.t=t}
+      for(const q of puffs)if(q.userData.t!==undefined){const a=t-q.userData.t;q.material.opacity=Math.max(0,.7-a*1.4);q.scale.setScalar(1+a*3)}
+      rd.render(sc,cam);if(t>3.4)shut();
+    };
+    raf=requestAnimationFrame(frame);
+  }catch(e){console.error('pet departure',e);shut()}
+}
+function petExClaim(i){
+  const x=petExList()[i];if(!x||Date.now()<x.t)return;
+  const r=petExReward(x.k,x.h),p=petParse(x.k);petExList().splice(i,1);petGive(r);
+  say('Your '+petName(p.s,p.c)+' returned with '+petRewTxt(r)+'.','#9ee08a',6000);save();
+}
+const petRaceUsed=()=>{const d=Math.floor(Date.now()/864e5),o=P.petRc;return o&&o.d===d?o.n:0};
+/* v5_618 live races against players (petrace.go). The server moves the pets; this draws them. */
+let petRooms=[],petRoom=null,petFin=null;
+const petPr=(w,i)=>netSend({t:'prc',w,i:i|0,lv:Math.round(Math.min(100,(petStatMul(petLvOf(P.pet))*petGrowMul(P.pet)-1)*30))});
+function petRaceNet(m){
+  if(m.t==='prk'){petLobCands=m.a;petLobUi();return}
+  if(m.t==='pri'){petInviteUi(m);return}
+  if(m.t==='prs'){petRooms=m.rooms;petRoom=null}else if(m.t==='prl')petRoom=m;else{petRoom=null;petLobUi();petRaceDraw(m);if(m.t!=='prf')return;petRaceBanner(m,petRaceWin(m))}
+  petLobUi();if(nestTab==='adv')nestRender();
+}
+/* v5_621 the race lobby, laid out like the Rift raid lobby: racer slots on the left, race info, rewards and Leave / Start on the right */
+let petLobCands=null;
+function petInviteUi(m){
+  const d=nestEl('div');d.id='petInv';d.appendChild(nestEl('span','',m.n+' invites you to a pet race.'));
+  d.append(nestBtn('Join','pri',()=>{d.remove();if(P.pet)petPr(2,m.id);else say('Summon a pet first.','#8d9aa2')}),nestBtn('No','',()=>d.remove()));
+  const old=$('petInv');if(old)old.remove();document.body.appendChild(d);setTimeout(()=>d.remove(),30000);
+}
+function petLobUi(){
+  let w=$('petLob');
+  if(!petRoom){if(w)w.remove();petLobCands=null;return}
+  if(!w){w=nestEl('div');w.id='petLob';document.body.appendChild(w)}
+  w.textContent='';
+  const L=petRoom,lead=L.r[0].id===L.you,sl=w.appendChild(nestEl('div','plsl')),inf=w.appendChild(nestEl('div','plin'));
+  for(let i=0;i<6;i++){
+    const x=L.r[i],d=sl.appendChild(nestEl(x?'div':'button','plslot'+(!x?' em':x.id===L.you?' me':'')));
+    d.appendChild(nestEl('b','',x?(i?'':'\u265b ')+x.n:'All  Any  +'));
+    if(x){const p=petParse(x.pet);d.appendChild(nestEl('i','','Lv. '+x.lv+' \u00b7 PS '+x.ps.toLocaleString()+' \u00b7 '+petName(p.s,p.c)));if(x.id===L.you)d.appendChild(nestEl('small','','My Character'))}
+    else d.onclick=()=>petPr(5);
+  }
+  if(petLobCands){
+    inf.appendChild(nestEl('b','','Invite a player'));
+    if(!petLobCands.length)inf.appendChild(nestEl('span','','Nobody with a summoned pet is free right now.'));
+    for(const q of petLobCands){const r=inf.appendChild(nestEl('div','plrow'));r.append(nestEl('span','',q.n+' \u00b7 Lv. '+q.lv),nestBtn('Invite','',()=>{petPr(6,q.id);say('Invite sent to '+q.n+'.','#8fd0ff')}))}
+    inf.appendChild(nestBtn('Back','',()=>{petLobCands=null;petLobUi()}));return;
+  }
+  const ban=inf.appendChild(nestEl('div','plban'));ban.append(nestEl('b','','Recruiting Race'),nestEl('span','','Rift strip \u00b7 2 to 6 racers \u00b7 Public'));
+  inf.appendChild(nestEl('div','plrow','Rewarded races left today: '+(PET_RACE_DAY-petRaceUsed())+' / '+PET_RACE_DAY));
+  const au=inf.appendChild(nestEl('div','plrow','Auto-Start When Full')).appendChild(nestBtn(L.auto?'On':'Off',L.auto?'pri':'',()=>petPr(7),!lead));au.setAttribute('aria-pressed',!!L.auto);
+  const c=petParse(L.r.find(x=>x.id===L.you).pet).c+1;
+  for(const [n,food,ore,coin] of [['1st place',5,3*c,2*c*potPrice()],['2nd place',2,0,0],['3rd and below',1,0,0]]){
+    const r=inf.appendChild(nestEl('div','plrow plrw',n));
+    for(const [ic,v] of [[ICONS.pf,food],[ICONS.ore,ore],[ICONS.coin,coin]])if(v){const e=r.appendChild(nestEl('span','plic'));e.innerHTML=ic();e.appendChild(nestEl('b','',v.toLocaleString()))}
+  }
+  const bt=inf.appendChild(nestEl('div','plbt'));
+  bt.append(nestBtn('Leave','',()=>petPr(3)),nestBtn('Start','pri',()=>petPr(4),!lead||L.r.length<2));
+}
+function petRaceWin(m){
+  const at=m.r.find(x=>x.id===m.you);if(!at||petRaceUsed()>=PET_RACE_DAY)return;
+  const c=petParse(at.pet).c+1,r=at.pl===1?{food:5,ore:3*c,coins:2*c*potPrice()}:{food:at.pl===2?2:1,ore:0,coins:0};
+  P.petRc={d:Math.floor(Date.now()/864e5),n:petRaceUsed()+1};petGive(r);say('Pet race: you finished #'+at.pl+' and won '+petRewTxt(r)+'.','#ffd36b',6000);save();return petRewTxt(r);
+}
+/* v5_628 winners banner over the finished race; the race view leaves by itself after a few seconds or with Close */
+function petRaceBanner(m,won){
+  const v=petR3;if(!v||v.id!==m.id)return;
+  setTimeout(()=>{
+    if(petR3!==v)return;
+    const b=v.el.appendChild(nestEl('div','prwin'));b.appendChild(nestEl('h3','','Race results'));
+    for(const x of [...m.r].sort((a,c)=>a.pl-c.pl)){
+      const row=b.appendChild(nestEl('div',(x.pl===1?'w1':'')+(x.id===m.you?' me':'')));
+      row.append(nestEl('span','',['\ud83e\udd47','\ud83e\udd48','\ud83e\udd49'][x.pl-1]||'#'+x.pl),nestEl('span','',x.n));
+    }
+    if(won)b.appendChild(nestEl('span','','You won '+won+'.'));
+    let left=8;const shut=()=>{clearInterval(timer);if(petR3===v){petR3Shut=v.id;petRaceShut()}};
+    const btn=b.appendChild(nestBtn('Close ('+left+')','pri',shut));
+    const timer=setInterval(()=>{if(petR3!==v)return clearInterval(timer);if(--left<=0)shut();else btn.textContent='Close ('+left+')'},1000);
+  },900);
+}
+/* v5_619 the race in 3D: its own small scene with the game's PET3D models in a Rift-style corridor. Server messages only set targets. */
+let petR3=null,petR3Shut=0;
+const PR_LEN=200;
+/* v5_621 builds the real Rift strip (terrain, walls, pillars, trees) with the game's own builder, takes the 3D group and puts every global back in the same tick, so the world you are in is untouched */
+function petWorldGrab(wi,strip){
+  if(!T3.r)init3();
+  const arrs=[mons,ores,items,projs,fx,tele,texts,deco,parts,beams,delayed,bld],keep=arrs.map(a=>a.slice()),t3=Object.assign({},T3);
+  const g={curWorld,RIM,TYPES,ZONES,BOSSES,STRIP,worldGen,hfn,sel:P.sel,pend:P.pend};
+  try{
+    buildWorld(wi,[],strip);T3.world=null;rebuild3();
+    const wg=T3.world,h=T3.hg,fog=T3.fog.clone();T3.sc.remove(wg);
+    /* v5_622 everything solid (same radius rule as walking) and the Rift's own monsters, read while the strip is loaded */
+    const kit=kitOf(wi),solid=[],at=p=>strip.y0+p*(strip.y2-strip.y0);
+    deco.forEach((d,ix)=>{if(LOW&&ix%3)return;const r=decoR(d,true,kit);if(r>0)solid.push({x:d.x-C,y:C-d.y,rx:r,ry:r})});
+    for(const q of bld)solid.push({x:q.x-C,y:C-q.y,rx:q.hw,ry:q.hh||q.hw});
+    const types=TYPES,look=(p,boss)=>{const d=at(p);let k=0;while(k<8&&d>=ZD[k])k++;const t=types[boss?boss.ti:k],a={t,col:boss?boss.c:t.c,boss:!!boss,r:boss?30:t.r};return{ti:Math.max(0,types.indexOf(a.t)),col:a.col,boss:a.boss,size:a.r*(a.boss?1.15:1)}};
+    return{wg,fog,solid,look,boss:BOSSES,gh:(x,z)=>{const c=v=>Math.max(0,Math.min(h.N,Math.round((v+h.S)/h.c)));return h.h[c(z)*(h.N+1)+c(x)]}};
+  }finally{
+    ({curWorld,RIM,TYPES,ZONES,BOSSES,STRIP,worldGen,hfn}=g);P.sel=g.sel;P.pend=g.pend;Object.assign(T3,t3);
+    arrs.forEach((a,i)=>{a.length=0;for(const x of keep[i])a.push(x)});buildDecoGrid();buildBldGrid();
+  }
+}
+/* v5_622 one route per lane that never enters a solid: cheapest way forward row by row (30 units), at most 40 units sideways per row */
+function petPath(S,solid,lane){
+  const DY=30,DX=20,R=24,rows=Math.ceil((S.y2-S.y0)/DY)+1,half=Math.ceil(S.w2/DX),n=half*2+1,from=[];
+  let cost=new Float64Array(n);for(let c=0;c<n;c++)cost[c]=Math.abs((c-half)*DX-lane);
+  for(let r=0;r<rows;r++){
+    const y=S.y0+r*DY,w=(y<S.y1?S.w1:S.w2)-40,near=solid.filter(s=>Math.abs(s.y-y)<s.ry+R+DY/2),nc=new Float64Array(n),fr=new Int16Array(n);
+    for(let c=0;c<n;c++){
+      const x=(c-half)*DX;let best=1e12,bc=c;
+      for(let k=Math.max(0,c-2);k<=Math.min(n-1,c+2);k++){const v=cost[k]+Math.abs(k-c)*3;if(v<best){best=v;bc=k}}
+      const hit=Math.abs(x)>w||near.some(s=>Math.hypot((x-s.x)/(s.rx+R),(y-s.y)/(s.ry+R+DY/2))<1);
+      nc[c]=best+Math.abs(x-lane)*.02+(hit?1e7:0);fr[c]=bc;
+    }
+    cost=nc;from.push(fr);
+  }
+  const hit=(r,x)=>{const y=S.y0+r*DY;return Math.abs(x)>(y<S.y1?S.w1:S.w2)-40||solid.some(s=>Math.abs(s.y-y)<s.ry+R+DY/2&&Math.hypot((x-s.x)/(s.rx+R),(y-s.y)/(s.ry+R+DY/2))<1)};
+  let c=0;for(let k=1;k<n;k++)if(cost[k]<cost[c])c=k;
+  const xs=new Array(rows);for(let r=rows-1;r>=0;r--){xs[r]=(c-half)*DX;c=from[r][c]}
+  /* v5_627 the grid route zigzags: pull it tight into long soft curves, never into a solid */
+  for(let it=0;it<300;it++)for(let r=1;r<rows-1;r++){let x=(xs[r-1]+xs[r+1])/2;x+=(lane-x)*.001;if(!hit(r,x))xs[r]=x}
+  const at=i=>xs[Math.max(0,Math.min(rows-1,i))];
+  return p=>{const f=Math.max(0,Math.min(rows-1,p*(S.y2-S.y0)/DY)),a=Math.floor(f),u=f-a,p0=at(a-1),p1=at(a),p2=at(a+1),p3=at(a+2);
+    return p1+.5*u*(p2-p0+u*(2*p0-5*p1+4*p2-p3+u*(3*(p1-p2)+p3-p0)))};
+}
+/* v5_623 drag to turn the race camera, wheel or pinch to zoom, double tap to reset */
+function petCamBind(v,cv){
+  const c=v.cam,pts=new Map();let span=0,tap=0;
+  const zoom=k=>{c.zoom=Math.max(.45,Math.min(1.8,c.zoom*k))};
+  const gap=()=>{const a=[...pts.values()];return Math.hypot(a[0].x-a[1].x,a[0].y-a[1].y)};
+  cv.style.touchAction='none';cv.style.cursor='grab';
+  cv.addEventListener('pointerdown',e=>{e.preventDefault();e.stopPropagation();cv.setPointerCapture(e.pointerId);pts.set(e.pointerId,{x:e.clientX,y:e.clientY});
+    if(pts.size===2)span=gap();else{const now=Date.now();if(now-tap<300){c.yaw=c.pitch=0;c.zoom=1}tap=now}});
+  cv.addEventListener('pointermove',e=>{const q=pts.get(e.pointerId);if(!q)return;e.stopPropagation();const dx=e.clientX-q.x,dy=e.clientY-q.y;q.x=e.clientX;q.y=e.clientY;
+    if(pts.size===1){c.yaw-=dx*.007;c.pitch=Math.max(-.5,Math.min(1.2,c.pitch+dy*.005))}
+    else if(pts.size===2){const g=gap();if(g>0&&span>0)zoom(span/g);span=g}});
+  const up=e=>{pts.delete(e.pointerId)};cv.addEventListener('pointerup',up);cv.addEventListener('pointercancel',up);
+  cv.addEventListener('wheel',e=>{e.preventDefault();e.stopPropagation();zoom(e.deltaY>0?1.1:1/1.1)},{passive:false});
+}
+/* v5_623 one monster, one frame: wander near home; when a pet comes, walk at it, face it and attack (never past its leash, so it cannot run over the lanes) */
+function petMonStep(v,x,t,dt){
+  const g=x.g,p=g.position,s=x.s;let near=null,best=x.boss?520:280;
+  for(const q of v.pets){const o=q.pr.root.position,k=Math.hypot(o.x-x.hx,o.z-x.hz);if(k<best&&o.z>x.hz-40){best=k;near=o}}
+  let tx,tz,sp=x.spd;
+  if(near){
+    const dx=near.x-x.hx,dz=near.z-x.hz,k=Math.min(x.boss?90:35,Math.max(0,best-70))/(best||1);tx=x.hx+dx*k;tz=x.hz+dz*k;sp*=1.5;
+  }else{
+    if((x.wait-=dt)<=0){x.wait=1+Math.random()*2.5;const a=Math.random()*Math.PI*2,r=Math.random()*x.roam,nx=x.hx+Math.cos(a)*r,nz=x.hz+Math.sin(a)*r*(x.roam<40?.5:1);if(x.free(nx,nz)){x.tx=nx;x.tz=nz}}
+    tx=x.tx;tz=x.tz;
+  }
+  const mx=tx-p.x,mz=tz-p.z,len=Math.hypot(mx,mz),go=len>2;
+  if(go){const k=Math.min(1,sp*dt/len);p.x+=mx*k;p.z+=mz*k;p.y=v.gh(p.x,p.z)}
+  const fight=near&&Math.hypot(near.x-p.x,near.z-p.z)<(x.boss?220:120);
+  if(fight)s.atkT=((t+g.userData.seed)%1.1)<.25?.25-((t+g.userData.seed)%1.1):0;else s.atkT=0;
+  const want=near?Math.atan2(near.x-p.x,near.z-p.z):go?Math.atan2(mx,mz):g.rotation.y;
+  const da=want-g.rotation.y;g.rotation.y+=Math.atan2(Math.sin(da),Math.cos(da))*Math.min(1,dt*8);
+  s.state=go&&near?'chase':'idle';s.wx=go?1:0;
+  const me=v.pets[v.me].pr.root.position;AL3D.animMonster(g,s,t,Math.hypot(me.x-p.x,me.z-p.z));
+}
+/* v5_626 stun: the pet stays standing, with small stars circling over its head */
+function petStunFx(q,t,cam){
+  q.stars.visible=!!q.st;if(!q.st)return;
+  const o=q.pr.root.position;q.stars.position.set(o.x,o.y+52,o.z);
+  q.stars.children.forEach((c,i)=>{const a=t*4+i*2.094;c.position.set(Math.cos(a)*13,Math.sin(a*2)*2,Math.sin(a)*13);c.quaternion.copy(cam.quaternion)});
+}
+/* v5_627 the boss slam uses the gear rings of the real boss skills, as wide as the whole area it can hit */
+function petGear(v,sc,z,R){
+  const T=window.THREE;let y=v.gh(0,z);for(let j=0;j<24;j++){const a=j/24*6.2832;for(const k of [.35,.7,1])y=Math.max(y,v.gh(Math.cos(a)*R*k,z+Math.sin(a)*R*k))}
+  const mk=(g,col,o)=>{const x=new T.MeshBasicMaterial({color:col,transparent:true,depthWrite:false,side:T.DoubleSide});v.geos.push(g);v.mats.push(x);
+    const m=new T.Mesh(g,x);m.position.set(0,y+8+o,z);m.scale.set(R,1,R);m.visible=false;m.frustumCulled=false;sc.add(m);return m};
+  return{R,k:0,on:0,b:mk(bossDiscGeo(),'#24466e',0),p:mk(bossDiscGeo(),'#5fc7d6',1),g1:mk(bossGearGeo(48,.95,.975,1.02),'#d4f3f7',2),g2:mk(bossGearGeo(32,.93,.955,.99),'#8fb4ee',3)};
+}
+function petGearStep(v,t,dt){
+  const g=v.gear;g.k=v.sw?Math.min(1,g.k+dt/1.2):g.k;g.on=Math.max(0,Math.min(1,g.on+(v.sw?dt*6:-dt*3)));if(!g.on)g.k=0;
+  for(const m of [g.b,g.p,g.g1,g.g2])m.visible=g.on>0;
+  if(!g.on)return;
+  g.b.material.opacity=g.on*.2;g.p.material.opacity=g.on*(.22+.16*g.k);g.g1.material.opacity=g.on*.9;g.g2.material.opacity=g.on*.75;
+  g.p.scale.set(Math.max(1,g.R*g.k),1,Math.max(1,g.R*g.k));g.g1.rotation.y=t*.5;g.g2.scale.set(g.R*.72,1,g.R*.72);g.g2.rotation.y=-t*.7;
+}
+function petRaceShut(){const v=petR3;if(!v)return;petR3=null;cancelAnimationFrame(v.raf);for(const q of v.pets)if(q.pr)q.pr.dispose();v.geos.forEach(g=>g.dispose());for(const x of v.mons)x.g.userData.mat.dispose();v.mats.forEach(x=>x.dispose());if(v.rd){v.rd.dispose();v.rd.forceContextLoss()}v.el.remove()}
+function petRaceOpen(m){
+  petRaceShut();
+  const el=nestEl('div'),head=nestEl('div','prh');el.id='petRace';el.appendChild(head);document.body.appendChild(el);
+  el.appendChild(nestBtn('Close','',()=>{petR3Shut=m.id;petRaceShut()}));
+  const v=petR3={id:m.id,el,head,pets:[],geos:[],mats:[],me:0,raf:0,rd:null,last:0,mons:[],cam:{yaw:0,pitch:0,zoom:1}};
+  try{
+    const T=window.THREE;if(!petRigFor.ok){PET3D.init(T,LOW);petRigFor.ok=1}
+    const rd=v.rd=new T.WebGLRenderer({antialias:true});rd.setPixelRatio(Math.min(2,window.devicePixelRatio||1));el.appendChild(rd.domElement);
+    petCamBind(v,rd.domElement);
+    if(!(typeof T3!=='undefined'&&T3.rig))AL3D.init(T,LOW);
+    const sc=new T.Scene(),cam=new T.PerspectiveCamera(55,1,10,9000),acc=new T.Color(WORLDS[m.wi]?WORLDS[m.wi].acc:'#ffc43d');
+    const map=petWorldGrab(m.wi,m.strip);v.world=map.wg;sc.add(map.wg);sc.background=map.fog;sc.fog=new T.FogExp2(map.fog.getHex(),.00055);
+    sc.add(new T.AmbientLight(0xffffff,.7*LK));const sun=new T.DirectionalLight(0xfff1d8,.8*LK);sun.position.set(300,700,250);sc.add(sun);
+    const S=m.strip,n=m.r.length,Z=p=>-(S.y0+p*(S.y2-S.y0)),X=i=>(i-(n-1)/2)*110;v.Z=Z;v.gh=map.gh;
+    const mat=c=>{const x=new T.MeshBasicMaterial({color:c,transparent:true,opacity:.75,depthWrite:false});v.mats.push(x);return x};
+    const plane=(x,z,w,d,c)=>{const g=new T.PlaneGeometry(w,d).rotateX(-Math.PI/2);v.geos.push(g);const o=new T.Mesh(g,mat(c));o.position.set(x,map.gh(x,z)+6,z);sc.add(o);return o};
+    for(let k=0;k<n*2;k++)for(let r=0;r<2;r++)plane((k-n+.5)*55,Z(1)+200-r*40,55,40,(k+r)%2?0xffffff:0x111111);
+    const boss=map.boss[m.bi],bz=Z(m.boss);
+    const paths=m.r.map((x,i)=>petPath(S,map.solid.concat({x:0,y:-bz,rx:55,ry:55}),X(i)));
+    /* v5_623 the monsters are alive: one blocks each lane, the rest of the pack roams beside the lanes */
+    const free=(x,z)=>!map.solid.some(q=>Math.hypot((x-q.x)/(q.rx+20),(-z-q.y)/(q.ry+20))<1);
+    const mon=(l,x,z,roam)=>{const g=AL3D.makeMonster(l.ti,l.col,l.boss,m.wi);g.scale.setScalar(l.size);g.position.set(x,map.gh(x,z),z);sc.add(g);
+      v.mons.push({g,boss:l.boss,hx:x,hz:z,tx:x,tz:z,wait:Math.random()*1.5,roam,spd:l.boss?40:65,s:{state:'idle',wx:0,wy:0,atkT:0},free})};
+    /* v5_624 one monster per spot in each lane (the server picks the spots), and many more scattered over the whole map beside the lanes */
+    m.r.forEach((q,i)=>(q.ob||[]).forEach(o=>mon(map.look(o),paths[i](o),Z(o),20)));
+    const clear=(x,z)=>{const p=(-z-S.y0)/(S.y2-S.y0);return free(x,z)&&paths.every(f=>Math.abs(x-f(p))>80)};
+    for(let k=0,left=LOW?24:70;k<600&&left;k++){
+      const p=.04+Math.random()*.92,z=Z(p),x=(Math.random()*2-1)*((p<m.arena?S.w1:S.w2)-60);
+      if(!clear(x,z)||Math.hypot(x,z-bz)<200||v.mons.some(o=>Math.hypot(x-o.hx,z-o.hz)<70))continue;
+      mon(map.look(p),x,z,90);v.mons[v.mons.length-1].free=clear;left--;
+    }
+    mon(map.look(m.boss,boss),0,bz,110);
+    v.gear=petGear(v,sc,bz,Z(m.arena)-bz);
+    const star=new T.Shape();for(let k=0;k<10;k++){const a=Math.PI/2+k*Math.PI/5,r=k%2?2.3:5.5;star[k?'lineTo':'moveTo'](Math.cos(a)*r,Math.sin(a)*r)}
+    const sg=new T.ShapeGeometry(star),sm=new T.MeshBasicMaterial({color:0xffd23f,side:T.DoubleSide});v.geos.push(sg);v.mats.push(sm);
+    m.r.forEach((x,i)=>{
+      const p=petParse(x.pet),pr=PET3D.make(p.s,p.c),tag=el.appendChild(nestEl('b','prn',x.n));
+      pr.root.scale.setScalar(34/(pr.fr||1));pr.root.position.x=paths[i](0);pr.root.rotation.y=Math.PI;sc.add(pr.root);const stars=new T.Group();for(let k=0;k<3;k++)stars.add(new T.Mesh(sg,sm));stars.visible=false;sc.add(stars);
+      v.pets.push({pr,tag,stars,path:paths[i],x:x.x,to:x.x});
+      if(x.id===m.you)v.me=i;
+    });
+    const V=new T.Vector3();let W=0,H=0;
+    const frame=ms=>{
+      if(petR3!==v)return;v.raf=requestAnimationFrame(frame);
+      const t=ms/1000,dt=Math.min(.1,t-v.last);v.last=t;
+      if(el.clientWidth!==W||el.clientHeight!==H){W=el.clientWidth;H=el.clientHeight;rd.setSize(W,H);cam.aspect=W/H;cam.updateProjectionMatrix()}
+      for(const q of v.pets){const mv=q.to-q.x>.0005;q.x+=(q.to-q.x)*Math.min(1,dt*5);const o=q.pr.root;o.position.x=q.path(q.x);o.position.z=v.Z(q.x);{const want=Math.atan2(q.path(q.x+.008)-o.position.x,v.Z(q.x+.008)-o.position.z),da=want-o.rotation.y;o.rotation.y+=Math.atan2(Math.sin(da),Math.cos(da))*Math.min(1,dt*6)}q.y=Math.max(0,Math.min(1,(q.y||0)+(q.hp?dt:-dt)*3));o.position.y=v.gh(o.position.x,o.position.z)+Math.sin(q.y*Math.PI/2)*95;petStunFx(q,t,cam);q.pr.anim(t,mv&&!q.st?1:0,0)}
+      for(const x of v.mons)petMonStep(v,x,t,dt);
+      petGearStep(v,t,dt);
+      const me=v.pets[v.me],z=v.Z(me.x),d=Math.max(430,(n*55+60)/(.52*cam.aspect)),gy=v.gh(0,z);
+      const cx=me.pr.root.position.x*.6,ty=gy+20,tz=z-220,oy=d*.5-20,oz=d+220,c=v.cam;
+      const r=Math.hypot(oy,oz)*c.zoom,pt=Math.max(.08,Math.min(1.45,Math.atan2(oy,oz)+c.pitch)),px=cx+Math.sin(c.yaw)*Math.cos(pt)*r,pz=tz+Math.cos(c.yaw)*Math.cos(pt)*r;
+      cam.position.set(px,Math.max(ty+Math.sin(pt)*r,v.gh(px,pz)+40),pz);cam.lookAt(cx,ty,tz);cam.updateMatrixWorld();
+      for(const q of v.pets){V.set(q.pr.root.position.x,q.pr.root.position.y+80,q.pr.root.position.z).project(cam);q.tag.style.left=(V.x+1)*W/2+'px';q.tag.style.top=(1-V.y)*H/2+'px';q.tag.style.display=V.z<1?'':'none'}
+      rd.render(sc,cam);
+    };
+    v.raf=requestAnimationFrame(frame);
+  }catch(e){console.error('pet race 3d',e);head.dataset.err='1'}
+}
+function petRaceDraw(m){
+  if(m.id===petR3Shut)return;
+  if(!petR3||petR3.id!==m.id)petRaceOpen(m);
+  const v=petR3,me=m.r.find(x=>x.id===m.you)||m.r[0];
+  v.sw=m.sw;
+  m.r.forEach((x,i)=>{const q=v.pets[i];if(!q)return;q.to=x.x;q.st=x.st;q.hp=x.hp;q.tag.textContent=(x.st?'Hit! ':'')+x.n});
+  v.head.textContent=m.map+(m.t==='prf'?' | '+[...m.r].sort((a,b)=>a.pl-b.pl).map(x=>x.pl+'. '+x.n).join('   '):me.x?' | '+(m.sw?'BOSS SLAM! | ':'')+'You are #'+(1+m.r.filter(x=>x.x>me.x).length)+' of '+m.r.length+' | '+Math.round(me.x*100)+'%':' | Get ready...')+(v.head.dataset.err?' | 3D is not available on this device':'');
+}
+const petLeft=t=>{const m=Math.ceil((t-Date.now())/6e4);return m<=0?'Ready':m>=60?Math.floor(m/60)+' h '+m%60+' m':m+' m'};
+const petAdvState=()=>petExList().map(x=>petLeft(x.t)).join()+'#'+petRaceUsed()+'#'+P.pet;
+function nestAdvUi(b){
+  petAdvSnap=petAdvState();
+  const row=(title,sub)=>{const d=nestEl('div','pwk');d.append(nestEl('b','',title),nestEl('small','',sub));b.appendChild(d);return d};
+  const nm=k=>{const p=petParse(k);return petName(p.s,p.c)};
+  b.appendChild(nestEl('div','pwh','Pet race lobby ('+(PET_RACE_DAY-petRaceUsed())+' rewards left today)'));
+  const has=P.pet&&petsObj()[P.pet]>0;
+  if(petRoom){
+    row('You are in a race lobby',petRoom.r.length+' / 6 racers').appendChild(nestBtn('Open','pri',()=>petLobUi()));
+  }else{
+    const d=row(has?nm(P.pet):'No pet summoned',has?'Create a race or join one':'Summon a pet in My Pets to race');
+    d.appendChild(nestBtn('Create','pri',()=>petPr(1),!has));d.appendChild(nestBtn('Refresh','',()=>petPr(0)));
+    for(const r of petRooms)row(r.n+"'s race",r.c+' / 6').appendChild(nestBtn('Join','',()=>petPr(2,r.id),!has));
+  }
+  b.appendChild(nestEl('div','pwh','Expeditions ('+petExList().length+' / '+PET_EX_MAX+')'));
+  petExList().forEach((x,i)=>row(nm(x.k),petLeft(x.t)+' | brings '+petRewTxt(petExReward(x.k,x.h)))
+    .appendChild(nestBtn('Claim','',()=>{petExClaim(i);nestRender()},Date.now()<x.t)));
+  if(petExList().length>=PET_EX_MAX)return;
+  const free=Object.keys(petsObj()).filter(k=>petsObj()[k]>0&&k!==P.pet&&!petAway(k));
+  if(!free.length){b.appendChild(nestEl('div','pwe','No pet is free to send. Your summoned pet stays with you.'));return}
+  for(const k of free){
+    const d=row(nm(k),'Level '+petLvOf(k));
+    if(petExPick!==k){d.appendChild(nestBtn('Send','',()=>{petExPick=k;nestRender()}));continue}
+    for(const h of PET_EX_H)d.appendChild(nestBtn(h+' h','',()=>{petExSend(k,h);nestRender()}));
+  }
+}
+setInterval(()=>{const w=$('nest');if(w&&!w.hidden&&nestTab==='adv'&&petAdvState()!==petAdvSnap)nestRender()},1000);
+$('nTabA').addEventListener('click',()=>{if(nestBusy)return;nestTab='adv';nestRes=null;petPr(0);nestRender()});
 /* ---------- QUESTS (v5_385): one seal quest per world, World 1 -> 14 (each one opens the next world) ----------
    The quest of world N has to be finished before world N+1 can be entered (World Gate, G). Quest N is given in the hub of world N by that world's
    Gatekeeper (key 'ren') and, when a step needs one, its Smith (key 'hua'); the NPC names change per world, the two spots in the hub do not.
@@ -5954,22 +6367,24 @@ function achTick(dt){
 /* v5_498 the Achievements button in the System window is gone: Achievements opens from the Menu grid (and /ach) */
 /* ---------- v5_568 DAILY / WEEKLY QUESTS, LOGIN STREAK AND LOGIN CALENDAR ----------
    Window: Menu > Daily (or chat /daily). Three tabs:
-     Daily     3 quests that renew every day at local midnight (same 3 for every player, picked from the date), plus a bonus for finishing all 3.
-     Weekly    3 bigger quests that renew every Monday, plus a bonus chest (gear piece, eggs, Home Scrolls) for finishing all 3.
+     Daily     5 quests that renew every day at local midnight (same for every player, picked from the date), plus a bonus for 3 and another for all 5 (v5_631).
+     Weekly    5 bigger quests that renew every Monday, plus a bonus for 3 and a bonus chest (gear piece, eggs, Home Scrolls) for all 5.
      Calendar  this month with a stamp on every day you claimed the login reward. One claim per day. Claiming the day after the last claim keeps the STREAK going, a missed day starts it again at 1.
    STREAK BONUS: +5% on every quest reward and login reward per streak day after the first, up to +50% (streak 11+). Streak milestones (7 / 14 / 30 / 60 / 100 days) pay extra eggs and Home Scrolls once.
    Login rewards grow with the number of days claimed this month; the 7th, 14th, 21st and 28th claim also hold a gear piece (Rare or better) and Pet Eggs.
    Progress comes from small hooks (dqCount): kills / bosses (achKill), forge successes, hatches, fast travels, mined veins (achCount), potions (usePot), dodges (doDodge), treasure caches (treOpen).
    The saved block is 'dq' (older clients ignore it). The clock is the device clock, but it can never go backwards (DQ.ts keeps the latest time seen), so setting it back gains nothing.
    Tune everything in DQ_DAILY / DQ_WEEKLY (quest pools) and dqQuestReward / dqLoginReward (rewards). */
-const DQ={d:'',q:[],w:'',wq:[],ad:0,aw:0,s:0,b:0,l:'',ts:0,c:{},ms:0}; /* d day key, q daily quests, w week key (Monday), wq weekly quests, ad / aw 'all done' bonus claimed, s streak, b best streak, l last login-claim day, ts latest time seen, c {'YYYY-MM':[days claimed]}, ms last streak milestone paid */
+const DQ={d:'',q:[],w:'',wq:[],ad:0,aw:0,hd:0,hw:0,pt:0,pc:0,lc:0,s:0,b:0,l:'',ts:0,c:{},ms:0}; /* d day key, q daily quests, w week key (Monday), wq weekly quests, ad / aw 'all done' bonus claimed, s streak, b best streak, l last login-claim day, ts latest time seen, c {'YYYY-MM':[days claimed]}, ms last streak milestone paid */
 const DQ_DAILY=[ /* k = counter, n = text with {n}, lo..hi goal (multiples of st), w = reward weight */
   {k:'kill',n:'Defeat {n} monsters',lo:40,hi:100,st:10,w:1},
   {k:'boss',n:'Defeat {n} boss(es)',lo:1,hi:2,st:1,w:1.6},
   {k:'mine',n:'Mine {n} ore veins',lo:6,hi:14,st:2,w:1},
   {k:'forge',n:'Succeed at {n} forge strikes',lo:2,hi:5,st:1,w:1.1},
   {k:'pot',n:'Use {n} potions',lo:4,hi:8,st:1,w:.8},
-  {k:'dodge',n:'Dodge-roll {n} times',lo:15,hi:40,st:5,w:.8}];
+  {k:'dodge',n:'Dodge-roll {n} times',lo:15,hi:40,st:5,w:.8},
+  {k:'ft',n:'Fast travel {n} times',lo:2,hi:4,st:1,w:.8}];
+const DQ_N=5,DQ_HALF=3; /* quests per day / week, and how many claimed quests open the first bonus */
 const DQ_WEEKLY=[
   {k:'kill',n:'Defeat {n} monsters',lo:500,hi:900,st:50,w:1},
   {k:'boss',n:'Defeat {n} bosses',lo:4,hi:8,st:1,w:1.2},
@@ -5999,10 +6414,17 @@ function dqRoll(pool,seed,n){
 }
 const dqStreakBonus=()=>Math.min(.5,.05*Math.max(0,DQ.s-1)); /* +5% per streak day after the first, up to +50% */
 /* ---- rollover (called every second and at load) ---- */
+/* v5_631 fill a list up to DQ_N without touching the quests already in it (a save from the 3-quest days keeps its progress and claims) */
+function dqFill(list,pool,seed){
+  for(const q of dqRoll(pool,seed,pool.length)){if(list.length>=DQ_N)break;if(!list.some(x=>x.k===q.k))list.push(q)}
+  return list;
+}
 function dqRefresh(){
   const now=dqNow(),dk=dqDayKey(now),wk=dqWeekKey(now);let ch=false;
-  if(DQ.d!==dk){DQ.d=dk;DQ.q=dqRoll(DQ_DAILY,'daily'+dk,3);DQ.ad=0;ch=true}
-  if(DQ.w!==wk){DQ.w=wk;DQ.wq=dqRoll(DQ_WEEKLY,'weekly'+wk,3);DQ.aw=0;ch=true}
+  if(DQ.d!==dk){DQ.d=dk;DQ.q=dqRoll(DQ_DAILY,'daily'+dk,DQ_N);DQ.ad=0;DQ.hd=0;DQ.pt=0;DQ.pc=0;ch=true}
+  if(DQ.w!==wk){DQ.w=wk;DQ.wq=dqRoll(DQ_WEEKLY,'weekly'+wk,DQ_N);DQ.aw=0;DQ.hw=0;DQ.lc=0;ch=true}
+  if(DQ.q.length<DQ_N){dqFill(DQ.q,DQ_DAILY,'daily'+dk);ch=true}
+  if(DQ.wq.length<DQ_N){dqFill(DQ.wq,DQ_WEEKLY,'weekly'+wk);ch=true}
   /* the streak lapses when yesterday was not claimed (checked live so the window shows the truth) */
   if(DQ.s>0&&DQ.l&&dqDayNum(dk)-dqDayNum(DQ.l)>1){DQ.s=0;DQ.ms=0;ch=true}
   if(ch&&started)dqBadge();
@@ -6056,6 +6478,41 @@ function dqClaimAll(weekly){
   pop(P.x,P.y-60,weekly?'Weekly bonus!':'Daily bonus!','#ffd24a',16);ring(P.x,P.y,90,'#ffd24a');spark(P.x,P.y,'#ffd24a',26,220,1,3.2,120);SFX('levelup');
   save();dqBadge();if(typeof renderBag==='function')renderBag();return true;
 }
+/* v5_631 the first bonus: DQ_HALF claimed quests */
+const dqHalfOk=weekly=>(weekly?DQ.wq:DQ.q).filter(q=>q.c).length>=DQ_HALF&&!(weekly?DQ.hw:DQ.hd);
+function dqHalfReward(weekly){
+  const m=dqMul(),L=Math.max(1,P.lvl),k=weekly?7:1.5;
+  return {c:Math.round((300+L*60)*k*m),o:Math.round((8+L/8)*k*m),p:Math.round((weekly?8:2)*m),tp:weekly?2:0,e:weekly?EGG_MULT:0,g:-1};
+}
+function dqClaimHalf(weekly){
+  dqRefresh();if(!dqHalfOk(weekly))return false;
+  if(weekly)DQ.hw=1;else DQ.hd=1;
+  const t=dqPay(dqHalfReward(weekly)),n=(weekly?'Weekly':'Daily')+' '+DQ_HALF+'-quest bonus';
+  say(n+': '+t+'.','#ffd24a',8000);bagLog(n+': '+t,'#ffd24a');SFX('levelup');
+  save();dqBadge();if(typeof renderBag==='function')renderBag();return true;
+}
+/* v5_632 PLAY TIME bonuses (daily) and DAYS LOGGED IN bonuses (weekly). pc / lc = bit mask of the claimed steps. A day counts when its login reward was claimed. */
+const DQ_PLAY=[15,30,60],DQ_DAYS=[3,5,7]; /* minutes today / days this week */
+function dqWeekDays(){
+  if(!DQ.w)return 0;const p=DQ.w.split('-');let n=0;
+  for(let i=0;i<7;i++){const k=dqDayKey(new Date(+p[0],+p[1]-1,+p[2]+i,12).getTime());if((DQ.c[dqMonthKey(k)]||[]).includes(+k.slice(8)))n++}
+  return n;
+}
+const dqStepHave=weekly=>weekly?dqWeekDays():Math.floor(DQ.pt/60);
+const dqStepOk=(weekly,i)=>dqStepHave(weekly)>=(weekly?DQ_DAYS:DQ_PLAY)[i]&&!((weekly?DQ.lc:DQ.pc)>>i&1);
+const dqSteps=weekly=>[0,1,2].filter(i=>dqStepOk(weekly,i)).length;
+function dqStepReward(weekly,i){
+  const m=dqMul(),L=Math.max(1,P.lvl),k=(weekly?[3,5,8]:[.5,1,2])[i];
+  return {c:Math.round((300+L*60)*k*m),o:Math.round((8+L/8)*k*m),p:Math.round((weekly?5:2)*(i+1)*m),tp:i===2?1:0,e:weekly&&i>0?i*EGG_MULT:0,g:-1};
+}
+const dqStepName=(weekly,i)=>weekly?'Log in '+DQ_DAYS[i]+' days this week':'Play '+DQ_PLAY[i]+' minutes today';
+function dqClaimStep(weekly,i){
+  dqRefresh();if(!dqStepOk(weekly,i))return false;
+  if(weekly)DQ.lc|=1<<i;else DQ.pc|=1<<i;
+  const t=dqPay(dqStepReward(weekly,i)),n=dqStepName(weekly,i);
+  say(n+': '+t+'.','#ffd24a',8000);bagLog(n+': '+t,'#ffd24a');SFX('levelup');
+  save();dqBadge();if(typeof renderBag==='function')renderBag();return true;
+}
 /* ---- login calendar ---- */
 const dqClaimed=()=>(DQ.c[dqMonthKey(DQ.d)]||[]);
 const dqCanLogin=()=>DQ.d&&DQ.l!==DQ.d;
@@ -6082,18 +6539,18 @@ function dqClaimLogin(){
 function dqSave(){
   const sq=L=>L.map(q=>[q.k,q.g,Math.round(q.p),q.c,q.w,q.t]);
   const c={};for(const m of Object.keys(DQ.c).slice(-14))c[m]=DQ.c[m].slice(0,31);
-  return {d:DQ.d,q:sq(DQ.q),w:DQ.w,wq:sq(DQ.wq),ad:DQ.ad,aw:DQ.aw,s:DQ.s,b:DQ.b,l:DQ.l,ts:DQ.ts,c:c,ms:DQ.ms};
+  return {d:DQ.d,q:sq(DQ.q),w:DQ.w,wq:sq(DQ.wq),ad:DQ.ad,aw:DQ.aw,hd:DQ.hd,hw:DQ.hw,pt:Math.round(DQ.pt),pc:DQ.pc,lc:DQ.lc,s:DQ.s,b:DQ.b,l:DQ.l,ts:DQ.ts,c:c,ms:DQ.ms};
 }
 function dqLoad(o){
-  DQ.d='';DQ.q=[];DQ.w='';DQ.wq=[];DQ.ad=0;DQ.aw=0;DQ.s=0;DQ.b=0;DQ.l='';DQ.ts=0;DQ.c={};DQ.ms=0;
+  DQ.d='';DQ.q=[];DQ.w='';DQ.wq=[];DQ.ad=0;DQ.aw=0;DQ.hd=0;DQ.hw=0;DQ.pt=0;DQ.pc=0;DQ.lc=0;DQ.s=0;DQ.b=0;DQ.l='';DQ.ts=0;DQ.c={};DQ.ms=0;
   if(o&&typeof o==='object'){
     const key=v=>typeof v==='string'&&/^\d{4}-\d{2}-\d{2}$/.test(v)?v:'',n=v=>{v=+v;return isFinite(v)&&v>0?Math.floor(v):0};
-    const lq=a=>Array.isArray(a)?a.slice(0,3).filter(r=>Array.isArray(r)&&typeof r[0]==='string'&&n(r[1])>0).map(r=>({k:r[0].slice(0,8),g:n(r[1]),p:Math.min(n(r[1]),n(r[2])),c:r[3]?1:0,w:Math.min(3,Math.max(.1,+r[4]||1)),t:String(r[5]||'').slice(0,90)})):[];
-    DQ.d=key(o.d);DQ.q=lq(o.q);DQ.w=key(o.w);DQ.wq=lq(o.wq);DQ.ad=o.ad?1:0;DQ.aw=o.aw?1:0;DQ.s=n(o.s);DQ.b=n(o.b);DQ.l=key(o.l);DQ.ts=n(o.ts);DQ.ms=n(o.ms);
+    const lq=a=>Array.isArray(a)?a.slice(0,DQ_N).filter(r=>Array.isArray(r)&&typeof r[0]==='string'&&n(r[1])>0).map(r=>({k:r[0].slice(0,8),g:n(r[1]),p:Math.min(n(r[1]),n(r[2])),c:r[3]?1:0,w:Math.min(3,Math.max(.1,+r[4]||1)),t:String(r[5]||'').slice(0,90)})):[];
+    DQ.d=key(o.d);DQ.q=lq(o.q);DQ.w=key(o.w);DQ.wq=lq(o.wq);DQ.ad=o.ad?1:0;DQ.aw=o.aw?1:0;DQ.hd=o.hd?1:0;DQ.hw=o.hw?1:0;DQ.pt=n(o.pt);DQ.pc=n(o.pc)&7;DQ.lc=n(o.lc)&7;DQ.s=n(o.s);DQ.b=n(o.b);DQ.l=key(o.l);DQ.ts=n(o.ts);DQ.ms=n(o.ms);
     if(o.c&&typeof o.c==='object')for(const m of Object.keys(o.c).slice(-14))if(/^\d{4}-\d{2}$/.test(m)&&Array.isArray(o.c[m]))DQ.c[m]=o.c[m].slice(0,31).map(n).filter(x=>x>=1&&x<=31);
   }
-  if(DQ.d&&DQ.q.length!==3)DQ.d=''; /* a damaged block is simply re-rolled */
-  if(DQ.w&&DQ.wq.length!==3)DQ.w='';
+  if(DQ.d&&DQ.q.length<3)DQ.d=''; /* a damaged block is simply re-rolled */
+  if(DQ.w&&DQ.wq.length<3)DQ.w='';
   dqRefresh();
 }
 /* ---- badge: number of things to claim ---- */
@@ -6101,6 +6558,9 @@ function dqReady(){
   let n=dqCanLogin()?1:0;
   for(const q of DQ.q)if(q.p>=q.g&&!q.c)n++;
   for(const q of DQ.wq)if(q.p>=q.g&&!q.c)n++;
+  if(dqHalfOk(false))n++;
+  if(dqHalfOk(true))n++;
+  n+=dqSteps(false)+dqSteps(true);
   if(DQ.q.length&&DQ.q.every(q=>q.c)&&!DQ.ad)n++;
   if(DQ.wq.length&&DQ.wq.every(q=>q.c)&&!DQ.aw)n++;
   return n;
@@ -6168,7 +6628,7 @@ function dqRender(){
   if(!DQ_UI||DQ_UI.hidden)return;
   dqRefresh();
   const body=$('dqBody'),head=$('dqHead'),bonus=Math.round(dqStreakBonus()*100),
-    rd=L=>L.filter(q=>q.p>=q.g&&!q.c).length+((L.length&&L.every(q=>q.c)&&!(L===DQ.q?DQ.ad:DQ.aw))?1:0),n0=rd(DQ.q),n1=rd(DQ.wq),n2=dqCanLogin()?1:0;
+    rd=L=>L.filter(q=>q.p>=q.g&&!q.c).length+((L.length&&L.every(q=>q.c)&&!(L===DQ.q?DQ.ad:DQ.aw))?1:0),n0=rd(DQ.q)+(dqHalfOk(false)?1:0)+dqSteps(false),n1=rd(DQ.wq)+(dqHalfOk(true)?1:0)+dqSteps(true),n2=dqCanLogin()?1:0;
   DQ_UI.querySelectorAll('#dqTabs button').forEach(b=>b.classList.toggle('on',+b.dataset.t===dqTab));
   [n0,n1,n2].forEach((n,i)=>{const e=$('dqT'+i);e.textContent=n||'';e.style.display=n?'':'none'});
   $('dqSum').textContent='Streak '+DQ.s+' day'+(DQ.s===1?'':'s')+(bonus?' \u00b7 +'+bonus+'% rewards':'')+' \u00b7 best '+DQ.b;
@@ -6183,7 +6643,13 @@ function dqRender(){
       body.appendChild(dqRow(q.t+'  ('+Math.floor(q.p).toLocaleString()+' / '+q.g.toLocaleString()+')',null,q.p,q.g,btn,(rdy?' rdy':'')+(q.c?' dn':''),dqRewText(dqQuestReward(q,wk))));
     });
     const all=L.length&&L.every(q=>q.c),got=wk?DQ.aw:DQ.ad,ar=dqAllReward(wk),done=L.filter(q=>q.c).length;
+    const half=wk?DQ.hw:DQ.hd,ok=dqHalfOk(wk),hn=Math.min(done,DQ_HALF);
+    body.appendChild(dqRow((wk?'Weekly ':'Daily ')+DQ_HALF+'-quest bonus',hn+' of '+DQ_HALF+' quests claimed',hn,DQ_HALF,half?dqBtn('Claimed \u2713',null,0,1):ok?dqBtn('Claim',()=>dqClaimHalf(wk),1):dqBtn(hn+'/'+DQ_HALF,null,0,1),(ok?' rdy':'')+(half?' dn':''),dqRewText(dqHalfReward(wk))));
     body.appendChild(dqRow(wk?'Weekly bonus chest':'Daily bonus',done+' of '+L.length+' quests claimed',done,L.length||1,got?dqBtn('Claimed \u2713',null,0,1):all?dqBtn('Claim',()=>dqClaimAll(wk),1):dqBtn(done+'/'+L.length,null,0,1),(all&&!got?' rdy':'')+(got?' dn':''),dqRewText(ar)));
+    (wk?DQ_DAYS:DQ_PLAY).forEach((goal,i)=>{
+      const have=Math.min(goal,dqStepHave(wk)),got=(wk?DQ.lc:DQ.pc)>>i&1,ok=dqStepOk(wk,i);
+      body.appendChild(dqRow(dqStepName(wk,i)+'  ('+have+' / '+goal+')',null,have,goal,got?dqBtn('Claimed \u2713',null,0,1):ok?dqBtn('Claim',()=>dqClaimStep(wk,i),1):dqBtn(have+'/'+goal,null,0,1),(ok?' rdy':'')+(got?' dn':''),dqRewText(dqStepReward(wk,i))));
+    });
   }else{
     const now=dqNow(),d=new Date(now),y=d.getFullYear(),mo=d.getMonth(),dim=new Date(y,mo+1,0).getDate(),first=(new Date(y,mo,1).getDay()+6)%7,cl=dqClaimed(),today=d.getDate(),n=cl.length;
     head.innerHTML='<span><b>'+DQ_MON[mo]+' '+y+'</b> \u00b7 '+n+' day'+(n===1?'':'s')+' claimed</span>'+(dqCanLogin()?'':'<span>Today\u2019s reward is claimed. Come back tomorrow!</span>');
@@ -6209,9 +6675,10 @@ function dqRender(){
 /* once a second: roll the day over, announce, keep the window fresh */
 let dqT=0;
 function dqTick(dt){
-  dqT+=dt;if(dqT<1)return;dqT=0;
+  dqT+=dt;if(dqT<1)return;const sec=Math.min(5,dqT);dqT=0;
   if(!started)return;
   const ch=dqRefresh();
+  {const b=dqSteps(false);DQ.pt+=sec;if(dqSteps(false)>b){say('Play time bonus ready. Menu > Daily to claim it.','#8ff0c4',6000);dqBadge()}}
   if(ch||dqSeen!==DQ.d){
     if(dqSeen!==DQ.d){dqSeen=DQ.d;if(dqCanLogin())say('Your daily login reward is ready! Menu > Daily (or type /daily).','#8ff0c4',9000)}
     dqBadge();
@@ -6226,6 +6693,8 @@ function dqCmd(a){
     let n=0;if(dqClaimLogin())n++;
     for(let i=0;i<DQ.q.length;i++)if(dqClaimQuest(false,i))n++;
     for(let i=0;i<DQ.wq.length;i++)if(dqClaimQuest(true,i))n++;
+    if(dqClaimHalf(false))n++;if(dqClaimHalf(true))n++;
+    for(let i=0;i<3;i++){if(dqClaimStep(false,i))n++;if(dqClaimStep(true,i))n++}
     if(dqClaimAll(false))n++;if(dqClaimAll(true))n++;
     if(!n)say('Nothing to claim right now.','#8d9aa2');return;
   }
@@ -6235,7 +6704,7 @@ function dqCmd(a){
 function dqAdmin(a){
   if(!started)return;dqRefresh();
   const s=String(a[0]||'status').toLowerCase();
-  if(s==='done'){for(const q of DQ.q.concat(DQ.wq))q.p=q.g;say('All daily and weekly quests are complete.','#8ff0c4')}
+  if(s==='done'){for(const q of DQ.q.concat(DQ.wq))q.p=q.g;DQ.pt=Math.max(DQ.pt,DQ_PLAY[2]*60);say('All daily and weekly quests are complete.','#8ff0c4')}
   else if(s==='reset'){DQ.d='';DQ.w='';DQ.q=[];DQ.wq=[];DQ.l='';DQ.s=0;DQ.b=0;DQ.ms=0;DQ.c={};dqRefresh();say('Daily / weekly state reset.','#8ff0c4')}
   else if(s==='streak'){DQ.s=Math.max(0,Math.min(999,(+a[1]||0)|0));if(DQ.s>DQ.b)DQ.b=DQ.s;DQ.ms=0;if(DQ.s>0&&!DQ.l)DQ.l=dqDayKey(dqNow()-864e5);say('Streak set to '+DQ.s+'.','#8ff0c4')}
   else if(s==='day'){const n=Math.max(1,Math.min(400,(+a[1]||1)|0));DQ.ts=dqNow()+n*864e5;dqRefresh();dqSeen='';say('The game clock moved forward '+n+' day(s): it is now '+DQ.d+' (the clock never goes back).','#8ff0c4')}
@@ -6908,7 +7377,7 @@ function rfNet(m){
         if(bits.length){const t='Ticket trade: '+bits.join(', ')+'.';say(t,'#c9a0ff',7000);bagLog(t,'#c9a0ff')}}
       rfRender(1);break}
     case 'rfl':
-      RF.list=(m.r||[]).map(e=>({i:e[0]|0,n:String(e[1]),d:String(e[2]),w:e[3]|0,lv:e[4]|0,ps:e[5]|0,o:e[6]|0,f:e[7]|0,dg:e[8]|0,mx:e[9]|0||5,fr:e[10]||null,rw:e[11]||null}));
+      RF.list=(m.r||[]).map(e=>({i:e[0]|0,n:String(e[1]),d:String(e[2]),w:e[3]|0,lv:e[4]|0,ps:e[5]|0,o:e[6]|0,f:e[7]|0,dg:e[8]|0,mx:e[9]|0||5,fr:e[10]||null,rw:e[11]||null,ft:e[12]|0}));
       RF.tk=m.tk|0;RF.tkMax=m.mx|0||3;RF.dk=m.dk|0;RF.dkMax=m.dm|0||1;RF.wk=m.wk|0;RF.inRun=!!m.in;RF.got=true;RF.sh=Array.isArray(m.sh)?m.sh:null;
       rfShopSettle(); /* v5_594 a shop purchase that got no answer: the list says whether the server paid it */
       if(RF.sel>=RF.list.length)RF.sel=0;
@@ -6938,7 +7407,7 @@ function rfNet(m){
     case 'rfd':
       if(!RF.on){rfArrive();rfClose()}
       RF.on=true;RF.res=0;RF.n=String(m.n||(m.dg?'Dungeon':'Rift'));RF.hp=+m.hp||0;RF.mx=+m.mx||0;RF.e=+m.e||0;
-      RF.tp=(m.tp||[]).map(e=>({n:String(e[0]),d:+e[1]||0}));RF.you=m.you||[0,0];RF.gs=m.gs|0;RF.gg=m.gg===undefined?RF.gs:(m.gg|0);RF.gt=m.gt|0||5;RF.mn=!!m.mn;RF.dg=!!m.dg;RF.mb=m.mb|0;RF.mg=m.mg===undefined?-1:(m.mg|0);
+      RF.tp=(m.tp||[]).map(e=>({n:String(e[0]),d:+e[1]||0}));RF.you=m.you||[0,0];RF.gs=m.gs|0;RF.gg=m.gg===undefined?RF.gs:(m.gg|0);RF.gt=m.gt|0||5;RF.mn=!!m.mn;RF.dg=!!m.dg;RF.mb=m.mb|0;RF.mg=m.mg===undefined?-1:(m.mg|0);RF.tw=!!m.tw;
       rfHud();break;
     case 'rfr': /* the run is over: result window with your rewards, then you are taken out automatically */
       RF.rs={ok:!!m.ok,n:String(m.n||'Rift'),lv:m.lv|0,ct:m.ct|0,end:Date.now()+(m.left|0)*1000,got:!!m.rw,pt:(m.pt||[]).map(e=>({n:String(e[0]),d:+e[1]||0,s:+e[2]||0,r:e[3]|0,rw:e[4]||null,tr:e[5]|0,lh:!!e[6]})),tab:0};
@@ -7009,7 +7478,7 @@ function rfHud(force){
   let s='<div style="height:9px;border-radius:5px;background:rgba(255,255,255,.12);overflow:hidden;margin:3px 0"><i style="display:block;height:100%;width:'+pc.toFixed(1)+'%;background:linear-gradient(90deg,#9b5cff,#ffc43d)"></i></div>'
    +'<div style="display:flex;justify-content:space-between"><span>'+lbFmt(RF.hp)+' / '+lbFmt(RF.mx)+'</span><span>You: '+lbFmt(RF.you[0])+(RF.you[1]?' ('+'#'+RF.you[1]+')':'')+'</span></div>';
   s+='<div style="margin-top:3px;color:#c9b6ff">Groups cleared '+RF.gs+'/'+RF.gt+(RF.mn?' \u00b7 boss minions are coming':(RF.gg<RF.gt?' \u00b7 clear group '+(RF.gg+1)+' to open the way':''))+'</div>'; /* v5_575 strip map progress; v5_577 which group holds the gate */
-  if(RF.mb)s+='<div style="margin-top:3px;color:'+(RF.mb===2?'#8ff0c4':'#ffb86b')+'">'+(RF.mb===2?'Medium boss down \u2713':'Medium boss in group '+(RF.mg+1)+(RF.gg===RF.mg?' \u00b7 kill it to clear the group':''))+'</div>'; /* v5_586 Dungeon */
+  if(RF.mb)s+='<div style="margin-top:3px;color:'+(RF.mb===2?'#8ff0c4':'#ffb86b')+'">'+(RF.mb===2?(RF.tw?'Both medium bosses down \u2713':'Medium boss down \u2713'):(RF.tw?'2 medium bosses in group ':'Medium boss in group ')+(RF.mg+1)+(RF.gg===RF.mg?(RF.tw?' \u00b7 kill both to clear the group':' \u00b7 kill it to clear the group'):''))+'</div>'; /* v5_586 Dungeon */
   if(RF.tp.length)s+='<div style="margin-top:3px;color:#9aa7ae">'+RF.tp.map((e,i)=>(i+1)+'. '+rfEsc(e.n)+' '+lbFmt(e.d)).join(' \u00b7 ')+'</div>';
   if(!RF.res)s+='<button type="button" class="rfleave" style="margin-top:5px;width:100%;min-height:26px;border-radius:6px;border:1px solid #c46a6a;background:linear-gradient(180deg,#7a3434,#53222a);color:var(--paper);font:600 11px var(--body);cursor:pointer">'+(Date.now()<rfLvT?'Tap again to leave (no reward)':'Leave raid')+'</button>'; /* v5_579 leave while the run is going */
   dragHudSet(h,RF.dg?'DUNGEON':'RIFT',(RF.dg?'DUNGEON':'RIFT')+' \u00b7 '+RF.n,tag,s,()=>rfHud(1),force);
@@ -7301,10 +7770,10 @@ function rfRwHtml(d){
 function rfRwAll(d){return '<div class="rfrwa">'+rfRwHtml(d)+rfFcHtml(d)+'</div>'}
 function rfListHtml(ps,d){
   let s='<div class="rfside">';
-  RF.list.forEach((x,i)=>{if((x.dg?1:0)!==RF.tab)return;s+='<button type="button" data-pick="'+i+'" class="'+(i===RF.sel?'on':'')+'"><span>'+rfEsc(x.n)+'</span><span style="display:flex;gap:5px;align-items:center">'+(x.f?'<span title="First clear reward still open" style="color:#ffd24a">\u2605</span>':'')+(x.o>0?'<span class="op">'+x.o+'</span>':'')+'<span class="lv">'+(x.ps>ps?'<span class="lk">\u{1F512}</span> ':'')+'Lv.'+x.lv+'</span></span></button>'});
+  RF.list.forEach((x,i)=>{if((x.dg?1:0)!==RF.tab)return;s+='<button type="button" data-pick="'+i+'" class="'+(i===RF.sel?'on':'')+'"><span>'+(x.ft?'<span title="Featured this week" style="color:#ffd24a">\u2694 </span>':'')+rfEsc(x.n)+'</span><span style="display:flex;gap:5px;align-items:center">'+(x.f?'<span title="First clear reward still open" style="color:#ffd24a">\u2605</span>':'')+(x.o>0?'<span class="op">'+x.o+'</span>':'')+'<span class="lv">'+(x.ps>ps?'<span class="lk">\u{1F512}</span> ':'')+'Lv.'+x.lv+'</span></span></button>'});
   s+='</div><div class="rfmain">';
   if(d){
-    s+='<div class="rfdesc"><span><b>'+rfEsc(d.n)+'</b> \u00b7 Boss Lv.'+d.lv+'</span><span>Max players <b>'+d.mx+'</b></span>'+(d.dg?'<span>7 groups \u00b7 medium boss in group 4</span>':'')+'<span>Required PS <b style="color:'+(ps<d.ps?'#ff7a7a':'#5fe08c')+'">'+d.ps.toLocaleString()+'</b></span></div>'+rfRwAll(d)
+    s+='<div class="rfdesc"><span><b>'+rfEsc(d.n)+'</b> \u00b7 Boss Lv.'+d.lv+'</span><span>Max players <b>'+d.mx+'</b></span>'+(d.dg?(d.ft?'<span style="color:#ffd24a">\u2694 Featured this week \u00b7 2 medium bosses in group 4 \u00b7 +50% coins and ore</span>':'<span>7 groups \u00b7 medium boss in group 4</span>'):'')+'<span>Required PS <b style="color:'+(ps<d.ps?'#ff7a7a':'#5fe08c')+'">'+d.ps.toLocaleString()+'</b></span></div>'+rfRwAll(d)
      +'<div class="rfcols"><span>Party Introduction</span><span>Members</span><span>PS Required</span><span></span></div><div class="rflist">';
     if(!RF.lobGot)s+='<div class="rfempty">Loading\u2026</div>';
     else if(!RF.lobbies.length)s+='<div class="rfempty">No open '+(d.dg?'dungeon raids':'raids')+' for '+rfEsc(d.n)+' yet.<br>Press <b>Create a Raid</b> and others can join you.</div>';
@@ -9668,10 +10137,10 @@ function init3(){
   T3.tl=[];{const tm=()=>new THREE.MeshBasicMaterial({transparent:true,depthWrite:false,side:THREE.DoubleSide,polygonOffset:true,polygonOffsetFactor:-2,polygonOffsetUnits:-2});
     for(let i=0;i<12;i++){const o={d:new THREE.Mesh(new THREE.BufferGeometry(),tm()),r:new THREE.Mesh(new THREE.BufferGeometry(),tm()),e:null};
       for(const k of ['d','r']){o[k].visible=false;o[k].frustumCulled=false;o[k].renderOrder=59;T3.sc.add(o[k])}T3.tl.push(o)}}
-  /* v5_588 raid boss skill rings: per slot a violet floor, an amber disc that grows to the edge, an outer gear ring and an inner gear ring (turning the other way) */
+  /* v5_588 raid boss skill rings (v5_625 cool colours): per slot a deep blue floor, a soft teal disc that grows to the edge, an outer gear ring and an inner gear ring (turning the other way) */
   T3.bt=[];{const gd=bossDiscGeo(),g1=bossGearGeo(22,.88,.98,1.08),g2=bossGearGeo(14,.78,.9,.99),
       mk=(g,c)=>{const m=new THREE.Mesh(g,new THREE.MeshBasicMaterial({color:c,transparent:true,depthWrite:false,side:THREE.DoubleSide,polygonOffset:true,polygonOffsetFactor:-3,polygonOffsetUnits:-3}));m.visible=false;m.frustumCulled=false;m.renderOrder=60;T3.sc.add(m);return m};
-    for(let i=0;i<10;i++)T3.bt.push({b:mk(gd,'#7a2cff'),p:mk(gd,'#ffb02e'),g1:mk(g1,'#ffc43d'),g2:mk(g2,'#ff8a2d'),l:mk(bossLineGeo(),'#ffd84a')})}
+    for(let i=0;i<10;i++)T3.bt.push({b:mk(gd,'#24466e'),p:mk(gd,'#5fc7d6'),g1:mk(g1,'#d4f3f7'),g2:mk(g2,'#8fb4ee'),l:mk(bossLineGeo(),'#e6fbff')})}
   T3.dest=new THREE.Mesh(G3.ring,bm());T3.dest.material.color.set('#8fffd0');T3.dest.visible=false;T3.sc.add(T3.dest);
   T3.sel=new THREE.Mesh(G3.ring,bm());T3.sel.material.color.set('#ffc43d');T3.sc.add(T3.sel);
   const geo=new THREE.BufferGeometry();geo.setAttribute('position',new THREE.BufferAttribute(new Float32Array(3600),3));geo.setAttribute('color',new THREE.BufferAttribute(new Float32Array(3600),3));
@@ -10049,6 +10518,7 @@ function fx3dFrame(dl){
 function skfxCast(o){try{if(window.SKFX)SKFX.cast(o)}catch(e){}}
 function skfxFrame(){if(!window.SKFX)return;try{SKFX.frame({THREE,T3,C,gh3,LOW})}catch(e){console.warn('SKFX off:',e);try{SKFX.dispose()}catch(_){}window.SKFX=null}}
 function render3D(){
+  if(petR3)return; /* v5_621 the pet race draws its own view */
   try{
     if(!T3.r)init3();
     {const nt=performance.now();if(T3.t0){const d=nt-T3.t0;if(d<250)T3.ft=T3.ft?T3.ft+(d-T3.ft)*.04:d}T3.t0=nt;
@@ -10106,10 +10576,10 @@ function render3D(){
     }
     for(let i=0;i<T3.bt.length;i++){   /* v5_588 raid boss rings (btele): lie flat on the highest ground under the ring */
       const o=T3.bt[i],e=btele[i];o.b.visible=o.p.visible=o.g1.visible=o.g2.visible=o.l.visible=false;if(!e)continue;
-      const k=Math.min(1,e.t/e.max),env=Math.min(1,e.t*6),pl=.5+.5*Math.sin(e.t*9+k*10);
+      const k=Math.min(1,e.t/e.max),env=Math.min(1,e.t*6),pl=.5+.5*Math.sin(e.t*5+k*4);
       let gy=gh3(e.x,e.y);for(let j=0;j<8;j++){const a=j*.7854,h=gh3(e.x+Math.cos(a)*e.r,e.y+Math.sin(a)*e.r);if(h>gy)gy=h}
       const y=gy+7,put=(m,s,ry,op)=>{m.visible=true;m.position.set(e.x-C,y,e.y-C);m.scale.set(s,1,s);m.rotation.y=ry;m.material.opacity=op};
-      put(o.b,e.r,0,env*(.17+.07*pl));put(o.p,Math.max(1,e.r*k),0,env*(.26+.14*k));put(o.g1,e.r,e.t*.9,env*.95);put(o.g2,e.r*.72,-e.t*1.3,env*.9);
+      put(o.b,e.r,0,env*(.17+.07*pl));put(o.p,Math.max(1,e.r*k),0,env*(.26+.14*k));put(o.g1,e.r,e.t*.9,env*.85);put(o.g2,e.r*.72,-e.t*1.3,env*.7);
       if(e.f){const dx=e.x-e.f[0],dy=e.y-e.f[1],L=Math.hypot(dx,dy);if(L>1){const m=o.l;m.visible=true;m.position.set((e.x+e.f[0])/2-C,y+3,(e.y+e.f[1])/2-C);m.scale.set(L,1,12);m.rotation.y=-Math.atan2(dy,dx);m.material.opacity=env*(.55+.3*pl)}} /* v5_593 Chain Link line */
     }
     if(P.mv&&P.dead<=0){const d=T3.dest,k=(time*1.6)%1;d.visible=true;d.position.set(P.mv.x-C,gh3(P.mv.x,P.mv.y)+5,P.mv.y-C);d.scale.setScalar(16+k*22);d.material.opacity=.95-k*.7} else T3.dest.visible=false; /* v5_110 where you are walking to */
@@ -11418,14 +11888,14 @@ function netMsg(m){
       const lf=Array.isArray(m.f)&&m.f.length>=2&&isFinite(+m.f[0])&&isFinite(+m.f[1])?[+m.f[0],+m.f[1]]:null; /* v5_593 Chain Link: the ring jumped here from the ring at f */
       for(const q of zs)if(btele.length<10)btele.push({x:q[0],y:q[1],r:q[2],t:0,max:w,id,f:lf});
       bskRec.set(id,{z:zs,at:performance.now()});
-      const o=monAt(m.i);if(o&&!o.dead)pop(o.x,o.y-o.r-34,String(m.n||'Skill').slice(0,24),'#ffb02e',15)}break;
+      const o=monAt(m.i);if(o&&!o.dead)pop(o.x,o.y-o.r-34,String(m.n||'Skill').slice(0,24),'#9fdbe8',15)}break;
     case 'bhit':if(MP&&P.dead<=0&&!inTown()){ /* v5_588 the ring landed on me: dodged on MY screen = no hit */
       if(overSolid())break;const rec=bskRec.get(m.id|0);
       if(rec&&!rec.z.some(q=>dist(P.x,P.y,q[0],q[1])<q[2]+24))break;
       const o=monAt(m.i);if(o)o.atkT=.25;hurtPlayer(Math.max(1,m.d|0),false,o?o.lvl:P.lvl,o)}break;
     case 'bskc':btele.length=0;break;
     case 'bph':if(MP){const t=String(m.n||'').slice(0,40),o=monAt(m.i); /* v5_592 a raid / world boss entered a new HP phase */
-      if(t){say(t,'#ffb02e',6500);if(o&&!o.dead){pop(o.x,o.y-o.r-56,t,'#ff8a2d',17);ring(o.x,o.y,200,'#ffb02e','whirl');spark(o.x,o.y,'#ffb02e',34,260,.8,3.2)}shake=Math.max(shake,.5);SFX('levelup')}}break;
+      if(t){say(t,'#9fdbe8',6500);if(o&&!o.dead){pop(o.x,o.y-o.r-56,t,'#8fb4ee',17);ring(o.x,o.y,200,'#9fdbe8','whirl');spark(o.x,o.y,'#9fdbe8',34,260,.8,3.2)}shake=Math.max(shake,.5);SFX('levelup')}}break;
     case 'o':if(ores[m.i])ores[m.i].cd=+m.cd||30;break;
     case 'pj':{const i=m.p;if(i&&i.id!==NET.id&&MP){NET.peers.set(i.id,mkPeer(i));say(String(i.n)+' entered the world.','#34e6a4')}break}
     case 'pl':{const q=NET.peers.get(m.id);if(q){NET.peers.delete(m.id);say(q.name+' left.','#8d9aa2');if(PG.id===m.id)pgClose()}break}
@@ -11476,6 +11946,7 @@ function netMsg(m){
     case 'mkt':mktNet(m);break; /* v5_364 */
     case 'freq':finvShow(m.n);break;
     case 'cl':setClan(m);break; /* v5_493 */
+    case 'prs':case 'prl':case 'prg':case 'prf':case 'prk':case 'pri':petRaceNet(m);break; /* v5_618 */
     case 'rfl':case 'rfr':case 'rfo':case 'rfy':case 'rfd':case 'rfe':case 'rfc':case 'rfv':case 'rftg':case 'rfsh':rfNet(m);break; /* v5_573 Rift runs */
     case 'wbs':case 'wbn':case 'wbd':case 'wbc':case 'wbg':case 'wbl':case 'wbx':case 'wbok':case 'wbrw':wbNet(m);break; /* v5_571 World Boss */
     case 'lbd':lbNet(m);break; /* v5_570 Leaderboards */
@@ -11723,6 +12194,7 @@ const CMDHELP=[
  'Stats:  /lvl N  \u00b7 /exp N  \u00b7 /coins N  \u00b7 /ore N  \u00b7 /pots N  \u00b7 /gear [grade] [common|rare|epic|legendary] [count] \u00b7 /set list|status|clear|wear|1-10 ...',
  'Reset:  /coinsreset (coins to 0)  \u00b7 /orereset (ore to 0)  \u00b7 /walletreset (both)   also /coins reset  \u00b7 /ore reset',
  'Pets:  /pet [species] [class] [count] (species: chicken dragon fairy phoenix tiger wolf random \u00b7 class: F E D C B A S)  \u00b7 /egg [count]  \u00b7 /petreset (remove every pet and egg)',
+ 'Pet equipment:  /petgear (show)  \u00b7 /petgear [collar|armor|charm|all] 0-5|max [every]  \u00b7 /petgear reset [every]',
  'Forge:  /forge (show levels)  \u00b7 /forge [slot|all] 0-'+FORGE_MAX+' (set forge level)  \u00b7 /forgereset [slot|all] (back to 0)  \u00b7 slots: wpn wpn2 robe ear neck ring brace glove belt legs boot',
  'View:  /minimap 500-'+3080*MAP_K+' | max | min (radar range, default 2000; max = full map radius)',
  'Party:  /invite name [rift|dungeon]  \u00b7 /accept  \u00b7 /decline  \u00b7 /leave  \u00b7 /p message or the Party chat tab  \u00b7 leader: /ptype rift|dungeon  \u00b7 /kick name  \u00b7 /leader name  \u00b7 /disband  (Rift party = 5 players, Dungeon party = 15)',
@@ -11793,7 +12265,25 @@ const CMDS={
     save();if(!$('bag').hidden)renderBag();
     say('Added '+(n>1?n+' pets: ':'a pet: ')+given.map(k=>{const p=petParse(k);return petName(p.s,p.c)}).join(', ')+'.','#ffe14a',6000)},
   egg(a){const n=clamp(CMDNUM(a[0],1)|0,1,9999);P.eggs=clamp((P.eggs|0)+n,0,99999);save();if(!$('bag').hidden)renderBag();say('Pet Eggs: '+P.eggs.toLocaleString(),'#f4ecd8')},
-  petreset(){P.pets={};P.petLv={};P.eggs=0;P.pet=null;P.pf=null;petComb=null;if(typeof bagSel==='string'&&(bagSel==='egg'||bagSel.indexOf('pet_')===0))bagSel=null;save();if(!$('bag').hidden)renderBag();say('All pets and eggs removed.','#ffc43d')},
+  petreset(){P.pets={};P.petLv={};P.petEv={};P.petBd={};P.petEq={};P.eggs=0;P.pet=null;P.pf=null;petComb=null;if(typeof bagSel==='string'&&(bagSel==='egg'||bagSel.indexOf('pet_')===0))bagSel=null;save();if(!$('bag').hidden)renderBag();say('All pets and eggs removed.','#ffc43d')},
+  /* v5_614 admin: /petgear (show) | /petgear [collar|armor|charm|all] 0-5|max [every] | /petgear reset [every].  Free (no Ore / coins).  Summoned pet unless "every". */
+  petgear(a){
+    const usage=()=>say('Usage: /petgear [collar|armor|charm|all] 0-'+PET_EQ_MAX+'|max [every]   or  /petgear reset [every]','#ff4b38');
+    let slot=-1,lv=null,every=false;
+    for(const w0 of a){const w=String(w0).toLowerCase(),i=PET_EQ.findIndex(e=>e.n.toLowerCase()===w);
+      if(i>=0)slot=i;else if(w==='all')slot=-1;else if(w==='every')every=true;
+      else if(w==='max')lv=PET_EQ_MAX;else if(w==='reset')lv=0;
+      else if(/^\d+$/.test(w))lv=clamp(parseInt(w,10),0,PET_EQ_MAX);
+      else{usage();return}}
+    const own=petsObj(),keys=every?Object.keys(own).filter(k=>own[k]>0):(P.pet&&own[P.pet]>0?[P.pet]:[]);
+    if(!keys.length){say(every?'You have no pets. Use /pet first.':'Summon a pet first, or add "every".','#8d9aa2');return}
+    const nm=k=>{const p=petParse(k);return petName(p.s,p.c)},line=k=>nm(k)+': '+PET_EQ.map((e,i)=>e.n+' '+petEqLv(k,i)+'/'+PET_EQ_MAX).join(', ');
+    if(lv===null){if(a.some(w=>!/^every$/i.test(w))){usage();return}for(const k of keys)say(line(k),'#ffc43d',9000);return}
+    if(!P.petEq)P.petEq={};
+    for(const k of keys){const q=P.petEq[k]||(P.petEq[k]=[0,0,0]);PET_EQ.forEach((e,i)=>{if(slot<0||slot===i)q[i]=lv})}
+    P.hp=Math.min(P.hp,maxHp());save();if(!$('bag').hidden)renderBag();
+    say((slot<0?'All pet equipment':'Pet '+PET_EQ[slot].n)+' set to '+lv+' on '+(every?keys.length+' pet type(s)':nm(keys[0]))+'.','#ffc43d')},
+  peteq(a){CMDS.petgear(a)},
   pots(a){const n=CMDNUM(a[0],10)|0;for(const k of ['hp','ck','qi','tp','pf'])P.pots[k]=clamp(P.pots[k]+n,0,POT_MAX);save();say('Potions and scrolls '+(n>=0?'+':'')+n+' each.','#ffc43d')},
   minimap(a){const w=String(a[0]||'').toLowerCase();MINI_MAX=w==='max';if(!MINI_MAX)MINI_R=w==='min'?500:clamp(CMDNUM(a[0],2000),500,3080*MAP_K);say('Minimap range: '+(MINI_MAX?RIM+' units (maximum radius = whole map)':MINI_R+' units.'),'#ffc43d')},
   boss(a){bossNear(clamp(CMDNUM(a[0],1)|0,1,BOSS_MAX),CMDNUM(a[1],0)|0)},

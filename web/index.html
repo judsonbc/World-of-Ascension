@@ -1686,6 +1686,45 @@ html.phone .mn-grid{gap:7px 0;padding:9px 4px 9px}html.phone .mn-it{gap:3px;font
 html.phone .mn-bd{min-width:14px;height:14px;font-size:9px;right:3px;top:-3px}
 html.phone #sysWin{width:min(300px,calc(100vw - 16px - env(safe-area-inset-left,0px) - env(safe-area-inset-right,0px)))}
 @media (orientation:landscape){html.phone #menu{top:calc(52*var(--u));max-height:calc(100dvh - 60px);width:min(300px,45vw)}html.phone .mn-grid{grid-template-columns:repeat(5,1fr);gap:6px 0}html.phone .mn-ic{width:34px;height:34px;font-size:15px}}
+/* v5_615 pet window fits the screen: the body scrolls, smaller buttons, pet gear icons with a hover card */
+#nest .nestwin{max-height:100%;box-sizing:border-box}
+#nest.petstab #nestBody{flex:1 1 auto;overflow-y:auto;overscroll-behavior:contain}
+#nest.petstab #nestBody>*{flex-shrink:0}
+#nest .pwb .btn,html.phone #nest .pwb .btn{padding:3px 10px;font-size:12px;min-height:0;line-height:1.5;border-radius:6px;max-width:none}
+#nest .pgr{position:relative;display:flex;gap:6px}
+#nest .pg{display:flex;flex-direction:column;align-items:center;width:42px;padding:4px 2px 2px;border-radius:8px;border:1px solid rgba(232,224,202,.2);background:rgba(0,0,0,.28);color:#e8e0ca;font:inherit;cursor:pointer}
+#nest .pg svg{width:24px;height:24px;opacity:.45}#nest .pg.on svg{opacity:1}
+#nest .pg>b{font-size:10px}
+#nest .pg.can{border-color:var(--gold)}
+#nest .pgt{display:none;position:absolute;left:0;top:calc(100% + 6px);z-index:5;width:max-content;max-width:100%;box-sizing:border-box;flex-direction:column;gap:2px;padding:7px 10px;border-radius:8px;border:1px solid var(--gold);background:#0a1528;text-align:left;font-size:11.5px;box-shadow:0 6px 18px rgba(0,0,0,.6);cursor:default}
+#nest .pg.up .pgt{top:auto;bottom:calc(100% + 6px)}
+#nest .pg:focus-visible .pgt,#nest .pg.show .pgt{display:flex}
+@media (hover:hover){#nest .pg:hover .pgt{display:flex}#nest .pg:hover{background:rgba(255,255,255,.08)}}
+#nest .pwk .btn{flex:0 0 auto;width:auto;min-height:0;padding:3px 10px;font-size:12px;margin-left:4px}
+#nest .pwk small{flex:1;min-width:0}
+#petRace{position:fixed;inset:0;z-index:200;overflow:hidden;background:#07101f;color:#e8e0ca}
+#petRace .prh{position:absolute;left:0;right:0;top:0;z-index:2;padding:calc(8px + env(safe-area-inset-top,0px)) 12px 8px;font-weight:700;background:rgba(7,16,31,.7)}
+#petRace>.btn{position:absolute;right:12px;bottom:calc(12px + env(safe-area-inset-bottom,0px));width:auto;z-index:2}
+#petRace canvas{position:absolute;inset:0}
+#petRace .prn{pointer-events:none;position:absolute;z-index:1;transform:translate(-50%,-100%);font-size:11px;white-space:nowrap;text-shadow:0 1px 3px #000}
+#petLob{position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);width:min(540px,92vw);max-height:min(420px,86vh);z-index:190;display:flex;gap:8px;padding:8px;border:1px solid #2c4372;border-radius:12px;box-shadow:0 10px 40px #000a;background:#0c1425;color:#e8e0ca;box-sizing:border-box;font-size:12px}
+#petLob .plsl,#petLob .plin{flex:1;min-width:0;min-height:0;display:flex;flex-direction:column;gap:4px;overflow-y:auto}
+#petLob .plslot{position:relative;flex:1 0 auto;min-height:34px;display:flex;flex-direction:column;justify-content:center;padding:2px 9px;border:1px solid #2c4372;border-radius:8px;background:rgba(40,60,100,.35);color:inherit;font:inherit;text-align:left}
+#petLob .plslot.me{border-color:#6ea8ff}#petLob .plslot.em{border-style:dashed;color:#7f94b8;cursor:pointer}
+#petLob .plslot i{font-style:normal;font-size:11.5px;color:#d9b24a}#petLob .plslot small{position:absolute;top:0;right:0;padding:1px 8px;border-radius:0 7px;background:#2a8aa0;font-size:10px}
+#petLob .plban{display:flex;flex-direction:column;padding:8px 12px;border:1px solid #2c4372;border-radius:8px;background:rgba(60,40,30,.6);font-size:12px}
+#petLob .plrow{display:flex;align-items:center;justify-content:space-between;gap:6px;font-size:13px}#petLob .plrow .btn{width:auto;min-height:0;padding:3px 12px}
+#petLob .plrw{justify-content:flex-start}#petLob .plrw::first-line{color:#b9c6dc}
+#petLob .plic{position:relative;width:30px;height:30px;border:2px solid #3a5586;border-radius:7px;padding:3px;box-sizing:border-box}#petLob .plic svg{width:100%;height:100%}#petLob .plic b{position:absolute;right:0;bottom:0;font-size:10px;background:#000b;border-radius:4px;padding:0 2px}
+#petLob .plbt{display:flex;gap:8px;margin-top:auto}#petLob .plbt .btn{flex:1}
+#petInv{position:fixed;left:50%;top:20%;transform:translateX(-50%);z-index:195;display:flex;gap:8px;align-items:center;padding:8px 12px;border:1px solid var(--gold);border-radius:8px;background:#0a1528;color:#e8e0ca;font-size:13px}#petInv .btn{width:auto}
+#petRace .prwin{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);z-index:3;width:min(340px,88vw);max-height:80vh;overflow-y:auto;box-sizing:border-box;padding:12px 16px;display:flex;flex-direction:column;gap:6px;text-align:center;border:2px solid var(--gold);border-radius:12px;background:rgba(10,21,40,.95);box-shadow:0 10px 40px #000a}
+#petRace .prwin h3{margin:0;color:var(--gold)}#petRace .prwin div{display:flex;justify-content:space-between;gap:10px;padding:3px 10px;border-radius:6px;font-size:13px}#petRace .prwin div.w1{background:rgba(255,196,61,.25);font-size:16px;font-weight:700}#petRace .prwin div.me{outline:1px solid #6ea8ff}
+#petDep{position:fixed;inset:0;z-index:210;display:flex;align-items:center;justify-content:center;background:rgba(3,8,18,.7);color:#e8e0ca}
+#petDep .pdw{width:min(420px,92vw);border:1px solid #2c4372;border-radius:12px;overflow:hidden;background:#0c1425;text-align:center}
+#petDep canvas{display:block;width:100%;height:min(240px,50vh)}#petDep b{display:block;padding:8px 10px}#petDep .btn{width:auto;min-height:0;padding:4px 18px;margin-bottom:8px}
+@media (orientation:portrait){#petLob{flex-direction:column;overflow-y:auto}#petLob .plsl,#petLob .plin{flex:0 0 auto;overflow:visible}}
+#nest .pgt .ok{color:#34e6a4}#nest .pgt .no{color:#ff8a7a}#nest .pgt small{color:#8d9aa2}
 </style>
 
 <div id="stage">
@@ -2136,7 +2175,7 @@ html.phone #sysWin{width:min(300px,calc(100vw - 16px - env(safe-area-inset-left,
   <div class="modal" id="nest" hidden>
     <div class="card panel nestwin">
       <div class="bagtop"><h2>Pet Nest</h2><span id="nestCnt"></span></div>
-      <div class="nesttabs"><button class="btn" id="nTabP" type="button">My Pets</button><button class="btn" id="nTabH" type="button">Hatch</button><button class="btn" id="nTabC" type="button">Combine</button></div>
+      <div class="nesttabs"><button class="btn" id="nTabP" type="button">My Pets</button><button class="btn" id="nTabH" type="button">Hatch</button><button class="btn" id="nTabC" type="button">Combine</button><button class="btn" id="nTabA" type="button">Adventures</button></div>
       <div id="nestBody"></div>
       <div class="bagbtns"><button class="btn" id="nestClose" type="button">Close</button></div>
     </div>
