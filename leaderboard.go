@@ -1,6 +1,6 @@
 package main
 
-// Weekly Leaderboards (v5_570). Three boards that reset every Monday 00:00 UTC:
+// Weekly Leaderboards (v5_570). Boards (v5_648: plus the best floor of each Endless Tower, "t<level>") that that reset every Monday 00:00 UTC:
 //   - LEVEL:        levels gained this week (the level a player had the first time the server saw them this week is the starting point). Ties: higher level first.
 //   - BOSS DAMAGE:  damage dealt to bosses (every "hit" on a boss monster counts, capped at the boss's remaining HP so a hit can never score more than the boss had).
 //   - ARENA WINS:   PvP kills in the Arena (world 0). The same victim only counts once per pvpBountyCd (the same rule as the PvP bounty), so farming one friend does nothing.
@@ -17,12 +17,22 @@ import (
 	"os"
 	"path/filepath"
 	"sort"
+	"strconv"
 	"strings"
 	"sync"
 	"time"
 )
 
 const lbTop = 20
+
+// lbKinds: the three boards, then "t<level>" for every Endless Tower.
+func lbKinds() []string {
+	k := []string{"lv", "bd", "aw"}
+	for _, lvl := range towerLevels() {
+		k = append(k, "t"+strconv.Itoa(lvl))
+	}
+	return k
+}
 
 var lbFile = "data/leaderboard.json"
 
@@ -32,6 +42,7 @@ type lbRec struct {
 	Lv   int     `json:"l"`           // latest level
 	Dmg  float64 `json:"d,omitempty"` // boss damage this week
 	Wins int     `json:"w,omitempty"` // arena wins this week
+	Tl   map[int]int `json:"tl,omitempty"` // v5_649 best Endless Tower floor this week, by tower level (a new key: v5_648 wrote an array as "t")
 }
 
 type lbData struct {
@@ -105,8 +116,11 @@ func (l *LB) rows(kind string) []lbRow {
 			s = float64(r.Lv - r.Base)
 		case "bd":
 			s = r.Dmg
-		default:
+		case "aw":
 			s = float64(r.Wins)
+		default: // "t<level>"
+			lvl, _ := strconv.Atoi(kind[1:])
+			s = float64(r.Tl[lvl])
 		}
 		if s > 0 {
 			out = append(out, lbRow{e, r, s})
@@ -138,7 +152,7 @@ func (l *LB) roll(now time.Time) bool {
 		return false
 	}
 	pv := map[string][]string{}
-	for _, k := range []string{"lv", "bd", "aw"} {
+	for _, k := range lbKinds() {
 		for i, r := range l.rows(k) {
 			if i >= 3 {
 				break
@@ -202,6 +216,23 @@ func (l *LB) addWin(p *Player) {
 	l.dirty = true
 }
 
+// addTower keeps the best floor of the week on the board of one tower.
+func (l *LB) addTower(p *Player, lvl, floor int) {
+	if l == nil || p.email == "" {
+		return
+	}
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	l.roll(time.Now())
+	r := l.rec(p.email, p.name, p.lv)
+	if floor > r.Tl[lvl] {
+		if r.Tl == nil {
+			r.Tl = map[int]int{}
+		}
+		r.Tl[lvl], l.dirty = floor, true
+	}
+}
+
 // lbTick runs once a second: starts the new week on time and seeds everybody who is online.
 func (h *Hub) lbTick() {
 	if lbs == nil {
@@ -230,9 +261,9 @@ func (h *Hub) lbSend(p *Player) {
 	p.lastLb = time.Now()
 	lbs.noteLevel(p.email, p.name, p.lv)
 	lbs.mu.Lock()
-	out := map[string]interface{}{"t": "lbd", "now": time.Now().Unix(), "end": lbs.d.Week + 7*86400}
+	out := map[string]interface{}{"t": "lbd", "tl": towerLevels(), "now": time.Now().Unix(), "end": lbs.d.Week + 7*86400}
 	me := map[string]interface{}{}
-	for _, k := range []string{"lv", "bd", "aw"} {
+	for _, k := range lbKinds() {
 		rs := lbs.rows(k)
 		list := make([][]interface{}, 0, lbTop)
 		for i, r := range rs {

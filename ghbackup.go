@@ -11,7 +11,7 @@ package main
 //   GITHUB_BACKUP_MINUTES optional: also back up every N minutes (only when something changed). Default 0 = only /backup and on shutdown
 //
 // Backed up: users.json (accounts + character saves), friends.json, clans.json, coupons.json, whispers.json,
-// leaderboard.json (weekly ranking), market.json (listings + delivery boxes), worldboss.json, rift.json (Raid Tickets). NOT backed up: secret.key (players just log in
+// leaderboard.json (weekly ranking), market.json (listings + delivery boxes), worldboss.json, rift.json (Raid Tickets), duels.json (duel records). NOT backed up: secret.key (players just log in
 // again after a restore). A file is only restored when it is MISSING in the data folder, so a restore never overwrites newer data.
 
 import (
@@ -33,7 +33,7 @@ import (
 	"time"
 )
 
-var ghFiles = []string{"users.json", "friends.json", "clans.json", "coupons.json", "whispers.json", "leaderboard.json", "market.json", "worldboss.json", "rift.json"}
+var ghFiles = []string{"users.json", "friends.json", "clans.json", "coupons.json", "whispers.json", "leaderboard.json", "market.json", "worldboss.json", "rift.json", "duels.json"}
 
 var (
 	ghMu     sync.Mutex
@@ -166,6 +166,7 @@ func ghBackup() (string, error) {
 	if wbs != nil {
 		wbs.flush() // v5_608
 	}
+	duels.flush() // v5_647
 	pushed, same := 0, 0
 	for _, n := range ghFiles {
 		data, err := os.ReadFile(filepath.Join(dataDir, n))

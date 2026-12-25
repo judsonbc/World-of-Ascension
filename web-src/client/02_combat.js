@@ -33,19 +33,24 @@ function monHitFx(m,crit,weak,sx,sy){
   let dx=m.x-sx,dy=m.y-sy;const l=Math.hypot(dx,dy);if(l<.5){const a=rnd()*6.2832;dx=Math.cos(a);dy=Math.sin(a)}else{dx/=l;dy/=l}
   m.hitDx=dx;m.hitDy=dy;m.hitK=crit?1.5:weak?.45:1;m.hitT0=m.hitT=crit?.34:.26;
 }
+/* v5_646 PvE CLASS BALANCE: every hit on a monster is scaled by class and level (tuned by simulation). Rows = levels PVE_LV (linear in between), columns = classes. PvP is balanced separately in game.go (pvpMatch). */
+const PVE_LV=[30,100,200,300,600,1000],PVE_MUL=[[1.096,0.930,0.974,0.973,1.035],[1.015,1.006,1.093,1.034,0.866],[0.981,0.941,1.094,1.073,0.928],[0.948,0.876,1.095,1.111,0.990],[0.792,1.026,1.234,1.180,0.845],[0.890,0.902,1.138,1.203,0.909]];
+function pveMul(){const L=P.lvl,n=PVE_LV.length;let i=0;while(i<n-2&&L>PVE_LV[i+1])i++;const f=clamp((L-PVE_LV[i])/(PVE_LV[i+1]-PVE_LV[i]),0,1);return PVE_MUL[i][P.cls]*(1-f)+PVE_MUL[i+1][P.cls]*f}
 function hitMonster(m,dmg,crit,sure){ /* sure (v5_219): skip the accuracy roll, used for pet burn ticks */
   if(P.teleOn&&!teleCovers(m))return 0; /* v5_349 the hit of a telegraphed skill only lands inside the shown area: step out = dodged */
-  if(m.dead||m.pend||pvpOnly()||inTown())return 0; /* v5_90 no attacking inside the safe hub */
+  if(m.dead||m.pend||pvpOnly()||inTown()||rfHolding())return 0; /* v5_90 no attacking inside the safe hub */
+  if(m.copy)return dummyDuel(m,dmg,crit); /* v5_660 a copied player takes duel damage, not monster damage */
   if(!sure&&rnd()>hitChance(m)){ /* missed: no damage, but the monster still notices you */
     if(m.state==='idle'&&!inTown())m.state='chase';
     if(!MP&&!inTown())pullPack(m);
-    pop(m.x,m.y-m.r-8,'MISS','#9aa7ad',12);SFX('miss');combatPing();return 0;
+    pop(m.x,m.y-m.r-8,'MISS','#9aa7ad',12);SFX('miss');combatPing();if(m.dummy)dummyNote(0);return 0;
   }
-  dmg=Math.max(1,Math.round(dmg*(1-monRed(m))*atkGap(m.lvl,P.lvl)*(1+(m.boss?bsaVal():mabVal())/100)*setDmgMul(m)));
+  dmg=Math.max(1,Math.round(dmg*(1-monRed(m))*atkGap(m.lvl,P.lvl)*(1+(m.boss?bsaVal():mabVal())/100)*setDmgMul(m)*pveMul()));
   m.hp-=dmg;m.flash=.12;monHitFx(m,crit,sure,P.x,P.y);
   if(P.lsT>0||P.markT>0||P.linkT>0)sigOnHit(m,dmg); /* v5_160 lifesteal / death mark / soul web */
-  if(!sigBusy)setOnHit(m,dmg); /* v5_487 set lifesteal */
+  if(!sigBusy&&!m.dummy)setOnHit(m,dmg); /* v5_487 set lifesteal */
   spark(m.x,m.y,crit?'#ffd36b':'#ffd9a0',crit?12:6,170,.35,2.6);if(crit)shake=Math.max(shake,.5);
+  if(m.dummy){dummyHit(m,dmg);pop(m.x,m.y-m.r-8,String(dmg)+(crit?'!':''),crit?'#ffd36b':'#fff',crit?17:13);SFX(crit?'crit':'hit');combatPing();dummyNote(dmg,crit);return dmg} /* v5_647 training dummy: measured here, never sent to the server */
   if(m.state==='idle'&&!inTown())m.state='chase';
   if(!MP&&!inTown())pullPack(m); /* v5_281 solo: the whole pack joins in (shared worlds: the server does it) */
   pop(m.x,m.y-m.r-8,String(dmg)+(crit?'!':''),crit?'#ffd36b':'#fff',crit?17:13);SFX(crit?'crit':'hit');combatPing();
@@ -68,12 +73,12 @@ function killMonster(m,noReward){
   if(!noReward)rewardKill(m);
 }
 /* experience and loot are personal: everyone who damaged the monster gets their own */
-function rewardKill(m,noLoot){
+function rewardKill(m,noLoot,tower){
   achKill(m); /* v5_471 achievements */
   qKill(m); /* v5_384 quest drops go to everyone who hit it, also when someone else landed a boss's last hit */
   gainExp(Math.max(1,Math.round(m.exp*Math.max(.1,Math.min(1,1-(P.lvl-m.lvl)*.04))*(1+setFx('lore')))));
   setOnKill(m); /* v5_487 set Qi surge / battle fury / shockwave */
-  if(noLoot){say(m.name+' fell to another fighter\u2019s last hit. Its loot goes to them.','#8d9aa2');return}  /* boss loot: last hit only */
+  if(noLoot){if(!tower)say(m.name+' fell to another fighter\u2019s last hit. Its loot goes to them.','#8d9aa2');return}  /* boss loot: last hit only */
   /* every drop goes straight into the bag */
   const coin=Math.round((2+m.lvl*2)*(m.boss?15:1)*(.7+rnd()*.6)*(1+setFx('purse')));
   P.coins+=coin;achCoins(coin);lootIcon('c','&#9679;',coin,'#ffc43d');pop(P.x,P.y-30,'+'+coin,'#ffc43d',12);bagLog('+'+coin.toLocaleString()+' coins','#ffc43d');
@@ -123,7 +128,7 @@ const RANGE_FALL=.5,RANGED_CAP=.5;
 /* v5_80 NORMAL ATTACK RANGE per class [Cultivator, Night Blade, Iron Guardian, Storm Archer, Spirit Summoner]: 0 = melee (body size + 30), otherwise the attack
    reaches that many units. Ranged normal attacks lose up to BASIC_FALL of their damage at full range and you stand at BASIC_STAND of the range from the target. */
 const BASIC_RANGE=[0,0,0,460,380],BASIC_FALL=.25,BASIC_STAND=.75,BASIC_COL=['','','','#9fe8c8','#9fe0ff'],BASIC_PSPD=1500,BASIC_PSC=.5,MELEE_BASIC_COL=['#cfe8ff','#c7a8ff','#ffcf8a'];let basicSwN=0; /* BASIC_PSC = size of the ranged normal attack bolt (1 = the size of a skill projectile). v5_343 MELEE_BASIC_COL = tint of the small slash of the melee normal attack (Cultivator, Night Blade, Iron Guardian); basicSwN alternates its side */ /* v5_343 BASIC_PSPD = speed of the visible bolt of the ranged normal attack (Storm Archer / Spirit Summoner); cosmetic only, the damage is still instant */
-function rangedDmg(m,d,fr){d=Math.round(d*(1-RANGE_FALL*clamp(fr,0,1)));if(!m.boss)d=Math.min(d,Math.max(1,Math.round(m.maxhp*RANGED_CAP)));return d}
+function rangedDmg(m,d,fr){d=Math.round(d*(1-RANGE_FALL*clamp(fr,0,1)));if(!m.boss&&!m.copy)d=Math.min(d,Math.max(1,Math.round(m.maxhp*RANGED_CAP)));return d}
 const CRIT_MUL=1.8;
 const SKILL_WIND=.6; /* v5_349 TELEGRAPH FIRST, DAMAGE AFTER: a damaging skill shows its ground area for SKILL_WIND seconds (you are rooted and play the move), then the hit lands - only on what is still inside the area, so enemies / players can step out. 0 = old instant hits */
 const SKILL_ATK_BLOCK=1; /* v5_362 the normal attack is paused this many seconds after a skill cast starts (shorter than SKILL_GCD) */
@@ -262,7 +267,7 @@ function manualSkill(i){
   if(SCD[id]<=0&&skCanPay(SKILLS[id])&&((P.skLock>0&&i<AUTO_SLOTS)||skOor(id))){P.rsv=i;P.rsvT=RSV_MAX} /* v5_397 also reserved when the target is out of this skill's range: the hero walks into range */
 }
 function useSkill(i,auto,res){ /* res (v5_349) = the second half of a telegraphed cast: the hit itself, called by the wind-up timer */
-  if(P.dead>0||!started)return false;
+  if(P.dead>0||!started||rfHolding())return false;
   if(auto&&trOpen())return false; /* v5_368 no auto skills while a trade window is open; casting by hand cancels the trade */
   const id=EQ[i];if(id<0){say('Empty slot. Press K to equip a skill.','#8d9aa2');return false}
   /* v5_84 ranged classes (Storm Archer, Spirit Summoner) cannot cast any skill inside the safe hub (manual, hotkey or auto-hunt). Nothing is spent. */
@@ -529,7 +534,7 @@ const sigLater=(t,f)=>delayed.push({t,f:()=>{if(P.dead>0)return;f()}});
 /* called from hitMonster for every point of damage the player deals to a monster: lifesteal, death mark, soul web */
 function sigOnHit(m,d){
   if(sigBusy)return;
-  if(P.lsT>0)sigLeech(d);
+  if(P.lsT>0&&!m.dummy)sigLeech(d);
   if(P.markT>0&&P.mark&&P.mark.m===m)P.mark.acc+=d;
   if(P.linkT>0&&P.link&&P.link.has(m)){sigBusy=true;try{const sp=Math.round(d*.4);for(const q of P.link)if(q!==m&&!q.dead&&!q.pend)hitMonster(q,sp,false)}finally{sigBusy=false}}
 }
@@ -762,7 +767,7 @@ function nearest(maxd){
   if(pvpOnly()){for(const q of foes()){const d=dist(q.x,q.y,P.x,P.y);if(d<bd){bd=d;best=q}}return best}
   const L=autoRealmLimits(),gy=STRIP?stripGateY():null;
   for(const m of mons){
-    if(m.dead||m.pend)continue;
+    if(m.dead||m.pend||(m.dummy&&auto))continue;
     if(gy!==null&&m.y<gy)continue; /* v5_577 Rift: monsters behind the gate of the group that is not cleared yet cannot be reached */
     if(m===P.skipM&&P.skipT>0)continue; /* v5_315 the stuck-target watchdog skips a monster that took no damage for 5 s */
     if(L){const z=zoneIdxAt(m.x,m.y);if(z<L[0]||z>L[1])continue} /* v5_283 auto-hunt: only monsters inside the allowed zones */
@@ -799,6 +804,8 @@ function hurtPlayer(dmg,byPlayer,atkLv,mon,pvpCrit){
   spark(P.x,P.y,'#ff6a5a',8,150,.35,2.4);shake=Math.max(shake,.3);
   pop(P.x,P.y-24,'-'+dmg+(tCrit?'!':''),tCrit?'#ffb02e':'#ff7a6a',tCrit?17:14);
   if(P.hp>0)setOnHurt(dmg,mon,byPlayer); /* v5_487 set thorns / barrier / second wind */
+  if(P.hp<=0&&DUEL_HIT){ /* a lost duel is free: stay at 1 HP, no death, no coin loss */
+    P.hp=1;DUEL_SAFE={id:DUEL,t:performance.now()+5000};duelAutoOff();DUEL=0;P.target=null;netSend({t:'chat',m:'/duel yield'});return}
   if(P.hp<=0){
     achCount('dd');sigReset();P.hp=0;P.dead=2.5;P.target=null;P.mv=null;P.task=null;P.tp=0;stopMine();
     if(byPlayer&&auto){auto=false;$('bAuto').classList.remove('on');say('Auto-hunt turned off: you were defeated by a player.','#ff4b38')}
@@ -831,7 +838,60 @@ const inHubAt=(x,y)=>dist(x,y,C,C)<TOWN;
 const PVP_NAMES=['Peaceful','Lawful','Hostile','Carnal'],PVP_COL=['#6dde73','#7cc8ff','#ffa85c','#ff5a50'];
 const PVP_INFO=['You cannot attack players.','You may attack only Hostile and Carnal players (never friends, clan mates or party).','You may attack anyone except your friends, clan mates and party.','You may attack anyone except your party. Peaceful players are fair game too.'];
 const pvpOnly=()=>PVPMODE&&MP;
+let DUEL=0,DUEL_END=0,DUEL_HIT=false,DUEL_SAFE=null; /* duel.go: opponent id (0 = none), end time, the hit being applied is from the opponent, ignore late hits */
+let DUEL_T=0,DUEL_AREA=null;
+/* the server says who my opponent is (0 = the duel is over): count down 5 s, then the duel is on, in every PvP mode */
+let DUEL_AUTO=null; /* what auto-hunt and 'ATK Players Only' were before the duel; null = not auto fighting */
+function duelAutoOff(){
+  if(!DUEL_AUTO)return;clearInterval(DUEL_AUTO.t);
+  auto=DUEL_AUTO.auto;PVPMODE=DUEL_AUTO.pm;autoAnc=null;P.target=null;DUEL_AUTO=null;
+  $('bAuto').classList.toggle('on',auto);pvpUI(true);
+}
+function duelAutoOn(id){
+  duelAutoOff();DUEL_AUTO={auto,pm:PVPMODE};
+  const tick=()=>{
+    if(Date.now()>=DUEL_END){duelAutoOff();DUEL=0;DUEL_AREA=null;return} /* the server announces the draw */
+    auto=true;PVPMODE=true;autoAnc=null;$('bAuto').classList.add('on');
+    const q=NET.peers.get(id);if(q&&!q.dead&&P.dead<=0)P.target=q};
+  DUEL_AUTO.t=setInterval(tick,200);tick();
+}
+function duelBanner(txt,col){
+  const el=document.createElement('div');el.textContent=txt;
+  el.style.cssText='position:fixed;left:0;right:0;top:30%;padding:18px 8px;text-align:center;font:800 44px sans-serif;background:rgba(0,0,0,.75);text-shadow:0 2px 8px #000;pointer-events:none;z-index:61;color:'+col;
+  document.body.appendChild(el);setTimeout(()=>el.remove(),4000);
+}
+/* somebody wants a duel: Accept / Decline, gone after 30 s (the server's limit) */
+function duelInvite(name){
+  duelInviteClose();
+  const box=document.createElement('div');box.id='duelAsk';
+  box.style.cssText='position:fixed;left:50%;top:28%;transform:translateX(-50%);width:min(320px,90vw);padding:16px;text-align:center;font:700 18px sans-serif;color:#fff;background:rgba(12,14,18,.95);border:2px solid #ffd24a;border-radius:14px;z-index:62';
+  box.textContent='\u{1F93A} '+name+' challenges you to a duel!';
+  const row=document.createElement('div');row.style.cssText='display:flex;gap:12px;margin-top:14px';box.appendChild(row);
+  const mk=(txt,bg,cmd)=>{const b=document.createElement('button');b.type='button';b.textContent=txt;b.style.cssText='flex:1;padding:12px;border:0;border-radius:10px;font:700 17px sans-serif;color:#fff;background:'+bg;
+    b.addEventListener('pointerdown',e=>e.stopPropagation());b.addEventListener('click',e=>{e.stopPropagation();duelInviteClose();netSend({t:'chat',m:cmd})});row.appendChild(b)};
+  mk('Accept','#1f8a46','/duel '+name);mk('Decline','#a8322a','/duel decline '+name);
+  document.body.appendChild(box);box.t=setTimeout(duelInviteClose,30000);
+}
+function duelInviteClose(){const b=$('duelAsk');if(b){clearTimeout(b.t);b.remove()}}
+function duelSet(id,x,y,r){
+  if(id)duelInviteClose();
+  duelAutoOff();
+  clearInterval(DUEL_T);
+  DUEL_AREA=null;
+  if(id&&r>0){const a=DUEL_AREA={x,y,r};setTimeout(()=>{if(DUEL_AREA===a)DUEL_AREA=null},185000)} /* the ring on the ground, drawn by the 2D and 3D views */
+  let el=$('duelCd');if(el)el.remove();
+  if(P.target&&P.target.id===DUEL)P.target=null;
+  DUEL=0;if(!id)return;
+  el=document.createElement('div');el.id='duelCd';el.style.cssText='position:fixed;left:0;right:0;top:32%;text-align:center;font:800 72px sans-serif;color:#ffd24a;text-shadow:0 2px 8px #000;pointer-events:none;z-index:60';document.body.appendChild(el);
+  const go=Date.now()+5000;
+  const tick=()=>{const s=Math.ceil((go-Date.now())/1000);
+    if(s>0){el.textContent=s;return}
+    clearInterval(DUEL_T);el.textContent='FIGHT!';setTimeout(()=>el.remove(),900);
+    DUEL=id;DUEL_END=Date.now()+180000;duelAutoOn(id)};
+  tick();DUEL_T=setInterval(tick,200);
+}
 function pvpRule(q){ /* may I (in my mode) attack this player? keep equal to pvpCanHit() in game.go */
+  if(DUEL&&q.id===DUEL)return true;
   if(PARTY.ids.has(q.id))return false;
   if(wbLocked(q.id))return true; /* v5_571 somebody opening a World Boss chest can be hit in every mode (pvpCanHit in game.go) */
   if(cwEnemy(q))return true; /* v5_557 a clan at war with yours (live war): attackable in EVERY mode, Peaceful too (v5_558), like pvpCanHit in game.go */
@@ -903,16 +963,17 @@ function togglePvpPanel(){
 }
 const pvpOk=q=>MP&&P.dead<=0&&!q.dead&&!inTown()&&!inHubAt(q.x,q.y)&&pvpRule(q);
 function foes(){ /* players I may hit right now: needs ATK Players Only, the Arena, or a player I explicitly targeted */
-  const a=[];if(!MP||P.dead>0||inTown()||(PVPLVL<=0&&!CW.en.size))return a;
+  const a=[];if(!MP||P.dead>0||inTown()||(PVPLVL<=0&&!CW.en.size&&!DUEL))return a;
   if(!(PVPMODE||curWorld===ARENA||(P.target&&P.target.isPl)))return a;
   for(const q of NET.peers.values())if(pvpOk(q))a.push(q);return a}
+let SPIRIT_HIT=false; /* true while a spirit's hit is applied */
 function hitPeer(q,dmg,crit){
   if(P.teleOn&&!teleCovers(q))return 0; /* v5_349 see hitMonster */
   if(!pvpOk(q))return 0;
   dmg=Math.max(1,Math.round(dmg*(1+pabVal()/100)));
-  netSend({t:'phit',i:q.id,d:dmg,cr:crit?1:0});
+  netSend({t:'phit',i:q.id,d:dmg,cr:crit?1:0,orb:SPIRIT_HIT?1:0}); /* v5_645 orb = a spirit's hit (the server reduces it, see pvpSpiritMul) */
   spark(q.x,q.y,crit?'#ffd36b':'#ffb0a0',crit?10:5,160,.3,2.4);if(crit)shake=Math.max(shake,.4);SFX(crit?'crit':'hit');combatPing();
-  const est=Math.max(1,Math.round(dmg*PVP_MULT));if(P.lsT>0&&!sigBusy)sigLeech(est);
+  const est=Math.max(1,Math.round(dmg*PVP_MULT*(SPIRIT_HIT?.2:1)));if(P.lsT>0&&!sigBusy)sigLeech(est);
   return est; /* estimate (drain heal); the real number comes back from the server */
 }
 function sdp(q,x,fr){

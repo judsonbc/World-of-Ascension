@@ -21,7 +21,7 @@ function mkPeer(i){
 }
 function netInfo(force){
   if(!NET.joined)return;
-  const o={t:'i',cl:P.cls,sk:SKW(),lv:P.lvl,wl:P.wlv,al:P.alv,mh:maxHp(),ps:psVal(),df:defVal(),eq:eqPack(),pt:P.pet||''},k=JSON.stringify(o);
+  const o={t:'i',cl:P.cls,sk:SKW(),lv:P.lvl,wl:P.wlv,al:P.alv,mh:maxHp(),ps:psVal(),df:defVal(),sim:[evaVal(),cevVal(),cdrVal(),pdrVal()],eq:eqPack(),pt:P.pet||''},k=JSON.stringify(o);
   if(!force&&k===NET.infoKey)return;
   NET.infoKey=k;netSend(o);
 }
@@ -378,8 +378,8 @@ function mgRender(){
   if(!m||m.dead||m.isPl||!started||!mons.includes(m)){if(!b.hidden)mgClose();MG.m=null;return}
   const gap=monGap(m.lvl,P.lvl),hitDmg=Math.max(1,Math.round(m.atk*MON_ATK_MUL*(1-defRedAt(defVal(),m.lvl))*gap*(1-bdrVal()*(1-monDom(m.lvl))/100)*(1-(m.boss?bsdVal():mdrVal())*(1-monDom(m.lvl))/100))),hc=Math.round(hitChance(m)*100);
   const rows=[['Type',m.boss?'Boss':'Common'],['Level',m.lvl+(m.lvl>P.lvl?' (+'+(m.lvl-P.lvl)+' above you)':m.lvl<P.lvl?' ('+(P.lvl-m.lvl)+' below you)':'')],
-    ['HP',Math.max(0,Math.ceil(m.hp)).toLocaleString()+' / '+m.maxhp.toLocaleString()],['ATK',Math.round(m.atk*MON_ATK_MUL).toLocaleString()],
-    ['Hits you for','~'+hitDmg.toLocaleString()+' (x'+gap.toFixed(2)+' level gap)'],['DEF',effMonDef(m).toLocaleString()],['Your hit chance',hc+'%'],['EXP',m.exp.toLocaleString()]];
+    ['HP',m.dummy&&!m.copy?'Endless':Math.max(0,Math.ceil(m.hp)).toLocaleString()+' / '+m.maxhp.toLocaleString()],['ATK',Math.round(m.atk*MON_ATK_MUL).toLocaleString()],
+    ['Hits you for',m.copy?'Does not fight back':'~'+hitDmg.toLocaleString()+' (x'+gap.toFixed(2)+' level gap)'],['DEF',effMonDef(m).toLocaleString()],['Your hit chance',(m.copy?Math.round((1-dummyDuelStats(DUMMY_COPY).dodge)*100):hc)+'%'],['EXP',m.exp.toLocaleString()]];
   const key=m.name+'|'+rows.map(r=>r[1]).join('|');
   if(key===MG.key&&!b.hidden)return;MG.key=key;b.hidden=false;b.innerHTML='';
   const h=frEl('h4'),x=frBtn('\u2715','','Close',mgClose);x.className='';h.appendChild(frEl('span','',m.name));h.appendChild(x);b.appendChild(h);
@@ -399,6 +399,8 @@ function tgActRender(t){
   const mk=(txt,cls,fn)=>{const b=document.createElement('button');b.type='button';b.className=cls;b.textContent=txt;b.addEventListener('click',e=>{e.stopPropagation();fn()});b.addEventListener('pointerdown',e=>e.stopPropagation());box.appendChild(b)};
   mk('\u{1F50D} Inspect','',()=>pgOpen(t));
   if(!inP)mk('\u2694 Attack','atk',()=>startPvp(t));
+  if(MP)mk('\u{1F93A} Duel','',()=>netSend({t:'chat',m:'/duel '+t.name})); /* challenges, or accepts their challenge (duel.go) */
+  if(MP)mk('\u{1F4CB} Record','',()=>netSend({t:'chat',m:'/duel record '+t.name})); /* v5_647 */
   if(!inP&&PARTY.m.length<partyCap())mk('\uFF0B Party','',()=>partyCmd('invite',t.name));
   if(!isF&&!sent)mk('\u2665 Friend','',()=>frCmd('friend',t.name));
   if(canCl)mk('\u{1F3F0} Clan','',()=>clCmd('invite '+t.name)); /* v5_493 */
@@ -532,7 +534,7 @@ function netMsg(m){
       o.flash=.1;monHitFx(o,!!m.c,false,P.x,P.y);spark(o.x,o.y,m.c?'#ffd36b':'#ffd9a0',m.c?8:4,150,.3,2.4);
       pop(o.x,o.y-o.r-8,String(m.d)+(m.c?'!':''),'#c8d6e5',m.c?15:12);break}
     case 'd':{const o=monAt(m.i);if(o&&!o.dead)killMonster(o,true);break}
-    case 'k':{const o=monAt(m.i);if(o)rewardKill(o,m.l===0);break}  /* l:0 = you hit this boss but someone else landed the last hit */
+    case 'k':{const o=monAt(m.i);if(o)rewardKill(o,m.l===0,!!m.tw);break}  /* l:0 = you hit this boss but someone else landed the last hit */
     case 'bs':{ /* boss wave: [id,x,y,bossIdx,maxHp,def,radius,hp,dead,level] */
       if(!MP)break;const out=[];
       for(const e of (m.b||[])){
@@ -581,16 +583,22 @@ function netMsg(m){
     case 'pvp':break; /* v5_158 the 30 s flag is gone (PvP modes) */
     case 'pvpno':say(String(m.r||'PvP not allowed here.'),'#8d9aa2');break;
     case 'pvpw':break;
+    case 'duelask':duelInvite(String(m.n));break;
+    case 'duel':{duelSet(m.i|0,+m.x,+m.y,+m.r);const rc=Array.isArray(m.rec)?' \u00b7 '+(m.rec[0]|0)+'W '+(m.rec[1]|0)+'L '+(m.rec[2]|0)+'D':'';
+      if(m.dr)duelBanner('DRAW'+rc,'#c8d6e5');else if(m.w!==undefined)duelBanner((m.w?'\u{1F3C6} YOU WIN':'YOU LOSE')+rc,m.w?'#ffd24a':'#ff6a5a');break}
     case 'pbf':if(MP&&P.dead<=0){ /* v5_159 shared party heal / ATK buff from a nearby party mate (server clamps the values) */
       const a=NET.peers.get(m.i|0),v=+m.v||0,who=a?a.name:'Ally';
       if(m.k==='heal'&&v>0){const h=Math.min(maxHp()-P.hp,Math.round(maxHp()*Math.min(.08,v)));if(h>0){P.hp+=h;pop(P.x,P.y-30,'+'+h,'#34e6a4',15);say(who+' healed you for '+h+'.','#34e6a4')}}
       else if(m.k==='atk'&&v>0){P.bf=Math.max(P.bfT>0?P.bf:0,Math.min(.15,v));P.bfT=Math.max(P.bfT,8);pop(P.x,P.y-34,'ATK +'+Math.round(Math.min(.15,v)*100)+'%','#ffd36b',14);say(who+' boosted your attack.','#ffd36b')}
     }break;
     case 'phurt':if(MP&&P.dead<=0){
+      if(DUEL_SAFE&&(m.i|0)===DUEL_SAFE.id&&performance.now()<DUEL_SAFE.t)break;
       const a=NET.peers.get(m.i|0);if(a){a.swing=.2}
       let pd=Math.max(1,m.d|0);
       if(P.cls===2&&a&&dist(a.x,a.y,P.x,P.y)<=IG_GUARD_R)pd=Math.max(1,Math.round(pd*(1-IG_GUARD*(1-pvpDom(a.lv))))); /* v5_87 Iron Guardian: melee-range guard */
+      DUEL_HIT=DUEL!==0&&(m.i|0)===DUEL&&Date.now()<DUEL_END;
       hurtPlayer(pd,true,(a&&a.lv)||P.lvl,null,!!m.c);
+      DUEL_HIT=false;
       if(a&&(!P.target||P.target.dead)&&!inTown()&&P.tp<=0)P.target=a; /* fight back: auto-target whoever hit you */
     }break;
     case 'pdm':{const q=NET.peers.get(m.v|0);if(q){const c=m.c;q.hp=Math.max(0,q.hp-(m.d|0));pop(q.x,q.y-q.r-30,String(m.d|0)+(c?'!':''),c?'#ffd36b':'#ff9a8a',c?17:13)}break}
@@ -619,6 +627,7 @@ function netMsg(m){
       if(q)setBubble(q,txt,'#8ff0b0',false);break}
     case 'pinv':pinvShow(m.n,m.s,m.k|0);break;
     case 'fl':setFriends(m);break;
+    case 'dumst':dummyList(m);break; /* v5_658 */
     case 'trade':tradeNet(m);break; /* v5_364 */
     case 'mkt':mktNet(m);break; /* v5_364 */
     case 'freq':finvShow(m.n);break;
@@ -797,7 +806,7 @@ function playFx(m){
     case 'jz':if(q){q.jzT=clamp(+m.z||0,0,400);q.jzAt=performance.now()/1000}break; /* v5_170 another player's height above the ground (jumping / standing on a structure) */
     case 'ss':{ /* v5_451 another player's orb starts a strike: dash to that monster (visual only; the owner's client reports the damage). v5_452: fields s j u z x y (see spiritStrikeSend) */
       if(!q||!q.spx)break;const e=q.spx.list.filter(x=>x.k===(m.s|0))[m.j|0];if(!e)break;
-      let tg=m.u===undefined?null:monAt(m.u|0);
+      let tg=m.q!==undefined?((m.q|0)===NET.id?P:NET.peers.get(m.q|0)):m.u===undefined?null:monAt(m.u|0); /* v5_644 q = a player target */
       if(!tg||tg.dead){const tx=+m.x,ty=+m.y;if(!isFinite(tx)||!isFinite(ty))break;tg={x:tx,y:ty,r:20,dead:false}} /* monster not known here (or already dead): strike its spot */
       e.tg=tg;e.wu=e.wu0=clamp((+m.z||300)/1000,.05,.6);ring(tg.x,tg.y,(tg.r||20)+26,'#ff5a4a');break}
     case 'sp':{ /* v5_165 another player's spirits (visual only) */

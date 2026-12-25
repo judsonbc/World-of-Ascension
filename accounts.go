@@ -62,6 +62,7 @@ type User struct {
 	Stale   []json.RawMessage `json:"stale,omitempty"`
 	Seen    int64             `json:"seen,omitempty"` // v5_499 unix time this account last left the game (clan Members tab: Last online)
 	Lv      int               `json:"lv,omitempty"`   // v5_499 level it had then (clan Members tab shows it for offline members)
+	St      *dumStat          `json:"st,omitempty"` // v5_658 last reported overall stats (training dummy copy)
 	Owner   string            `json:"-"` // page id (X-Sid) that last loaded this account = the live session; in memory only
 }
 

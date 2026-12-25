@@ -308,7 +308,7 @@ function petPickFoe(){ /* what the pet shoots at: your target (monster or a play
   if(T&&!T.dead&&!T.pend&&dist(T.x,T.y,P.x,P.y)<PET_RANGE&&(!T.isPl||petPlOk(T)))return T;
   const a=petNearFoe();if(a)return a;
   if(pvpOnly())return null;
-  let b=null,bd=PET_RANGE;for(const m of mons){if(m.dead||m.pend||m.isPl)continue;const d=dist(m.x,m.y,P.x,P.y);if(d<bd){bd=d;b=m}}return b;
+  let b=null,bd=PET_RANGE;for(const m of mons){if(m.dead||m.pend||m.isPl||m.dummy)continue;const d=dist(m.x,m.y,P.x,P.y);if(d<bd){bd=d;b=m}}return b;
 }
 const petSkCd=[0,0,0];let petSkKey='';
 function petSkHit(b,d){ /* one skill hit on a monster or a player; returns damage dealt (0 = nothing) */
@@ -356,7 +356,7 @@ function petFight(dt){
     if(moving)return; /* v5_283 you are moving: no target, the pet follows you instead (petStep) */
     let b=petTgtOk(P.target)?P.target:(petTgtOk(petTgt)&&!petTgt.dead?petTgt:null);
     if(!b&&(pvpOnly()||curWorld===ARENA))b=petNearFoe(); /* v5_601 PvP: players first in Players Only mode and in the Arena */
-    if(!b&&!pvpOnly()){let bd=PET_RANGE;for(const m of mons){if(m.dead||m.pend)continue;const d=dist(m.x,m.y,P.x,P.y);if(d<bd){bd=d;b=m}}}
+    if(!b&&!pvpOnly()){let bd=PET_RANGE;for(const m of mons){if(m.dead||m.pend||m.dummy)continue;const d=dist(m.x,m.y,P.x,P.y);if(d<bd){bd=d;b=m}}}
     if(!b)return;
     f.tgt=b;petTgt=b;
     if(petCd>0||dist(f.x,f.y,b.x,b.y)>b.r+PET_HIT_REACH)return; /* still running up to it, or recovering */

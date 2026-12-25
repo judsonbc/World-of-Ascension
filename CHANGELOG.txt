@@ -1,3 +1,104 @@
+v5_660  DUMMY COPY IS A DUEL SIMULATION (dummystats.go, game.go, web-src/client/04_dummy.js, 02_combat.js, 08_network_social.js, web/game.js, VERSION; client and server)
+  - Hits on a copied friend or clan mate use the PvP rules: their DEF, dodge, crit EVA, crit DMG cut, PvP DMG cut, per-hit cap, class balance, Iron Guardian guard.
+  - They do not fight back. Each player must log in once on this version to share all stats. Run go test, then build.bat and restart the server.
+
+v5_659  COPIED DUMMY HAS A REAL HP POOL AND REGEN (web-src/client/04_dummy.js, 02_combat.js, 07_hud.js, 08_network_social.js, web/game.js, VERSION; client only, on top of v5_658)
+  - Copying a friend or clan mate shows their HP (no longer infinity), regenerates it, and records KO time. The plain dummy stays endless.
+
+v5_658  TRAINING DUMMY COPIES FRIENDS AND CLAN MATES (dummystats.go, game.go, accounts.go, web-src/client/04_dummy.js, 01_core.js, 08_network_social.js, web/index.html, web/game.js, VERSION; client and server)
+  - Pick a friend or clan mate in the dummy window: the dummy takes their level and DEF, and shows their HP, PS and time to empty that HP.
+  - A player appears after logging in once on this version. Run go test, then build.bat and restart the server.
+
+v5_657  MOVABLE TRAINING DUMMY WINDOW (web-src/client/04_dummy.js, web/index.html, web/game.js, VERSION; client only)
+  - Drag it with mouse or finger, for both Normal and Boss Dummy. The position is remembered. Run build.bat.
+
+v5_656  POTION MERCHANT ON PHONES (web/index.html, web-src/client/03_items_forge_bag.js, web/game.js, VERSION; client only)
+  - Smaller buttons, Buy 1/10/100/Max in one row, nothing cut off. Two columns in landscape. Run build.bat.
+
+v5_655  RAID START COUNTDOWN (rift.go, game.go, web-src/client/04_rift.js, 02_combat.js, 10_main_loop.js, web/index.html, web/game.js, VERSION; client and server)
+  - Rift, Dungeon and Endless Tower runs start with a 5 s countdown: no moving off the start and no attacks. The run timer starts after it.
+  - Run go test, then build.bat and restart the server.
+
+v5_654  LONGER PET RACE COUNTDOWN (petrace.go, web-src/client/03_pets_nest_adventure.js, web/game.js, VERSION; client and server)
+  - 5 seconds instead of 3. Run build.bat and restart the server.
+
+v5_653  PET RACE COUNTDOWN (web-src/client/03_pets_nest_adventure.js, web/index.html, web/game.js, VERSION; client only)
+  - A large 3, 2, 1, GO! shows while the server holds the pets at the start. Run build.bat.
+
+v5_652  SET NUMBER AND BORDER (web-src/client/03_items_forge_bag.js, web/index.html, web/game.js, VERSION; client only)
+  - Bag set pieces show "SET n" and have a set-colour border with a white inner line. Run build.bat.
+
+v5_651  SET GEAR IN THE BAG (web-src/client/03_items_forge_bag.js, web/index.html, web/game.js, VERSION; client only)
+  - Set pieces have a frame in the set colour and a larger SET tag.
+  - Sell multiple > Select all no longer ticks set gear (you can still tap one to tick it). Run build.bat.
+
+v5_650  ENDLESS TOWER TAB (web-src/client/04_rift.js, web/game.js, VERSION; client only)
+  - The raid window has three tabs: Rift, Dungeon, Endless Tower. Towers no longer sit in the Rift list. A Tower still costs a Rift Ticket. Run build.bat.
+
+v5_649  ENDLESS TOWER EVERY 100 LEVELS (tower.go, tower_test.go, rift.go, leaderboard.go, web-src/client/04_leaderboards.js + 04_rift.js, web/game.js, VERSION; client and server)
+  - 13 towers: Lv 100 to 900 and 1100 to 1400 (before: 200, 600, 1100). No Lv 1000: that band has no monster world.
+  - Menu > Ranks has one Tower tab with a level picker. The raid window still opens on a Rift, not a Tower.
+  - Weekly bests and the 10-floor bonus work per tower, so there are now 13 of each. Run go test, then build.bat.
+
+v5_648  ENDLESS TOWER: WEEKLY FLOORS, BOARDS, 10-FLOOR BONUS (tower.go, tower_test.go, rift.go, game.go, leaderboard.go, web-src/client/04_leaderboards.js + the kill message, web/game.js, VERSION; client and server)
+  - Best floor is per tower and resets Monday 00:00 UTC. Menu > Ranks has a floor board for each tower (/top tower).
+  - Every 10 floors pays a bonus once a week per tower: top-tier coins and ore, 5 eggs, one gear piece (Epic, later ones Legendary). Paid at the end of the run.
+  - Fixed: a revived boss kept its last skill phase (Tower and Boss Rush). Fixed: tower floors said the loot went to another fighter.
+  - Run go test, then build.bat.
+
+v5_647  DUEL RECORDS AND TRAINING DUMMY (duelrecords.go, duel.go, duel_test.go, game.go, main.go, datadir.go, ghbackup.go, web-src/client/04_dummy.js + edits, web/index.html, web/game.js, VERSION; client and server)
+  - Duels: wins / losses / draws per account, saved in duels.json (also in the GitHub backup). Shown on the result banner, by /duel record [name] and the Record button on a selected player.
+  - A duel is now also lost by changing world or disconnecting; the server ends a timed-out duel as a draw. Nothing is recorded during the countdown.
+  - Training dummy: Menu > Dummy or /dummy [boss|off|reset]. Only you see it; damage, DPS, crits and misses. Not sent to the server.
+  - Run go test, then build.bat.
+
+v5_646  CLASS BALANCE BY SIMULATION (game.go, balance_test.go, web-src/client/02_combat.js, web/game.js, VERSION; client and server)
+  - PvP: the single class multiplier is replaced by a level x attacker x victim table (pvpMatch).
+  - PvE: monster hits are scaled per class and level (PVE_MUL). Iron Guardian is set about 10% below the others on boss damage.
+  - Test fix: Player.send no longer crashes for a test player without a connection.
+  - Run go test, then build.bat.
+
+v5_645  CLASS BALANCE (game.go, web-src/client/01_core.js, 02_combat.js, 05_render2d.js, web/game.js, VERSION; client and server)
+  - Skill damage: Cultivator +15%, Night Blade -10%, Iron Guardian -25%, Storm Archer +25%. Wolves and guardians -55%.
+  - PvP hits: Cultivator x1.25, Night Blade x0.8, Iron Guardian x1.1, Storm Archer x0.85, Summoner x1.1; spirit hits a further x0.2.
+  - Run go test, then build.bat.
+
+v5_644  SPIRITS ATTACK PLAYERS (web-src/client/05_render2d.js, 08_network_social.js, web/game.js, VERSION; client only)
+  - Summoned spirits now strike players in duels and the other PvP modes. Run build.bat / re-deploy.
+
+v5_643  DUEL INVITE (duel.go, web-src/client/02_combat.js, 08_network_social.js, web/game.js, VERSION; client and server)
+  - A challenged player gets an Accept / Decline box. Run go test, then build.bat.
+
+v5_642  BIGGER, VISIBLE DUEL RING (duel.go, web-src/client/02_combat.js, 05_render2d.js, 06_render3d.js, web/game.js, VERSION; client and server)
+  - Radius 600 -> 1000. A gold wall with a solid edge replaces the sparks. Run go test, then build.bat.
+
+v5_641  DUEL AUTO FIGHT AND RESULT BANNER (duel.go, web-src/client/02_combat.js, 08_network_social.js, web/game.js, VERSION; client and server)
+  - Both players auto fight after the countdown; a YOU WIN / YOU LOSE banner ends the duel. Run go test, then build.bat.
+
+v5_640  DUEL RING (duel.go, game.go, web-src/client/02_combat.js, 08_network_social.js, web/game.js, VERSION; client and server)
+  - A gold ring on the ground; leaving it loses the duel. Run go test, then build.bat.
+
+v5_639  DUEL COUNTDOWN (duel.go, game.go, web-src/client/02_combat.js, 05_render2d.js, 08_network_social.js, web/game.js, VERSION; client and server)
+  - 5 s countdown after accepting. Duel attacks work in Peaceful mode. Run go test, then build.bat.
+
+v5_638  DUEL BUTTON (web-src/client/08_network_social.js, web/game.js, VERSION; client only)
+  - The player action bar has a Duel button. Run build.bat / re-deploy.
+
+v5_637  FREE DUELS (duel.go, game.go, web-src/client/02_combat.js, 08_network_social.js, web/game.js, VERSION; client and server)
+  - A lost duel leaves you at 1 HP: no death, coin loss or PvP kill.
+
+v5_636  DUELS (duel.go, game.go, web-src/client/02_combat.js, 08_network_social.js, web/game.js, VERSION; client and server)
+  - /duel name to challenge or accept, /duel end to stop. Run go test, then build.bat.
+
+v5_635  ENDLESS TOWER (tower.go, rift.go, game.go, main.go, rush_rotation.go, VERSION; server only)
+  - Three Tower entries in the Rift list. The boss returns stronger after each kill. Run go test, then build.bat.
+
+v5_634  DAILY BOSS RUSH, CLASS MIX BONUS, ORE FIX (rift.go, rush_rotation.go, web-src/client/01_core.js, 04_rift.js, 05_render2d.js, web/game.js, VERSION; client and server)
+  - Featured Rifts change daily (00:00 UTC): a fifth of them are a Boss Rush (boss 3 times, 3x coins and ore).
+  - Dungeons: +5% coins and ore per extra class in the team, up to +20%.
+  - Ore veins inside buildings are moved to open ground.
+  - Run go test, then build.bat / re-deploy.
+
 v5_633  PET DEPARTURE OVER YOUR WORLD (web-src/client/03_pets_nest_adventure.js, web/game.js, VERSION; client only)
   - The departure clip uses a picture of where you stand as its background. Run build.bat / re-deploy.
 

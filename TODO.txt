@@ -47,3 +47,33 @@ SOCIAL AND COMPETITION
 [x] (v5_570) Leaderboards: weekly level (levels gained), boss damage and Arena wins (Menu > Ranks, /top). Top 20 of each board, your own rank, last week's top 3, reset every Monday 00:00 UTC. Ideas for later: weekly rewards for the top 3, a clan board.
 [ ] Ranked Arena seasons with matchmaking and seasonal rewards.  [Arena]
 [x] (v5_565) Market polish: search, categories, filters, favorites, purchase history (v5_563); real item icons everywhere and a Settlement tab that lists your sold items (v5_565). Price history was dropped on purpose (not planned).  [market]
+
+NEW IDEAS (added 2026-12-24)
+Combat and replay
+[ ] Endless Tower: (v5_635) first version, (v5_648) weekly floors, floor boards, 10-floor bonus. Automated tests pass; still to play-test and tune.  [instanced bosses, boss skills, leaderboards]
+[ ] Boss Rush: first version coded (daily featured Rifts, the boss 3 times in a row), build and test pending. Later: different bosses, own board.  [Rifts, boss skills]
+[ ] Dungeon class mix: +5% coins and ore per extra class, up to +20% (build and test pending).  [parties, classes]
+[ ] Duel requests: first version coded (v5_636, /duel name, real stats), build and test pending. Later: equalized level and gear.  [PvP, Arena]
+
+Collecting and building
+[ ] Monster Codex: kill counts unlock lore, small permanent bonuses and titles.  [monsters, achievements]
+[ ] Skill and gear loadouts: save 2-3 setups and switch with one tap outside combat.  [Skill Book, forge, bag]
+[ ] Auto-salvage filter: choose which grades turn into ore by themselves.  [bag, forge ore]
+[ ] Cooking and fishing: fishing spots in each realm, meals that give short buffs.  [mining, potions, realms]
+
+Social
+[ ] Mentor system: a high level player helps a new one, both earn rewards at level milestones.  [friends, party, quests]
+[ ] Party finder: a board listing players looking for a group, outside raid lobbies.  [raid lobbies]
+[ ] Gifting: send potions or eggs to friends once a day by mail.  [friends, mail]
+[ ] Photo mode: hide the HUD, free camera, pose with emotes and pets.  [3D view, /emote]
+
+Coming back
+[ ] Welcome-back bonus: extra EXP and tickets after 3 or more days away.  [daily rewards, tickets]
+[ ] Weekly clan bounty: the whole clan fills one kill or damage goal for a shared reward.  [clans, quests]
+[ ] New Year event: fireworks, a limited boss and a cosmetic pet charm (a first Seasonal event).  [World Boss, pet equipment]
+
+CLAN LEVEL BONUSES (clan level gives no bonus yet; numbers are suggestions)
+[ ] EXP and coins: +1% per clan level, up to +10%.  [clan level, Clan War]
+[ ] Member slots: a few extra every 2 levels.  [clans]
+[ ] Clan storage chest unlocked at clan level 3.  [clans, shared storage chest]
+[ ] Cosmetics: name color at clan level 5, clan aura at level 10. No PvP stat bonuses, so strong clans do not snowball.  [name labels, skillfx]

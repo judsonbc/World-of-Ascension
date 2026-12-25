@@ -420,7 +420,7 @@ function renderBag(){
     if(!it.eq&&it.v>(bagSeen[it.id]||0)){const ad=document.createElement('span');ad.className='ad';ad.textContent='NEW';b.appendChild(ad)}
     if(it.pet&&P.pet===it.pet.key){const ad=document.createElement('span');ad.className='pout';ad.textContent='OUT';b.appendChild(ad);b.classList.add('pout-on');b.title=it.n+' - summoned, Lv '+petLvOf(it.pet.key)} /* v5_604 */
     const q=document.createElement('span');q.className='q';q.textContent=it.t;b.appendChild(q);
-    if(it.set>0&&setOk(it.set)){const sg=document.createElement('span');sg.className='stg';sg.textContent='SET';sg.style.background=SETS[it.set-1].c;b.appendChild(sg)}
+    if(it.set>0&&setOk(it.set)){const sg=document.createElement('span');sg.className='stg';sg.textContent='SET';sg.style.background=SETS[it.set-1].c;b.appendChild(sg);sg.textContent='SET '+it.set;b.classList.add('isset');b.style.setProperty('--setc',SETS[it.set-1].c);b.title=it.n+' - set '+it.set+' gear'} /* v5_651, number v5_652 */
     b.addEventListener('click',()=>pick(it));return b};
   /* equipped gear around the avatar: left and right columns */
   const SIDE_L=['wpn','wpn2','glove','brace','ring','belt'],SIDE_R=['ear','neck','robe','legs','boot'];
@@ -455,12 +455,12 @@ function renderBag(){
     let ore=0;for(const it of A)if(bagPick.has(it.u))ore+=oreOf(it);const n=bagPick.size;
     const d=document.createElement('div'),sm=document.createElement('small');
     sm.textContent=bagConfirm==='multi'?'Sell '+n+' piece'+(n>1?'s':'')+'? You get +'+ore.toLocaleString()+' ore ('+P.ore.toLocaleString()+' \u2192 '+(P.ore+ore).toLocaleString()+'). This cannot be undone.'
-      :(n?n+' selected \u00b7 '+ore.toLocaleString()+' ore':'Tap spare gear to tick it. Equipped gear and potions cannot be selected.');
+      :(n?n+' selected \u00b7 '+ore.toLocaleString()+' ore':'Tap spare gear to tick it. Select all skips set gear. Equipped gear and potions cannot be selected.');
     d.appendChild(sm);info.appendChild(d);
     const w=document.createElement('div');w.className='bagact wrap';
     const mk=(t,c,f,dis)=>{const b=document.createElement('button');b.type='button';b.className='btn'+(c?' '+c:'');b.textContent=t;b.disabled=!!dis;b.addEventListener('click',f);w.appendChild(b)};
     if(bagConfirm==='multi'){mk('Confirm sell','pri',sellMany);mk('Cancel','',()=>{bagConfirm=null;renderBag()})}
-    else{mk('Select all','',()=>{for(const it of A)bagPick.add(it.u);renderBag()},!A.length);mk('Clear','',()=>{bagPick.clear();renderBag()},!n);mk('Sell selected ('+n+')','pri',()=>{bagConfirm='multi';renderBag()},!n)}
+    else{mk('Select all','',()=>{for(const it of A)if(!(it.set>0))bagPick.add(it.u);renderBag()},!A.some(x=>!(x.set>0))); /* v5_651 set gear is never ticked by Select all */mk('Clear','',()=>{bagPick.clear();renderBag()},!n);mk('Sell selected ('+n+')','pri',()=>{bagConfirm='multi';renderBag()},!n)}
     info.appendChild(w);
   }else
   if(!sel){const e=document.createElement('span');e.style.color='#8d9aa2';e.textContent='Tap an item to see what it does.';info.appendChild(e)}
@@ -599,7 +599,7 @@ function renderGoldBox(){
   const bx=$('goldBox');bx.innerHTML='';
   const h=document.createElement('div');h.style.cssText='margin:6px 0 2px;font-size:12px;color:#ffc94d;font-weight:700';h.textContent='Gold Exchange \u00b7 you have '+P.gold.toLocaleString()+' gold';bx.appendChild(h);
   const cr=document.createElement('div');cr.style.cssText='display:flex;gap:6px;margin:4px 0';
-  const inp=document.createElement('input');inp.id='cpnIn';inp.type='text';inp.placeholder='Coupon code  XXXX-XXXX-XXXX-XXXX';inp.maxLength=32;inp.autocomplete='off';inp.spellcheck=false;
+  const inp=document.createElement('input');inp.id='cpnIn';inp.type='text';inp.placeholder=PHONE?'Coupon code':'Coupon code  XXXX-XXXX-XXXX-XXXX';inp.maxLength=32;inp.autocomplete='off';inp.spellcheck=false;
   inp.style.cssText='flex:1;min-width:0;padding:6px 8px;background:#0a1019;border:1px solid #2d4262;color:#e8edf4;font:inherit;font-size:12px;text-transform:uppercase';
   inp.addEventListener('keydown',e=>{e.stopPropagation();if(e.key==='Enter')redeemCoupon(inp.value)});inp.addEventListener('keyup',e=>e.stopPropagation());
   const rb=document.createElement('button');rb.type='button';rb.className='btn pri';rb.textContent='Redeem';rb.addEventListener('click',()=>redeemCoupon(inp.value));

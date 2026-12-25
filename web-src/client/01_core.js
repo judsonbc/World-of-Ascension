@@ -301,6 +301,10 @@ for(const q of SKILLS)q.cd+=SKILL_CD_ADD;
 /* v5_149 Spirit Summoner (class 4): every skill (attack, heal, summon) has half the final cooldown, so it is the fastest class (avg ~8.2 s; others 12-15.6 s). 1 = same as the other classes. */
 const SUMMONER_CD_MUL=.5;
 for(const q of SKILLS)if(q.c===4)q.cd=Math.round(q.cd*SUMMONER_CD_MUL*10)/10;
+/* v5_645 CLASS BALANCE. CLASS_DMG scales the damage of every skill of a class, by class index (1 = unchanged). Heal amounts (type 'heal') are not scaled.
+   SPIRIT_DMG_MUL scales the hits of spirit wolves and guardians (they strike on their own while the owner keeps casting). PvP has its own table in game.go (pvpClassMul). */
+const CLASS_DMG=[1.15,.9,.75,1.25,1],SPIRIT_DMG_MUL=.45;
+for(const q of SKILLS)if(q.c!==-1&&q.t!=='heal')q.m*=CLASS_DMG[q.c||0];
 const NSLOT=14,AUTO_SLOTS=12, /* slots 1-12 can auto-cast; R and T (13, 14) never do */
   SCD=new Array(SKILLS.length).fill(0),EQ=[0,1,2,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1];
 /* per-slot auto-cast switch (used while auto-hunting). Drag a skill slot upward to flip it. */
@@ -731,7 +735,7 @@ const MON_HP_PER_LV=.005,MON_DEF_BASE=6,MON_DEF_PER_LV=2.6,BOSS_DEF_MUL=1.5,MON_
 /* LEVEL GAP DEFENSE: a monster above your level gets +5% DEF per level of gap (up to x4); one below you loses 1% per level (down to x0.6).
    effMonDef() is also what the DEF label above monsters shows. */
 const monGapDef=g=>g>0?1+Math.min(3,g*.05):Math.max(.6,1+g*.01);
-const effMonDef=m=>Math.round(m.def*monGapDef(m.lvl-P.lvl));
+const effMonDef=m=>m.copy?m.def:Math.round(m.def*monGapDef(m.lvl-P.lvl)); /* v5_658 a copied player's DEF is used as it is */
 const monRed=m=>{const d=effMonDef(m);return d/(d+MON_DEF_K+P.lvl*MON_DEF_K_PER_LV)};
 function monsterAt(x,y,boss,blv){
   const d=dist(x,y,C,C);
@@ -762,7 +766,7 @@ function announceBosses(list){
   for(const m of list)say('  '+m.name+' \u00b7 Lv '+m.lvl,'#ffc43d',9000);
 }
 function spawnBossWave(){
-  const alive=mons.filter(m=>m.boss&&!m.dead).length,n=Math.min(1+Math.floor(rnd()*BOSS_MAX),BOSS_MAX-alive),w=W[curWorld],out=[];
+  const alive=mons.filter(m=>m.boss&&!m.dead&&!m.dummy).length,n=Math.min(1+Math.floor(rnd()*BOSS_MAX),BOSS_MAX-alive),w=W[curWorld],out=[];
   const qn=qBossNeed(),qw=[];if(qn)for(let t=0;t<BOSSES.length;t++)if((qn.m&(1<<t))&&!mons.some(m=>m.boss&&!m.dead&&m.name===BOSSES[t].n&&m.lvl>=qn.lv))qw.push(t); /* v5_559 the bosses the quest needs come first, at the quest level */
   for(let k=0;k<Math.max(n,qw.length);k++){
     const a=rnd()*Math.PI*2,d=700+rnd()*(RIM-340-700),bi=k<qw.length?qw[k]:Math.floor(rnd()*BOSSES.length),lo=Math.max(w.lo,qBossMin(bi)),lv=lo+Math.floor(rnd()*(w.hi-lo+1));
@@ -789,6 +793,18 @@ function groupMonsters(list){
 }
 function pullPack(m){for(const o of (m.grp||[]))if(o!==m&&!o.dead&&o.state==='idle')o.state='chase'}
 let worldGen=0;
+/* Ore veins are placed before the villages, so some ended up inside a structure and could not be mined. Move each of those to the nearest open spot.
+   Ore ids (array indexes) stay the same, so the server needs no change. No random numbers: every client gets the same spots. */
+function oreInBld(x,y){return bld.some(b=>Math.abs(x-b.x)<b.hw+40&&Math.abs(y-b.y)<b.hh+40)}
+function oresOutOfBld(i){
+  for(const o of ores){
+    if(!oreInBld(o.x,o.y))continue;
+    search:for(let r=60;r<=1500;r+=40)for(let q=0;q<16;q++){
+      const x=o.x+Math.cos(q*Math.PI/8)*r,y=o.y+Math.sin(q*Math.PI/8)*r;
+      if(Math.hypot(x-C,y-C)<RIM-100&&!oreInBld(x,y)&&!bldWet(i,x,y,0)){o.x=x;o.y=y;break search}
+    }
+  }
+}
 function buildWorld(i,spawn,strip){
   worldGen++;P.sel=null;
   setWorld(i);stripSet(strip); /* v5_575 a Rift run passes its strip shape, every other world clears it */
@@ -836,6 +852,7 @@ function buildWorld(i,spawn,strip){
     bld.length=0;
   }else genVillages(i,rngSeed(55555+i*104729));
   buildDecoGrid();buildBldGrid();
+  oresOutOfBld(i);
 }
 buildWorld(1);
 

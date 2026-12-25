@@ -298,9 +298,22 @@ function petRaceOpen(m){
     v.raf=requestAnimationFrame(frame);
   }catch(e){console.error('pet race 3d',e);head.dataset.err='1'}
 }
+/* v5_653 3-2-1-GO overlay. petrace.go holds the pets for 5 s from the first race message (t0), so this counts from the same moment, not from when the 3D scene finished loading. */
+function petRaceCount(v,t0){
+  const c=v.el.appendChild(nestEl('div','prcount'));
+  const step=()=>{
+    if(petR3!==v)return;
+    const left=5000-(Date.now()-t0);
+    if(left<=-800){c.remove();return}
+    const txt=left>0?String(Math.ceil(left/1000)):'GO!';
+    if(c.textContent!==txt)c.textContent=txt;
+    setTimeout(step,50);
+  };
+  step();
+}
 function petRaceDraw(m){
   if(m.id===petR3Shut)return;
-  if(!petR3||petR3.id!==m.id)petRaceOpen(m);
+  if(!petR3||petR3.id!==m.id){const t0=Date.now();petRaceOpen(m);if(m.t==='prg'&&m.r.every(x=>!x.x))petRaceCount(petR3,t0)}
   const v=petR3,me=m.r.find(x=>x.id===m.you)||m.r[0];
   v.sw=m.sw;
   m.r.forEach((x,i)=>{const q=v.pets[i];if(!q)return;q.to=x.x;q.st=x.st;q.hp=x.hp;q.tag.textContent=(x.st?'Hit! ':'')+x.n});

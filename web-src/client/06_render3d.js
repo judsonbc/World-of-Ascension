@@ -419,7 +419,7 @@ function rebuild3(){
   wg.traverse(o=>{if(o.parent===T3.hub)return;o.matrixAutoUpdate=false;o.updateMatrix()}); /* static: skip per-frame matrix work (hub animated parts stay live) */
 }
 function mkMon(m){
-  const ti=Math.max(0,TYPES.indexOf(m.t)),g=AL3D.makeMonster(ti,m.col,m.boss,curWorld),by=g.userData.h+(m.boss?1.3:.8);
+  const ti=Math.max(0,TYPES.indexOf(m.t)),g=m.dummy?dummyMesh():AL3D.makeMonster(ti,m.col,m.boss,curWorld),by=g.userData.h+(m.boss?1.3:.8);
   const sp=c=>{const q=new THREE.Sprite(new THREE.SpriteMaterial({color:c,depthTest:false}));q.center.set(0,.5);g.add(q);return q},bg=sp('#000'),fg=sp('#ff4b38');
   bg.position.set(-1.2,by,0);bg.scale.set(2.4,.28,1);fg.position.set(-1.2,by,0);fg.scale.set(2.4,.2,1);
   g.rotation.order='YXZ'; /* v5_380 tilt (x / z) in the monster's own frame, yaw on the outside, for the hit lean */
@@ -486,6 +486,19 @@ function fx3dFrame(dl){
 /* v5_327 skill cast effects (web/skillfx3d.js): spell sprites + slash meshes. Same safety as FX3: an error only switches this layer off. Off switch: ?skfx=0 or localStorage woa_skfx='0'. */
 function skfxCast(o){try{if(window.SKFX)SKFX.cast(o)}catch(e){}}
 function skfxFrame(){if(!window.SKFX)return;try{SKFX.frame({THREE,T3,C,gh3,LOW})}catch(e){console.warn('SKFX off:',e);try{SKFX.dispose()}catch(_){}window.SKFX=null}}
+/* the duel ring: a see-through gold wall with a solid top edge that follows the ground, so it shows from any distance */
+function duel3d(){
+  const d=DUEL_AREA;let g=T3.duel;
+  if(g&&(g.userData.d!==d||g.parent!==T3.sc)){T3.sc.remove(g);for(const m of g.children){m.geometry.dispose();m.material.dispose()}T3.duel=g=null}
+  if(!d||g)return;
+  g=T3.duel=new THREE.Group();g.userData.d=d;
+  const strip=(lo,hi,color,opacity)=>{const N=180,v=[],ix=[];
+    for(let k=0;k<=N;k++){const a=k/N*6.28319,x=d.x+Math.cos(a)*d.r,y=d.y+Math.sin(a)*d.r,h=gh3(x,y);v.push(x-C,h+lo,y-C,x-C,h+hi,y-C);if(k<N){const i=k*2;ix.push(i,i+1,i+2,i+1,i+3,i+2)}}
+    const geo=new THREE.BufferGeometry();geo.setAttribute('position',new THREE.Float32BufferAttribute(v,3));geo.setIndex(ix);
+    const m=new THREE.Mesh(geo,new THREE.MeshBasicMaterial({color,opacity,transparent:true,depthWrite:false,side:THREE.DoubleSide,fog:false}));m.frustumCulled=false;m.renderOrder=60;g.add(m)};
+  strip(0,70,'#ffb000',.4);strip(70,86,'#ffe34a',1);strip(4,14,'#ff3a1a',.95);
+  T3.sc.add(g);
+}
 function render3D(){
   if(petR3)return; /* v5_621 the pet race draws its own view */
   try{
@@ -551,6 +564,7 @@ function render3D(){
       put(o.b,e.r,0,env*(.17+.07*pl));put(o.p,Math.max(1,e.r*k),0,env*(.26+.14*k));put(o.g1,e.r,e.t*.9,env*.85);put(o.g2,e.r*.72,-e.t*1.3,env*.7);
       if(e.f){const dx=e.x-e.f[0],dy=e.y-e.f[1],L=Math.hypot(dx,dy);if(L>1){const m=o.l;m.visible=true;m.position.set((e.x+e.f[0])/2-C,y+3,(e.y+e.f[1])/2-C);m.scale.set(L,1,12);m.rotation.y=-Math.atan2(dy,dx);m.material.opacity=env*(.55+.3*pl)}} /* v5_593 Chain Link line */
     }
+    duel3d();
     if(P.mv&&P.dead<=0){const d=T3.dest,k=(time*1.6)%1;d.visible=true;d.position.set(P.mv.x-C,gh3(P.mv.x,P.mv.y)+5,P.mv.y-C);d.scale.setScalar(16+k*22);d.material.opacity=.95-k*.7} else T3.dest.visible=false; /* v5_110 where you are walking to */
     const tg=P.target||P.sel;T3.sel.visible=!!(tg&&!tg.dead);if(T3.sel.visible){T3.sel.position.set(tg.x-C,gh3(tg.x,tg.y)+5,tg.y-C);T3.sel.scale.setScalar(tg.r+12);T3.sel.material.opacity=.8;const atk=!!(P.target&&!P.target.dead);if(T3.selAtk!==atk){T3.selAtk=atk;T3.sel.material.color.set(atk?'#ff3a2a':'#ffc43d')}} /* v5_112 red ring while attacking, gold while only selected */
     {let n=0;for(const p of TRAIL){if(n>=T3.trl.length)break;const m=T3.trl[n++],u=p.age/p.life,c=fireRgb(u,p.v);m.visible=true;m.position.set(p.x-C,gh3(p.x,p.y)+p.h,p.y-C);m.scale.setScalar(p.r*(1-.7*u)*2.6);m.material.color.setRGB(c[0]/255,c[1]/255,c[2]/255);m.material.opacity=Math.pow(1-u,1.2)*.8}for(;n<T3.trl.length;n++)T3.trl[n].visible=false} /* v5_448 fire tail */
@@ -561,7 +575,7 @@ function render3D(){
     fx3dFrame(dl);skfxFrame();
     T3.r.render(T3.sc,T3.cam);
     ctx.clearRect(-9,-9,VW+18,VH+18);ctx.textAlign='center';ctx.font='600 11px Figtree,system-ui,sans-serif';
-    for(const m of mons){if(m.dead||!(m.boss||m===P.target||m===P.sel)||Math.hypot(m.x-P.x,m.y-P.y)>900)continue;const s=proj3(m.x,m.y,m.r*(m.boss?4.8:3.9)),t='Lv '+m.lvl+' '+m.name+' \u00b7 DEF '+effMonDef(m);if(!s)continue;ctx.fillStyle='#000';ctx.fillText(t,s.x+1,s.y+1);ctx.fillStyle=m.boss?'#ffc43d':'#e8e0ca';ctx.fillText(t,s.x,s.y)}
+    for(const m of mons){if(m.dead||!(m.boss||m.dummy||m===P.target||m===P.sel)||Math.hypot(m.x-P.x,m.y-P.y)>900)continue;const s=proj3(m.x,m.y,m.r*(m.boss?4.8:3.9)),t='Lv '+m.lvl+' '+m.name+' \u00b7 DEF '+effMonDef(m);if(!s)continue;ctx.fillStyle='#000';ctx.fillText(t,s.x+1,s.y+1);ctx.fillStyle=m.boss?'#ffc43d':'#e8e0ca';ctx.fillText(t,s.x,s.y)}
     if(inTown()){const s=proj3(NPC.x,NPC.y,56);if(s){ctx.fillStyle='#000';ctx.fillText('Potion Merchant \u00b7 N',s.x+1,s.y+1);ctx.fillStyle='#ffc43d';ctx.fillText('Potion Merchant \u00b7 N',s.x,s.y)}}
     qLabels3(); /* v5_384 quest NPC names + ! / ? marks */
     if(MP)for(const q of NET.peers.values()){if(Math.hypot(q.x-P.x,q.y-P.y)>1400)continue;const s=proj3(q.x,q.y,60);if(!s)continue;

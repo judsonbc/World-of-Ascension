@@ -187,6 +187,67 @@ func pvpGap(atkLv, vicLv int) float64 {
 // pvpHitRange: the farthest a class can hit a player from (its longest skill / normal attack reach, v5_80-v5_82 ranges).
 var pvpHitRange = [5]float64{420, 440, 260, 560, 480}
 
+// v5_646 class balance in PvP, applied to each hit after the per-hit cap: by level, attacker class (row) and victim class (column), and on top of that for spirit hits (the client marks them "orb").
+// Classes: Cultivator, Night Blade, Iron Guardian, Storm Archer, Spirit Summoner. Tuned by simulated duels; linear between the levels of pvpMatchLv.
+var pvpMatchLv = [6]int{30, 100, 200, 300, 600, 1000}
+
+var pvpMatch = [6][5][5]float64{
+	{ // Lv 30
+		{1, 1.231, 1.742, 1.434, 0.939},
+		{0.812, 1, 1.609, 1.166, 0.881},
+		{0.574, 0.621, 1, 0.934, 0.628},
+		{0.697, 0.858, 1.07, 1, 0.782},
+		{1.065, 1.135, 1.592, 1.28, 1},
+	},
+	{ // Lv 100
+		{1, 0.945, 1.435, 1.407, 0.892},
+		{1.058, 1, 1.553, 1.392, 0.968},
+		{0.697, 0.644, 1, 0.848, 0.941},
+		{0.711, 0.718, 1.179, 1, 0.871},
+		{1.121, 1.033, 1.063, 1.148, 1},
+	},
+	{ // Lv 200
+		{1, 1.443, 1.223, 1.058, 0.709},
+		{0.693, 1, 1.29, 0.764, 0.543},
+		{0.818, 0.775, 1, 0.894, 0.89},
+		{0.945, 1.309, 1.119, 1, 0.78},
+		{1.41, 1.842, 1.124, 1.282, 1},
+	},
+	{ // Lv 300
+		{1, 1.653, 1.316, 0.888, 0.764},
+		{0.605, 1, 1.104, 0.663, 0.526},
+		{0.76, 0.906, 1, 0.923, 0.973},
+		{1.126, 1.508, 1.084, 1, 0.782},
+		{1.309, 1.902, 1.028, 1.279, 1},
+	},
+	{ // Lv 600
+		{1, 1.158, 1.279, 1, 0.915},
+		{0.864, 1, 1.235, 0.829, 0.758},
+		{0.782, 0.81, 1, 1.007, 1},
+		{1, 1.206, 0.993, 1, 1.059},
+		{1.093, 1.32, 1, 0.944, 1},
+	},
+	{ // Lv 1000
+		{1, 1.314, 1.477, 0.971, 1.511},
+		{0.761, 1, 1.194, 0.552, 0.739},
+		{0.677, 0.837, 1, 0.82, 1},
+		{1.03, 1.812, 1.22, 1, 1.494},
+		{0.662, 1.353, 1, 0.669, 1},
+	},
+}
+
+// pvpMatchMul: the multiplier of a hit by class a on class v, at the attacker's level lv.
+func pvpMatchMul(lv, a, v int) float64 {
+	i := 0
+	for i < len(pvpMatchLv)-2 && lv > pvpMatchLv[i+1] {
+		i++
+	}
+	f := clampF(float64(lv-pvpMatchLv[i])/float64(pvpMatchLv[i+1]-pvpMatchLv[i]), 0, 1)
+	return pvpMatch[i][a][v]*(1-f) + pvpMatch[i+1][a][v]*f
+}
+
+const pvpSpiritMul = 0.2
+
 func itoa(i int) string { return strconv.Itoa(i) }
 
 func ai(b []byte, i int) []byte            { return strconv.AppendInt(b, int64(i), 10) }
@@ -324,6 +385,11 @@ type Player struct {
 	fl       int // bit0 dead, bit1 might buff, bit2 shield
 	sk, lv   int
 	wl, al   int
+	duelWith, duelAsk  int // duel.go
+	duelEnd, duelAskAt time.Time
+	duelSafeID         int
+	duelX, duelY       float64 // centre of the duel ring
+	duelSafeEnd        time.Time
 	cls      int // class index reported by the client (info message), clamped 0..4
 	pet      string // v5_201 summoned pet key 's:c' reported by the client (cosmetic, relayed so other players see it); "" = none
 	mh, def  int
@@ -378,6 +444,9 @@ func (p *Player) send(b []byte) {
 	select {
 	case p.out <- b:
 	default:
+		if p.conn == nil { // a test player has no connection
+			return
+		}
 		// client cannot keep up: drop the connection, the read loop will report the leave
 		p.conn.setWhy("the server's send queue for this player was full (the connection was too slow to keep up)")
 		p.conn.close()
@@ -793,6 +862,9 @@ func (r *Realm) kill(m *Mon, killer *Player) {
 	km := []byte(`{"t":"k","i":` + itoa(m.id) + `}`)
 	kmLast := []byte(`{"t":"k","i":` + itoa(m.id) + `,"l":1}`)
 	kmNoLoot := []byte(`{"t":"k","i":` + itoa(m.id) + `,"l":0}`)
+	if r.rift != nil && r.rift.def.tower {
+		kmNoLoot = []byte(`{"t":"k","i":` + itoa(m.id) + `,"l":0,"tw":1}`) // nobody gets boss loot on a floor
+	}
 	for _, p := range m.dmgBy {
 		if p.gone || p.realm != r {
 			continue
@@ -800,7 +872,7 @@ func (r *Realm) kill(m *Mon, killer *Player) {
 		switch {
 		case !m.boss:
 			p.send(km)
-		case p == killer:
+		case p == killer && (r.rift == nil || !r.rift.def.tower): // no boss loot on Tower floors, or they could be farmed
 			p.send(kmLast)
 		default:
 			p.send(kmNoLoot)
@@ -1030,6 +1102,9 @@ func (h *Hub) run() {
 			}
 			tick++
 			h.step(dt, tick)
+			if tick%tickHz == 0 {
+				h.duelSweep(now) // v5_647
+			}
 		}
 	}
 }
@@ -1182,6 +1257,7 @@ func (h *Hub) leaveRealm(p *Player) {
 	if r == nil {
 		return
 	}
+	h.duelStop(p) // v5_647 changing world or disconnecting loses a running duel
 	delete(r.players, p.id)
 	p.realm = nil
 	h.riftPartyOut(p, r) // v5_580 leaving a Rift run (any way) takes you out of the raid party
@@ -1303,6 +1379,7 @@ type inMsg struct {
 	Mh   int     `json:"mh"`
 	Ps   int     `json:"ps"` // v5_510 the player's own PS (Power: ATK*6 + DEF*4 + max HP*0.25, no temporary buffs) as the client works it out; used for the clan PS requirement
 	Df   int     `json:"df"`
+	Sim  []float64 `json:"sim"` // v5_660 eva, crit EVA, crit DMG reduction, PvP DMG reduction (training dummy copy only)
 	Cl   int     `json:"cl"` // class index (0 Cultivator .. 4 Spirit Summoner), used for the PvP hit range check
 	Eq   json.RawMessage `json:"eq"`
 	Pt   string  `json:"pt"` // v5_201 summoned pet key 's:c' (see cleanPet)
@@ -1314,6 +1391,7 @@ type inMsg struct {
 	I    int     `json:"i"`
 	D    float64 `json:"d"`
 	Cr   int     `json:"cr"`
+	Orb  int     `json:"orb"` // v5_645 phit: 1 = a spirit's hit
 	On   int     `json:"on"`
 	M    string  `json:"m"`
 	Tx   string  `json:"tx"`
@@ -1373,6 +1451,15 @@ func (h *Hub) applyInfo(p *Player, in *inMsg) bool {
 	if pt := cleanPet(in.Pt); pt != p.pet {
 		p.pet = pt
 		changed = true
+	}
+	if accts != nil && p.email != "" { // v5_658
+		st := dumStat{Lv: p.lv, Cls: p.cls, Mh: p.mh, Df: p.def, Ps: p.ps}
+		if len(in.Sim) == 4 {
+			st.Full = true
+			st.Eva, st.Cev = clampF(in.Sim[0], 0, 100), clampF(in.Sim[1], 0, 100)
+			st.Cdr, st.Pdr = clampF(in.Sim[2], 0, 100), clampF(in.Sim[3], 0, 100)
+		}
+		accts.noteStats(strings.ToLower(p.email), st)
 	}
 	if n := len(in.Eq); n > 0 && n <= 3000 && string(in.Eq) != string(p.eq) {
 		p.eq = append(json.RawMessage(nil), in.Eq...)
@@ -1454,6 +1541,9 @@ func (h *Hub) onMsg(p *Player, raw []byte) {
 		}
 		if r.rift != nil { // v5_575 a Rift run is a strip: pull back inside it
 			x, y = riftPlayerClamp(r.rift, x, y) // v5_577 also stops at the gate of the first group that is not cleared
+			if sx, sy := r.rift.geo().start(); r.rift.holding() && dist(x, y, sx, sy) > 600 {
+				x, y = p.x, p.y // v5_655 countdown: stay at the start
+			}
 		}
 		p.x, p.y = x, y
 		p.face = clampF(in.F, -7, 7)
@@ -1462,9 +1552,13 @@ func (h *Hub) onMsg(p *Player, raw []byte) {
 		if dead := p.fl&1 != 0; dead != p.wasDead {
 			p.wasDead = dead
 			if dead {
+				h.duelStop(p)
+			}
+			if dead {
 				h.onPlayerDown(p)
 			}
 		}
+		h.duelBounds(p)
 	case "who": // v5_251 a client that notices a player it does not know asks for the list of everybody in its world again
 		if p.tokens < 1 {
 			return
@@ -1483,7 +1577,7 @@ func (h *Hub) onMsg(p *Player, raw []byte) {
 			r.sendAll(jsonBytes(map[string]interface{}{"t": "pi", "p": p.info()}), p)
 		}
 	case "hit":
-		if in.I < 0 || in.I >= len(r.mons) || p.tokens < 1 {
+		if in.I < 0 || in.I >= len(r.mons) || p.tokens < 1 || (r.rift != nil && r.rift.holding()) {
 			return
 		}
 		m := r.mons[in.I]
@@ -1580,6 +1674,13 @@ func (h *Hub) onMsg(p *Player, raw []byte) {
 			fd = cp
 		}
 		// v5_75: the 3 s anti-burst cap (extra hits dealt 1 damage) is removed; only the per-hit cap above still applies.
+		if !lethal { // v5_646 class balance (a lethal level lead stays lethal)
+			k := pvpMatchMul(p.lv, clampI(p.cls, 0, 4), clampI(q.cls, 0, 4))
+			if in.Orb == 1 {
+				k *= pvpSpiritMul
+			}
+			fd = math.Round(fd * k)
+		}
 		if fd < 1 {
 			fd = 1
 		}
@@ -1637,6 +1738,8 @@ func (h *Hub) onMsg(p *Player, raw []byte) {
 		}
 	case "party":
 		h.onParty(p, &in)
+	case "dumst": // v5_658
+		p.send(h.dumStatsMsg(strings.ToLower(p.email)))
 	case "friend":
 		h.onFriend(p, &in)
 	case "clan": // v5_493
@@ -1679,6 +1782,9 @@ func (h *Hub) onMsg(p *Player, raw []byte) {
 	case "chat":
 		if line := strings.TrimSpace(in.M); strings.HasPrefix(line, "/") {
 			if h.whisper(p, line) { // private messages are open to every player
+				return
+			}
+			if h.duelCommand(p, line) {
 				return
 			}
 			h.command(p, r, line)
@@ -1966,6 +2072,15 @@ func leashHome(boss bool) float64 {
 //
 // A Peaceful victim can be attacked by Hostile / Carnal players. No cooldowns, penalties, zones or clans yet (the safe hub is still no-PvP, checked by the caller).
 func pvpCanHit(a, b *Player) bool {
+	if (b.duelSafeID == a.id && time.Now().Before(b.duelSafeEnd)) || (a.duelSafeID == b.id && time.Now().Before(a.duelSafeEnd)) {
+		return false
+	}
+	if duelCounting(a, b) {
+		return false
+	}
+	if dueling(a, b) {
+		return true
+	}
 	if sameParty(a, b) {
 		return false
 	}

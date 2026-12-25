@@ -44,6 +44,7 @@ func initDataDir(dir string) {
 	lbInitPath(dir) // v5_570
 	wbInitPath(dir) // v5_571
 	riftInitPath(dir) // v5_573
+	duelInitPath(dir) // v5_647
 	// one-time move of the old layout: files that sit next to the program (or next to the exe) are COPIED into the data folder
 	// when the data folder does not have them yet. The old files are left where they are.
 	srcs := []string{"."}

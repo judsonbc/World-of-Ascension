@@ -424,6 +424,7 @@ function cpSend(){
   if(/^\/(?:wb|worldboss)\s*$/i.test(t)){inp.value='';wbCmd();return} /* v5_571 (with arguments it is the admin command, handled by the server) */
   {const lm=t.match(/^\/(?:top|ranks?|leaderboards?|lb)(?:\s+(\w+))?\s*$/i);if(lm){inp.value='';lbCmd(lm[1]);return}} /* v5_570 */
   {const dm=t.match(/^\/(?:daily|dailies|weekly|calendar|login|streak)(?:\s+(\w+))?\s*$/i);if(dm){inp.value='';dqCmd(/^\/weekly/i.test(t)&&!dm[1]?'weekly':/^\/(?:calendar|login|streak)/i.test(t)&&!dm[1]?'calendar':dm[1]);return}} /* v5_568 */
+  {const du=t.match(/^\/dummy(?:\s+(boss|off|remove|reset))?\s*$/i);if(du){inp.value='';dummyCmd(du[1]);return}} /* v5_647 */
   if(/^\/(?:treasures?|chests?|caches?)\s*$/i.test(t)){inp.value='';treCmd();return} /* v5_567 */
   if(/^\/(?:ach|achievements?|titles?)\s*$/i.test(t)){inp.value='';achOpen();return} /* v5_471 */
   const emc=t.match(/^\/(?:emote\s+|e\s+)?([a-z]+)\s*$/i);

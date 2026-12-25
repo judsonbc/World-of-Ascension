@@ -126,7 +126,9 @@ func main() {
 	mkt = loadMarket() // v5_364
 	wbs = loadWB()     // v5_571 World Boss events (worldboss.go)
 	loadRift()         // v5_573 Raid Tickets of the Rift runs (rift.go)
+	riftDefs = append(riftDefs, towerDefs()...)
 	lbs = loadLB()     // v5_570 weekly leaderboards (leaderboard.go)
+	duels = loadDuels() // v5_647 duel records (duelrecords.go)
 	hub := newHub()
 	theHub = hub
 	go hub.run()
@@ -203,6 +205,7 @@ func main() {
 		if wbs != nil {
 			wbs.flush() // v5_608
 		}
+		duels.flush() // v5_647
 		if ghConfigured() { // v5_274 a deploy / restart sends this signal: push the newest data to GitHub before the disk is lost (the host waits ~30 s)
 			done := make(chan struct{})
 			go func() {

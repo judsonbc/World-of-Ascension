@@ -52,7 +52,7 @@ function hud(){
     const tmx=t.isPl?t.mh:t.maxhp;
     st($('tgLv'),'Lv. '+t.lvl);st($('tgNm'),t.name);st($('tgDef'),t.isPl?'':'DEF '+effMonDef(t));
     st($('tgRank'),t.isPl?'Player':t.boss?'Boss':'Common');$('tgRank').className=t.isPl?'pvp':t.boss?'boss mon':'mon';$('tgRank').title=t.isPl?'Click to view '+t.name+'\u2019s equipment':'Click to view monster stats';
-    sw(el.tgHp.firstElementChild,Math.max(0,t.hp/tmx*100)+'%');st(el.tgHp.lastElementChild,Math.max(0,Math.ceil(t.hp)).toLocaleString()+' / '+tmx.toLocaleString());
+    sw(el.tgHp.firstElementChild,Math.max(0,t.hp/tmx*100)+'%');st(el.tgHp.lastElementChild,t.dummy&&!t.copy?'\u221e':Math.max(0,Math.ceil(t.hp)).toLocaleString()+' / '+tmx.toLocaleString());
   }
   tgActRender(t&&t.isPl&&NET.peers.has(t.id)?t:null);
   if(MG.m)mgRender();

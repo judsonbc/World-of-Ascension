@@ -229,7 +229,7 @@ func (m *petRoom) start() {
 	for _, q := range m.r {
 		q.ob = petScatter()
 	}
-	m.on, m.tick = true, -3*tickHz // 3 s countdown
+	m.on, m.tick = true, -5*tickHz // v5_654 5 s countdown (keep equal to petRaceCount in the client)
 	m.push("prg")
 }
 

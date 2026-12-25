@@ -266,6 +266,7 @@ func riftFirstClearView(d riftDef) *wbRew {
 }
 
 type riftDef struct {
+	tower      bool // an Endless Tower entry (tower.go)
 	name, desc string
 	wi         int // base world: terrain and level range
 	lvl        int // boss level (kept inside the world's level range by newMon)
@@ -297,6 +298,9 @@ func (d *riftDef) geo() *stripGeo {
 
 // clrKey: the number kept in riftTicket.Clr for a first clear. A Dungeon uses the NEGATIVE boss level, because a Rift and a Dungeon can have the same level (Lv 100, 200 ...).
 func (d *riftDef) clrKey() int {
+	if d.tower {
+		return d.lvl + 1000000 // its own first clear, not the Rift's
+	}
 	if d.dg {
 		return -d.lvl
 	}
@@ -431,6 +435,11 @@ type riftDmg struct {
 }
 
 type riftRun struct {
+	floor int // Endless Tower: floors beaten
+	goAt    time.Time // v5_655 end of the start countdown: no moving off the start pad and no hits before it
+	rush   int // Boss Rush: bosses still to come after this one
+	won    int // reward multiplier: 1, or rushStages for a Boss Rush
+	mix    int // class mix bonus: extra classes in the Dungeon team at launch (0..4)
 	def     *riftDef
 	start   time.Time
 	end     time.Time
@@ -456,6 +465,9 @@ type riftRun struct {
 /* ---------------------------------------------------------------- tickets (rift.json) */
 
 type riftTicket struct {
+	TwW int64       `json:"tww,omitempty"` // v5_648 Endless Tower: the week (lbWeekStart) the two maps belong to
+	TwB map[int]int `json:"twb,omitempty"` // best floor this week, by tower level
+	TwM map[int]int `json:"twm,omitempty"` // milestone bonuses paid this week, by tower level
 	N   int   `json:"n"`
 	Day int64 `json:"d"` // UTC day number of the last refill
 	DN  int   `json:"dn"` // v5_588 Dungeon Tickets left today
@@ -582,7 +594,7 @@ func (h *Hub) riftSendList(p *Player) {
 	open := h.riftOpenCounts(p)
 	var rs [][]interface{}
 	for i, d := range riftDefs {
-		rs = append(rs, []interface{}{i, d.name, d.desc, d.wi, d.lvl, d.ps, open[i], b2i(!riftGet(p).cleared(d.clrKey())), b2i(d.dg), d.maxN(), riftFirstClearView(d), riftRewardView(d), b2i(dgFeatured(&d))}) // v5_581 [7] = 1: the first-clear reward is still open; v5_586 [8] Dungeon, [9] max players; v5_587 [10] the first-clear reward itself (a wbRew: c, o, p, tp, e, gl), [11] riftRewardView (the other rewards)
+		rs = append(rs, []interface{}{i, d.name, d.desc, d.wi, d.lvl, d.ps, open[i], b2i(!riftGet(p).cleared(d.clrKey())), b2i(d.dg), d.maxN(), riftFirstClearView(d), riftRewardView(d), b2i(dgFeatured(&d) || rushFeatured(&d))}) // v5_581 [7] = 1: the first-clear reward is still open; v5_586 [8] Dungeon, [9] max players; v5_587 [10] the first-clear reward itself (a wbRew: c, o, p, tp, e, gl), [11] riftRewardView (the other rewards)
 	}
 	inRun := 0
 	if p.realm != nil && p.realm.rift != nil {
@@ -617,10 +629,37 @@ func riftCheckTeam(d *riftDef, psNeed int, team []*Player) string {
 }
 
 // riftLaunch starts the run for team (the members of a lobby, already checked by riftCheckTeam). party = the raid party of the team (riftAutoParty), may be nil.
+const (
+	rushStages = 3
+	rushAtk    = 1.25 // boss attack multiplier at each return
+)
+
+const riftCountdown = 5 // v5_655 seconds, Rift / Dungeon / Endless Tower
+
+func (run *riftRun) holding() bool { return time.Now().Before(run.goAt) }
+
+const dgMixStep = 0.05 // +5% coins and ore per extra class in a Dungeon team
+
+// dgClassMix counts the classes beyond the first in a Dungeon team (0 for a Rift).
+func dgClassMix(d *riftDef, team []*Player) int {
+	if !d.dg {
+		return 0
+	}
+	seen := map[int]bool{}
+	for _, q := range team {
+		seen[q.cls] = true
+	}
+	if len(seen) < 2 {
+		return 0
+	}
+	return len(seen) - 1
+}
+
 func (h *Hub) riftLaunch(d *riftDef, team []*Player, party *Party) {
 	h.nextRift++
 	key := riftKeyBase + h.nextRift
-	run := &riftRun{def: d, start: time.Now(), end: time.Now().Add(time.Duration(d.dur()) * time.Second), back: map[int]int{}, dmg: map[int]*riftDmg{}, party: party}
+	goAt := time.Now().Add(riftCountdown * time.Second) // v5_655 the run clock starts when the countdown ends
+	run := &riftRun{def: d, mix: dgClassMix(d, team), goAt: goAt, start: goAt, end: goAt.Add(time.Duration(d.dur()) * time.Second), back: map[int]int{}, dmg: map[int]*riftDmg{}, party: party}
 	r := &Realm{wi: d.wi, key: key, rift: run, players: map[int]*Player{}, oreCd: make([]float64, nOre), bossT: 1e18}
 	r.mons = riftStripMons(d, len(team)) // v5_575 the strip map: boss (index 0), 5 groups, minion slots
 	if dgFeatured(d) {
@@ -629,6 +668,10 @@ func (h *Hub) riftLaunch(d *riftDef, team []*Player, party *Party) {
 	}
 	boss := r.mons[0]
 	h.realms[key] = r
+	run.won = 1
+	if rushFeatured(d) {
+		run.rush, run.won = rushStages-1, rushStages
+	}
 	for _, q := range team {
 		riftGet(q).spend(d.dg) // v5_588 a Rift costs a Rift Ticket, a Dungeon a Dungeon Ticket
 		run.back[q.id] = q.realm.wi
@@ -652,6 +695,9 @@ func (h *Hub) riftLaunch(d *riftDef, team []*Player, party *Party) {
 	} else {
 		h.riftNote(r, "RIFT: "+d.name+"! Clear the 5 groups, then defeat the boss within "+itoa(d.dur()/60)+" minutes.", "#c58bff")
 	}
+	if run.won > 1 {
+		h.riftNote(r, "BOSS RUSH: beat the boss "+itoa(rushStages)+" times in a row before time runs out. Each return hits harder.", "#ffd24a")
+	}
 	h.riftDamageMsgs(r, boss)
 	h.broadcastOnline()
 }
@@ -674,7 +720,18 @@ func (h *Hub) riftAddDmg(r *Realm, p *Player, d float64) {
 }
 
 func (h *Hub) riftKilled(r *Realm, m *Mon) {
-	if r.rift != nil && !r.rift.done {
+	if run := r.rift; run != nil && !run.done {
+		if run.def.tower { // next floor
+			h.towerFloor(r, m)
+			return
+		}
+		if run.rush > 0 { // Boss Rush: the boss comes straight back, stronger
+			run.rush--
+			riftRevive(m)
+			m.atk *= rushAtk
+			h.riftNote(r, "BOSS RUSH: the boss returns! "+itoa(run.rush+1)+" to go.", "#ffd24a")
+			return
+		}
 		h.riftFinish(r, true)
 	}
 }
@@ -725,7 +782,11 @@ func (h *Hub) riftDamageMsgs(r *Realm, m *Mon) {
 		if e := run.dmg[p.id]; e != nil {
 			my = e.d
 		}
-		p.send(jsonBytes(map[string]interface{}{"t": "rfd", "n": run.def.name, "hp": math.Round(m.hp), "mx": math.Round(m.maxhp), "e": run.end.Unix(), "tp": tp, "you": []interface{}{math.Round(my), rank[p.id]}, "gs": run.stage, "gg": riftFirstOpen(run), "gt": run.geo().groups, "mn": b2i(run.minOn), "dg": b2i(run.def.dg), "mb": run.midState(), "mg": run.geo().mid, "tw": b2i(run.twin)}))
+		cd := time.Until(run.goAt).Milliseconds()
+		if cd < 0 {
+			cd = 0
+		}
+		p.send(jsonBytes(map[string]interface{}{"t": "rfd", "cd": cd, "n": run.def.name, "hp": math.Round(m.hp), "mx": math.Round(m.maxhp), "e": run.end.Unix(), "tp": tp, "you": []interface{}{math.Round(my), rank[p.id]}, "gs": run.stage, "gg": riftFirstOpen(run), "gt": run.geo().groups, "mn": b2i(run.minOn), "dg": b2i(run.def.dg), "mb": run.midState(), "mg": run.geo().mid, "tw": b2i(run.twin)}))
 	}
 }
 
@@ -782,7 +843,7 @@ func (h *Hub) riftFinish(r *Realm, killed bool) {
 		first := killed && x.e.d > 0 && !tk.cleared(run.def.clrKey()) // v5_581 first clear of this rift on this account (v5_586 a Dungeon has its own key)
 		mid := run.def.dg && run.midBy[x.id]                           // v5_586 hit the medium boss
 		weekly := killed && run.def.dg && x.e.d > 0 && tk.weeklyOpen() // v5_591 the first Dungeon clear of the week
-		if share < riftMinShare && rank == 0 && !lastHit && !first && !mid && !weekly { // the top 3 (5), the last hit, a first clear and the medium boss are paid whatever the share
+		if share < riftMinShare && rank == 0 && !lastHit && !first && !mid && !weekly && towerDue(tk, run) == 0 { // the top 3 (5), the last hit, a first clear and the medium boss are paid whatever the share
 			continue
 		}
 		rel := share * crew // 1.0 = an equal share of the damage
@@ -797,9 +858,22 @@ func (h *Hub) riftFinish(r *Realm, killed bool) {
 		}
 		rw := riftRewardForD(run.def.dg, run.def.wi, tier, rank, lastHit, killed, mid)
 		featured := killed && run.twin
+		if killed && run.mix > 0 { // class mix bonus: coins and ore only
+			rw.C += int64(math.Round(float64(rw.C) * dgMixStep * float64(run.mix)))
+			rw.O += int64(math.Round(float64(rw.O) * dgMixStep * float64(run.mix)))
+		}
+		if killed && run.won > 1 { // Boss Rush pays coins and ore for every boss
+			rw.C *= int64(run.won)
+			rw.O *= int64(run.won)
+		}
 		if featured { // before the first-clear and weekly bonuses: those are not raised
 			rw.C += int64(math.Round(float64(rw.C) * dgFeaturedCoin))
 			rw.O += int64(math.Round(float64(rw.O) * dgFeaturedCoin))
+		}
+		milestones := 0
+		if run.def.tower && x.e.d > 0 { // v5_648 after the multipliers: the milestone bonus is not raised
+			milestones = towerPay(tk, run, rw)
+			saveTix = true
 		}
 		if first {
 			riftFirstClearAddD(run.def.dg, rw, run.def.wi)
@@ -828,6 +902,16 @@ func (h *Hub) riftFinish(r *Realm, killed bool) {
 			}
 			if mid {
 				rw.N += " (Medium boss bonus)"
+			}
+			if run.def.tower {
+				tk.towerWeek(time.Now())
+				rw.N += " (Floors " + itoa(run.floor) + ", your best this week " + itoa(tk.TwB[run.def.lvl]) + ")"
+				if milestones > 0 {
+					rw.N += " (Floor " + itoa(tk.TwM[run.def.lvl]*towerStep) + " bonus)"
+				}
+			}
+			if run.mix > 0 {
+				rw.N += " (Class mix +" + itoa(int(math.Round(dgMixStep*100))*run.mix) + "%)"
 			}
 			if featured {
 				rw.N += " (Featured dungeon bonus)"
@@ -975,7 +1059,7 @@ func (h *Hub) riftTick() {
 			h.riftFinish(r, true)
 		case now.After(run.end):
 			r.despawn(boss)
-			h.riftFinish(r, false)
+			h.riftFinish(r, run.floor > 0) // a Tower run with a floor beaten counts as a clear
 		default:
 			h.riftStripTick(r, boss) // v5_575 minions round the fighting boss
 			if run.tp++; run.tp%2 == 0 {

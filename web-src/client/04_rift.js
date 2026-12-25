@@ -23,12 +23,29 @@ const tixTxt=r=>{const o=[];if(r[0])o.push(r[0]+' Rift Ticket'+(r[0]>1?'s':''));
 function tixGrant(k){if(MP&&tixOf(k))netSend({t:'rift',m:'tix',tx:k})} /* ask the server for the ticket reward of source k (it pays once per period and answers "rftg") */
 const rfTk=d=>d&&d.dg?RF.dk:RF.tk; /* v5_588 a Rift costs a Rift Ticket (3 a day), a Dungeon a Dungeon Ticket (1 a day) */
 const rfTkName=d=>d&&d.dg?'Dungeon Ticket':'Rift Ticket';
-function rfBest(tab){const ps=psVal();let b=-1,f=-1;RF.list.forEach((x,i)=>{if((x.dg?1:0)!==tab)return;if(f<0)f=i;if(x.ps<=ps)b=i});return b>=0?b:f}
+const rfCat=x=>x.dg?1:x.n.startsWith('Endless Tower')?2:0; /* v5_650 the window's tabs: 0 Rift, 1 Dungeon, 2 Endless Tower (names from tower.go) */
+function rfBest(tab){const ps=psVal();let b=-1,f=-1;RF.list.forEach((x,i)=>{if(rfCat(x)!==tab)return;if(f<0)f=i;if(x.ps<=ps)b=i});return b>=0?b:f}
 function rfTab(t){
-  if(RF.tab===t)return;RF.selTab[RF.tab]=RF.sel;RF.tab=t;
-  let k=RF.selTab[t];if(k===undefined||!RF.list[k]||(RF.list[k].dg?1:0)!==t)k=rfBest(t);
-  if(k<0){RF.tab=t?0:1;return}
+  if(RF.tab===t)return;const was=RF.tab;RF.selTab[RF.tab]=RF.sel;RF.tab=t;
+  let k=RF.selTab[t];if(k===undefined||!RF.list[k]||rfCat(RF.list[k])!==t)k=rfBest(t);
+  if(k<0){RF.tab=was;return}
   RF.sel=k;RF.lobbies=[];RF.lobGot=false;RF.pwFor=null;rfAskLobbies();rfScroll=true;rfRender(1);
+}
+/* v5_655 start countdown: the server sends "cd" (ms left). Until it ends you stay on the start pad and cannot attack. */
+const rfHolding=()=>RF.on&&Date.now()<(RF.goAt||0);
+function rfPin(){if(!rfHolding())return;P.x=RF.hx;P.y=RF.hy;P.target=null;P.mv=null;P.task=null}
+function rfCount(ms){
+  RF.goAt=Date.now()+ms;RF.hx=P.x;RF.hy=P.y;
+  let c=$('rfCount');if(c)return;
+  c=document.body.appendChild(document.createElement('div'));c.id='rfCount';c.className='prcount';
+  const step=()=>{
+    const left=RF.goAt-Date.now();
+    if(!RF.on||left<=-800){c.remove();return}
+    const txt=left>0?String(Math.ceil(left/1000)):'GO!';
+    if(c.textContent!==txt)c.textContent=txt;
+    setTimeout(step,50);
+  };
+  step();
 }
 function rfNet(m){
   switch(m.t){
@@ -56,7 +73,7 @@ function rfNet(m){
       RF.tk=m.tk|0;RF.tkMax=m.mx|0||3;RF.dk=m.dk|0;RF.dkMax=m.dm|0||1;RF.wk=m.wk|0;RF.inRun=!!m.in;RF.got=true;RF.sh=Array.isArray(m.sh)?m.sh:null;
       rfShopSettle(); /* v5_594 a shop purchase that got no answer: the list says whether the server paid it */
       if(RF.sel>=RF.list.length)RF.sel=0;
-      if(RF.list[RF.sel]&&(RF.list[RF.sel].dg?1:0)!==RF.tab){const b=rfBest(RF.tab);if(b>=0)RF.sel=b}
+      if(RF.list[RF.sel]&&rfCat(RF.list[RF.sel])!==RF.tab){const b=rfBest(RF.tab);if(b>=0)RF.sel=b}
       if(!RF.selInit&&RF.list.length){RF.selInit=true;const b=rfBest(RF.tab);RF.sel=b>=0?b:0;rfAskLobbies();rfScroll=true} /* first time: the best rift (or dungeon, /dungeon) you qualify for */
       rfRender();break;
     case 'rfo':{ /* the open raids of one rift */
@@ -81,7 +98,7 @@ function rfNet(m){
       rfInvShow(m);break;
     case 'rfd':
       if(!RF.on){rfArrive();rfClose()}
-      RF.on=true;RF.res=0;RF.n=String(m.n||(m.dg?'Dungeon':'Rift'));RF.hp=+m.hp||0;RF.mx=+m.mx||0;RF.e=+m.e||0;
+      RF.on=true;if(m.cd>0&&!rfHolding())rfCount(+m.cd);RF.res=0;RF.n=String(m.n||(m.dg?'Dungeon':'Rift'));RF.hp=+m.hp||0;RF.mx=+m.mx||0;RF.e=+m.e||0;
       RF.tp=(m.tp||[]).map(e=>({n:String(e[0]),d:+e[1]||0}));RF.you=m.you||[0,0];RF.gs=m.gs|0;RF.gg=m.gg===undefined?RF.gs:(m.gg|0);RF.gt=m.gt|0||5;RF.mn=!!m.mn;RF.dg=!!m.dg;RF.mb=m.mb|0;RF.mg=m.mg===undefined?-1:(m.mg|0);RF.tw=!!m.tw;
       rfHud();break;
     case 'rfr': /* the run is over: result window with your rewards, then you are taken out automatically */
@@ -89,7 +106,7 @@ function rfNet(m){
       if(m.ok&&m.rw)qRaid(!!m.dg,m.lv|0); /* v5_590 counts for the main quest's raid steps */
       rfResult();break;
     case 'rfe':
-      if(m.x){RF.on=false;RF.res=0;RF.gs=0;RF.gg=0;RF.mn=false;RF.dg=false;RF.mb=0;RF.mg=-1;RF.rs=null;RF.rw=null;rfResClose();rfHud();rfArrive();break} /* taken out of the run (back in the world you came from) */
+      if(m.x){RF.on=false;RF.goAt=0;RF.res=0;RF.gs=0;RF.gg=0;RF.mn=false;RF.dg=false;RF.mb=0;RF.mg=-1;RF.rs=null;RF.rw=null;rfResClose();rfHud();rfArrive();break} /* taken out of the run (back in the world you came from) */
       RF.res=m.ok?1:2;rfHud();break;
   }
 }
@@ -398,14 +415,14 @@ function rfRender(force){
   const keep=[];b.querySelectorAll('.rfside,.rflist,.rfslots,.rfinfo,.rfform,.rfrwa').forEach(e=>keep.push([e.className.split(' ')[0],e.scrollTop,e.scrollLeft]));
   hs.innerHTML='<span>PS <b>'+ps.toLocaleString()+'</b></span><span>Rift Tickets <b>'+RF.tk+'/'+RF.tkMax+'</b></span><span>Dungeon Tickets <b>'+RF.dk+'/'+RF.dkMax+'</b></span>';
   let s='';
-  {const tb=$('rfTabs'),show=RF.view==='list'&&RF.list.some(x=>x.dg);
+  {const tb=$('rfTabs'),show=RF.view==='list'&&RF.list.some(x=>rfCat(x)>0);
    if(tb){tb.hidden=!show;if(show){
-     tb.innerHTML='<button type="button" data-tab="0" class="'+(RF.tab===0?'on':'')+'">Rift <i>5 players</i></button><button type="button" data-tab="1" class="dgt '+(RF.tab===1?'on':'')+'">Dungeon <i>15 players</i></button>'}}}
+     tb.innerHTML='<button type="button" data-tab="0" class="'+(RF.tab===0?'on':'')+'">Rift <i>5 players</i></button><button type="button" data-tab="1" class="dgt '+(RF.tab===1?'on':'')+'">Dungeon <i>15 players</i></button><button type="button" data-tab="2" class="'+(RF.tab===2?'on':'')+'">Endless Tower <i>5 players</i></button>'}}}
   if(RF.view==='lobby'&&RF.lob)s=rfLobbyHtml(ps);
   else if(RF.view==='create'&&d)s=rfCreateHtml(ps,d);
   else if(RF.view==='shop')s=rfShopHtml();
   else s=rfListHtml(ps,d);
-  title.textContent=RF.view==='lobby'&&RF.lob?'Create a Raid':RF.view==='create'?'Create a Raid':RF.view==='shop'?'Ticket Shop':(RF.tab===1?'Dungeon Raid':'Rift Raid');
+  title.textContent=RF.view==='lobby'&&RF.lob?'Create a Raid':RF.view==='create'?'Create a Raid':RF.view==='shop'?'Ticket Shop':(RF.tab===2?'Endless Tower':RF.tab===1?'Dungeon Raid':'Rift Raid');
   {const sb=$('rfShop');if(sb){sb.hidden=!(RF.view==='list'||RF.view==='shop');sb.classList.toggle('on',RF.view==='shop')}} /* v5_594 */
   b.innerHTML=s;
   if(RF.pwFor&&RF.view==='list')rfPwHtml();
@@ -445,10 +462,10 @@ function rfRwHtml(d){
 function rfRwAll(d){return '<div class="rfrwa">'+rfRwHtml(d)+rfFcHtml(d)+'</div>'}
 function rfListHtml(ps,d){
   let s='<div class="rfside">';
-  RF.list.forEach((x,i)=>{if((x.dg?1:0)!==RF.tab)return;s+='<button type="button" data-pick="'+i+'" class="'+(i===RF.sel?'on':'')+'"><span>'+(x.ft?'<span title="Featured this week" style="color:#ffd24a">\u2694 </span>':'')+rfEsc(x.n)+'</span><span style="display:flex;gap:5px;align-items:center">'+(x.f?'<span title="First clear reward still open" style="color:#ffd24a">\u2605</span>':'')+(x.o>0?'<span class="op">'+x.o+'</span>':'')+'<span class="lv">'+(x.ps>ps?'<span class="lk">\u{1F512}</span> ':'')+'Lv.'+x.lv+'</span></span></button>'});
+  RF.list.forEach((x,i)=>{if(rfCat(x)!==RF.tab)return;s+='<button type="button" data-pick="'+i+'" class="'+(i===RF.sel?'on':'')+'"><span>'+(x.ft?'<span title="'+(x.dg?'Featured this week':'Boss Rush today')+'" style="color:#ffd24a">\u2694 </span>':'')+rfEsc(x.n)+'</span><span style="display:flex;gap:5px;align-items:center">'+(x.f?'<span title="First clear reward still open" style="color:#ffd24a">\u2605</span>':'')+(x.o>0?'<span class="op">'+x.o+'</span>':'')+'<span class="lv">'+(x.ps>ps?'<span class="lk">\u{1F512}</span> ':'')+'Lv.'+x.lv+'</span></span></button>'});
   s+='</div><div class="rfmain">';
   if(d){
-    s+='<div class="rfdesc"><span><b>'+rfEsc(d.n)+'</b> \u00b7 Boss Lv.'+d.lv+'</span><span>Max players <b>'+d.mx+'</b></span>'+(d.dg?(d.ft?'<span style="color:#ffd24a">\u2694 Featured this week \u00b7 2 medium bosses in group 4 \u00b7 +50% coins and ore</span>':'<span>7 groups \u00b7 medium boss in group 4</span>'):'')+'<span>Required PS <b style="color:'+(ps<d.ps?'#ff7a7a':'#5fe08c')+'">'+d.ps.toLocaleString()+'</b></span></div>'+rfRwAll(d)
+    s+='<div class="rfdesc"><span><b>'+rfEsc(d.n)+'</b> \u00b7 Boss Lv.'+d.lv+'</span><span>Max players <b>'+d.mx+'</b></span>'+(d.dg?(d.ft?'<span style="color:#ffd24a">\u2694 Featured this week \u00b7 2 medium bosses in group 4 \u00b7 +50% coins and ore</span>':'<span>7 groups \u00b7 medium boss in group 4</span>'):(d.ft?'<span style="color:#ffd24a">\u2694 Boss Rush today \u00b7 boss 3 times \u00b7 3x coins and ore</span>':''))+'<span>Required PS <b style="color:'+(ps<d.ps?'#ff7a7a':'#5fe08c')+'">'+d.ps.toLocaleString()+'</b></span></div>'+rfRwAll(d)
      +'<div class="rfcols"><span>Party Introduction</span><span>Members</span><span>PS Required</span><span></span></div><div class="rflist">';
     if(!RF.lobGot)s+='<div class="rfempty">Loading\u2026</div>';
     else if(!RF.lobbies.length)s+='<div class="rfempty">No open '+(d.dg?'dungeon raids':'raids')+' for '+rfEsc(d.n)+' yet.<br>Press <b>Create a Raid</b> and others can join you.</div>';

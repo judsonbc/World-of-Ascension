@@ -3,7 +3,7 @@ let last=performance.now(),hudT=0,saveT=0,rafPrev=0,rafAvg=16.7;
 function stepGame(dt){
   if(started&&$('title').hidden){
     time+=dt;HBCLK+=dt;
-    updatePlayer(dt);if(MP){updateMonstersMP(dt);updatePeers(dt)}else updateMonsters(dt);updateMisc(dt);
+    updatePlayer(dt);rfPin();if(MP){updateMonstersMP(dt);updatePeers(dt)}else updateMonsters(dt);updateMisc(dt);
     hudT+=dt;if(hudT>.08){hud();hudT=0}
     qTick(dt); /* v5_385 scout steps */
     wpTick(dt);achTick(dt);treTick(dt);dqTick(dt);wbTick(dt);rfTick(dt); /* v5_469 waypoint discovery + fast-travel cooldown */

@@ -440,7 +440,7 @@ function updatePlayer(dt){
   if(P.dead>0){P.air=false;P.vz=0;P.jz=0;P.jn=0;P.dju=-1;P.dead-=dt;if(P.dead<=0)respawn();return}
   if(P.xfer){P.mv=null;P.target=null;P.task=null;P.mine=0;P.arRun=null;P.fol=null;return} /* v5_341 world transfer: standing still while the next world loads */
   P.atkCd-=dt;P.hurt-=dt;P.swing-=dt;
-  P.pvpT=(MP&&(PVPLVL>0||CW.en.size>0)&&P.dead<=0&&!inTown())?1:0; /* v5_158 legacy flag, now simply 'my mode lets me attack players' (the old 30 s flag and the always-on Arena are gone) */
+  P.pvpT=(MP&&(PVPLVL>0||CW.en.size>0||DUEL)&&P.dead<=0&&!inTown())?1:0; /* v5_158 legacy flag, now simply 'my mode lets me attack players' (the old 30 s flag and the always-on Arena are gone) */
   const ox0=P.x,oy0=P.y;
   pot.hp=Math.max(0,pot.hp-dt);pot.qi=Math.max(0,pot.qi-dt);pot.tp=Math.max(0,pot.tp-dt);pot.ck=Math.max(0,pot.ck-dt);
   if(P.tp>0){if(dist(P.x,P.y,P.tpx,P.tpy)>30)cancelTp('Teleport cancelled: you moved.');else{P.tp-=dt;tpFx(dt);if(P.tp<=0)finishTp()}}
@@ -495,7 +495,7 @@ function updatePlayer(dt){
     const m=P.target,rng=BASIC_RANGE[P.cls]||0,reach=rng?rng+m.r:P.r+m.r+30;
     /* v5_315 STUCK-TARGET WATCHDOG (auto-hunt): a target that never loses health is dropped and skipped for 10 s, so the character looks for another monster instead of swinging at nothing for hours.
        Causes: the server already killed it but the client missed the kill message (ghost), a predicted kill that was never confirmed (pend), a monster that cannot be reached or hit. */
-    if(auto&&!m.isPl){
+    if(auto&&!m.isPl&&!m.dummy){
       const cur=MP&&m.hpAuth!==undefined?m.hpAuth:m.hp;
       if(P.tgM!==m){P.tgM=m;P.tgHp=cur;P.tgT=0}
       else if(cur<P.tgHp-.5){P.tgT=0;P.tgHp=cur}else{P.tgT+=dt;P.tgHp=Math.min(P.tgHp,cur)}
@@ -603,14 +603,15 @@ function updateMonsters(dt){
     bossWaveT-=dt;
     if(bossWaveT<=0){bossWaveT=BOSS_WAIT_MIN+rnd()*(BOSS_WAIT_MAX-BOSS_WAIT_MIN);spawnBossWave()}
     for(let i=mons.length-1;i>=0;i--){
-      const m=mons[i];if(!m.boss)continue;
-      if(m.dead){if((m.dieT||0)<=0)mons.splice(i,1);continue}
+      const m=mons[i];if(!m.boss||m.dummy)continue;
+      if(m.dead){if((m.dieT||0)<=0&&!STRIP)mons.splice(i,1);continue}
       if(m.state!=='chase')m.life-=dt; /* vanish timer is paused while the boss is in attack (chase) mode */
       if(m.life<=0){if(P.target===m)P.target=null;say(m.name+' (Lv '+m.lvl+') has vanished.','#8d9aa2');mons.splice(i,1)}
     }
   }
   for(const m of mons){
     if(m.flash>0)m.flash-=dt;if(m.hitT>0)m.hitT-=dt;
+    if(m.dummy)continue;
     if(m.dead){
       m.dieT=Math.max(0,(m.dieT||0)-dt);
       m.respawn-=dt;
@@ -739,22 +740,34 @@ function spiritStrikeSend(sp,b){
   if(!MP||sp.k>2)return;
   const j=P.spirits.filter(q=>q.k===sp.k).indexOf(sp);if(j<0)return;
   /* v5_452 field names matter: the server decodes every message into inMsg (game.go) and DROPS it on a type clash (m is a string there, w an int, d / x / y / f floats). So: s, j, u, z are not in inMsg; x / y are floats there. */
-  fxs({k:'ss',s:sp.k,j,u:b.id,x:Math.round(b.x),y:Math.round(b.y),z:Math.round(sp.wu*1000)})
+  fxs({k:'ss',s:sp.k,j,u:b.isPl?undefined:b.id,q:b.isPl?b.id:undefined,x:Math.round(b.x),y:Math.round(b.y),z:Math.round(sp.wu*1000)})
+}
+/* v5_644 what a spirit within r of me strikes: my target, else my duel opponent, else the nearest player I may hit (ATK Players Only / Arena), else the nearest monster.
+   Players come from foes(), so the PvP mode, party, hub and duel rules apply exactly as for my own hits. */
+function spiritTarget(r){
+  const near=q=>dist(q.x,q.y,P.x,P.y)<r,pl=foes(),T=P.target;
+  if(T&&!T.dead&&!T.pend&&near(T)&&(!T.isPl||pl.includes(T)))return T;
+  const d=DUEL?pl.find(q=>q.id===DUEL&&near(q)):null;if(d)return d;
+  let b=null,bd=r;
+  if(pvpOnly()||curWorld===ARENA)for(const q of pl){const n=dist(q.x,q.y,P.x,P.y);if(n<bd){bd=n;b=q}}
+  if(!b&&!pvpOnly())for(const m of mons){if(m.dead||m.pend||m.dummy)continue;const n=dist(m.x,m.y,P.x,P.y);if(n<bd){bd=n;b=m}}
+  return b;
 }
 function updateMisc(dt){
+  dummyTick();
   for(let i=delayed.length-1;i>=0;i--){const q=delayed[i];q.t-=dt;if(q.t<=0){delayed.splice(i,1);q.f()}}
-  /* Spirit Summoner: spirits orbit you and strike the nearest monster */
+  /* Spirit Summoner: spirits orbit you and strike monsters or players (spiritTarget) */
   if(P.spirits.length){
     if(P.dead>0)P.spirits.length=0;
     else for(let i=P.spirits.length-1;i>=0;i--){const sp=P.spirits[i];sp.t-=dt;sp.cd-=dt;
       if(sp.t<=0){P.spirits.splice(i,1);continue}
       if(sp.wu>0){ /* v5_165 strike warning: the spirit marks its target SPIRIT_WU seconds before the hit lands */
         sp.wu-=dt;const b=sp.tg;
-        if(!b||b.dead||b.pend){sp.wu=0;sp.tg=null}
+        if(!b||b.dead||b.pend||(b.isPl&&(NET.peers.get(b.id)!==b||!pvpOk(b)))){sp.wu=0;sp.tg=null}
         else{if(!sp.wr||sp.wr<=0){sp.wr=.12;ring(b.x,b.y,b.r+26,'#ff5a4a');if(sp.px!==undefined&&sp.k>2)sigLine(sp.px,sp.py,b.x,b.y,sp.col,8)}sp.wr-=dt;
-          if(sp.wu<=0){sp.tg=null;sd(b,sp.dmg);spark(b.x,b.y,sp.col,14,200,.4,3.4);ring(b.x,b.y,44,sp.col);spark(sp.px||P.x,sp.py||P.y,'#ffffff',8,120,.3,4)}}
+          if(sp.wu<=0){sp.tg=null;SPIRIT_HIT=true;hitAny(b,sp.dmg*(sp.k<3?SPIRIT_DMG_MUL:1));SPIRIT_HIT=false;spark(b.x,b.y,sp.col,14,200,.4,3.4);ring(b.x,b.y,44,sp.col);spark(sp.px||P.x,sp.py||P.y,'#ffffff',8,120,.3,4)}}
         continue}
-      if(sp.cd<=0&&!pvpOnly()&&!inTown()){let b=(P.target&&!P.target.isPl&&!P.target.dead&&!P.target.pend&&dist(P.target.x,P.target.y,P.x,P.y)<sp.r)?P.target:null,bd=sp.r;if(!b)for(const m of mons){if(m.dead||m.pend)continue;const d=dist(m.x,m.y,P.x,P.y);if(d<bd){bd=d;b=m}}
+      if(sp.cd<=0&&!inTown()){const b=spiritTarget(sp.r);
         if(b){sp.cd=sp.iv;sp.tg=b;sp.wu=Math.min(SPIRIT_WU,sp.iv*.6);sp.wu0=sp.wu;sp.wr=0;spiritStrikeSend(sp,b)}}}
   }
   petFight(dt);petUpdate(dt); /* v5_454 the pet walks in the game step, so it also follows you under the screen saver / in a hidden tab */
@@ -944,6 +957,7 @@ function drawMonster(m){
   if(Math.abs(m.x-m.lx)>.05)m.dir=m.x>m.lx?1:-1;
   else if(m.state==='chase'&&!m.dead)m.dir=P.x>=m.x?1:-1;
   m.lx=m.x;m.ly=m.y;
+  if(m.dummy){drawDummy2D(m,x,y);return}
   const st=TYPES.indexOf(m.t),sc=m.boss?(m.lvl>60?2.3:1.9):m.r/14,col=m.flash>0?'#ffffff':m.col;
   const k=m.dead?Math.max(0,(m.dieT||0)/.5):m.pend?Math.max(0,1-(m.pendT||0)/.35):1; /* v5_339 predicted kill fades out */
   if(m.boss&&!m.dead){
@@ -1323,6 +1337,8 @@ function drawFx(){
     g.addColorStop(0,'rgba(255,215,120,0)');g.addColorStop(1,'rgba(255,225,150,'+(.7*(1-k))+')');
     ctx.fillStyle=g;ctx.fillRect(b.x+ox-w/2,b.y+oy-hg,w,hg);
   }
+  if(DUEL_AREA){const d=DUEL_AREA;ctx.save();ctx.beginPath();ctx.arc(d.x+ox,d.y+oy,d.r,0,6.2832);ctx.fillStyle='rgba(255,210,74,.08)';ctx.fill();
+    ctx.lineWidth=16;ctx.strokeStyle='#000';ctx.stroke();ctx.lineWidth=9;ctx.strokeStyle='#ffd21a';ctx.stroke();ctx.restore()} /* duel ring */
   for(const e of tele){   /* v5_345 telegraph: flashing area of the skill being cast */
     const k=e.t/e.max,env=Math.min(1,(1-k)*5),fl=.5+.5*Math.sin(e.t*22);
     ctx.save();ctx.translate(e.x+ox,e.y+oy);ctx.fillStyle='#ff2a1a';ctx.strokeStyle='#fff';ctx.lineWidth=1.5;ctx.beginPath();
