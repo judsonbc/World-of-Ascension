@@ -211,7 +211,7 @@ function stripIn(x,y,m){m=m||0;const dx=Math.abs(x-C);return y<=C-STRIP.y0+m&&y>
 function stripClamp(x,y){let yy=clamp(y,C-STRIP.y2,C-STRIP.y0);const gy=stripGateY();if(gy!==null&&yy<gy)yy=gy; /* v5_577 the gate of the first group that is not cleared (stripGateY in 04_rift.js) */
   const w=yy<C-STRIP.y1?STRIP.w2:STRIP.w1;return{x:clamp(x,C-w,C+w),y:yy}} /* keep equal to riftPlayerClamp in riftstrip.go */
 function stripPts(){const s=STRIP;return[[C-s.w1,C-s.y0],[C-s.w1,C-s.y1],[C-s.w2,C-s.y1],[C-s.w2,C-s.y2],[C+s.w2,C-s.y2],[C+s.w2,C-s.y1],[C+s.w1,C-s.y1],[C+s.w1,C-s.y0]]}
-const GAME_VERSION='v5_633'; /* v5_444 filled in by tools/build_client.js from the file VERSION (the same number as in the zip name) */
+const GAME_VERSION='v5_660'; /* v5_444 filled in by tools/build_client.js from the file VERSION (the same number as in the zip name) */
 (function(){try{const mk=()=>{const e=document.createElement('div');e.id='verTag';e.textContent=GAME_VERSION;e.style.cssText='position:fixed;right:8px;bottom:3px;z-index:101;font:600 10px/1 Figtree,Arial,sans-serif;letter-spacing:.04em;color:#ffc43d;opacity:.55;pointer-events:none;text-shadow:0 1px 2px #000;user-select:none';document.body.appendChild(e)};if(document.body)mk();else document.addEventListener('DOMContentLoaded',mk)}catch(e){}})();
 const NW=16,ARENA=0,ARENA_R=2250; /* World 0 (Arena) is the PvP arena, worlds 1-15 are the hunting worlds; keep equal to arenaWi / arenaR in game.go */
 const WORLDS=[
@@ -447,6 +447,10 @@ for(const q of SKILLS)q.cd+=SKILL_CD_ADD;
 /* v5_149 Spirit Summoner (class 4): every skill (attack, heal, summon) has half the final cooldown, so it is the fastest class (avg ~8.2 s; others 12-15.6 s). 1 = same as the other classes. */
 const SUMMONER_CD_MUL=.5;
 for(const q of SKILLS)if(q.c===4)q.cd=Math.round(q.cd*SUMMONER_CD_MUL*10)/10;
+/* v5_645 CLASS BALANCE. CLASS_DMG scales the damage of every skill of a class, by class index (1 = unchanged). Heal amounts (type 'heal') are not scaled.
+   SPIRIT_DMG_MUL scales the hits of spirit wolves and guardians (they strike on their own while the owner keeps casting). PvP has its own table in game.go (pvpClassMul). */
+const CLASS_DMG=[1.15,.9,.75,1.25,1],SPIRIT_DMG_MUL=.45;
+for(const q of SKILLS)if(q.c!==-1&&q.t!=='heal')q.m*=CLASS_DMG[q.c||0];
 const NSLOT=14,AUTO_SLOTS=12, /* slots 1-12 can auto-cast; R and T (13, 14) never do */
   SCD=new Array(SKILLS.length).fill(0),EQ=[0,1,2,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1];
 /* per-slot auto-cast switch (used while auto-hunting). Drag a skill slot upward to flip it. */
@@ -877,7 +881,7 @@ const MON_HP_PER_LV=.005,MON_DEF_BASE=6,MON_DEF_PER_LV=2.6,BOSS_DEF_MUL=1.5,MON_
 /* LEVEL GAP DEFENSE: a monster above your level gets +5% DEF per level of gap (up to x4); one below you loses 1% per level (down to x0.6).
    effMonDef() is also what the DEF label above monsters shows. */
 const monGapDef=g=>g>0?1+Math.min(3,g*.05):Math.max(.6,1+g*.01);
-const effMonDef=m=>Math.round(m.def*monGapDef(m.lvl-P.lvl));
+const effMonDef=m=>m.copy?m.def:Math.round(m.def*monGapDef(m.lvl-P.lvl)); /* v5_658 a copied player's DEF is used as it is */
 const monRed=m=>{const d=effMonDef(m);return d/(d+MON_DEF_K+P.lvl*MON_DEF_K_PER_LV)};
 function monsterAt(x,y,boss,blv){
   const d=dist(x,y,C,C);
@@ -908,7 +912,7 @@ function announceBosses(list){
   for(const m of list)say('  '+m.name+' \u00b7 Lv '+m.lvl,'#ffc43d',9000);
 }
 function spawnBossWave(){
-  const alive=mons.filter(m=>m.boss&&!m.dead).length,n=Math.min(1+Math.floor(rnd()*BOSS_MAX),BOSS_MAX-alive),w=W[curWorld],out=[];
+  const alive=mons.filter(m=>m.boss&&!m.dead&&!m.dummy).length,n=Math.min(1+Math.floor(rnd()*BOSS_MAX),BOSS_MAX-alive),w=W[curWorld],out=[];
   const qn=qBossNeed(),qw=[];if(qn)for(let t=0;t<BOSSES.length;t++)if((qn.m&(1<<t))&&!mons.some(m=>m.boss&&!m.dead&&m.name===BOSSES[t].n&&m.lvl>=qn.lv))qw.push(t); /* v5_559 the bosses the quest needs come first, at the quest level */
   for(let k=0;k<Math.max(n,qw.length);k++){
     const a=rnd()*Math.PI*2,d=700+rnd()*(RIM-340-700),bi=k<qw.length?qw[k]:Math.floor(rnd()*BOSSES.length),lo=Math.max(w.lo,qBossMin(bi)),lv=lo+Math.floor(rnd()*(w.hi-lo+1));
@@ -935,6 +939,18 @@ function groupMonsters(list){
 }
 function pullPack(m){for(const o of (m.grp||[]))if(o!==m&&!o.dead&&o.state==='idle')o.state='chase'}
 let worldGen=0;
+/* Ore veins are placed before the villages, so some ended up inside a structure and could not be mined. Move each of those to the nearest open spot.
+   Ore ids (array indexes) stay the same, so the server needs no change. No random numbers: every client gets the same spots. */
+function oreInBld(x,y){return bld.some(b=>Math.abs(x-b.x)<b.hw+40&&Math.abs(y-b.y)<b.hh+40)}
+function oresOutOfBld(i){
+  for(const o of ores){
+    if(!oreInBld(o.x,o.y))continue;
+    search:for(let r=60;r<=1500;r+=40)for(let q=0;q<16;q++){
+      const x=o.x+Math.cos(q*Math.PI/8)*r,y=o.y+Math.sin(q*Math.PI/8)*r;
+      if(Math.hypot(x-C,y-C)<RIM-100&&!oreInBld(x,y)&&!bldWet(i,x,y,0)){o.x=x;o.y=y;break search}
+    }
+  }
+}
 function buildWorld(i,spawn,strip){
   worldGen++;P.sel=null;
   setWorld(i);stripSet(strip); /* v5_575 a Rift run passes its strip shape, every other world clears it */
@@ -982,6 +998,7 @@ function buildWorld(i,spawn,strip){
     bld.length=0;
   }else genVillages(i,rngSeed(55555+i*104729));
   buildDecoGrid();buildBldGrid();
+  oresOutOfBld(i);
 }
 buildWorld(1);
 
@@ -1244,19 +1261,24 @@ function monHitFx(m,crit,weak,sx,sy){
   let dx=m.x-sx,dy=m.y-sy;const l=Math.hypot(dx,dy);if(l<.5){const a=rnd()*6.2832;dx=Math.cos(a);dy=Math.sin(a)}else{dx/=l;dy/=l}
   m.hitDx=dx;m.hitDy=dy;m.hitK=crit?1.5:weak?.45:1;m.hitT0=m.hitT=crit?.34:.26;
 }
+/* v5_646 PvE CLASS BALANCE: every hit on a monster is scaled by class and level (tuned by simulation). Rows = levels PVE_LV (linear in between), columns = classes. PvP is balanced separately in game.go (pvpMatch). */
+const PVE_LV=[30,100,200,300,600,1000],PVE_MUL=[[1.096,0.930,0.974,0.973,1.035],[1.015,1.006,1.093,1.034,0.866],[0.981,0.941,1.094,1.073,0.928],[0.948,0.876,1.095,1.111,0.990],[0.792,1.026,1.234,1.180,0.845],[0.890,0.902,1.138,1.203,0.909]];
+function pveMul(){const L=P.lvl,n=PVE_LV.length;let i=0;while(i<n-2&&L>PVE_LV[i+1])i++;const f=clamp((L-PVE_LV[i])/(PVE_LV[i+1]-PVE_LV[i]),0,1);return PVE_MUL[i][P.cls]*(1-f)+PVE_MUL[i+1][P.cls]*f}
 function hitMonster(m,dmg,crit,sure){ /* sure (v5_219): skip the accuracy roll, used for pet burn ticks */
   if(P.teleOn&&!teleCovers(m))return 0; /* v5_349 the hit of a telegraphed skill only lands inside the shown area: step out = dodged */
-  if(m.dead||m.pend||pvpOnly()||inTown())return 0; /* v5_90 no attacking inside the safe hub */
+  if(m.dead||m.pend||pvpOnly()||inTown()||rfHolding())return 0; /* v5_90 no attacking inside the safe hub */
+  if(m.copy)return dummyDuel(m,dmg,crit); /* v5_660 a copied player takes duel damage, not monster damage */
   if(!sure&&rnd()>hitChance(m)){ /* missed: no damage, but the monster still notices you */
     if(m.state==='idle'&&!inTown())m.state='chase';
     if(!MP&&!inTown())pullPack(m);
-    pop(m.x,m.y-m.r-8,'MISS','#9aa7ad',12);SFX('miss');combatPing();return 0;
+    pop(m.x,m.y-m.r-8,'MISS','#9aa7ad',12);SFX('miss');combatPing();if(m.dummy)dummyNote(0);return 0;
   }
-  dmg=Math.max(1,Math.round(dmg*(1-monRed(m))*atkGap(m.lvl,P.lvl)*(1+(m.boss?bsaVal():mabVal())/100)*setDmgMul(m)));
+  dmg=Math.max(1,Math.round(dmg*(1-monRed(m))*atkGap(m.lvl,P.lvl)*(1+(m.boss?bsaVal():mabVal())/100)*setDmgMul(m)*pveMul()));
   m.hp-=dmg;m.flash=.12;monHitFx(m,crit,sure,P.x,P.y);
   if(P.lsT>0||P.markT>0||P.linkT>0)sigOnHit(m,dmg); /* v5_160 lifesteal / death mark / soul web */
-  if(!sigBusy)setOnHit(m,dmg); /* v5_487 set lifesteal */
+  if(!sigBusy&&!m.dummy)setOnHit(m,dmg); /* v5_487 set lifesteal */
   spark(m.x,m.y,crit?'#ffd36b':'#ffd9a0',crit?12:6,170,.35,2.6);if(crit)shake=Math.max(shake,.5);
+  if(m.dummy){dummyHit(m,dmg);pop(m.x,m.y-m.r-8,String(dmg)+(crit?'!':''),crit?'#ffd36b':'#fff',crit?17:13);SFX(crit?'crit':'hit');combatPing();dummyNote(dmg,crit);return dmg} /* v5_647 training dummy: measured here, never sent to the server */
   if(m.state==='idle'&&!inTown())m.state='chase';
   if(!MP&&!inTown())pullPack(m); /* v5_281 solo: the whole pack joins in (shared worlds: the server does it) */
   pop(m.x,m.y-m.r-8,String(dmg)+(crit?'!':''),crit?'#ffd36b':'#fff',crit?17:13);SFX(crit?'crit':'hit');combatPing();
@@ -1279,12 +1301,12 @@ function killMonster(m,noReward){
   if(!noReward)rewardKill(m);
 }
 /* experience and loot are personal: everyone who damaged the monster gets their own */
-function rewardKill(m,noLoot){
+function rewardKill(m,noLoot,tower){
   achKill(m); /* v5_471 achievements */
   qKill(m); /* v5_384 quest drops go to everyone who hit it, also when someone else landed a boss's last hit */
   gainExp(Math.max(1,Math.round(m.exp*Math.max(.1,Math.min(1,1-(P.lvl-m.lvl)*.04))*(1+setFx('lore')))));
   setOnKill(m); /* v5_487 set Qi surge / battle fury / shockwave */
-  if(noLoot){say(m.name+' fell to another fighter\u2019s last hit. Its loot goes to them.','#8d9aa2');return}  /* boss loot: last hit only */
+  if(noLoot){if(!tower)say(m.name+' fell to another fighter\u2019s last hit. Its loot goes to them.','#8d9aa2');return}  /* boss loot: last hit only */
   /* every drop goes straight into the bag */
   const coin=Math.round((2+m.lvl*2)*(m.boss?15:1)*(.7+rnd()*.6)*(1+setFx('purse')));
   P.coins+=coin;achCoins(coin);lootIcon('c','&#9679;',coin,'#ffc43d');pop(P.x,P.y-30,'+'+coin,'#ffc43d',12);bagLog('+'+coin.toLocaleString()+' coins','#ffc43d');
@@ -1334,7 +1356,7 @@ const RANGE_FALL=.5,RANGED_CAP=.5;
 /* v5_80 NORMAL ATTACK RANGE per class [Cultivator, Night Blade, Iron Guardian, Storm Archer, Spirit Summoner]: 0 = melee (body size + 30), otherwise the attack
    reaches that many units. Ranged normal attacks lose up to BASIC_FALL of their damage at full range and you stand at BASIC_STAND of the range from the target. */
 const BASIC_RANGE=[0,0,0,460,380],BASIC_FALL=.25,BASIC_STAND=.75,BASIC_COL=['','','','#9fe8c8','#9fe0ff'],BASIC_PSPD=1500,BASIC_PSC=.5,MELEE_BASIC_COL=['#cfe8ff','#c7a8ff','#ffcf8a'];let basicSwN=0; /* BASIC_PSC = size of the ranged normal attack bolt (1 = the size of a skill projectile). v5_343 MELEE_BASIC_COL = tint of the small slash of the melee normal attack (Cultivator, Night Blade, Iron Guardian); basicSwN alternates its side */ /* v5_343 BASIC_PSPD = speed of the visible bolt of the ranged normal attack (Storm Archer / Spirit Summoner); cosmetic only, the damage is still instant */
-function rangedDmg(m,d,fr){d=Math.round(d*(1-RANGE_FALL*clamp(fr,0,1)));if(!m.boss)d=Math.min(d,Math.max(1,Math.round(m.maxhp*RANGED_CAP)));return d}
+function rangedDmg(m,d,fr){d=Math.round(d*(1-RANGE_FALL*clamp(fr,0,1)));if(!m.boss&&!m.copy)d=Math.min(d,Math.max(1,Math.round(m.maxhp*RANGED_CAP)));return d}
 const CRIT_MUL=1.8;
 const SKILL_WIND=.6; /* v5_349 TELEGRAPH FIRST, DAMAGE AFTER: a damaging skill shows its ground area for SKILL_WIND seconds (you are rooted and play the move), then the hit lands - only on what is still inside the area, so enemies / players can step out. 0 = old instant hits */
 const SKILL_ATK_BLOCK=1; /* v5_362 the normal attack is paused this many seconds after a skill cast starts (shorter than SKILL_GCD) */
@@ -1473,7 +1495,7 @@ function manualSkill(i){
   if(SCD[id]<=0&&skCanPay(SKILLS[id])&&((P.skLock>0&&i<AUTO_SLOTS)||skOor(id))){P.rsv=i;P.rsvT=RSV_MAX} /* v5_397 also reserved when the target is out of this skill's range: the hero walks into range */
 }
 function useSkill(i,auto,res){ /* res (v5_349) = the second half of a telegraphed cast: the hit itself, called by the wind-up timer */
-  if(P.dead>0||!started)return false;
+  if(P.dead>0||!started||rfHolding())return false;
   if(auto&&trOpen())return false; /* v5_368 no auto skills while a trade window is open; casting by hand cancels the trade */
   const id=EQ[i];if(id<0){say('Empty slot. Press K to equip a skill.','#8d9aa2');return false}
   /* v5_84 ranged classes (Storm Archer, Spirit Summoner) cannot cast any skill inside the safe hub (manual, hotkey or auto-hunt). Nothing is spent. */
@@ -1740,7 +1762,7 @@ const sigLater=(t,f)=>delayed.push({t,f:()=>{if(P.dead>0)return;f()}});
 /* called from hitMonster for every point of damage the player deals to a monster: lifesteal, death mark, soul web */
 function sigOnHit(m,d){
   if(sigBusy)return;
-  if(P.lsT>0)sigLeech(d);
+  if(P.lsT>0&&!m.dummy)sigLeech(d);
   if(P.markT>0&&P.mark&&P.mark.m===m)P.mark.acc+=d;
   if(P.linkT>0&&P.link&&P.link.has(m)){sigBusy=true;try{const sp=Math.round(d*.4);for(const q of P.link)if(q!==m&&!q.dead&&!q.pend)hitMonster(q,sp,false)}finally{sigBusy=false}}
 }
@@ -1973,7 +1995,7 @@ function nearest(maxd){
   if(pvpOnly()){for(const q of foes()){const d=dist(q.x,q.y,P.x,P.y);if(d<bd){bd=d;best=q}}return best}
   const L=autoRealmLimits(),gy=STRIP?stripGateY():null;
   for(const m of mons){
-    if(m.dead||m.pend)continue;
+    if(m.dead||m.pend||(m.dummy&&auto))continue;
     if(gy!==null&&m.y<gy)continue; /* v5_577 Rift: monsters behind the gate of the group that is not cleared yet cannot be reached */
     if(m===P.skipM&&P.skipT>0)continue; /* v5_315 the stuck-target watchdog skips a monster that took no damage for 5 s */
     if(L){const z=zoneIdxAt(m.x,m.y);if(z<L[0]||z>L[1])continue} /* v5_283 auto-hunt: only monsters inside the allowed zones */
@@ -2010,6 +2032,8 @@ function hurtPlayer(dmg,byPlayer,atkLv,mon,pvpCrit){
   spark(P.x,P.y,'#ff6a5a',8,150,.35,2.4);shake=Math.max(shake,.3);
   pop(P.x,P.y-24,'-'+dmg+(tCrit?'!':''),tCrit?'#ffb02e':'#ff7a6a',tCrit?17:14);
   if(P.hp>0)setOnHurt(dmg,mon,byPlayer); /* v5_487 set thorns / barrier / second wind */
+  if(P.hp<=0&&DUEL_HIT){ /* a lost duel is free: stay at 1 HP, no death, no coin loss */
+    P.hp=1;DUEL_SAFE={id:DUEL,t:performance.now()+5000};duelAutoOff();DUEL=0;P.target=null;netSend({t:'chat',m:'/duel yield'});return}
   if(P.hp<=0){
     achCount('dd');sigReset();P.hp=0;P.dead=2.5;P.target=null;P.mv=null;P.task=null;P.tp=0;stopMine();
     if(byPlayer&&auto){auto=false;$('bAuto').classList.remove('on');say('Auto-hunt turned off: you were defeated by a player.','#ff4b38')}
@@ -2042,7 +2066,60 @@ const inHubAt=(x,y)=>dist(x,y,C,C)<TOWN;
 const PVP_NAMES=['Peaceful','Lawful','Hostile','Carnal'],PVP_COL=['#6dde73','#7cc8ff','#ffa85c','#ff5a50'];
 const PVP_INFO=['You cannot attack players.','You may attack only Hostile and Carnal players (never friends, clan mates or party).','You may attack anyone except your friends, clan mates and party.','You may attack anyone except your party. Peaceful players are fair game too.'];
 const pvpOnly=()=>PVPMODE&&MP;
+let DUEL=0,DUEL_END=0,DUEL_HIT=false,DUEL_SAFE=null; /* duel.go: opponent id (0 = none), end time, the hit being applied is from the opponent, ignore late hits */
+let DUEL_T=0,DUEL_AREA=null;
+/* the server says who my opponent is (0 = the duel is over): count down 5 s, then the duel is on, in every PvP mode */
+let DUEL_AUTO=null; /* what auto-hunt and 'ATK Players Only' were before the duel; null = not auto fighting */
+function duelAutoOff(){
+  if(!DUEL_AUTO)return;clearInterval(DUEL_AUTO.t);
+  auto=DUEL_AUTO.auto;PVPMODE=DUEL_AUTO.pm;autoAnc=null;P.target=null;DUEL_AUTO=null;
+  $('bAuto').classList.toggle('on',auto);pvpUI(true);
+}
+function duelAutoOn(id){
+  duelAutoOff();DUEL_AUTO={auto,pm:PVPMODE};
+  const tick=()=>{
+    if(Date.now()>=DUEL_END){duelAutoOff();DUEL=0;DUEL_AREA=null;return} /* the server announces the draw */
+    auto=true;PVPMODE=true;autoAnc=null;$('bAuto').classList.add('on');
+    const q=NET.peers.get(id);if(q&&!q.dead&&P.dead<=0)P.target=q};
+  DUEL_AUTO.t=setInterval(tick,200);tick();
+}
+function duelBanner(txt,col){
+  const el=document.createElement('div');el.textContent=txt;
+  el.style.cssText='position:fixed;left:0;right:0;top:30%;padding:18px 8px;text-align:center;font:800 44px sans-serif;background:rgba(0,0,0,.75);text-shadow:0 2px 8px #000;pointer-events:none;z-index:61;color:'+col;
+  document.body.appendChild(el);setTimeout(()=>el.remove(),4000);
+}
+/* somebody wants a duel: Accept / Decline, gone after 30 s (the server's limit) */
+function duelInvite(name){
+  duelInviteClose();
+  const box=document.createElement('div');box.id='duelAsk';
+  box.style.cssText='position:fixed;left:50%;top:28%;transform:translateX(-50%);width:min(320px,90vw);padding:16px;text-align:center;font:700 18px sans-serif;color:#fff;background:rgba(12,14,18,.95);border:2px solid #ffd24a;border-radius:14px;z-index:62';
+  box.textContent='\u{1F93A} '+name+' challenges you to a duel!';
+  const row=document.createElement('div');row.style.cssText='display:flex;gap:12px;margin-top:14px';box.appendChild(row);
+  const mk=(txt,bg,cmd)=>{const b=document.createElement('button');b.type='button';b.textContent=txt;b.style.cssText='flex:1;padding:12px;border:0;border-radius:10px;font:700 17px sans-serif;color:#fff;background:'+bg;
+    b.addEventListener('pointerdown',e=>e.stopPropagation());b.addEventListener('click',e=>{e.stopPropagation();duelInviteClose();netSend({t:'chat',m:cmd})});row.appendChild(b)};
+  mk('Accept','#1f8a46','/duel '+name);mk('Decline','#a8322a','/duel decline '+name);
+  document.body.appendChild(box);box.t=setTimeout(duelInviteClose,30000);
+}
+function duelInviteClose(){const b=$('duelAsk');if(b){clearTimeout(b.t);b.remove()}}
+function duelSet(id,x,y,r){
+  if(id)duelInviteClose();
+  duelAutoOff();
+  clearInterval(DUEL_T);
+  DUEL_AREA=null;
+  if(id&&r>0){const a=DUEL_AREA={x,y,r};setTimeout(()=>{if(DUEL_AREA===a)DUEL_AREA=null},185000)} /* the ring on the ground, drawn by the 2D and 3D views */
+  let el=$('duelCd');if(el)el.remove();
+  if(P.target&&P.target.id===DUEL)P.target=null;
+  DUEL=0;if(!id)return;
+  el=document.createElement('div');el.id='duelCd';el.style.cssText='position:fixed;left:0;right:0;top:32%;text-align:center;font:800 72px sans-serif;color:#ffd24a;text-shadow:0 2px 8px #000;pointer-events:none;z-index:60';document.body.appendChild(el);
+  const go=Date.now()+5000;
+  const tick=()=>{const s=Math.ceil((go-Date.now())/1000);
+    if(s>0){el.textContent=s;return}
+    clearInterval(DUEL_T);el.textContent='FIGHT!';setTimeout(()=>el.remove(),900);
+    DUEL=id;DUEL_END=Date.now()+180000;duelAutoOn(id)};
+  tick();DUEL_T=setInterval(tick,200);
+}
 function pvpRule(q){ /* may I (in my mode) attack this player? keep equal to pvpCanHit() in game.go */
+  if(DUEL&&q.id===DUEL)return true;
   if(PARTY.ids.has(q.id))return false;
   if(wbLocked(q.id))return true; /* v5_571 somebody opening a World Boss chest can be hit in every mode (pvpCanHit in game.go) */
   if(cwEnemy(q))return true; /* v5_557 a clan at war with yours (live war): attackable in EVERY mode, Peaceful too (v5_558), like pvpCanHit in game.go */
@@ -2114,16 +2191,17 @@ function togglePvpPanel(){
 }
 const pvpOk=q=>MP&&P.dead<=0&&!q.dead&&!inTown()&&!inHubAt(q.x,q.y)&&pvpRule(q);
 function foes(){ /* players I may hit right now: needs ATK Players Only, the Arena, or a player I explicitly targeted */
-  const a=[];if(!MP||P.dead>0||inTown()||(PVPLVL<=0&&!CW.en.size))return a;
+  const a=[];if(!MP||P.dead>0||inTown()||(PVPLVL<=0&&!CW.en.size&&!DUEL))return a;
   if(!(PVPMODE||curWorld===ARENA||(P.target&&P.target.isPl)))return a;
   for(const q of NET.peers.values())if(pvpOk(q))a.push(q);return a}
+let SPIRIT_HIT=false; /* true while a spirit's hit is applied */
 function hitPeer(q,dmg,crit){
   if(P.teleOn&&!teleCovers(q))return 0; /* v5_349 see hitMonster */
   if(!pvpOk(q))return 0;
   dmg=Math.max(1,Math.round(dmg*(1+pabVal()/100)));
-  netSend({t:'phit',i:q.id,d:dmg,cr:crit?1:0});
+  netSend({t:'phit',i:q.id,d:dmg,cr:crit?1:0,orb:SPIRIT_HIT?1:0}); /* v5_645 orb = a spirit's hit (the server reduces it, see pvpSpiritMul) */
   spark(q.x,q.y,crit?'#ffd36b':'#ffb0a0',crit?10:5,160,.3,2.4);if(crit)shake=Math.max(shake,.4);SFX(crit?'crit':'hit');combatPing();
-  const est=Math.max(1,Math.round(dmg*PVP_MULT));if(P.lsT>0&&!sigBusy)sigLeech(est);
+  const est=Math.max(1,Math.round(dmg*PVP_MULT*(SPIRIT_HIT?.2:1)));if(P.lsT>0&&!sigBusy)sigLeech(est);
   return est; /* estimate (drain heal); the real number comes back from the server */
 }
 function sdp(q,x,fr){
@@ -2589,7 +2667,7 @@ function renderBag(){
     if(!it.eq&&it.v>(bagSeen[it.id]||0)){const ad=document.createElement('span');ad.className='ad';ad.textContent='NEW';b.appendChild(ad)}
     if(it.pet&&P.pet===it.pet.key){const ad=document.createElement('span');ad.className='pout';ad.textContent='OUT';b.appendChild(ad);b.classList.add('pout-on');b.title=it.n+' - summoned, Lv '+petLvOf(it.pet.key)} /* v5_604 */
     const q=document.createElement('span');q.className='q';q.textContent=it.t;b.appendChild(q);
-    if(it.set>0&&setOk(it.set)){const sg=document.createElement('span');sg.className='stg';sg.textContent='SET';sg.style.background=SETS[it.set-1].c;b.appendChild(sg)}
+    if(it.set>0&&setOk(it.set)){const sg=document.createElement('span');sg.className='stg';sg.textContent='SET';sg.style.background=SETS[it.set-1].c;b.appendChild(sg);sg.textContent='SET '+it.set;b.classList.add('isset');b.style.setProperty('--setc',SETS[it.set-1].c);b.title=it.n+' - set '+it.set+' gear'} /* v5_651, number v5_652 */
     b.addEventListener('click',()=>pick(it));return b};
   /* equipped gear around the avatar: left and right columns */
   const SIDE_L=['wpn','wpn2','glove','brace','ring','belt'],SIDE_R=['ear','neck','robe','legs','boot'];
@@ -2624,12 +2702,12 @@ function renderBag(){
     let ore=0;for(const it of A)if(bagPick.has(it.u))ore+=oreOf(it);const n=bagPick.size;
     const d=document.createElement('div'),sm=document.createElement('small');
     sm.textContent=bagConfirm==='multi'?'Sell '+n+' piece'+(n>1?'s':'')+'? You get +'+ore.toLocaleString()+' ore ('+P.ore.toLocaleString()+' \u2192 '+(P.ore+ore).toLocaleString()+'). This cannot be undone.'
-      :(n?n+' selected \u00b7 '+ore.toLocaleString()+' ore':'Tap spare gear to tick it. Equipped gear and potions cannot be selected.');
+      :(n?n+' selected \u00b7 '+ore.toLocaleString()+' ore':'Tap spare gear to tick it. Select all skips set gear. Equipped gear and potions cannot be selected.');
     d.appendChild(sm);info.appendChild(d);
     const w=document.createElement('div');w.className='bagact wrap';
     const mk=(t,c,f,dis)=>{const b=document.createElement('button');b.type='button';b.className='btn'+(c?' '+c:'');b.textContent=t;b.disabled=!!dis;b.addEventListener('click',f);w.appendChild(b)};
     if(bagConfirm==='multi'){mk('Confirm sell','pri',sellMany);mk('Cancel','',()=>{bagConfirm=null;renderBag()})}
-    else{mk('Select all','',()=>{for(const it of A)bagPick.add(it.u);renderBag()},!A.length);mk('Clear','',()=>{bagPick.clear();renderBag()},!n);mk('Sell selected ('+n+')','pri',()=>{bagConfirm='multi';renderBag()},!n)}
+    else{mk('Select all','',()=>{for(const it of A)if(!(it.set>0))bagPick.add(it.u);renderBag()},!A.some(x=>!(x.set>0))); /* v5_651 set gear is never ticked by Select all */mk('Clear','',()=>{bagPick.clear();renderBag()},!n);mk('Sell selected ('+n+')','pri',()=>{bagConfirm='multi';renderBag()},!n)}
     info.appendChild(w);
   }else
   if(!sel){const e=document.createElement('span');e.style.color='#8d9aa2';e.textContent='Tap an item to see what it does.';info.appendChild(e)}
@@ -2768,7 +2846,7 @@ function renderGoldBox(){
   const bx=$('goldBox');bx.innerHTML='';
   const h=document.createElement('div');h.style.cssText='margin:6px 0 2px;font-size:12px;color:#ffc94d;font-weight:700';h.textContent='Gold Exchange \u00b7 you have '+P.gold.toLocaleString()+' gold';bx.appendChild(h);
   const cr=document.createElement('div');cr.style.cssText='display:flex;gap:6px;margin:4px 0';
-  const inp=document.createElement('input');inp.id='cpnIn';inp.type='text';inp.placeholder='Coupon code  XXXX-XXXX-XXXX-XXXX';inp.maxLength=32;inp.autocomplete='off';inp.spellcheck=false;
+  const inp=document.createElement('input');inp.id='cpnIn';inp.type='text';inp.placeholder=PHONE?'Coupon code':'Coupon code  XXXX-XXXX-XXXX-XXXX';inp.maxLength=32;inp.autocomplete='off';inp.spellcheck=false;
   inp.style.cssText='flex:1;min-width:0;padding:6px 8px;background:#0a1019;border:1px solid #2d4262;color:#e8edf4;font:inherit;font-size:12px;text-transform:uppercase';
   inp.addEventListener('keydown',e=>{e.stopPropagation();if(e.key==='Enter')redeemCoupon(inp.value)});inp.addEventListener('keyup',e=>e.stopPropagation());
   const rb=document.createElement('button');rb.type='button';rb.className='btn pri';rb.textContent='Redeem';rb.addEventListener('click',()=>redeemCoupon(inp.value));
@@ -3157,7 +3235,7 @@ function petPickFoe(){ /* what the pet shoots at: your target (monster or a play
   if(T&&!T.dead&&!T.pend&&dist(T.x,T.y,P.x,P.y)<PET_RANGE&&(!T.isPl||petPlOk(T)))return T;
   const a=petNearFoe();if(a)return a;
   if(pvpOnly())return null;
-  let b=null,bd=PET_RANGE;for(const m of mons){if(m.dead||m.pend||m.isPl)continue;const d=dist(m.x,m.y,P.x,P.y);if(d<bd){bd=d;b=m}}return b;
+  let b=null,bd=PET_RANGE;for(const m of mons){if(m.dead||m.pend||m.isPl||m.dummy)continue;const d=dist(m.x,m.y,P.x,P.y);if(d<bd){bd=d;b=m}}return b;
 }
 const petSkCd=[0,0,0];let petSkKey='';
 function petSkHit(b,d){ /* one skill hit on a monster or a player; returns damage dealt (0 = nothing) */
@@ -3205,7 +3283,7 @@ function petFight(dt){
     if(moving)return; /* v5_283 you are moving: no target, the pet follows you instead (petStep) */
     let b=petTgtOk(P.target)?P.target:(petTgtOk(petTgt)&&!petTgt.dead?petTgt:null);
     if(!b&&(pvpOnly()||curWorld===ARENA))b=petNearFoe(); /* v5_601 PvP: players first in Players Only mode and in the Arena */
-    if(!b&&!pvpOnly()){let bd=PET_RANGE;for(const m of mons){if(m.dead||m.pend)continue;const d=dist(m.x,m.y,P.x,P.y);if(d<bd){bd=d;b=m}}}
+    if(!b&&!pvpOnly()){let bd=PET_RANGE;for(const m of mons){if(m.dead||m.pend||m.dummy)continue;const d=dist(m.x,m.y,P.x,P.y);if(d<bd){bd=d;b=m}}}
     if(!b)return;
     f.tgt=b;petTgt=b;
     if(petCd>0||dist(f.x,f.y,b.x,b.y)>b.r+PET_HIT_REACH)return; /* still running up to it, or recovering */
@@ -4124,9 +4202,22 @@ function petRaceOpen(m){
     v.raf=requestAnimationFrame(frame);
   }catch(e){console.error('pet race 3d',e);head.dataset.err='1'}
 }
+/* v5_653 3-2-1-GO overlay. petrace.go holds the pets for 5 s from the first race message (t0), so this counts from the same moment, not from when the 3D scene finished loading. */
+function petRaceCount(v,t0){
+  const c=v.el.appendChild(nestEl('div','prcount'));
+  const step=()=>{
+    if(petR3!==v)return;
+    const left=5000-(Date.now()-t0);
+    if(left<=-800){c.remove();return}
+    const txt=left>0?String(Math.ceil(left/1000)):'GO!';
+    if(c.textContent!==txt)c.textContent=txt;
+    setTimeout(step,50);
+  };
+  step();
+}
 function petRaceDraw(m){
   if(m.id===petR3Shut)return;
-  if(!petR3||petR3.id!==m.id)petRaceOpen(m);
+  if(!petR3||petR3.id!==m.id){const t0=Date.now();petRaceOpen(m);if(m.t==='prg'&&m.r.every(x=>!x.x))petRaceCount(petR3,t0)}
   const v=petR3,me=m.r.find(x=>x.id===m.you)||m.r[0];
   v.sw=m.sw;
   m.r.forEach((x,i)=>{const q=v.pets[i];if(!q)return;q.to=x.x;q.st=x.st;q.hp=x.hp;q.tag.textContent=(x.st?'Hit! ':'')+x.n});
@@ -6712,6 +6803,187 @@ function dqAdmin(a){
   else say('Day '+DQ.d+', week of '+DQ.w+', streak '+DQ.s+' (best '+DQ.b+'). Admin: /dq done | reset | streak N | day N | login','#8d9aa2',9000);
   dqBadge();save();
 }
+/* ---------- v5_647 TRAINING DUMMY ----------
+   Menu > Dummy, or chat /dummy [boss|off|reset]. A target only YOU see: it never moves, fights back or dies and gives no EXP or loot. It has the DEF of a monster (or boss) of YOUR level and
+   goes through hitMonster like a real one (accuracy, DEF, class balance, gear bonuses, crits), but nothing is sent to the server (id -1). Execute bonuses and lifesteal do not apply.
+   It is an ordinary entry at the END of mons (the server's monster ids are indexes below it), so skills, area hits, spirits and pets all reach it. Auto-hunt, pets and spirits never
+   pick it by themselves. The panel shows damage, DPS, hits, crits and misses; DUMMY_IDLE seconds without a hit ends the measurement and the next hit starts a new one. */
+const DUMMY_HP=1e12,DUMMY_IDLE=10,DUMMY_FAR=1500;
+let DUMMY=null,dummyUiEl=null;
+let DUMMY_COPY=null,DUMMY_LIST=[]; /* v5_658 the friend / clan mate being copied; the list the server sent */
+const DPS={tot:0,hits:0,crits:0,miss:0,max:0,t0:0,t1:0};
+function dpsReset(){DPS.tot=DPS.hits=DPS.crits=DPS.miss=DPS.max=DPS.t0=DPS.t1=0;dummyRender()}
+function dummyNote(dmg,crit){ /* dmg 0 = a miss */
+  const t=performance.now()/1000;
+  if(DPS.t1&&t-DPS.t1>DUMMY_IDLE)dpsReset();
+  if(!DPS.t0)DPS.t0=t;DPS.t1=t;
+  if(!dmg)DPS.miss++;else{DPS.hits++;DPS.tot+=dmg;if(crit)DPS.crits++;if(dmg>DPS.max)DPS.max=dmg}
+  dummyRender();
+}
+const dummyDps=()=>DPS.tot/Math.max(1,DPS.t1-DPS.t0);
+function dummyStats(m){ /* follows your level, so DEF and hit chance stay those of an equal-level monster */
+  const c=DUMMY_COPY;m.copy=!!c;m.name=c?c.name+'\u2019s dummy':(m.boss?'Boss Dummy':'Training Dummy');
+  const top=c?c.mh:DUMMY_HP;if(m.maxhp!==top){m.maxhp=top;dummyRefill()}
+  if(c){m.lvl=c.lv;m.def=c.df;return}
+  m.lvl=P.lvl;m.def=Math.round((MON_DEF_BASE+P.lvl*MON_DEF_PER_LV)*(m.boss?BOSS_DEF_MUL:1));
+}
+/* v5_659 a copied player has their real HP pool and natural out-of-hub regen (same formula as your own, in 05_render2d.js). Emptying it is a KO: the time is kept and the pool refills. */
+const dummyRegen=lv=>1+lv*.15;
+function dummyRefill(){const m=DUMMY;if(m){m.hp=m.maxhp;m.ko0=0;m.koT=0;m.rt=0}}
+function dummyReset(){dummyRefill();dpsReset()}
+/* v5_660 DUEL SIMULATION: a hit on a copied player goes through the same steps as a real PvP hit. KEEP EQUAL TO the "phit" case, defRed, pvpGap and pvpMatch in game.go,
+   and to the 'phurt' message (08_network_social.js) and hurtPlayer (02_combat.js) on the victim's side. Not simulated: their skills, shields, heals and attacks. */
+const DUEL_MATCH_LV=[30,100,200,300,600,1000];
+const DUEL_MATCH=[[[1,1.231,1.742,1.434,0.939],[0.812,1,1.609,1.166,0.881],[0.574,0.621,1,0.934,0.628],[0.697,0.858,1.07,1,0.782],[1.065,1.135,1.592,1.28,1]],[[1,0.945,1.435,1.407,0.892],[1.058,1,1.553,1.392,0.968],[0.697,0.644,1,0.848,0.941],[0.711,0.718,1.179,1,0.871],[1.121,1.033,1.063,1.148,1]],[[1,1.443,1.223,1.058,0.709],[0.693,1,1.29,0.764,0.543],[0.818,0.775,1,0.894,0.89],[0.945,1.309,1.119,1,0.78],[1.41,1.842,1.124,1.282,1]],[[1,1.653,1.316,0.888,0.764],[0.605,1,1.104,0.663,0.526],[0.76,0.906,1,0.923,0.973],[1.126,1.508,1.084,1,0.782],[1.309,1.902,1.028,1.279,1]],[[1,1.158,1.279,1,0.915],[0.864,1,1.235,0.829,0.758],[0.782,0.81,1,1.007,1],[1,1.206,0.993,1,1.059],[1.093,1.32,1,0.944,1]],[[1,1.314,1.477,0.971,1.511],[0.761,1,1.194,0.552,0.739],[0.677,0.837,1,0.82,1],[1.03,1.812,1.22,1,1.494],[0.662,1.353,1,0.669,1]]];
+function dummyMatchMul(lv,a,v){
+  let i=0;while(i<DUEL_MATCH_LV.length-2&&lv>DUEL_MATCH_LV[i+1])i++;
+  const f=clamp((lv-DUEL_MATCH_LV[i])/(DUEL_MATCH_LV[i+1]-DUEL_MATCH_LV[i]),0,1);
+  return DUEL_MATCH[i][a][v]*(1-f)+DUEL_MATCH[i+1][a][v]*f;
+}
+function dummyDuelStats(c){ /* everything that depends on who attacks (you) and who is hit (them) */
+  let gap=P.lvl-c.lv,eff=P.lvl;if(gap>PVP_MAX_GAP){gap=PVP_MAX_GAP;eff=c.lv+PVP_MAX_GAP}
+  const cs=clamp(gap/PVP_CAP_GAP,0,1),g=eff-c.lv,pg=g>0?Math.max(.5,1/(1+g*.01)):Math.min(1.25,1-g*.005);
+  const D=clamp(Math.min(P.lvl-c.lv,PVP_MAX_GAP)/PVP_CAP_GAP,0,1),a=clamp(P.cls,0,4),v=clamp(c.cls,0,4);
+  return{D,lethal:gap>=500,gapF:pg+(1-pg)*cs,defRed:Math.min(.75,c.df/(c.df+10+eff*3)),cap:.1+.9*cs,match:dummyMatchMul(P.lvl,a,v),
+    dodge:Math.max(0,c.eva-Math.max(0,P.lvl-c.lv)*EVA_LV_PEN)/100*(1-D),cev:c.cev/100*(1-D),cdr:c.cdr/100*(1-D),pdr:c.pdr/100*(1-D)};
+}
+function dummyRoll(c,dmg,crit,orb,near){ /* one hit: the damage they would take, 0 = dodged */
+  const s=dummyDuelStats(c);
+  let d=clamp(Math.max(1,Math.round(dmg*(1+pabVal()/100))),1,1e12);
+  d=Math.round(d*PVP_MULT*(1-s.defRed)*s.gapF);
+  if(s.lethal)d=Math.max(d,c.mh);else{d=Math.min(d,Math.round(c.mh*s.cap));d=Math.round(d*s.match*(orb?.2:1))}
+  d=Math.max(1,d);
+  if(c.cls===2&&near)d=Math.max(1,Math.round(d*(1-IG_GUARD*(1-s.D))));
+  if(rnd()<s.dodge)return 0;
+  if(crit)d=Math.max(1,Math.round(rnd()<s.cev?d/CRIT_MUL:d*(1-(1-1/CRIT_MUL)*s.cdr)));
+  return Math.max(1,Math.round(d*(1-s.pdr)));
+}
+function dummyDuel(m,dmg,crit){
+  const d=dummyRoll(DUMMY_COPY,dmg,crit,SPIRIT_HIT,dist(P.x,P.y,m.x,m.y)<=IG_GUARD_R);
+  combatPing();
+  if(!d){pop(m.x,m.y-m.r-8,'DODGE','#bfe6ff',14);SFX('dodge');dummyNote(0);return 0}
+  m.flash=.12;monHitFx(m,crit,false,P.x,P.y);spark(m.x,m.y,crit?'#ffd36b':'#ffb0a0',crit?10:5,160,.3,2.4);if(crit)shake=Math.max(shake,.4);
+  dummyHit(m,d);pop(m.x,m.y-m.r-8,String(d)+(crit?'!':''),crit?'#ffd36b':'#fff',crit?17:13);SFX(crit?'crit':'hit');dummyNote(d,crit);return d;
+}
+function dummyHit(m,dmg){
+  if(!m.copy){m.hp=m.maxhp;return}
+  const t=performance.now()/1000;
+  if(!m.ko0)m.ko0=t;
+  m.hp-=dmg;
+  if(m.hp<=0){m.koT=t-m.ko0;m.ko0=0;m.hp=m.maxhp;pop(m.x,m.y-m.r-26,'KO '+m.koT.toFixed(1)+' s','#ffd24a',17)}
+}
+function dummyHeal(m){
+  const t=performance.now()/1000,dt=m.rt?Math.min(1,t-m.rt):0;m.rt=t;
+  if(!m.copy||m.hp>=m.maxhp)return;
+  m.hp=Math.min(m.maxhp,m.hp+dt*dummyRegen(m.lvl));
+  if(m.hp>=m.maxhp)m.ko0=0;
+  if(t-(m.drawn||0)>.25){m.drawn=t;dummyRender()}
+}
+function dummyList(msg){ /* server reply: [name,level,class,maxHP,def,ps,group] */
+  DUMMY_LIST=(msg.l||[]).map(e=>({name:String(e[0]).slice(0,16),lv:clamp(e[1]|0,1,MAXLV),cls:e[2]|0,mh:Math.max(1,+e[3]||1),df:Math.max(0,+e[4]||0),ps:+e[5]||0,group:e[6]|0,full:!!e[7],eva:+e[8]||0,cev:+e[9]||0,cdr:+e[10]||0,pdr:+e[11]||0}));
+  if(DUMMY_COPY)DUMMY_COPY=DUMMY_LIST.find(q=>q.name===DUMMY_COPY.name)||null;
+  dummyFill();if(DUMMY){dummyStats(DUMMY);dummyRender()}
+}
+function dummyFill(){
+  if(!dummyUiEl)return;const s=dummyUiEl.querySelector('select');s.innerHTML='';
+  s.add(new Option(DUMMY_LIST.length?'Copy: nobody':'No friend or clan stats yet',''));
+  for(const [g,label] of [[0,'Friends'],[1,'Clan mates']]){
+    const l=DUMMY_LIST.filter(q=>q.group===g);if(!l.length)continue;
+    const og=document.createElement('optgroup');og.label=label;
+    for(const q of l)og.appendChild(new Option(q.name+' (Lv '+q.lv+')',q.name));
+    s.appendChild(og);
+  }
+  s.value=DUMMY_COPY?DUMMY_COPY.name:'';
+}
+function dummyOff(quiet){
+  const m=DUMMY;DUMMY=null;if(dummyUiEl)dummyUiEl.hidden=true;
+  if(!m)return;
+  const i=mons.indexOf(m);if(i>=0)mons.splice(i,1);
+  m.dead=true;m.dieT=0;if(P.target===m)P.target=null;if(P.sel===m)P.sel=null;
+  if(!quiet)say('Training dummy removed.','#8d9aa2');
+}
+function dummyCall(boss){
+  if(!started)return;
+  if(STRIP){say('No training dummy inside a raid.','#8d9aa2');return}
+  dummyOff(true);
+  let x=P.x+110,y=P.y;const fromHub=dist(x,y,C,C)<TOWN+80;
+  if(fromHub){const d=dist(P.x,P.y,C,C),a=d>1?Math.atan2(P.y-C,P.x-C):Math.PI/2;x=C+Math.cos(a)*(TOWN+90);y=C+Math.sin(a)*(TOWN+90)}
+  const m=monsterAt(x,y,null,P.lvl);
+  Object.assign(m,{id:-1,dummy:true,boss:!!boss,name:boss?'Boss Dummy':'Training Dummy',col:'#c9a45c',r:boss?30:18,spd:0,aggro:0,atk:0,exp:0,hp:DUMMY_HP,maxhp:DUMMY_HP,state:'idle',wt:1e9});
+  dummyStats(m);monSolid(m);m.hx=m.x;m.hy=m.y;
+  DUMMY=m;mons.push(m);dpsReset();dummyUi().hidden=false;dummyRender();dummyUiEl._place();netSend({t:'dumst'});
+  const what=DUMMY_COPY?m.name:'A '+m.name.toLowerCase();
+  say(fromHub?what+' stands just outside the safe hub. Step out and tap it to attack.':what+' stands next to you. Tap it to attack.','#ffd24a',6000);
+}
+function dummyCmd(a){
+  const s=String(a||'').toLowerCase();
+  if(s==='off'||s==='remove')dummyOff();else if(s==='reset')dummyReset();else dummyCall(s==='boss');
+}
+function dummyTick(){ /* every frame: gone with a world change or when you walk far away */
+  const m=DUMMY;if(!m)return;
+  if(!mons.includes(m)||STRIP||dist(P.x,P.y,m.x,m.y)>DUMMY_FAR){dummyOff(true);return}
+  dummyStats(m);dummyHeal(m);
+}
+/* v5_657 drag the panel anywhere but its buttons (mouse or finger). It stays on screen and the spot is remembered in this browser. */
+function dummyPlace(el,x,y){
+  el.style.left=Math.round(Math.max(0,Math.min(innerWidth-el.offsetWidth,x)))+'px';el.style.top=Math.round(Math.max(0,Math.min(innerHeight-el.offsetHeight,y)))+'px';
+}
+function dummyDrag(el){
+  let d=null,pos=null;
+  try{const o=JSON.parse(localStorage.getItem('dummyPos')||'null');if(o&&typeof o.x==='number'&&typeof o.y==='number')pos=o}catch(e){}
+  el.addEventListener('pointerdown',e=>{if(e.button>0||e.target.closest('button,select'))return;const r=el.getBoundingClientRect();d={id:e.pointerId,dx:e.clientX-r.left,dy:e.clientY-r.top};try{el.setPointerCapture(e.pointerId)}catch(_){}e.preventDefault()});
+  el.addEventListener('pointermove',e=>{if(!d||e.pointerId!==d.id)return;dummyPlace(el,e.clientX-d.dx,e.clientY-d.dy);pos={x:el.offsetLeft,y:el.offsetTop}});
+  const end=e=>{if(!d||e.pointerId!==d.id)return;d=null;try{if(pos)localStorage.setItem('dummyPos',JSON.stringify(pos))}catch(_){}};
+  el.addEventListener('pointerup',end);el.addEventListener('pointercancel',end);
+  addEventListener('resize',()=>{if(!el.hidden&&pos)dummyPlace(el,pos.x,pos.y)});
+  el._place=()=>{if(pos)dummyPlace(el,pos.x,pos.y)};
+}
+function dummyUi(){
+  if(dummyUiEl)return dummyUiEl;
+  const el=document.createElement('div');el.id='dummyPanel';
+  el.innerHTML='<div class="dh">Training dummy</div><div class="dps"><b></b> DPS</div><select aria-label="Copy a friend or clan mate"></select><div class="ds"></div><div class="db"></div>';
+  const row=el.querySelector('.db');
+  for(const [txt,fn] of [['Reset',dummyReset],['Normal / Boss',()=>dummyCall(DUMMY&&!DUMMY.boss)],['Remove',()=>dummyOff()]]){
+    const b=document.createElement('button');b.type='button';b.textContent=txt;b.addEventListener('click',e=>{e.stopPropagation();fn()});row.appendChild(b)}
+  el.addEventListener('pointerdown',e=>e.stopPropagation());
+  const sel=el.querySelector('select');
+  sel.addEventListener('keydown',e=>e.stopPropagation());
+  sel.addEventListener('change',()=>{DUMMY_COPY=DUMMY_LIST.find(q=>q.name===sel.value)||null;sel.blur();if(DUMMY){dummyStats(DUMMY);dummyReset()}});
+  document.body.appendChild(el);dummyDrag(el);dummyUiEl=el;dummyFill();return el;
+}
+function dummyRender(){
+  const el=dummyUiEl;if(!el||!DUMMY)return;
+  const n=v=>Math.round(v).toLocaleString(),sw=DPS.hits+DPS.miss;
+  el.querySelector('.dh').textContent=DUMMY.name+' \u00b7 Lv '+DUMMY.lvl;
+  el.querySelector('.dps b').textContent=n(dummyDps());
+  const c=DUMMY_COPY,dps=dummyDps(),rg=c?dummyRegen(c.lv):0,s=c?dummyDuelStats(c):null,pc=v=>Math.round(v*100)+'%';
+  el.querySelector('.ds').textContent=(c?'HP '+n(Math.ceil(DUMMY.hp))+' / '+n(c.mh)+' \u00b7 regen '+rg.toFixed(1)+'/s\n'+CLASSES[clamp(c.cls,0,4)].n+' \u00b7 PS '+n(c.ps)+'\nDEF '+n(c.df)+' (blocks '+pc(s.defRed)+')\nDodge '+pc(s.dodge)+' \u00b7 crit EVA '+pc(s.cev)+'\nCrit DMG cut '+pc(s.cdr)+' \u00b7 PvP DMG cut '+pc(s.pdr)+'\nClass balance x'+s.match.toFixed(2)+(s.lethal?' \u00b7 your hits are lethal':' \u00b7 max per hit '+pc(s.cap)+' HP')+(c.full?'':'\nDodge and cuts unknown until they log in again')+'\nTime to KO at this DPS: '+(dps>rg?(c.mh/(dps-rg)).toFixed(1)+' s':dps>0?'never (regen is higher)':'-')+(DUMMY.koT?'\nLast KO: '+DUMMY.koT.toFixed(1)+' s':'')+'\n':'')+'Total '+n(DPS.tot)+' in '+(DPS.t1-DPS.t0).toFixed(1)+' s\nHits '+n(DPS.hits)+' \u00b7 average '+n(DPS.hits?DPS.tot/DPS.hits:0)+' \u00b7 best '+n(DPS.max)+
+    '\nCrits '+(DPS.hits?Math.round(DPS.crits/DPS.hits*100):0)+'% \u00b7 '+(c?'dodged ':'misses ')+(sw?Math.round(DPS.miss/sw*100):0)+'%';
+}
+/* 3D body: a straw post in units of the monster's radius; userData has the shape updMon / animMonster expect from AL3D.makeMonster */
+function dummyMesh(){
+  const g=new THREE.Group(),own=[];
+  const add=(geo,col,x,y,z,rx,rz)=>{const mat=new THREE.MeshLambertMaterial({color:col}),o=new THREE.Mesh(geo,mat);o.position.set(x,y,z);o.rotation.set(rx||0,0,rz||0);g.add(o);own.push(geo,mat);return mat};
+  add(new THREE.CylinderGeometry(.7,.85,.25,12),'#5a4632',0,.12,0);
+  add(new THREE.CylinderGeometry(.16,.2,1.4,8),'#7a5a38',0,.9,0);
+  const body=add(new THREE.CylinderGeometry(.55,.45,1.2,12),'#c9a45c',0,1.9,0);
+  add(new THREE.CylinderGeometry(.11,.11,2,8),'#7a5a38',0,2.2,0,0,Math.PI/2);
+  const head=add(new THREE.SphereGeometry(.42,12,10),'#d8b873',0,2.9,0);
+  add(new THREE.CylinderGeometry(.33,.33,.08,16),'#e8e0ca',0,1.95,.53,Math.PI/2);
+  add(new THREE.CylinderGeometry(.2,.2,.1,16),'#c0392b',0,1.95,.55,Math.PI/2);
+  add(new THREE.CylinderGeometry(.07,.07,.12,12),'#e8e0ca',0,1.95,.57,Math.PI/2);
+  g.userData={rig:{anim(){},sp:1,sw:1},flash:[body,head],h:3.3,seed:0,fl:false,far:false,small:[],boss:false,mat:{dispose(){for(const o of own)o.dispose()}}};
+  return g;
+}
+function drawDummy2D(m,x,y){
+  const s=m.r/14;ctx.save();ctx.translate(x+(m.hitT>0?(m.hitDx||0)*3:0),y);ctx.scale(s,s);
+  ctx.fillStyle='rgba(0,0,0,.3)';ctx.beginPath();ctx.ellipse(0,9,13,5,0,0,6.2832);ctx.fill();
+  ctx.fillStyle='#7a5a38';ctx.fillRect(-2.5,-8,5,18);ctx.fillRect(-15,-19,30,4);
+  ctx.fillStyle=m.flash>0?'#fff':'#c9a45c';ctx.fillRect(-8,-23,16,19);ctx.beginPath();ctx.arc(0,-29,6.5,0,6.2832);ctx.fill();
+  for(const [r,c] of [[6,'#e8e0ca'],[4,'#c0392b'],[1.8,'#e8e0ca']]){ctx.fillStyle=c;ctx.beginPath();ctx.arc(0,-13,r,0,6.2832);ctx.fill()}
+  ctx.restore();
+}
+$('mnDummy').addEventListener('click',e=>{e.stopPropagation();$('menu').hidden=true;dummyCall(false)});
 /* ---------- input ---------- */
 const keys={};
 window.addEventListener('keydown',e=>{
@@ -7251,13 +7523,15 @@ $('wardrobe').addEventListener('mousedown',e=>{if(e.target.id==='wardrobe')$('wa
    Window: Menu > Ranks (or chat /top, /ranks, /leaderboard). Three boards that reset every Monday 00:00 UTC (the server keeps them, see leaderboard.go):
      Level   levels gained this week     Boss damage   damage dealt to bosses this week     Arena wins   PvP kills in the Arena this week
    Shows the top 20 of each board, your own rank (even outside the top 20) and last week's top 3. Needs the multiplayer server. Tune the board size in lbTop (leaderboard.go). */
-const LBD={lv:[],bd:[],aw:[],me:{},pv:null,end:0,off:0,got:false};
+const LBD={lv:[],bd:[],aw:[],tl:[],tlSel:0,me:{},pv:null,end:0,off:0,got:false};
 let LB_UI=null,lbTab=0,lbAsk=0;
-const LB_TABS=[{k:'lv',t:'Level',h:'Levels gained this week',u:'levels'},{k:'bd',t:'Boss damage',h:'Damage dealt to bosses this week',u:'damage'},{k:'aw',t:'Arena wins',h:'PvP kills in the Arena this week',u:'wins'}];
+const LB_TABS=[{k:'lv',t:'Level',h:'Levels gained this week',u:'levels'},{k:'bd',t:'Boss damage',h:'Damage dealt to bosses this week',u:'damage'},{k:'aw',t:'Arena wins',h:'PvP kills in the Arena this week',u:'wins'},
+  {k:'tw',t:'Tower',h:'Best Endless Tower floor this week',u:'floors'}]; /* v5_649 one tab, a level picker; the levels come from the server (towerLevels in tower.go) */
 function lbNet(m){
   LBD.lv=(m.lv||[]).map(e=>({n:String(e[0]),s:+e[1]||0,l:e[2]|0}));
   LBD.bd=(m.bd||[]).map(e=>({n:String(e[0]),s:+e[1]||0}));
   LBD.aw=(m.aw||[]).map(e=>({n:String(e[0]),s:+e[1]||0}));
+  LBD.tl=(m.tl||[]).map(Number);for(const k of LBD.tl.map(l=>'t'+l))LBD[k]=(m[k]||[]).map(e=>({n:String(e[0]),s:+e[1]||0}));
   LBD.me=m.me||{};LBD.pv=m.pv||null;LBD.end=+m.end||0;LBD.off=(+m.now||Date.now()/1000)-Date.now()/1000;LBD.got=true;
   lbRender();
 }
@@ -7266,7 +7540,7 @@ function lbUi(){
   if(LB_UI)return LB_UI;
   const st=document.createElement('style');
   st.textContent='#lb .lbcard{width:min(520px,96vw);max-height:92vh;display:flex;flex-direction:column;gap:8px;padding:12px;overflow:hidden}'
-   +'#lbTabs{display:flex;gap:6px}#lbTabs button{flex:1;font:600 12px var(--body);min-height:0;padding:5px 8px;border-radius:6px}#lbTabs button.on{outline:2px solid #8ff0c4}'
+   +'#lbTabs{display:flex;flex-wrap:wrap;gap:6px}#lbTabs button{flex:1 1 28%;font:600 12px var(--body);min-height:0;padding:5px 8px;border-radius:6px}#lbTabs button.on{outline:2px solid #8ff0c4}'
    +'#lbHead{font:500 12px var(--body);color:var(--paper);display:flex;flex-wrap:wrap;gap:4px 12px;align-items:center}#lbHead b{color:#8ff0c4}'
    +'#lbBody{overflow:auto;display:flex;flex-direction:column;gap:4px;min-height:0;-webkit-overflow-scrolling:touch}'
    +'.lbr{display:grid;grid-template-columns:34px 1fr auto;gap:8px;align-items:center;padding:5px 9px;border-radius:8px;border:1px solid rgba(232,224,202,.16);background:rgba(16,22,28,.7);font:500 13px var(--body);color:var(--paper)}'
@@ -7288,7 +7562,7 @@ function lbRequest(force){if(!(NET.on&&NET.joined))return;const n=Date.now();if(
 function lbOpen(tab){
   if(!started)return;
   if(!(NET.on&&NET.joined)){say('Leaderboards need the multiplayer server.','#8d9aa2');return}
-  const el=lbUi();if(tab!==undefined)lbTab=tab;$('menu').hidden=true;el.hidden=false;lbRender();lbRequest(true);
+  const el=lbUi();if(tab!==undefined)lbTab=tab;LBD.tlSel=0; /* open on your highest tower */$('menu').hidden=true;el.hidden=false;lbRender();lbRequest(true);
 }
 function lbClose(){if(LB_UI)LB_UI.hidden=true}
 function lbRender(){
@@ -7300,7 +7574,15 @@ function lbRender(){
   $('lbSum').textContent=LBD.got&&LBD.end?'Resets in '+(d?d+'d '+(h%24)+'h':h+'h '+Math.floor(left%3600/60)+'m'):'';
   head.innerHTML='<span><b>'+T.h+'</b> \u00b7 resets every Monday 00:00 UTC</span>';
   if(!LBD.got){const e=document.createElement('div');e.className='lbn';e.textContent='Loading\u2026';body.appendChild(e);return}
-  const L=LBD[T.k],me=LBD.me[T.k]||[0,0];
+  let k=T.k;
+  if(k==='tw'){
+    if(!LBD.tl.includes(LBD.tlSel))LBD.tlSel=[...LBD.tl].reverse().find(l=>(LBD.me['t'+l]||[0])[0])||LBD.tl[0];
+    k='t'+LBD.tlSel;
+    const sel=document.createElement('select');sel.id='lbTower';sel.style.cssText='font:600 12px var(--body);padding:3px 6px;border-radius:6px;background:#10161c;color:var(--paper);border:1px solid #8ff0c4';
+    for(const l of LBD.tl){const o=document.createElement('option');o.value=l;o.textContent='Tower Lv '+l;o.selected=l===LBD.tlSel;sel.appendChild(o)}
+    sel.addEventListener('change',()=>{LBD.tlSel=+sel.value;lbRender()});head.appendChild(sel);
+  }
+  const L=LBD[k]||[],me=LBD.me[k]||[0,0];
   if(!L.length){const e=document.createElement('div');e.className='lbn';e.textContent='Nobody has scored this week yet. Be the first!';body.appendChild(e)}
   L.forEach((r,i)=>{
     const row=document.createElement('div'),isMe=me[0]===i+1;
@@ -7314,14 +7596,14 @@ function lbRender(){
   if(me[0]>lbTopN())note.textContent='Your rank: #'+me[0]+' ('+(T.k==='lv'?'+':'')+lbFmt(me[1])+' '+T.u+')';
   else if(!me[0])note.textContent='You are not on this board yet.';
   if(note.textContent)body.appendChild(note);
-  const pv=LBD.pv&&LBD.pv[T.k];
+  const pv=LBD.pv&&LBD.pv[k];
   if(pv&&pv.length){const p=document.createElement('div');p.className='lbn';p.textContent='Last week\u2019s top: '+pv.map((x,i)=>['\u{1F947}','\u{1F948}','\u{1F949}'][i]+' '+x).join('   ');body.appendChild(p)}
 }
 function lbTopN(){return 20}
 /* chat: /top [level|boss|arena] */
 function lbCmd(a){
   const s=String(a||'').toLowerCase();
-  lbOpen(/^b/.test(s)?1:/^a|^p/.test(s)?2:/^l/.test(s)?0:undefined);
+  lbOpen(/^t/.test(s)?3:/^b/.test(s)?1:/^a|^p/.test(s)?2:/^l/.test(s)?0:undefined);
 }
 /* ---------- v5_586 DUNGEON RAIDS: the same window with a Rift / Dungeon tab (RF.tab). A Dungeon (list rows with e[8]=1) holds up to 15 players (e[9] = max players, "mx" of the lobby), has 7 monster groups and a
    MEDIUM BOSS in the middle group (the HUD shows it: rfd "mb" 0 none / 1 alive / 2 down, "mg" = its group index) and a bigger final boss. Everything else (lobbies, invites, strip, result window) is shared with the Rifts: server dungeon logic = rift.go / riftstrip.go. /dungeon opens the Dungeon tab. ----------
@@ -7348,12 +7630,29 @@ const tixTxt=r=>{const o=[];if(r[0])o.push(r[0]+' Rift Ticket'+(r[0]>1?'s':''));
 function tixGrant(k){if(MP&&tixOf(k))netSend({t:'rift',m:'tix',tx:k})} /* ask the server for the ticket reward of source k (it pays once per period and answers "rftg") */
 const rfTk=d=>d&&d.dg?RF.dk:RF.tk; /* v5_588 a Rift costs a Rift Ticket (3 a day), a Dungeon a Dungeon Ticket (1 a day) */
 const rfTkName=d=>d&&d.dg?'Dungeon Ticket':'Rift Ticket';
-function rfBest(tab){const ps=psVal();let b=-1,f=-1;RF.list.forEach((x,i)=>{if((x.dg?1:0)!==tab)return;if(f<0)f=i;if(x.ps<=ps)b=i});return b>=0?b:f}
+const rfCat=x=>x.dg?1:x.n.startsWith('Endless Tower')?2:0; /* v5_650 the window's tabs: 0 Rift, 1 Dungeon, 2 Endless Tower (names from tower.go) */
+function rfBest(tab){const ps=psVal();let b=-1,f=-1;RF.list.forEach((x,i)=>{if(rfCat(x)!==tab)return;if(f<0)f=i;if(x.ps<=ps)b=i});return b>=0?b:f}
 function rfTab(t){
-  if(RF.tab===t)return;RF.selTab[RF.tab]=RF.sel;RF.tab=t;
-  let k=RF.selTab[t];if(k===undefined||!RF.list[k]||(RF.list[k].dg?1:0)!==t)k=rfBest(t);
-  if(k<0){RF.tab=t?0:1;return}
+  if(RF.tab===t)return;const was=RF.tab;RF.selTab[RF.tab]=RF.sel;RF.tab=t;
+  let k=RF.selTab[t];if(k===undefined||!RF.list[k]||rfCat(RF.list[k])!==t)k=rfBest(t);
+  if(k<0){RF.tab=was;return}
   RF.sel=k;RF.lobbies=[];RF.lobGot=false;RF.pwFor=null;rfAskLobbies();rfScroll=true;rfRender(1);
+}
+/* v5_655 start countdown: the server sends "cd" (ms left). Until it ends you stay on the start pad and cannot attack. */
+const rfHolding=()=>RF.on&&Date.now()<(RF.goAt||0);
+function rfPin(){if(!rfHolding())return;P.x=RF.hx;P.y=RF.hy;P.target=null;P.mv=null;P.task=null}
+function rfCount(ms){
+  RF.goAt=Date.now()+ms;RF.hx=P.x;RF.hy=P.y;
+  let c=$('rfCount');if(c)return;
+  c=document.body.appendChild(document.createElement('div'));c.id='rfCount';c.className='prcount';
+  const step=()=>{
+    const left=RF.goAt-Date.now();
+    if(!RF.on||left<=-800){c.remove();return}
+    const txt=left>0?String(Math.ceil(left/1000)):'GO!';
+    if(c.textContent!==txt)c.textContent=txt;
+    setTimeout(step,50);
+  };
+  step();
 }
 function rfNet(m){
   switch(m.t){
@@ -7381,7 +7680,7 @@ function rfNet(m){
       RF.tk=m.tk|0;RF.tkMax=m.mx|0||3;RF.dk=m.dk|0;RF.dkMax=m.dm|0||1;RF.wk=m.wk|0;RF.inRun=!!m.in;RF.got=true;RF.sh=Array.isArray(m.sh)?m.sh:null;
       rfShopSettle(); /* v5_594 a shop purchase that got no answer: the list says whether the server paid it */
       if(RF.sel>=RF.list.length)RF.sel=0;
-      if(RF.list[RF.sel]&&(RF.list[RF.sel].dg?1:0)!==RF.tab){const b=rfBest(RF.tab);if(b>=0)RF.sel=b}
+      if(RF.list[RF.sel]&&rfCat(RF.list[RF.sel])!==RF.tab){const b=rfBest(RF.tab);if(b>=0)RF.sel=b}
       if(!RF.selInit&&RF.list.length){RF.selInit=true;const b=rfBest(RF.tab);RF.sel=b>=0?b:0;rfAskLobbies();rfScroll=true} /* first time: the best rift (or dungeon, /dungeon) you qualify for */
       rfRender();break;
     case 'rfo':{ /* the open raids of one rift */
@@ -7406,7 +7705,7 @@ function rfNet(m){
       rfInvShow(m);break;
     case 'rfd':
       if(!RF.on){rfArrive();rfClose()}
-      RF.on=true;RF.res=0;RF.n=String(m.n||(m.dg?'Dungeon':'Rift'));RF.hp=+m.hp||0;RF.mx=+m.mx||0;RF.e=+m.e||0;
+      RF.on=true;if(m.cd>0&&!rfHolding())rfCount(+m.cd);RF.res=0;RF.n=String(m.n||(m.dg?'Dungeon':'Rift'));RF.hp=+m.hp||0;RF.mx=+m.mx||0;RF.e=+m.e||0;
       RF.tp=(m.tp||[]).map(e=>({n:String(e[0]),d:+e[1]||0}));RF.you=m.you||[0,0];RF.gs=m.gs|0;RF.gg=m.gg===undefined?RF.gs:(m.gg|0);RF.gt=m.gt|0||5;RF.mn=!!m.mn;RF.dg=!!m.dg;RF.mb=m.mb|0;RF.mg=m.mg===undefined?-1:(m.mg|0);RF.tw=!!m.tw;
       rfHud();break;
     case 'rfr': /* the run is over: result window with your rewards, then you are taken out automatically */
@@ -7414,7 +7713,7 @@ function rfNet(m){
       if(m.ok&&m.rw)qRaid(!!m.dg,m.lv|0); /* v5_590 counts for the main quest's raid steps */
       rfResult();break;
     case 'rfe':
-      if(m.x){RF.on=false;RF.res=0;RF.gs=0;RF.gg=0;RF.mn=false;RF.dg=false;RF.mb=0;RF.mg=-1;RF.rs=null;RF.rw=null;rfResClose();rfHud();rfArrive();break} /* taken out of the run (back in the world you came from) */
+      if(m.x){RF.on=false;RF.goAt=0;RF.res=0;RF.gs=0;RF.gg=0;RF.mn=false;RF.dg=false;RF.mb=0;RF.mg=-1;RF.rs=null;RF.rw=null;rfResClose();rfHud();rfArrive();break} /* taken out of the run (back in the world you came from) */
       RF.res=m.ok?1:2;rfHud();break;
   }
 }
@@ -7723,14 +8022,14 @@ function rfRender(force){
   const keep=[];b.querySelectorAll('.rfside,.rflist,.rfslots,.rfinfo,.rfform,.rfrwa').forEach(e=>keep.push([e.className.split(' ')[0],e.scrollTop,e.scrollLeft]));
   hs.innerHTML='<span>PS <b>'+ps.toLocaleString()+'</b></span><span>Rift Tickets <b>'+RF.tk+'/'+RF.tkMax+'</b></span><span>Dungeon Tickets <b>'+RF.dk+'/'+RF.dkMax+'</b></span>';
   let s='';
-  {const tb=$('rfTabs'),show=RF.view==='list'&&RF.list.some(x=>x.dg);
+  {const tb=$('rfTabs'),show=RF.view==='list'&&RF.list.some(x=>rfCat(x)>0);
    if(tb){tb.hidden=!show;if(show){
-     tb.innerHTML='<button type="button" data-tab="0" class="'+(RF.tab===0?'on':'')+'">Rift <i>5 players</i></button><button type="button" data-tab="1" class="dgt '+(RF.tab===1?'on':'')+'">Dungeon <i>15 players</i></button>'}}}
+     tb.innerHTML='<button type="button" data-tab="0" class="'+(RF.tab===0?'on':'')+'">Rift <i>5 players</i></button><button type="button" data-tab="1" class="dgt '+(RF.tab===1?'on':'')+'">Dungeon <i>15 players</i></button><button type="button" data-tab="2" class="'+(RF.tab===2?'on':'')+'">Endless Tower <i>5 players</i></button>'}}}
   if(RF.view==='lobby'&&RF.lob)s=rfLobbyHtml(ps);
   else if(RF.view==='create'&&d)s=rfCreateHtml(ps,d);
   else if(RF.view==='shop')s=rfShopHtml();
   else s=rfListHtml(ps,d);
-  title.textContent=RF.view==='lobby'&&RF.lob?'Create a Raid':RF.view==='create'?'Create a Raid':RF.view==='shop'?'Ticket Shop':(RF.tab===1?'Dungeon Raid':'Rift Raid');
+  title.textContent=RF.view==='lobby'&&RF.lob?'Create a Raid':RF.view==='create'?'Create a Raid':RF.view==='shop'?'Ticket Shop':(RF.tab===2?'Endless Tower':RF.tab===1?'Dungeon Raid':'Rift Raid');
   {const sb=$('rfShop');if(sb){sb.hidden=!(RF.view==='list'||RF.view==='shop');sb.classList.toggle('on',RF.view==='shop')}} /* v5_594 */
   b.innerHTML=s;
   if(RF.pwFor&&RF.view==='list')rfPwHtml();
@@ -7770,10 +8069,10 @@ function rfRwHtml(d){
 function rfRwAll(d){return '<div class="rfrwa">'+rfRwHtml(d)+rfFcHtml(d)+'</div>'}
 function rfListHtml(ps,d){
   let s='<div class="rfside">';
-  RF.list.forEach((x,i)=>{if((x.dg?1:0)!==RF.tab)return;s+='<button type="button" data-pick="'+i+'" class="'+(i===RF.sel?'on':'')+'"><span>'+(x.ft?'<span title="Featured this week" style="color:#ffd24a">\u2694 </span>':'')+rfEsc(x.n)+'</span><span style="display:flex;gap:5px;align-items:center">'+(x.f?'<span title="First clear reward still open" style="color:#ffd24a">\u2605</span>':'')+(x.o>0?'<span class="op">'+x.o+'</span>':'')+'<span class="lv">'+(x.ps>ps?'<span class="lk">\u{1F512}</span> ':'')+'Lv.'+x.lv+'</span></span></button>'});
+  RF.list.forEach((x,i)=>{if(rfCat(x)!==RF.tab)return;s+='<button type="button" data-pick="'+i+'" class="'+(i===RF.sel?'on':'')+'"><span>'+(x.ft?'<span title="'+(x.dg?'Featured this week':'Boss Rush today')+'" style="color:#ffd24a">\u2694 </span>':'')+rfEsc(x.n)+'</span><span style="display:flex;gap:5px;align-items:center">'+(x.f?'<span title="First clear reward still open" style="color:#ffd24a">\u2605</span>':'')+(x.o>0?'<span class="op">'+x.o+'</span>':'')+'<span class="lv">'+(x.ps>ps?'<span class="lk">\u{1F512}</span> ':'')+'Lv.'+x.lv+'</span></span></button>'});
   s+='</div><div class="rfmain">';
   if(d){
-    s+='<div class="rfdesc"><span><b>'+rfEsc(d.n)+'</b> \u00b7 Boss Lv.'+d.lv+'</span><span>Max players <b>'+d.mx+'</b></span>'+(d.dg?(d.ft?'<span style="color:#ffd24a">\u2694 Featured this week \u00b7 2 medium bosses in group 4 \u00b7 +50% coins and ore</span>':'<span>7 groups \u00b7 medium boss in group 4</span>'):'')+'<span>Required PS <b style="color:'+(ps<d.ps?'#ff7a7a':'#5fe08c')+'">'+d.ps.toLocaleString()+'</b></span></div>'+rfRwAll(d)
+    s+='<div class="rfdesc"><span><b>'+rfEsc(d.n)+'</b> \u00b7 Boss Lv.'+d.lv+'</span><span>Max players <b>'+d.mx+'</b></span>'+(d.dg?(d.ft?'<span style="color:#ffd24a">\u2694 Featured this week \u00b7 2 medium bosses in group 4 \u00b7 +50% coins and ore</span>':'<span>7 groups \u00b7 medium boss in group 4</span>'):(d.ft?'<span style="color:#ffd24a">\u2694 Boss Rush today \u00b7 boss 3 times \u00b7 3x coins and ore</span>':''))+'<span>Required PS <b style="color:'+(ps<d.ps?'#ff7a7a':'#5fe08c')+'">'+d.ps.toLocaleString()+'</b></span></div>'+rfRwAll(d)
      +'<div class="rfcols"><span>Party Introduction</span><span>Members</span><span>PS Required</span><span></span></div><div class="rflist">';
     if(!RF.lobGot)s+='<div class="rfempty">Loading\u2026</div>';
     else if(!RF.lobbies.length)s+='<div class="rfempty">No open '+(d.dg?'dungeon raids':'raids')+' for '+rfEsc(d.n)+' yet.<br>Press <b>Create a Raid</b> and others can join you.</div>';
@@ -8886,7 +9185,7 @@ function updatePlayer(dt){
   if(P.dead>0){P.air=false;P.vz=0;P.jz=0;P.jn=0;P.dju=-1;P.dead-=dt;if(P.dead<=0)respawn();return}
   if(P.xfer){P.mv=null;P.target=null;P.task=null;P.mine=0;P.arRun=null;P.fol=null;return} /* v5_341 world transfer: standing still while the next world loads */
   P.atkCd-=dt;P.hurt-=dt;P.swing-=dt;
-  P.pvpT=(MP&&(PVPLVL>0||CW.en.size>0)&&P.dead<=0&&!inTown())?1:0; /* v5_158 legacy flag, now simply 'my mode lets me attack players' (the old 30 s flag and the always-on Arena are gone) */
+  P.pvpT=(MP&&(PVPLVL>0||CW.en.size>0||DUEL)&&P.dead<=0&&!inTown())?1:0; /* v5_158 legacy flag, now simply 'my mode lets me attack players' (the old 30 s flag and the always-on Arena are gone) */
   const ox0=P.x,oy0=P.y;
   pot.hp=Math.max(0,pot.hp-dt);pot.qi=Math.max(0,pot.qi-dt);pot.tp=Math.max(0,pot.tp-dt);pot.ck=Math.max(0,pot.ck-dt);
   if(P.tp>0){if(dist(P.x,P.y,P.tpx,P.tpy)>30)cancelTp('Teleport cancelled: you moved.');else{P.tp-=dt;tpFx(dt);if(P.tp<=0)finishTp()}}
@@ -8941,7 +9240,7 @@ function updatePlayer(dt){
     const m=P.target,rng=BASIC_RANGE[P.cls]||0,reach=rng?rng+m.r:P.r+m.r+30;
     /* v5_315 STUCK-TARGET WATCHDOG (auto-hunt): a target that never loses health is dropped and skipped for 10 s, so the character looks for another monster instead of swinging at nothing for hours.
        Causes: the server already killed it but the client missed the kill message (ghost), a predicted kill that was never confirmed (pend), a monster that cannot be reached or hit. */
-    if(auto&&!m.isPl){
+    if(auto&&!m.isPl&&!m.dummy){
       const cur=MP&&m.hpAuth!==undefined?m.hpAuth:m.hp;
       if(P.tgM!==m){P.tgM=m;P.tgHp=cur;P.tgT=0}
       else if(cur<P.tgHp-.5){P.tgT=0;P.tgHp=cur}else{P.tgT+=dt;P.tgHp=Math.min(P.tgHp,cur)}
@@ -9049,14 +9348,15 @@ function updateMonsters(dt){
     bossWaveT-=dt;
     if(bossWaveT<=0){bossWaveT=BOSS_WAIT_MIN+rnd()*(BOSS_WAIT_MAX-BOSS_WAIT_MIN);spawnBossWave()}
     for(let i=mons.length-1;i>=0;i--){
-      const m=mons[i];if(!m.boss)continue;
-      if(m.dead){if((m.dieT||0)<=0)mons.splice(i,1);continue}
+      const m=mons[i];if(!m.boss||m.dummy)continue;
+      if(m.dead){if((m.dieT||0)<=0&&!STRIP)mons.splice(i,1);continue}
       if(m.state!=='chase')m.life-=dt; /* vanish timer is paused while the boss is in attack (chase) mode */
       if(m.life<=0){if(P.target===m)P.target=null;say(m.name+' (Lv '+m.lvl+') has vanished.','#8d9aa2');mons.splice(i,1)}
     }
   }
   for(const m of mons){
     if(m.flash>0)m.flash-=dt;if(m.hitT>0)m.hitT-=dt;
+    if(m.dummy)continue;
     if(m.dead){
       m.dieT=Math.max(0,(m.dieT||0)-dt);
       m.respawn-=dt;
@@ -9185,22 +9485,34 @@ function spiritStrikeSend(sp,b){
   if(!MP||sp.k>2)return;
   const j=P.spirits.filter(q=>q.k===sp.k).indexOf(sp);if(j<0)return;
   /* v5_452 field names matter: the server decodes every message into inMsg (game.go) and DROPS it on a type clash (m is a string there, w an int, d / x / y / f floats). So: s, j, u, z are not in inMsg; x / y are floats there. */
-  fxs({k:'ss',s:sp.k,j,u:b.id,x:Math.round(b.x),y:Math.round(b.y),z:Math.round(sp.wu*1000)})
+  fxs({k:'ss',s:sp.k,j,u:b.isPl?undefined:b.id,q:b.isPl?b.id:undefined,x:Math.round(b.x),y:Math.round(b.y),z:Math.round(sp.wu*1000)})
+}
+/* v5_644 what a spirit within r of me strikes: my target, else my duel opponent, else the nearest player I may hit (ATK Players Only / Arena), else the nearest monster.
+   Players come from foes(), so the PvP mode, party, hub and duel rules apply exactly as for my own hits. */
+function spiritTarget(r){
+  const near=q=>dist(q.x,q.y,P.x,P.y)<r,pl=foes(),T=P.target;
+  if(T&&!T.dead&&!T.pend&&near(T)&&(!T.isPl||pl.includes(T)))return T;
+  const d=DUEL?pl.find(q=>q.id===DUEL&&near(q)):null;if(d)return d;
+  let b=null,bd=r;
+  if(pvpOnly()||curWorld===ARENA)for(const q of pl){const n=dist(q.x,q.y,P.x,P.y);if(n<bd){bd=n;b=q}}
+  if(!b&&!pvpOnly())for(const m of mons){if(m.dead||m.pend||m.dummy)continue;const n=dist(m.x,m.y,P.x,P.y);if(n<bd){bd=n;b=m}}
+  return b;
 }
 function updateMisc(dt){
+  dummyTick();
   for(let i=delayed.length-1;i>=0;i--){const q=delayed[i];q.t-=dt;if(q.t<=0){delayed.splice(i,1);q.f()}}
-  /* Spirit Summoner: spirits orbit you and strike the nearest monster */
+  /* Spirit Summoner: spirits orbit you and strike monsters or players (spiritTarget) */
   if(P.spirits.length){
     if(P.dead>0)P.spirits.length=0;
     else for(let i=P.spirits.length-1;i>=0;i--){const sp=P.spirits[i];sp.t-=dt;sp.cd-=dt;
       if(sp.t<=0){P.spirits.splice(i,1);continue}
       if(sp.wu>0){ /* v5_165 strike warning: the spirit marks its target SPIRIT_WU seconds before the hit lands */
         sp.wu-=dt;const b=sp.tg;
-        if(!b||b.dead||b.pend){sp.wu=0;sp.tg=null}
+        if(!b||b.dead||b.pend||(b.isPl&&(NET.peers.get(b.id)!==b||!pvpOk(b)))){sp.wu=0;sp.tg=null}
         else{if(!sp.wr||sp.wr<=0){sp.wr=.12;ring(b.x,b.y,b.r+26,'#ff5a4a');if(sp.px!==undefined&&sp.k>2)sigLine(sp.px,sp.py,b.x,b.y,sp.col,8)}sp.wr-=dt;
-          if(sp.wu<=0){sp.tg=null;sd(b,sp.dmg);spark(b.x,b.y,sp.col,14,200,.4,3.4);ring(b.x,b.y,44,sp.col);spark(sp.px||P.x,sp.py||P.y,'#ffffff',8,120,.3,4)}}
+          if(sp.wu<=0){sp.tg=null;SPIRIT_HIT=true;hitAny(b,sp.dmg*(sp.k<3?SPIRIT_DMG_MUL:1));SPIRIT_HIT=false;spark(b.x,b.y,sp.col,14,200,.4,3.4);ring(b.x,b.y,44,sp.col);spark(sp.px||P.x,sp.py||P.y,'#ffffff',8,120,.3,4)}}
         continue}
-      if(sp.cd<=0&&!pvpOnly()&&!inTown()){let b=(P.target&&!P.target.isPl&&!P.target.dead&&!P.target.pend&&dist(P.target.x,P.target.y,P.x,P.y)<sp.r)?P.target:null,bd=sp.r;if(!b)for(const m of mons){if(m.dead||m.pend)continue;const d=dist(m.x,m.y,P.x,P.y);if(d<bd){bd=d;b=m}}
+      if(sp.cd<=0&&!inTown()){const b=spiritTarget(sp.r);
         if(b){sp.cd=sp.iv;sp.tg=b;sp.wu=Math.min(SPIRIT_WU,sp.iv*.6);sp.wu0=sp.wu;sp.wr=0;spiritStrikeSend(sp,b)}}}
   }
   petFight(dt);petUpdate(dt); /* v5_454 the pet walks in the game step, so it also follows you under the screen saver / in a hidden tab */
@@ -9390,6 +9702,7 @@ function drawMonster(m){
   if(Math.abs(m.x-m.lx)>.05)m.dir=m.x>m.lx?1:-1;
   else if(m.state==='chase'&&!m.dead)m.dir=P.x>=m.x?1:-1;
   m.lx=m.x;m.ly=m.y;
+  if(m.dummy){drawDummy2D(m,x,y);return}
   const st=TYPES.indexOf(m.t),sc=m.boss?(m.lvl>60?2.3:1.9):m.r/14,col=m.flash>0?'#ffffff':m.col;
   const k=m.dead?Math.max(0,(m.dieT||0)/.5):m.pend?Math.max(0,1-(m.pendT||0)/.35):1; /* v5_339 predicted kill fades out */
   if(m.boss&&!m.dead){
@@ -9769,6 +10082,8 @@ function drawFx(){
     g.addColorStop(0,'rgba(255,215,120,0)');g.addColorStop(1,'rgba(255,225,150,'+(.7*(1-k))+')');
     ctx.fillStyle=g;ctx.fillRect(b.x+ox-w/2,b.y+oy-hg,w,hg);
   }
+  if(DUEL_AREA){const d=DUEL_AREA;ctx.save();ctx.beginPath();ctx.arc(d.x+ox,d.y+oy,d.r,0,6.2832);ctx.fillStyle='rgba(255,210,74,.08)';ctx.fill();
+    ctx.lineWidth=16;ctx.strokeStyle='#000';ctx.stroke();ctx.lineWidth=9;ctx.strokeStyle='#ffd21a';ctx.stroke();ctx.restore()} /* duel ring */
   for(const e of tele){   /* v5_345 telegraph: flashing area of the skill being cast */
     const k=e.t/e.max,env=Math.min(1,(1-k)*5),fl=.5+.5*Math.sin(e.t*22);
     ctx.save();ctx.translate(e.x+ox,e.y+oy);ctx.fillStyle='#ff2a1a';ctx.strokeStyle='#fff';ctx.lineWidth=1.5;ctx.beginPath();
@@ -10450,7 +10765,7 @@ function rebuild3(){
   wg.traverse(o=>{if(o.parent===T3.hub)return;o.matrixAutoUpdate=false;o.updateMatrix()}); /* static: skip per-frame matrix work (hub animated parts stay live) */
 }
 function mkMon(m){
-  const ti=Math.max(0,TYPES.indexOf(m.t)),g=AL3D.makeMonster(ti,m.col,m.boss,curWorld),by=g.userData.h+(m.boss?1.3:.8);
+  const ti=Math.max(0,TYPES.indexOf(m.t)),g=m.dummy?dummyMesh():AL3D.makeMonster(ti,m.col,m.boss,curWorld),by=g.userData.h+(m.boss?1.3:.8);
   const sp=c=>{const q=new THREE.Sprite(new THREE.SpriteMaterial({color:c,depthTest:false}));q.center.set(0,.5);g.add(q);return q},bg=sp('#000'),fg=sp('#ff4b38');
   bg.position.set(-1.2,by,0);bg.scale.set(2.4,.28,1);fg.position.set(-1.2,by,0);fg.scale.set(2.4,.2,1);
   g.rotation.order='YXZ'; /* v5_380 tilt (x / z) in the monster's own frame, yaw on the outside, for the hit lean */
@@ -10517,6 +10832,19 @@ function fx3dFrame(dl){
 /* v5_327 skill cast effects (web/skillfx3d.js): spell sprites + slash meshes. Same safety as FX3: an error only switches this layer off. Off switch: ?skfx=0 or localStorage woa_skfx='0'. */
 function skfxCast(o){try{if(window.SKFX)SKFX.cast(o)}catch(e){}}
 function skfxFrame(){if(!window.SKFX)return;try{SKFX.frame({THREE,T3,C,gh3,LOW})}catch(e){console.warn('SKFX off:',e);try{SKFX.dispose()}catch(_){}window.SKFX=null}}
+/* the duel ring: a see-through gold wall with a solid top edge that follows the ground, so it shows from any distance */
+function duel3d(){
+  const d=DUEL_AREA;let g=T3.duel;
+  if(g&&(g.userData.d!==d||g.parent!==T3.sc)){T3.sc.remove(g);for(const m of g.children){m.geometry.dispose();m.material.dispose()}T3.duel=g=null}
+  if(!d||g)return;
+  g=T3.duel=new THREE.Group();g.userData.d=d;
+  const strip=(lo,hi,color,opacity)=>{const N=180,v=[],ix=[];
+    for(let k=0;k<=N;k++){const a=k/N*6.28319,x=d.x+Math.cos(a)*d.r,y=d.y+Math.sin(a)*d.r,h=gh3(x,y);v.push(x-C,h+lo,y-C,x-C,h+hi,y-C);if(k<N){const i=k*2;ix.push(i,i+1,i+2,i+1,i+3,i+2)}}
+    const geo=new THREE.BufferGeometry();geo.setAttribute('position',new THREE.Float32BufferAttribute(v,3));geo.setIndex(ix);
+    const m=new THREE.Mesh(geo,new THREE.MeshBasicMaterial({color,opacity,transparent:true,depthWrite:false,side:THREE.DoubleSide,fog:false}));m.frustumCulled=false;m.renderOrder=60;g.add(m)};
+  strip(0,70,'#ffb000',.4);strip(70,86,'#ffe34a',1);strip(4,14,'#ff3a1a',.95);
+  T3.sc.add(g);
+}
 function render3D(){
   if(petR3)return; /* v5_621 the pet race draws its own view */
   try{
@@ -10582,6 +10910,7 @@ function render3D(){
       put(o.b,e.r,0,env*(.17+.07*pl));put(o.p,Math.max(1,e.r*k),0,env*(.26+.14*k));put(o.g1,e.r,e.t*.9,env*.85);put(o.g2,e.r*.72,-e.t*1.3,env*.7);
       if(e.f){const dx=e.x-e.f[0],dy=e.y-e.f[1],L=Math.hypot(dx,dy);if(L>1){const m=o.l;m.visible=true;m.position.set((e.x+e.f[0])/2-C,y+3,(e.y+e.f[1])/2-C);m.scale.set(L,1,12);m.rotation.y=-Math.atan2(dy,dx);m.material.opacity=env*(.55+.3*pl)}} /* v5_593 Chain Link line */
     }
+    duel3d();
     if(P.mv&&P.dead<=0){const d=T3.dest,k=(time*1.6)%1;d.visible=true;d.position.set(P.mv.x-C,gh3(P.mv.x,P.mv.y)+5,P.mv.y-C);d.scale.setScalar(16+k*22);d.material.opacity=.95-k*.7} else T3.dest.visible=false; /* v5_110 where you are walking to */
     const tg=P.target||P.sel;T3.sel.visible=!!(tg&&!tg.dead);if(T3.sel.visible){T3.sel.position.set(tg.x-C,gh3(tg.x,tg.y)+5,tg.y-C);T3.sel.scale.setScalar(tg.r+12);T3.sel.material.opacity=.8;const atk=!!(P.target&&!P.target.dead);if(T3.selAtk!==atk){T3.selAtk=atk;T3.sel.material.color.set(atk?'#ff3a2a':'#ffc43d')}} /* v5_112 red ring while attacking, gold while only selected */
     {let n=0;for(const p of TRAIL){if(n>=T3.trl.length)break;const m=T3.trl[n++],u=p.age/p.life,c=fireRgb(u,p.v);m.visible=true;m.position.set(p.x-C,gh3(p.x,p.y)+p.h,p.y-C);m.scale.setScalar(p.r*(1-.7*u)*2.6);m.material.color.setRGB(c[0]/255,c[1]/255,c[2]/255);m.material.opacity=Math.pow(1-u,1.2)*.8}for(;n<T3.trl.length;n++)T3.trl[n].visible=false} /* v5_448 fire tail */
@@ -10592,7 +10921,7 @@ function render3D(){
     fx3dFrame(dl);skfxFrame();
     T3.r.render(T3.sc,T3.cam);
     ctx.clearRect(-9,-9,VW+18,VH+18);ctx.textAlign='center';ctx.font='600 11px Figtree,system-ui,sans-serif';
-    for(const m of mons){if(m.dead||!(m.boss||m===P.target||m===P.sel)||Math.hypot(m.x-P.x,m.y-P.y)>900)continue;const s=proj3(m.x,m.y,m.r*(m.boss?4.8:3.9)),t='Lv '+m.lvl+' '+m.name+' \u00b7 DEF '+effMonDef(m);if(!s)continue;ctx.fillStyle='#000';ctx.fillText(t,s.x+1,s.y+1);ctx.fillStyle=m.boss?'#ffc43d':'#e8e0ca';ctx.fillText(t,s.x,s.y)}
+    for(const m of mons){if(m.dead||!(m.boss||m.dummy||m===P.target||m===P.sel)||Math.hypot(m.x-P.x,m.y-P.y)>900)continue;const s=proj3(m.x,m.y,m.r*(m.boss?4.8:3.9)),t='Lv '+m.lvl+' '+m.name+' \u00b7 DEF '+effMonDef(m);if(!s)continue;ctx.fillStyle='#000';ctx.fillText(t,s.x+1,s.y+1);ctx.fillStyle=m.boss?'#ffc43d':'#e8e0ca';ctx.fillText(t,s.x,s.y)}
     if(inTown()){const s=proj3(NPC.x,NPC.y,56);if(s){ctx.fillStyle='#000';ctx.fillText('Potion Merchant \u00b7 N',s.x+1,s.y+1);ctx.fillStyle='#ffc43d';ctx.fillText('Potion Merchant \u00b7 N',s.x,s.y)}}
     qLabels3(); /* v5_384 quest NPC names + ! / ? marks */
     if(MP)for(const q of NET.peers.values()){if(Math.hypot(q.x-P.x,q.y-P.y)>1400)continue;const s=proj3(q.x,q.y,60);if(!s)continue;
@@ -10993,7 +11322,7 @@ function hud(){
     const tmx=t.isPl?t.mh:t.maxhp;
     st($('tgLv'),'Lv. '+t.lvl);st($('tgNm'),t.name);st($('tgDef'),t.isPl?'':'DEF '+effMonDef(t));
     st($('tgRank'),t.isPl?'Player':t.boss?'Boss':'Common');$('tgRank').className=t.isPl?'pvp':t.boss?'boss mon':'mon';$('tgRank').title=t.isPl?'Click to view '+t.name+'\u2019s equipment':'Click to view monster stats';
-    sw(el.tgHp.firstElementChild,Math.max(0,t.hp/tmx*100)+'%');st(el.tgHp.lastElementChild,Math.max(0,Math.ceil(t.hp)).toLocaleString()+' / '+tmx.toLocaleString());
+    sw(el.tgHp.firstElementChild,Math.max(0,t.hp/tmx*100)+'%');st(el.tgHp.lastElementChild,t.dummy&&!t.copy?'\u221e':Math.max(0,Math.ceil(t.hp)).toLocaleString()+' / '+tmx.toLocaleString());
   }
   tgActRender(t&&t.isPl&&NET.peers.has(t.id)?t:null);
   if(MG.m)mgRender();
@@ -11344,7 +11673,7 @@ function mkPeer(i){
 }
 function netInfo(force){
   if(!NET.joined)return;
-  const o={t:'i',cl:P.cls,sk:SKW(),lv:P.lvl,wl:P.wlv,al:P.alv,mh:maxHp(),ps:psVal(),df:defVal(),eq:eqPack(),pt:P.pet||''},k=JSON.stringify(o);
+  const o={t:'i',cl:P.cls,sk:SKW(),lv:P.lvl,wl:P.wlv,al:P.alv,mh:maxHp(),ps:psVal(),df:defVal(),sim:[evaVal(),cevVal(),cdrVal(),pdrVal()],eq:eqPack(),pt:P.pet||''},k=JSON.stringify(o);
   if(!force&&k===NET.infoKey)return;
   NET.infoKey=k;netSend(o);
 }
@@ -11701,8 +12030,8 @@ function mgRender(){
   if(!m||m.dead||m.isPl||!started||!mons.includes(m)){if(!b.hidden)mgClose();MG.m=null;return}
   const gap=monGap(m.lvl,P.lvl),hitDmg=Math.max(1,Math.round(m.atk*MON_ATK_MUL*(1-defRedAt(defVal(),m.lvl))*gap*(1-bdrVal()*(1-monDom(m.lvl))/100)*(1-(m.boss?bsdVal():mdrVal())*(1-monDom(m.lvl))/100))),hc=Math.round(hitChance(m)*100);
   const rows=[['Type',m.boss?'Boss':'Common'],['Level',m.lvl+(m.lvl>P.lvl?' (+'+(m.lvl-P.lvl)+' above you)':m.lvl<P.lvl?' ('+(P.lvl-m.lvl)+' below you)':'')],
-    ['HP',Math.max(0,Math.ceil(m.hp)).toLocaleString()+' / '+m.maxhp.toLocaleString()],['ATK',Math.round(m.atk*MON_ATK_MUL).toLocaleString()],
-    ['Hits you for','~'+hitDmg.toLocaleString()+' (x'+gap.toFixed(2)+' level gap)'],['DEF',effMonDef(m).toLocaleString()],['Your hit chance',hc+'%'],['EXP',m.exp.toLocaleString()]];
+    ['HP',m.dummy&&!m.copy?'Endless':Math.max(0,Math.ceil(m.hp)).toLocaleString()+' / '+m.maxhp.toLocaleString()],['ATK',Math.round(m.atk*MON_ATK_MUL).toLocaleString()],
+    ['Hits you for',m.copy?'Does not fight back':'~'+hitDmg.toLocaleString()+' (x'+gap.toFixed(2)+' level gap)'],['DEF',effMonDef(m).toLocaleString()],['Your hit chance',(m.copy?Math.round((1-dummyDuelStats(DUMMY_COPY).dodge)*100):hc)+'%'],['EXP',m.exp.toLocaleString()]];
   const key=m.name+'|'+rows.map(r=>r[1]).join('|');
   if(key===MG.key&&!b.hidden)return;MG.key=key;b.hidden=false;b.innerHTML='';
   const h=frEl('h4'),x=frBtn('\u2715','','Close',mgClose);x.className='';h.appendChild(frEl('span','',m.name));h.appendChild(x);b.appendChild(h);
@@ -11722,6 +12051,8 @@ function tgActRender(t){
   const mk=(txt,cls,fn)=>{const b=document.createElement('button');b.type='button';b.className=cls;b.textContent=txt;b.addEventListener('click',e=>{e.stopPropagation();fn()});b.addEventListener('pointerdown',e=>e.stopPropagation());box.appendChild(b)};
   mk('\u{1F50D} Inspect','',()=>pgOpen(t));
   if(!inP)mk('\u2694 Attack','atk',()=>startPvp(t));
+  if(MP)mk('\u{1F93A} Duel','',()=>netSend({t:'chat',m:'/duel '+t.name})); /* challenges, or accepts their challenge (duel.go) */
+  if(MP)mk('\u{1F4CB} Record','',()=>netSend({t:'chat',m:'/duel record '+t.name})); /* v5_647 */
   if(!inP&&PARTY.m.length<partyCap())mk('\uFF0B Party','',()=>partyCmd('invite',t.name));
   if(!isF&&!sent)mk('\u2665 Friend','',()=>frCmd('friend',t.name));
   if(canCl)mk('\u{1F3F0} Clan','',()=>clCmd('invite '+t.name)); /* v5_493 */
@@ -11855,7 +12186,7 @@ function netMsg(m){
       o.flash=.1;monHitFx(o,!!m.c,false,P.x,P.y);spark(o.x,o.y,m.c?'#ffd36b':'#ffd9a0',m.c?8:4,150,.3,2.4);
       pop(o.x,o.y-o.r-8,String(m.d)+(m.c?'!':''),'#c8d6e5',m.c?15:12);break}
     case 'd':{const o=monAt(m.i);if(o&&!o.dead)killMonster(o,true);break}
-    case 'k':{const o=monAt(m.i);if(o)rewardKill(o,m.l===0);break}  /* l:0 = you hit this boss but someone else landed the last hit */
+    case 'k':{const o=monAt(m.i);if(o)rewardKill(o,m.l===0,!!m.tw);break}  /* l:0 = you hit this boss but someone else landed the last hit */
     case 'bs':{ /* boss wave: [id,x,y,bossIdx,maxHp,def,radius,hp,dead,level] */
       if(!MP)break;const out=[];
       for(const e of (m.b||[])){
@@ -11904,16 +12235,22 @@ function netMsg(m){
     case 'pvp':break; /* v5_158 the 30 s flag is gone (PvP modes) */
     case 'pvpno':say(String(m.r||'PvP not allowed here.'),'#8d9aa2');break;
     case 'pvpw':break;
+    case 'duelask':duelInvite(String(m.n));break;
+    case 'duel':{duelSet(m.i|0,+m.x,+m.y,+m.r);const rc=Array.isArray(m.rec)?' \u00b7 '+(m.rec[0]|0)+'W '+(m.rec[1]|0)+'L '+(m.rec[2]|0)+'D':'';
+      if(m.dr)duelBanner('DRAW'+rc,'#c8d6e5');else if(m.w!==undefined)duelBanner((m.w?'\u{1F3C6} YOU WIN':'YOU LOSE')+rc,m.w?'#ffd24a':'#ff6a5a');break}
     case 'pbf':if(MP&&P.dead<=0){ /* v5_159 shared party heal / ATK buff from a nearby party mate (server clamps the values) */
       const a=NET.peers.get(m.i|0),v=+m.v||0,who=a?a.name:'Ally';
       if(m.k==='heal'&&v>0){const h=Math.min(maxHp()-P.hp,Math.round(maxHp()*Math.min(.08,v)));if(h>0){P.hp+=h;pop(P.x,P.y-30,'+'+h,'#34e6a4',15);say(who+' healed you for '+h+'.','#34e6a4')}}
       else if(m.k==='atk'&&v>0){P.bf=Math.max(P.bfT>0?P.bf:0,Math.min(.15,v));P.bfT=Math.max(P.bfT,8);pop(P.x,P.y-34,'ATK +'+Math.round(Math.min(.15,v)*100)+'%','#ffd36b',14);say(who+' boosted your attack.','#ffd36b')}
     }break;
     case 'phurt':if(MP&&P.dead<=0){
+      if(DUEL_SAFE&&(m.i|0)===DUEL_SAFE.id&&performance.now()<DUEL_SAFE.t)break;
       const a=NET.peers.get(m.i|0);if(a){a.swing=.2}
       let pd=Math.max(1,m.d|0);
       if(P.cls===2&&a&&dist(a.x,a.y,P.x,P.y)<=IG_GUARD_R)pd=Math.max(1,Math.round(pd*(1-IG_GUARD*(1-pvpDom(a.lv))))); /* v5_87 Iron Guardian: melee-range guard */
+      DUEL_HIT=DUEL!==0&&(m.i|0)===DUEL&&Date.now()<DUEL_END;
       hurtPlayer(pd,true,(a&&a.lv)||P.lvl,null,!!m.c);
+      DUEL_HIT=false;
       if(a&&(!P.target||P.target.dead)&&!inTown()&&P.tp<=0)P.target=a; /* fight back: auto-target whoever hit you */
     }break;
     case 'pdm':{const q=NET.peers.get(m.v|0);if(q){const c=m.c;q.hp=Math.max(0,q.hp-(m.d|0));pop(q.x,q.y-q.r-30,String(m.d|0)+(c?'!':''),c?'#ffd36b':'#ff9a8a',c?17:13)}break}
@@ -11942,6 +12279,7 @@ function netMsg(m){
       if(q)setBubble(q,txt,'#8ff0b0',false);break}
     case 'pinv':pinvShow(m.n,m.s,m.k|0);break;
     case 'fl':setFriends(m);break;
+    case 'dumst':dummyList(m);break; /* v5_658 */
     case 'trade':tradeNet(m);break; /* v5_364 */
     case 'mkt':mktNet(m);break; /* v5_364 */
     case 'freq':finvShow(m.n);break;
@@ -12120,7 +12458,7 @@ function playFx(m){
     case 'jz':if(q){q.jzT=clamp(+m.z||0,0,400);q.jzAt=performance.now()/1000}break; /* v5_170 another player's height above the ground (jumping / standing on a structure) */
     case 'ss':{ /* v5_451 another player's orb starts a strike: dash to that monster (visual only; the owner's client reports the damage). v5_452: fields s j u z x y (see spiritStrikeSend) */
       if(!q||!q.spx)break;const e=q.spx.list.filter(x=>x.k===(m.s|0))[m.j|0];if(!e)break;
-      let tg=m.u===undefined?null:monAt(m.u|0);
+      let tg=m.q!==undefined?((m.q|0)===NET.id?P:NET.peers.get(m.q|0)):m.u===undefined?null:monAt(m.u|0); /* v5_644 q = a player target */
       if(!tg||tg.dead){const tx=+m.x,ty=+m.y;if(!isFinite(tx)||!isFinite(ty))break;tg={x:tx,y:ty,r:20,dead:false}} /* monster not known here (or already dead): strike its spot */
       e.tg=tg;e.wu=e.wu0=clamp((+m.z||300)/1000,.05,.6);ring(tg.x,tg.y,(tg.r||20)+26,'#ff5a4a');break}
     case 'sp':{ /* v5_165 another player's spirits (visual only) */
@@ -12613,6 +12951,7 @@ function cpSend(){
   if(/^\/(?:wb|worldboss)\s*$/i.test(t)){inp.value='';wbCmd();return} /* v5_571 (with arguments it is the admin command, handled by the server) */
   {const lm=t.match(/^\/(?:top|ranks?|leaderboards?|lb)(?:\s+(\w+))?\s*$/i);if(lm){inp.value='';lbCmd(lm[1]);return}} /* v5_570 */
   {const dm=t.match(/^\/(?:daily|dailies|weekly|calendar|login|streak)(?:\s+(\w+))?\s*$/i);if(dm){inp.value='';dqCmd(/^\/weekly/i.test(t)&&!dm[1]?'weekly':/^\/(?:calendar|login|streak)/i.test(t)&&!dm[1]?'calendar':dm[1]);return}} /* v5_568 */
+  {const du=t.match(/^\/dummy(?:\s+(boss|off|remove|reset))?\s*$/i);if(du){inp.value='';dummyCmd(du[1]);return}} /* v5_647 */
   if(/^\/(?:treasures?|chests?|caches?)\s*$/i.test(t)){inp.value='';treCmd();return} /* v5_567 */
   if(/^\/(?:ach|achievements?|titles?)\s*$/i.test(t)){inp.value='';achOpen();return} /* v5_471 */
   const emc=t.match(/^\/(?:emote\s+|e\s+)?([a-z]+)\s*$/i);
@@ -13661,7 +14000,7 @@ let last=performance.now(),hudT=0,saveT=0,rafPrev=0,rafAvg=16.7;
 function stepGame(dt){
   if(started&&$('title').hidden){
     time+=dt;HBCLK+=dt;
-    updatePlayer(dt);if(MP){updateMonstersMP(dt);updatePeers(dt)}else updateMonsters(dt);updateMisc(dt);
+    updatePlayer(dt);rfPin();if(MP){updateMonstersMP(dt);updatePeers(dt)}else updateMonsters(dt);updateMisc(dt);
     hudT+=dt;if(hudT>.08){hud();hudT=0}
     qTick(dt); /* v5_385 scout steps */
     wpTick(dt);achTick(dt);treTick(dt);dqTick(dt);wbTick(dt);rfTick(dt); /* v5_469 waypoint discovery + fast-travel cooldown */

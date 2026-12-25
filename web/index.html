@@ -592,6 +592,9 @@ html.phone #lvUp{padding:10px 24px}html.phone #lvUp b{font-size:24px}html.phone 
 #sysWin .mbtns{grid-column:1/-1;display:flex;flex-wrap:wrap;gap:calc(4*var(--u));margin-top:calc(4*var(--u));position:sticky;bottom:0;z-index:1;padding:calc(4*var(--u)) 0 0;background:#0f1519;border-top:1px solid var(--line)}
 #sysWin .mbtns .btn{flex:1 1 calc(50% - 4px);margin:0!important;padding:5px 8px;min-height:0;font-size:12px;line-height:1.2;border-radius:6px;letter-spacing:0;white-space:nowrap;justify-content:center}
 #sysWin[hidden]{display:none}
+#dummyPanel{position:fixed;left:136px;top:92px;z-index:5;min-width:170px;max-width:46vw;padding:8px 10px;font:600 12px Figtree,system-ui,sans-serif;color:#e8e0ca;background:rgba(12,14,18,.9);border:1px solid #c9a45c;border-radius:10px;pointer-events:auto;cursor:move;touch-action:none;user-select:none;-webkit-user-select:none}
+#dummyPanel[hidden]{display:none}#dummyPanel .dh{color:#ffd24a}#dummyPanel .dh::before{content:'\283F';margin-right:6px;color:#8d9aa2}#dummyPanel .dps b{font-size:24px;color:#fff}#dummyPanel .ds{white-space:pre-line;line-height:1.5}
+#dummyPanel select{display:block;width:100%;margin:4px 0;padding:5px;font:600 12px Figtree,system-ui,sans-serif;color:#fff;background:#24323a;border:1px solid #3a4a55;border-radius:6px}html.phone #dummyPanel select{font-size:16px}#dummyPanel .db{display:flex;gap:4px;margin-top:6px}#dummyPanel button{flex:1;padding:6px 4px;font:700 11px Figtree,system-ui,sans-serif;color:#fff;background:#24323a;border:0;border-radius:6px;cursor:pointer}
 /* v5_141 the HUD layer has pointer-events:none and only buttons / .hit opt back in, so on PC the Resolution pulldown and the Fight back / Auto-use potions check boxes (and their labels) never received clicks; the menu panel now takes pointer events itself (the phone layout already did) */
 #sysWin{pointer-events:auto}
 #sysWin .vol{grid-column:1/-1;display:grid;grid-template-columns:calc(62*var(--u)) 1fr calc(30*var(--u));align-items:center;gap:calc(8*var(--u))}
@@ -1288,11 +1291,39 @@ html.phone .modal #bag .bagwin,html.phone #bag .bagwin{zoom:1}
 .bslot .pout{position:absolute;left:0;top:0;background:#1fae74;color:#fff;font:700 8px/1 var(--body);letter-spacing:.02em;padding:2px 4px 2px 3px;border-radius:0 0 7px 0;pointer-events:none;z-index:2;box-shadow:0 0 4px rgba(0,0,0,.5)}
 .bslot.pout-on{box-shadow:0 0 0 2px #34e6a4 inset,0 0 8px rgba(52,230,164,.55)}
 .bslot .stg{position:absolute;left:0;bottom:0;color:#0d1114;font:800 5px var(--body);letter-spacing:0;padding:0 5px 0 2px;clip-path:polygon(0 0,82% 0,100% 100%,0 100%);pointer-events:none;z-index:1}
+/* v5_651 set gear in the bag: frame in the set colour + a readable SET tag */
+.bslot.isset,.bslot.isset.empty{border:3px solid var(--setc);box-shadow:0 0 8px var(--setc)}
+.bslot.isset::before{content:'';position:absolute;inset:0;border:2px solid #fff;border-radius:inherit;box-shadow:0 0 0 1px #0d1114 inset;pointer-events:none;z-index:1}
+.bslot.isset .stg{font:900 9px/1 var(--body);padding:2px 6px 2px 3px;z-index:2}
+#bagItems .bslot.isset .q{right:5px;bottom:4px;z-index:2}
+html.phone #bag .bslot.isset{border-width:2px}html.phone #bag .bslot.isset::before{border-width:1px}html.phone #bag .bslot.isset .stg{font-size:7px;padding:1px 4px 1px 2px}
 .setbox{margin-top:6px;padding:5px 7px;border:1px solid rgba(255,196,61,.35);border-radius:6px;background:rgba(255,196,61,.06);font-size:12px;line-height:1.35;color:var(--mist,#8d9aa2)}.setbox .setn{font-size:11px;color:#c9d4da}.setbox .setp{font-size:11px;margin:2px 0 3px;color:#8d9aa2}.setbox .setl{margin-top:1px;color:#8d9aa2}.setbox .setl b{color:#c9d4da}.setbox .setl.on{color:#8ff0b0}.setbox .setl.on b{color:#d8ffe6}
 .bslot .ad{position:absolute;left:0;top:0;background:#e8872a;color:#fff;font:700 5px var(--body);letter-spacing:0;padding:0 6px 0 2px;clip-path:polygon(0 0,100% 0,82% 100%,0 100%);pointer-events:none}
 #bagInfo{min-height:48px;padding:8px 10px;flex-wrap:wrap;border:1px solid #2a4a7a;border-radius:8px;background:rgba(10,24,48,.7);display:flex;gap:12px;align-items:center;justify-content:space-between}
 .buycard{width:min(380px,100%);gap:14px;text-align:left}.buyhead{display:flex;gap:14px;align-items:center}.buyico{position:relative;width:64px;height:64px;flex:0 0 64px;border:1px solid #2f6fa8;border-radius:4px;background:radial-gradient(circle at 50% 40%,#2c639b 0%,#173a66 70%,#102848 100%)}.buyico svg{position:absolute;left:8%;top:6%;width:84%;height:84%}.buyname{font-size:18px;font-weight:700;color:#f3dfa0}.buyown{font-size:14px;color:var(--mist);margin-top:2px;font-variant-numeric:tabular-nums}.buyqty{display:flex;gap:6px;align-items:center;padding:6px;background:rgba(10,16,25,.8);border:1px solid #1f2d42;border-radius:6px}.qbtn{height:38px;min-width:38px;padding:0 8px;border:1px solid #2d4262;border-radius:4px;background:#121c2c;color:#e8edf4;font-size:18px;cursor:pointer}.qbtn:hover{background:#1a2a42}.qbtn:disabled{opacity:.4;cursor:not-allowed}.qbtn.qmax{min-width:64px;font-size:15px;font-variant-numeric:tabular-nums}.buyn{flex:1;text-align:center;font-size:18px;font-variant-numeric:tabular-nums}.buypad{display:grid;grid-template-columns:repeat(3,1fr);gap:6px}.buypad .qbtn{height:36px}.buyact{display:flex;gap:10px}.buyact button{flex:1;height:44px;border-radius:4px;font-size:16px;cursor:pointer;display:flex;align-items:center;justify-content:center;gap:8px}.buycancel{border:1px solid #7a3a34;background:#4a2622;color:#f0c8c0}.buygo{border:1px solid #3f5f94;background:#1d2f52;color:#e8edf4}.buygo:disabled{opacity:.45;cursor:not-allowed}#buyCoin svg{width:26px;height:26px;vertical-align:middle}#buyTotal{font-weight:600}html.phone .buycard{zoom:1}
 #shopGrid{display:grid;grid-template-columns:repeat(10,1fr);gap:3px}#shopCoins{font-size:12px;color:var(--mist);font-variant-numeric:tabular-nums}#shopSel{min-height:48px;padding:8px 10px;flex-wrap:wrap;border:1px solid #2a4a7a;border-radius:8px;background:rgba(10,24,48,.7);display:flex;gap:12px;align-items:center;justify-content:space-between}#shopSel small{display:block;color:var(--mist);margin-top:2px}html.phone #shop.modal{padding:6px}html.phone #shopGrid{grid-template-columns:repeat(auto-fill,36px);grid-auto-rows:36px;justify-content:center}html.phone #shopGrid .bslot{aspect-ratio:auto;width:36px;height:36px}
+/* v5_656 Potion Merchant on phones: compact buttons, nothing clipped (the card scrolls), Close stays in reach; two columns when held sideways */
+html.phone #shop .bagcard{overflow-x:hidden;overflow-y:auto;gap:6px;overscroll-behavior:contain;-webkit-overflow-scrolling:touch}
+html.phone #shop .bagtop{flex-wrap:wrap;gap:2px 10px;padding-right:34px}
+html.phone #shop .bagtop h2{font-size:17px;white-space:nowrap}
+html.phone #shop .btn{min-height:36px;padding:4px 10px;font-size:13px;white-space:nowrap}
+html.phone #shopSel{flex-wrap:nowrap;min-height:0;padding:6px 8px;gap:8px;font-size:13px}
+html.phone #shopSel>div:first-child{flex:1;min-width:0}
+html.phone #shopSel small,html.phone #shopInfo{font-size:11px!important;line-height:1.35}
+html.phone #goldBox>div{margin:3px 0!important}
+html.phone #goldBox .bagact{display:grid;grid-template-columns:repeat(4,1fr);width:100%;gap:5px}
+html.phone #goldBox .bagact .btn{padding:4px 2px;font-size:12px}
+html.phone #goldBox input{font-size:16px!important;min-height:36px;box-sizing:border-box} /* 16px: iOS does not zoom the page on focus */
+html.phone #shop .bagcard>.bagbtns{position:sticky;bottom:-10px;margin:0 -12px -10px;padding:6px 12px 10px;background:#08111f;z-index:2}
+@media (orientation:landscape){
+ html.phone #shop .bagcard{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);grid-template-rows:auto auto auto 1fr auto;column-gap:12px;width:min(700px,100%)}
+ html.phone #shop .bagtop{grid-column:1/-1;justify-content:flex-start}
+ html.phone #shopGrid{grid-column:1;grid-row:2}
+ html.phone #shopSel{grid-column:1;grid-row:3}
+ html.phone #shopInfo{grid-column:1;grid-row:4}
+ html.phone #goldBox{grid-column:2;grid-row:2/5}
+ html.phone #shop .bagcard>.bagbtns{grid-column:1/-1;grid-row:5}
+}
 #bagInfo small{display:block;color:var(--mist);margin-top:2px}
 #bag details summary{cursor:pointer;font-size:12px;color:var(--mist)}
 #bagRecent{display:flex;flex-direction:column;gap:2px;font-size:12px;max-height:72px;overflow:auto}
@@ -1706,6 +1737,9 @@ html.phone #sysWin{width:min(300px,calc(100vw - 16px - env(safe-area-inset-left,
 #petRace .prh{position:absolute;left:0;right:0;top:0;z-index:2;padding:calc(8px + env(safe-area-inset-top,0px)) 12px 8px;font-weight:700;background:rgba(7,16,31,.7)}
 #petRace>.btn{position:absolute;right:12px;bottom:calc(12px + env(safe-area-inset-bottom,0px));width:auto;z-index:2}
 #petRace canvas{position:absolute;inset:0}
+#rfCount{position:fixed;z-index:150}
+#petRace .prcount{position:absolute}
+.prcount{left:0;right:0;top:30%;z-index:3;text-align:center;pointer-events:none;font:900 clamp(64px,22vmin,150px)/1 var(--body);color:#ffd36b;text-shadow:0 4px 0 #0d1114,0 0 24px #000}
 #petRace .prn{pointer-events:none;position:absolute;z-index:1;transform:translate(-50%,-100%);font-size:11px;white-space:nowrap;text-shadow:0 1px 3px #000}
 #petLob{position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);width:min(540px,92vw);max-height:min(420px,86vh);z-index:190;display:flex;gap:8px;padding:8px;border:1px solid #2c4372;border-radius:12px;box-shadow:0 10px 40px #000a;background:#0c1425;color:#e8e0ca;box-sizing:border-box;font-size:12px}
 #petLob .plsl,#petLob .plin{flex:1;min-width:0;min-height:0;display:flex;flex-direction:column;gap:4px;overflow-y:auto}
@@ -1939,6 +1973,7 @@ html.phone #sysWin{width:min(300px,calc(100vw - 16px - env(safe-area-inset-left,
         <button class="mn-it" type="button" id="mnRanks" title="Weekly leaderboards: level, boss damage, Arena wins (/top)"><i class="mn-ic">&#127942;</i><span>Ranks</span></button>
         <button class="mn-it" type="button" id="mnRift" title="Raids: Rift (5 players) and Dungeon (15 players) boss raids with Raid Tickets (/rift, /dungeon)"><i class="mn-ic">&#9876;</i><span>Raids</span></button>
         <button class="mn-it" type="button" id="mnWB" title="World Boss: schedule, rewards, shared chests (/wb)"><i class="mn-ic">&#128126;</i><span>World Boss</span></button>
+        <button class="mn-it" type="button" id="mnDummy" title="Training dummy: test your damage and DPS (/dummy)"><i class="mn-ic">&#127919;</i><span>Dummy</span></button>
         <button class="mn-it" type="button" id="mnSys"><i class="mn-ic">&#9881;</i><span>System</span></button>
       </div>
       <div class="mn-sub" id="mnClSub" hidden role="menu" aria-label="Clan">
