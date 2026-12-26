@@ -353,10 +353,10 @@ html.phone .bf{flex:0 1 calc(26*var(--u));width:auto;height:calc(26*var(--u));mi
 #bftip small{display:block;font-size:inherit;color:rgba(232,224,202,.85)}
 .bf.set{border-color:#ffc43d;background:#2a2108;box-shadow:0 0 calc(5*var(--u)) rgba(255,196,61,.65),inset 0 0 calc(3*var(--u)) rgba(255,196,61,.35)} /* v5_488 gear set effect = gold */
 .bf em{position:absolute;right:calc(1*var(--u));bottom:0;font:700 calc(8*var(--u)) var(--body);font-style:normal;color:#fff;text-shadow:0 0 calc(2*var(--u)) #000,0 calc(1*var(--u)) calc(1*var(--u)) #000}
-#bagCur,#fgCur{display:flex;flex-wrap:wrap;gap:6px;margin:4px 0 6px}
-#bagCur .chip,#fgCur .chip{padding:3px 10px;border-radius:99px;border:1px solid var(--line);font:600 12px var(--body);gap:6px}
-#bagCur .chip u,#fgCur .chip u{width:10px;height:10px}
-#bagCur .cl,#fgCur .cl{color:var(--mist);font-weight:500}
+:is(#bagCur,#pgwCur),#fgCur{display:flex;flex-wrap:wrap;gap:6px;margin:4px 0 6px}
+:is(#bagCur,#pgwCur) .chip,#fgCur .chip{padding:3px 10px;border-radius:99px;border:1px solid var(--line);font:600 12px var(--body);gap:6px}
+:is(#bagCur,#pgwCur) .chip u,#fgCur .chip u{width:10px;height:10px}
+:is(#bagCur,#pgwCur) .cl,#fgCur .cl{color:var(--mist);font-weight:500}
 .chip{padding:calc(3*var(--u)) calc(9*var(--u));border-radius:calc(99*var(--u));font:600 calc(11*var(--u)) var(--body);font-variant-numeric:tabular-nums;display:flex;gap:calc(5*var(--u));align-items:center;background:rgba(10,14,18,.7);border:calc(1*var(--u)) solid var(--line)}
 .chip u{display:inline-block;width:calc(9*var(--u));height:calc(9*var(--u));border-radius:50%;background:var(--gold);text-decoration:none}
 .chip.gold u{background:linear-gradient(#ffe27a,#ff9d1c);clip-path:polygon(50% 0,100% 38%,82% 100%,18% 100%,0 38%);border-radius:0}
@@ -536,6 +536,7 @@ html.phone #pgear .pgn{font-size:9.5px;line-height:1.15}html.phone #pgear .pgr{f
 #nest .pwx{height:9px;border-radius:5px;background:rgba(255,255,255,.1);overflow:hidden}#nest .pwx i{display:block;height:100%;width:0;background:linear-gradient(90deg,#4de3b0,#9ee08a);transition:width .3s}
 #nest .pwch{display:flex;flex-wrap:wrap;gap:4px}#nest .pwch span{font-size:11px;padding:2px 7px;border-radius:10px;background:rgba(255,255,255,.07);color:#e8e0ca;white-space:nowrap}
 #nest .pwb{display:flex;flex-wrap:wrap;gap:6px;align-items:center}#nest .pwb small{font-size:11.5px;color:#9ee08a;margin-left:auto}
+#nest .pwm>.pwh{margin-top:6px}
 #nest .pwh{font-size:11px;letter-spacing:.08em;text-transform:uppercase;color:#8d9aa2;margin:2px 2px 0}
 #nest .pws{display:flex;flex-direction:column;gap:4px}
 #nest .pwk{display:flex;align-items:center;gap:8px;padding:5px 8px;border-radius:6px;border:1px solid rgba(232,224,202,.1);background:rgba(255,255,255,.03)}#nest .pwk.lock{opacity:.5}
@@ -1212,18 +1213,20 @@ html.phone #worlds .card p{font-size:12px;line-height:1.35}
 #worldRows{overflow-y:auto;-webkit-overflow-scrolling:touch;flex:1 1 auto;min-height:0}
 #worldClose{flex:0 0 auto}
 /* forge result popup */
-#forgeRes{position:absolute;left:50%;top:calc(76px + env(safe-area-inset-top,0px));transform:translateX(-50%);opacity:.88;z-index:3;pointer-events:none;text-align:center;padding:14px 34px;border-radius:12px;background:rgba(10,14,18,.6);border:2px solid var(--gold);box-shadow:0 0 34px rgba(255,196,61,.5);animation:frPop .35s cubic-bezier(.2,1.4,.4,1)}
-#forgeRes[hidden]{display:none}
-#forgeRes b{display:block;font:400 30px var(--display);letter-spacing:.14em;color:var(--gold)}
-#forgeRes small{display:block;color:var(--mist);margin-top:3px;font-size:13px}
-#forgeRes.bad{border-color:var(--cinnabar);box-shadow:0 0 34px rgba(255,75,56,.5)}
-#forgeRes.bad b{color:#ff6a55}
+#forgeRes,#petUpRes{position:absolute;left:50%;top:calc(76px + env(safe-area-inset-top,0px));transform:translateX(-50%);opacity:.88;z-index:3;pointer-events:none;text-align:center;padding:14px 34px;border-radius:12px;background:rgba(10,14,18,.6);border:2px solid var(--gold);box-shadow:0 0 34px rgba(255,196,61,.5);animation:frPop .35s cubic-bezier(.2,1.4,.4,1)}
+#forgeRes[hidden],#petUpRes[hidden]{display:none}
+#forgeRes b,#petUpRes b{display:block;font:400 30px var(--display);letter-spacing:.14em;color:var(--gold)}
+#forgeRes small,#petUpRes small{display:block;color:var(--mist);margin-top:3px;font-size:13px}
+#forgeRes.bad,#petUpRes.bad{border-color:var(--cinnabar);box-shadow:0 0 34px rgba(255,75,56,.5)}
+#forgeRes.bad b,#petUpRes.bad b{color:#ff6a55}
+#petUpRes{position:fixed;top:30%;z-index:1000;width:max-content;max-width:90vw;box-sizing:border-box}
+html.phone #petUpRes{padding:10px 24px}html.phone #petUpRes b{font-size:24px}
 @keyframes frPop{from{transform:translateX(-50%) scale(.5);opacity:0}to{transform:translateX(-50%) scale(1);opacity:.88}}
 html.phone #forgeRes{padding:10px 24px}html.phone #forgeRes b{font-size:24px}html.phone #forgeRes small{font-size:12px}
 @media (prefers-reduced-motion:reduce){#log div{animation-duration:.01s}}
 .card h3{margin:4px 0 0;font:600 11px var(--body);letter-spacing:.1em;text-transform:uppercase;color:var(--gold)}
 .ck{display:flex;gap:8px;align-items:center;font-size:12px;color:var(--mist)}
-#bag .bagcard,#shop .bagcard{width:min(500px,100%);background:linear-gradient(#0d1c36,#08111f);border:1px solid #2a4a7a}
+:is(#bag,#pgw) .bagcard,#shop .bagcard{width:min(500px,100%);background:linear-gradient(#0d1c36,#08111f);border:1px solid #2a4a7a}
 .bagtop{display:flex;justify-content:space-between;align-items:baseline}
 #bagCnt{font-size:12px;color:var(--mist);font-variant-numeric:tabular-nums}
 #bagGrid{display:none}
@@ -1239,7 +1242,7 @@ html.phone #forgeRes{padding:10px 24px}html.phone #forgeRes b{font-size:24px}htm
 @media (orientation:landscape) and (max-height:520px){#wh .whwin{padding:8px;gap:5px}.whgrid{max-height:calc(100vh - 170px)}.whgrid .bslot{width:38px;height:38px}.whgrid{grid-template-columns:repeat(auto-fill,38px);grid-auto-rows:38px}.whnote{display:none}.whcols{flex-direction:row;overflow:hidden}}
 html.phone #wh.modal{padding:6px}
 /* bag window: avatar in the middle with equipped gear at both sides, spare items in a grid on the right */
-#bag .bagwin{width:min(900px,100%);max-height:100%;overflow:hidden;gap:8px;padding:12px;background:linear-gradient(#0d1c36,#08111f);border:1px solid #2a4a7a}
+:is(#bag,#pgw) .bagwin{width:min(900px,100%);max-height:100%;overflow:hidden;gap:8px;padding:12px;background:linear-gradient(#0d1c36,#08111f);border:1px solid #2a4a7a}
 .bwbody{display:flex;gap:12px;min-height:0;flex:1 1 auto;overflow:hidden}
 .bwhero{flex:0 0 46%;min-width:0}
 .bwstage{position:relative;width:100%;aspect-ratio:380/448;max-height:64vh;margin:0 auto;border:1px solid #1f3a64;border-radius:10px;overflow:hidden;background:radial-gradient(ellipse at 50% 85%,#2a4a86 0%,#14264a 45%,#0a1426 100%)}
@@ -1255,12 +1258,12 @@ html.phone #wh.modal{padding:6px}
 .bwlv{position:absolute;left:8px;bottom:5px;display:flex;flex-direction:column;line-height:1.1;pointer-events:none;text-shadow:0 1px 3px #000}
 .bwlv b{font-size:16px;color:#f3dfa0}.bwlv span{font-size:9px;color:var(--mist);letter-spacing:.06em;text-transform:uppercase}
 .bwside{flex:1 1 0;min-width:0;display:flex;flex-direction:column;gap:8px}
-#bagItems{display:grid;grid-template-columns:repeat(auto-fill,60px);grid-auto-rows:60px;justify-content:space-between;gap:6px 4px;align-content:start;overflow-y:auto;flex:1 1 auto;min-height:120px;max-height:46vh;padding:2px}
-#bagItems .bslot{border-radius:6px;width:60px;height:60px;aspect-ratio:auto}
-#bag .bwopts{font-size:12px}#bag .bwopts summary{cursor:pointer;color:var(--mist)}#bag .bwopts .ck{margin-top:4px}
-#bag .bagbtns .btn{flex:1}
-@media (max-width:640px){.bwbody{flex-direction:column;overflow-y:auto;-webkit-overflow-scrolling:touch}.bwhero{flex:0 0 auto}.bwstage{aspect-ratio:auto;height:250px;max-height:none;flex:0 0 auto}.bwcol{width:40px}.bwcol .bslot{width:36px;height:36px;aspect-ratio:auto;margin:0 auto}.bwside{flex:0 0 auto;min-height:auto}#bagItems{overflow:visible;flex:0 0 auto;grid-template-columns:repeat(auto-fill,40px);grid-auto-rows:40px;justify-content:center;max-height:none;min-height:96px}#bagItems .bslot{width:40px;height:40px}}
-@media (orientation:landscape) and (max-height:520px){html.phone #bag.modal,#bag.modal{padding:4px}#bag .bagwin{width:min(760px,100%);height:100%;padding:6px;gap:4px}.bwbody{flex-direction:row;gap:8px}.bwhero{flex:0 0 38%;height:100%}.bwstage{aspect-ratio:auto;height:100%;max-height:none}.bwcol .bslot{width:100%;max-width:34px;height:auto;margin:0 auto}.bwcol{width:36px}.bwside{gap:4px;overflow-y:auto;overflow-x:hidden;-webkit-overflow-scrolling:touch}.bagtop h2{font-size:16px;margin:0}#bagItems{grid-template-columns:repeat(auto-fill,34px);grid-auto-rows:34px;max-height:none;min-height:100px;flex:1 1 100px;gap:4px}#bagItems .bslot{width:34px;height:34px}#bag #bagInfo{min-height:0;max-height:34%;overflow-y:auto;padding:4px 6px}#bag .bagbtns .btn{min-height:30px;padding:2px 8px;font-size:12px}#bag .bwopts{flex:0 0 auto;font-size:11px}#bag .bwopts .ck{font-size:11px;margin-top:3px}#bag .bwopts select{font-size:11px;padding:1px 3px;max-width:60%}}
+:is(#bagItems,#pgwItems){display:grid;grid-template-columns:repeat(auto-fill,60px);grid-auto-rows:60px;justify-content:space-between;gap:6px 4px;align-content:start;overflow-y:auto;flex:1 1 auto;min-height:120px;max-height:46vh;padding:2px}
+:is(#bagItems,#pgwItems) .bslot{border-radius:6px;width:60px;height:60px;aspect-ratio:auto}
+:is(#bag,#pgw) .bwopts{font-size:12px}:is(#bag,#pgw) .bwopts summary{cursor:pointer;color:var(--mist)}:is(#bag,#pgw) .bwopts .ck{margin-top:4px}
+:is(#bag,#pgw) .bagbtns .btn{flex:1}
+@media (max-width:640px){.bwbody{flex-direction:column;overflow-y:auto;-webkit-overflow-scrolling:touch}.bwhero{flex:0 0 auto}.bwstage{aspect-ratio:auto;height:250px;max-height:none;flex:0 0 auto}.bwcol{width:40px}.bwcol .bslot{width:36px;height:36px;aspect-ratio:auto;margin:0 auto}.bwside{flex:0 0 auto;min-height:auto}:is(#bagItems,#pgwItems){overflow:visible;flex:0 0 auto;grid-template-columns:repeat(auto-fill,40px);grid-auto-rows:40px;justify-content:center;max-height:none;min-height:96px}:is(#bagItems,#pgwItems) .bslot{width:40px;height:40px}}
+@media (orientation:landscape) and (max-height:520px){html.phone :is(#bag,#pgw).modal,:is(#bag,#pgw).modal{padding:4px}:is(#bag,#pgw) .bagwin{width:min(760px,100%);height:100%;padding:6px;gap:4px}.bwbody{flex-direction:row;gap:8px}.bwhero{flex:0 0 38%;height:100%}.bwstage{aspect-ratio:auto;height:100%;max-height:none}.bwcol .bslot{width:100%;max-width:34px;height:auto;margin:0 auto}.bwcol{width:36px}.bwside{gap:4px;overflow-y:auto;overflow-x:hidden;-webkit-overflow-scrolling:touch}.bagtop h2{font-size:16px;margin:0}:is(#bagItems,#pgwItems){grid-template-columns:repeat(auto-fill,34px);grid-auto-rows:34px;max-height:none;min-height:100px;flex:1 1 100px;gap:4px}:is(#bagItems,#pgwItems) .bslot{width:34px;height:34px}:is(#bag,#pgw) :is(#bagInfo,#pgwInfo){min-height:0;max-height:34%;overflow-y:auto;padding:4px 6px}:is(#bag,#pgw) .bagbtns .btn{min-height:30px;padding:2px 8px;font-size:12px}:is(#bag,#pgw) .bwopts{flex:0 0 auto;font-size:11px}:is(#bag,#pgw) .bwopts .ck{font-size:11px;margin-top:3px}:is(#bag,#pgw) .bwopts select{font-size:11px;padding:1px 3px;max-width:60%}}
 /* ---------- Lotus Forge window: same look as the bag (avatar + gear slots on the left, selected gear on the right) ---------- */
 #forge .bagwin{width:min(900px,100%);max-height:100%;overflow:hidden;gap:8px;padding:12px;background:linear-gradient(#0d1c36,#08111f);border:1px solid #2a4a7a}
 #forge .bagbtns .btn{flex:1}
@@ -1273,7 +1276,7 @@ html.phone #wh.modal{padding:6px}
 #fgInfo .fgb{width:100%;padding:9px 12px;font-size:15px;margin-top:2px}
 @media (orientation:landscape) and (max-height:520px){html.phone #forge.modal,#forge.modal{padding:4px}#forge .bagwin{width:min(760px,100%);height:100%;padding:6px;gap:4px}#forge .bagbtns .btn{min-height:30px;padding:2px 8px;font-size:12px}#fgInfo{padding:5px 7px;gap:4px}#fgInfo .fgl{font-size:17px}#fgInfo .fgb{padding:6px 10px;font-size:13px}}
 html.phone .modal #forge .bagwin,html.phone #forge .bagwin{zoom:1}
-html.phone .modal #bag .bagwin,html.phone #bag .bagwin{zoom:1}
+html.phone .modal :is(#bag,#pgw) .bagwin,html.phone :is(#bag,#pgw) .bagwin{zoom:1}
 
 .bagbtns{display:flex;gap:8px}.bagbtns .btn{flex:1}.bagact{display:flex;gap:6px}
 .bslot{position:relative;aspect-ratio:1;border-radius:6px;border:1px solid #2f6fa8;background:radial-gradient(circle at 50% 40%,#2c639b 0%,#173a66 70%,#102848 100%);padding:0;cursor:pointer;overflow:hidden;color:#fff}
@@ -1286,7 +1289,7 @@ html.phone .modal #bag .bagwin,html.phone #bag .bagwin{zoom:1}
 .bslot.empty{opacity:.45;cursor:default}
 .bslot .lkb{position:absolute;right:1px;top:1px;font-size:10px;line-height:1;pointer-events:none;text-shadow:0 0 3px #000}
 .cmp{font-size:12px;display:flex;flex-wrap:wrap;gap:2px 10px;margin-top:3px}.cmp div{flex-basis:100%;color:#8d9aa2}.cmp .up{color:#6fe08a}.cmp .dn{color:#ff6a5a}
-.bslot.sel{outline:2px solid #fff;outline-offset:1px}.bslot.msel{outline:2px solid #ffc43d;outline-offset:1px}.bslot.msel::after{content:'\2713';position:absolute;left:1px;top:0;font-size:11px;font-weight:700;color:#0d1114;background:#ffc43d;border-radius:3px;padding:0 3px;line-height:14px}#bagMulti.on{background:#ffc43d;color:#0d1114}.bagact.wrap{flex-wrap:wrap}
+.bslot.sel{outline:2px solid #fff;outline-offset:1px}.bslot.msel{outline:2px solid #ffc43d;outline-offset:1px}.bslot.msel::after{content:'\2713';position:absolute;left:1px;top:0;font-size:11px;font-weight:700;color:#0d1114;background:#ffc43d;border-radius:3px;padding:0 3px;line-height:14px}:is(#bagMulti,#pgwMulti).on{background:#ffc43d;color:#0d1114}.bagact.wrap{flex-wrap:wrap}
 .bslot svg{position:absolute;left:10%;top:6%;width:80%;height:80%;filter:drop-shadow(0 2px 3px rgba(0,0,0,.55));pointer-events:none}
 .bslot .q{position:absolute;right:2px;bottom:0;font:600 8px var(--body);text-shadow:0 1px 3px #000,0 0 2px #000;pointer-events:none}
 .bslot .eqr{position:absolute;left:0;top:0;background:#2e9e6a;color:#fff;font:700 5px var(--body);letter-spacing:0;padding:0 6px 0 2px;clip-path:polygon(0 0,100% 0,88% 100%,0 100%);pointer-events:none;z-index:1}
@@ -1298,11 +1301,11 @@ html.phone .modal #bag .bagwin,html.phone #bag .bagwin{zoom:1}
 .bslot.isset,.bslot.isset.empty{border:3px solid var(--setc);box-shadow:0 0 8px var(--setc)}
 .bslot.isset::before{content:'';position:absolute;inset:0;border:2px solid #fff;border-radius:inherit;box-shadow:0 0 0 1px #0d1114 inset;pointer-events:none;z-index:1}
 .bslot.isset .stg{font:900 9px/1 var(--body);padding:2px 6px 2px 3px;z-index:2}
-#bagItems .bslot.isset .q{right:5px;bottom:4px;z-index:2}
-html.phone #bag .bslot.isset{border-width:2px}html.phone #bag .bslot.isset::before{border-width:1px}html.phone #bag .bslot.isset .stg{font-size:7px;padding:1px 4px 1px 2px}
+:is(#bagItems,#pgwItems) .bslot.isset .q{right:5px;bottom:4px;z-index:2}
+html.phone :is(#bag,#pgw) .bslot.isset{border-width:2px}html.phone :is(#bag,#pgw) .bslot.isset::before{border-width:1px}html.phone :is(#bag,#pgw) .bslot.isset .stg{font-size:7px;padding:1px 4px 1px 2px}
 .setbox{margin-top:6px;padding:5px 7px;border:1px solid rgba(255,196,61,.35);border-radius:6px;background:rgba(255,196,61,.06);font-size:12px;line-height:1.35;color:var(--mist,#8d9aa2)}.setbox .setn{font-size:11px;color:#c9d4da}.setbox .setp{font-size:11px;margin:2px 0 3px;color:#8d9aa2}.setbox .setl{margin-top:1px;color:#8d9aa2}.setbox .setl b{color:#c9d4da}.setbox .setl.on{color:#8ff0b0}.setbox .setl.on b{color:#d8ffe6}
 .bslot .ad{position:absolute;left:0;top:0;background:#e8872a;color:#fff;font:700 5px var(--body);letter-spacing:0;padding:0 6px 0 2px;clip-path:polygon(0 0,100% 0,82% 100%,0 100%);pointer-events:none}
-#bagInfo{min-height:48px;padding:8px 10px;flex-wrap:wrap;border:1px solid #2a4a7a;border-radius:8px;background:rgba(10,24,48,.7);display:flex;gap:12px;align-items:center;justify-content:space-between}
+:is(#bagInfo,#pgwInfo){min-height:48px;padding:8px 10px;flex-wrap:wrap;border:1px solid #2a4a7a;border-radius:8px;background:rgba(10,24,48,.7);display:flex;gap:12px;align-items:center;justify-content:space-between}
 .buycard{width:min(380px,100%);gap:14px;text-align:left}.buyhead{display:flex;gap:14px;align-items:center}.buyico{position:relative;width:64px;height:64px;flex:0 0 64px;border:1px solid #2f6fa8;border-radius:4px;background:radial-gradient(circle at 50% 40%,#2c639b 0%,#173a66 70%,#102848 100%)}.buyico svg{position:absolute;left:8%;top:6%;width:84%;height:84%}.buyname{font-size:18px;font-weight:700;color:#f3dfa0}.buyown{font-size:14px;color:var(--mist);margin-top:2px;font-variant-numeric:tabular-nums}.buyqty{display:flex;gap:6px;align-items:center;padding:6px;background:rgba(10,16,25,.8);border:1px solid #1f2d42;border-radius:6px}.qbtn{height:38px;min-width:38px;padding:0 8px;border:1px solid #2d4262;border-radius:4px;background:#121c2c;color:#e8edf4;font-size:18px;cursor:pointer}.qbtn:hover{background:#1a2a42}.qbtn:disabled{opacity:.4;cursor:not-allowed}.qbtn.qmax{min-width:64px;font-size:15px;font-variant-numeric:tabular-nums}.buyn{flex:1;text-align:center;font-size:18px;font-variant-numeric:tabular-nums}.buypad{display:grid;grid-template-columns:repeat(3,1fr);gap:6px}.buypad .qbtn{height:36px}.buyact{display:flex;gap:10px}.buyact button{flex:1;height:44px;border-radius:4px;font-size:16px;cursor:pointer;display:flex;align-items:center;justify-content:center;gap:8px}.buycancel{border:1px solid #7a3a34;background:#4a2622;color:#f0c8c0}.buygo{border:1px solid #3f5f94;background:#1d2f52;color:#e8edf4}.buygo:disabled{opacity:.45;cursor:not-allowed}#buyCoin svg{width:26px;height:26px;vertical-align:middle}#buyTotal{font-weight:600}html.phone .buycard{zoom:1}
 #shopGrid{display:grid;grid-template-columns:repeat(10,1fr);gap:3px}#shopCoins{font-size:12px;color:var(--mist);font-variant-numeric:tabular-nums}#shopSel{min-height:48px;padding:8px 10px;flex-wrap:wrap;border:1px solid #2a4a7a;border-radius:8px;background:rgba(10,24,48,.7);display:flex;gap:12px;align-items:center;justify-content:space-between}#shopSel small{display:block;color:var(--mist);margin-top:2px}html.phone #shop.modal{padding:6px}html.phone #shopGrid{grid-template-columns:repeat(auto-fill,36px);grid-auto-rows:36px;justify-content:center}html.phone #shopGrid .bslot{aspect-ratio:auto;width:36px;height:36px}
 /* v5_656 Potion Merchant on phones: compact buttons, nothing clipped (the card scrolls), Close stays in reach; two columns when held sideways */
@@ -1327,8 +1330,8 @@ html.phone #shop .bagcard>.bagbtns{position:sticky;bottom:-10px;margin:0 -12px -
  html.phone #goldBox{grid-column:2;grid-row:2/5}
  html.phone #shop .bagcard>.bagbtns{grid-column:1/-1;grid-row:5}
 }
-#bagInfo small{display:block;color:var(--mist);margin-top:2px}
-#bag details summary{cursor:pointer;font-size:12px;color:var(--mist)}
+:is(#bagInfo,#pgwInfo) small{display:block;color:var(--mist);margin-top:2px}
+:is(#bag,#pgw) details summary{cursor:pointer;font-size:12px;color:var(--mist)}
 #bagRecent{display:flex;flex-direction:column;gap:2px;font-size:12px;max-height:72px;overflow:auto}
 
 /* skill book: compact skill boxes, list always visible & scrollable */
@@ -1355,15 +1358,15 @@ html.phone .modal .bookcard{zoom:1;max-height:100%}
 html.phone .modal .bagcard{zoom:1;max-height:100%;overflow:hidden;gap:6px;padding:10px 12px}
 html.phone .bagcard>*{flex:0 0 auto}
 html.phone .bagcard>#bagGrid{flex:1 1 auto;min-height:72px;max-height:none}
-html.phone #bag.modal{padding:6px}
-html.phone #bagInfo{min-height:40px;padding:6px 8px}
+html.phone :is(#bag,#pgw).modal{padding:6px}
+html.phone :is(#bagInfo,#pgwInfo){min-height:40px;padding:6px 8px}
 html.phone .bagcard h2{font-size:18px}
 html.phone .bagcard .ck{font-size:11px}
 /* fixed-size slots (rows no longer depend on aspect-ratio, which squashed and overlapped them on phones) */
 html.phone #bagGrid{grid-template-columns:repeat(auto-fill,36px);grid-auto-rows:36px;justify-content:center;gap:3px}
 html.phone #bagGrid .bslot{aspect-ratio:auto;width:36px;height:36px;min-width:0;min-height:0}
 @media (orientation:landscape){html.phone #bagGrid{grid-template-columns:repeat(auto-fill,30px);grid-auto-rows:30px;gap:3px}html.phone #bagGrid .bslot{width:30px;height:30px}html.phone #bagGrid .bslot .q{font-size:7px;right:1px}html.phone #bagGrid .bslot .eqr,html.phone #bagGrid .bslot .ad{font-size:4.5px}}
-@media (orientation:landscape){html.phone #bag details:not(.bwopts){display:none}html.phone .modal .bagcard{width:min(680px,100%)}}
+@media (orientation:landscape){html.phone :is(#bag,#pgw) details:not(.bwopts){display:none}html.phone .modal .bagcard{width:min(680px,100%)}}
 html.phone .bookcard .btn{min-height:34px;padding:4px 12px;font-size:13px}
 html.phone .bookcard h2{font-size:18px}
 html.phone #bookRows .row .btn{min-height:0}
@@ -1503,15 +1506,15 @@ html.phone .wdcard .wdnote{display:none}
  .modal .bagtop,.whhead{padding-right:34px}
 }
 @media (orientation:portrait){
- html.phone #forge.modal,html.phone #bag.modal,html.phone #wh.modal,html.phone #wardrobe.modal{padding:6px}
- html.phone #forge .bagwin,html.phone #bag .bagwin,html.phone #wh .whwin,html.phone #wardrobe .wdwin{width:100%;height:100%;max-height:100%;padding:8px;gap:6px;overflow:hidden}
- html.phone #forge .bagbtns,html.phone #bag .bagbtns,html.phone #wh .bagbtns,html.phone #wardrobe .bagbtns{flex:0 0 auto}
- html.phone #forge .bwbody,html.phone #bag .bwbody,html.phone #wardrobe .bwbody{flex:1 1 auto;min-height:0;flex-direction:column;overflow:hidden;gap:6px}
- html.phone #forge .bwhero,html.phone #bag .bwhero{flex:0 0 auto}
- html.phone #forge .bwstage,html.phone #bag .bwstage{aspect-ratio:auto;width:100%;height:clamp(230px,34vh,290px);height:clamp(230px,34dvh,290px);max-height:none;flex:0 0 auto}
- html.phone #forge .bwcol,html.phone #bag .bwcol{width:34px}
- html.phone #forge .bwcol .bslot,html.phone #bag .bwcol .bslot{width:32px;height:32px;aspect-ratio:auto;margin:0 auto}
- html.phone #forge .bwside,html.phone #bag .bwside,html.phone #wardrobe .bwside{flex:1 1 auto;min-height:0;overflow:hidden;gap:6px}
+ html.phone #forge.modal,html.phone :is(#bag,#pgw).modal,html.phone #wh.modal,html.phone #wardrobe.modal{padding:6px}
+ html.phone #forge .bagwin,html.phone :is(#bag,#pgw) .bagwin,html.phone #wh .whwin,html.phone #wardrobe .wdwin{width:100%;height:100%;max-height:100%;padding:8px;gap:6px;overflow:hidden}
+ html.phone #forge .bagbtns,html.phone :is(#bag,#pgw) .bagbtns,html.phone #wh .bagbtns,html.phone #wardrobe .bagbtns{flex:0 0 auto}
+ html.phone #forge .bwbody,html.phone :is(#bag,#pgw) .bwbody,html.phone #wardrobe .bwbody{flex:1 1 auto;min-height:0;flex-direction:column;overflow:hidden;gap:6px}
+ html.phone #forge .bwhero,html.phone :is(#bag,#pgw) .bwhero{flex:0 0 auto}
+ html.phone #forge .bwstage,html.phone :is(#bag,#pgw) .bwstage{aspect-ratio:auto;width:100%;height:clamp(230px,34vh,290px);height:clamp(230px,34dvh,290px);max-height:none;flex:0 0 auto}
+ html.phone #forge .bwcol,html.phone :is(#bag,#pgw) .bwcol{width:34px}
+ html.phone #forge .bwcol .bslot,html.phone :is(#bag,#pgw) .bwcol .bslot{width:32px;height:32px;aspect-ratio:auto;margin:0 auto}
+ html.phone #forge .bwside,html.phone :is(#bag,#pgw) .bwside,html.phone #wardrobe .bwside{flex:1 1 auto;min-height:0;overflow:hidden;gap:6px}
  html.phone .bagtop h2{font-size:18px}
  /* 1. FORGE: only the description scrolls */
  html.phone #fgInfo{display:flex;flex-direction:column;flex:1 1 auto;min-height:0;overflow:hidden;gap:6px;padding:6px 8px}
@@ -1526,11 +1529,11 @@ html.phone .wdcard .wdnote{display:none}
  html.phone #wh #whInfo{flex:0 0 auto;min-height:40px;padding:6px 8px}
  html.phone #wh .whhead{flex:0 0 auto}
  /* 3. BAG: only the gear grid scrolls */
- html.phone #bag #bagCur{flex:0 0 auto}
- html.phone #bag #bagItems{flex:1 1 auto;min-height:72px;max-height:none;overflow-y:auto;-webkit-overflow-scrolling:touch;overscroll-behavior:contain;grid-template-columns:repeat(auto-fill,40px);grid-auto-rows:40px;justify-content:center;gap:4px}
- html.phone #bag #bagItems .bslot{width:40px;height:40px}
- html.phone #bag #bagInfo{flex:0 0 auto;min-height:40px;max-height:96px;overflow-y:auto;padding:6px 8px}
- html.phone #bag .bwopts{flex:0 0 auto}
+ html.phone :is(#bag,#pgw) :is(#bagCur,#pgwCur){flex:0 0 auto}
+ html.phone :is(#bag,#pgw) :is(#bagItems,#pgwItems){flex:1 1 auto;min-height:72px;max-height:none;overflow-y:auto;-webkit-overflow-scrolling:touch;overscroll-behavior:contain;grid-template-columns:repeat(auto-fill,40px);grid-auto-rows:40px;justify-content:center;gap:4px}
+ html.phone :is(#bag,#pgw) :is(#bagItems,#pgwItems) .bslot{width:40px;height:40px}
+ html.phone :is(#bag,#pgw) :is(#bagInfo,#pgwInfo){flex:0 0 auto;min-height:40px;max-height:96px;overflow-y:auto;padding:6px 8px}
+ html.phone :is(#bag,#pgw) .bwopts{flex:0 0 auto}
  /* 4. LOOK: current look text sits LEFT of the avatar, only the items scroll */
  html.phone #wardrobe .bwhero{flex:0 0 auto;display:flex;flex-direction:row;align-items:center;gap:8px}
  html.phone #wardrobe .bwstage{order:2;flex:0 0 auto;width:auto;aspect-ratio:380/448;height:clamp(170px,28vh,250px);height:clamp(170px,28dvh,250px);max-height:none;margin:0}
@@ -1541,13 +1544,13 @@ html.phone .wdcard .wdnote{display:none}
 }
 
 /* v5_241 bag pet / egg info: description scrolls, buttons fixed on the right. Pet Nest: slim buttons, small icons, 10 slots in 2 columns */
-#bagInfo.pinf{flex-wrap:nowrap;align-items:stretch;gap:8px}
-#bagInfo.pinf>div:first-child{flex:1 1 0;min-width:0;max-height:110px;overflow-y:auto;-webkit-overflow-scrolling:touch;overscroll-behavior:contain}
-#bagInfo.pinf .bagact{flex:0 0 auto;flex-direction:column;justify-content:center;align-self:center;gap:4px;max-width:46%}
-#bagInfo.pinf .bagact .btn{padding:4px 10px;font-size:12px;min-height:0;white-space:normal;line-height:1.15}
-html.phone #bag #bagInfo.pinf{max-height:96px;overflow:hidden}
-html.phone #bag #bagInfo.pinf>div:first-child{max-height:84px}
-html.phone #bag #bagInfo.pinf .bagact .btn{min-height:0;padding:4px 8px;font-size:12px}
+:is(#bagInfo,#pgwInfo).pinf{flex-wrap:nowrap;align-items:stretch;gap:8px}
+:is(#bagInfo,#pgwInfo).pinf>div:first-child{flex:1 1 0;min-width:0;max-height:110px;overflow-y:auto;-webkit-overflow-scrolling:touch;overscroll-behavior:contain}
+:is(#bagInfo,#pgwInfo).pinf .bagact{flex:0 0 auto;flex-direction:column;justify-content:center;align-self:center;gap:4px;max-width:46%}
+:is(#bagInfo,#pgwInfo).pinf .bagact .btn{padding:4px 10px;font-size:12px;min-height:0;white-space:normal;line-height:1.15}
+html.phone :is(#bag,#pgw) :is(#bagInfo,#pgwInfo).pinf{max-height:96px;overflow:hidden}
+html.phone :is(#bag,#pgw) :is(#bagInfo,#pgwInfo).pinf>div:first-child{max-height:84px}
+html.phone :is(#bag,#pgw) :is(#bagInfo,#pgwInfo).pinf .bagact .btn{min-height:0;padding:4px 8px;font-size:12px}
 #nest .nesttabs .btn,#nest .nbtns .btn,html.phone #nest .nesttabs .btn,html.phone #nest .nbtns .btn{padding:2px 10px;font-size:12px;min-height:0;line-height:1.5;border-radius:6px;max-width:none}
 #nest .nbtns{gap:6px}
 #nest .ngrid{grid-template-columns:repeat(auto-fill,34px);gap:3px}
@@ -1568,26 +1571,26 @@ html.phone #bag #bagInfo.pinf .bagact .btn{min-height:0;padding:4px 8px;font-siz
 #nest .nit{padding:2px 8px 2px 2px;gap:4px;font-size:11px}
 #nest .nit .bslot{width:28px;height:28px}
 #nest .nline{font-size:12px}
-#bagInfo.pinf .bagact{flex:0 0 auto;max-width:none;overflow-y:auto;max-height:118px}
-#bagInfo.pinf .bagact .btn,html.phone #bag #bagInfo.pinf .bagact .btn{width:100%;box-sizing:border-box;padding:8px 10px;font-size:14px;min-height:36px;line-height:1.15}
-html.phone #bag #bagInfo.pinf{max-height:130px}
-html.phone #bag #bagInfo.pinf>div:first-child{max-height:118px}
+:is(#bagInfo,#pgwInfo).pinf .bagact{flex:0 0 auto;max-width:none;overflow-y:auto;max-height:118px}
+:is(#bagInfo,#pgwInfo).pinf .bagact .btn,html.phone :is(#bag,#pgw) :is(#bagInfo,#pgwInfo).pinf .bagact .btn{width:100%;box-sizing:border-box;padding:8px 10px;font-size:14px;min-height:36px;line-height:1.15}
+html.phone :is(#bag,#pgw) :is(#bagInfo,#pgwInfo).pinf{max-height:130px}
+html.phone :is(#bag,#pgw) :is(#bagInfo,#pgwInfo).pinf>div:first-child{max-height:118px}
 
 /* v5_662 bag: details get the room, buttons are a small row under the text */
-#bag #bagInfo.pinf{flex-direction:column;align-items:stretch;gap:6px}
-#bag #bagInfo.pinf>div:first-child{flex:1 1 auto;min-height:0}
-#bag #bagInfo.pinf .bagact{flex:0 0 auto!important;flex-direction:row;flex-wrap:wrap;justify-content:flex-end;align-self:stretch;max-width:none;max-height:none;gap:6px}
-html.phone #bag #bagInfo.pinf .bagact .btn,#bag #bagInfo.pinf .bagact .btn{width:auto;flex:0 0 auto;min-height:28px;padding:3px 12px;font-size:12px}
-html.phone #bag #bagInfo.pinf{max-height:170px}
-html.phone #bag #bagInfo.pinf>div:first-child{max-height:120px}
-#bag.dleft .bagwin{height:min(100%,780px)}
-#bag.dleft .bwhero{display:flex;flex-direction:column;gap:8px;min-height:0}
-#bag.dleft .bwstage{aspect-ratio:auto;flex:0 0 auto;height:clamp(300px,48vh,440px);max-height:none}
-#bag.dleft .bwcol .bslot{width:clamp(40px,7vh,56px);height:clamp(40px,7vh,56px);margin:0 auto}
-#bag.dleft #bagInfo{flex:1 1 0;min-height:0;overflow-y:auto;align-content:flex-start}
-#bag.dleft #bagInfo.pinf{overflow:hidden}
-#bag.dleft #bagInfo.pinf>div:first-child{flex:1 1 0;max-height:none;font-size:13px}
-#bag.dleft #bagItems{max-height:none;min-height:0}
+:is(#bag,#pgw) :is(#bagInfo,#pgwInfo).pinf{flex-direction:column;align-items:stretch;gap:6px}
+:is(#bag,#pgw) :is(#bagInfo,#pgwInfo).pinf>div:first-child{flex:1 1 auto;min-height:0}
+:is(#bag,#pgw) :is(#bagInfo,#pgwInfo).pinf .bagact{flex:0 0 auto!important;flex-direction:row;flex-wrap:wrap;justify-content:flex-end;align-self:stretch;max-width:none;max-height:none;gap:6px}
+html.phone :is(#bag,#pgw) :is(#bagInfo,#pgwInfo).pinf .bagact .btn,:is(#bag,#pgw) :is(#bagInfo,#pgwInfo).pinf .bagact .btn{width:auto;flex:0 0 auto;min-height:28px;padding:3px 12px;font-size:12px}
+html.phone :is(#bag,#pgw) :is(#bagInfo,#pgwInfo).pinf{max-height:170px}
+html.phone :is(#bag,#pgw) :is(#bagInfo,#pgwInfo).pinf>div:first-child{max-height:120px}
+:is(#bag,#pgw).dleft .bagwin{height:min(100%,780px)}
+:is(#bag,#pgw).dleft .bwhero{display:flex;flex-direction:column;gap:8px;min-height:0}
+:is(#bag,#pgw).dleft .bwstage{aspect-ratio:auto;flex:0 0 auto;height:clamp(300px,48vh,440px);max-height:none}
+:is(#bag,#pgw).dleft .bwcol .bslot{width:clamp(40px,7vh,56px);height:clamp(40px,7vh,56px);margin:0 auto}
+:is(#bag,#pgw).dleft :is(#bagInfo,#pgwInfo){flex:1 1 0;min-height:0;overflow-y:auto;align-content:flex-start}
+:is(#bag,#pgw).dleft :is(#bagInfo,#pgwInfo).pinf{overflow:hidden}
+:is(#bag,#pgw).dleft :is(#bagInfo,#pgwInfo).pinf>div:first-child{flex:1 1 0;max-height:none;font-size:13px}
+:is(#bag,#pgw).dleft :is(#bagItems,#pgwItems){max-height:none;min-height:0}
 /* v5_246 forge: on every screen only the description scrolls; name / level / bar and the cost + Forge button stay fixed */
 #forge .bwside{min-height:0;overflow:hidden}
 #forge #fgInfo{display:flex;flex-direction:column;flex:1 1 auto;min-height:0;overflow:hidden;gap:6px}
@@ -1741,6 +1744,7 @@ html.phone #sysWin{width:min(300px,calc(100vw - 16px - env(safe-area-inset-left,
 #nest.petstab #nestBody>*{flex-shrink:0}
 #nest .pwb .btn,html.phone #nest .pwb .btn{padding:3px 10px;font-size:12px;min-height:0;line-height:1.5;border-radius:6px;max-width:none}
 #nest .pgr{position:relative;display:flex;gap:6px}
+
 #nest .pg{display:flex;flex-direction:column;align-items:center;width:42px;padding:4px 2px 2px;border-radius:8px;border:1px solid rgba(232,224,202,.2);background:rgba(0,0,0,.28);color:#e8e0ca;font:inherit;cursor:pointer}
 #nest .pg svg{width:24px;height:24px;opacity:.45}#nest .pg.on svg{opacity:1}
 #nest .pg>b{font-size:10px}
@@ -1783,6 +1787,7 @@ html.phone #sysWin{width:min(300px,calc(100vw - 16px - env(safe-area-inset-left,
 #petDep .pdw{width:min(420px,92vw);border:1px solid #2c4372;border-radius:12px;overflow:hidden;background:#0c1425;text-align:center}
 #petDep canvas{display:block;width:100%;height:min(240px,50vh)}#petDep b{display:block;padding:8px 10px}#petDep .btn{width:auto;min-height:0;padding:4px 18px;margin-bottom:8px}
 @media (orientation:portrait){#petLob{flex-direction:column;overflow-y:auto}#petLob .plsl,#petLob .plin{flex:0 0 auto;overflow:visible}}
+#nest .pgt .pghd{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:2px 14px}#nest .pgt .pghv{display:flex;gap:10px;margin-left:auto}#nest .pgt .pghv>span{display:flex;align-items:center;gap:3px}#nest .pgt .pghv svg{width:15px;height:15px}#nest .pgt .pghv i{font-style:normal}
 #nest .pgt .ok{color:#34e6a4}#nest .pgt .no{color:#ff8a7a}#nest .pgt small{color:#8d9aa2}
 </style>
 
@@ -2189,7 +2194,7 @@ html.phone #sysWin{width:min(300px,calc(100vw - 16px - env(safe-area-inset-left,
           </div>
         </div>
         <div class="bwside">
-          <div class="bagtop"><h2>Bag</h2><span id="bagCnt"></span></div>
+          <div class="bagtop"><h2>Bag</h2><span id="bagCnt"></span><button class="btn" id="bagPetGear" type="button">Pet Gear</button></div>
           <div id="bagCur">
             <div class="chip"><u></u><span class="cl">Coins</span><span id="coins">0</span></div>
             <div class="chip gold" title="Gold: premium currency. Exchange it for coins and ore at the Potion Merchant."><u></u><span class="cl">Gold</span><span id="gold">0</span></div>
@@ -2200,6 +2205,24 @@ html.phone #sysWin{width:min(300px,calc(100vw - 16px - env(safe-area-inset-left,
         </div>
       </div>
       <div class="bagbtns"><button class="btn pri" id="bagAuto" type="button" title="Wear the best piece in every slot (highest stats, then grade)">Auto-equip best</button><button class="btn" id="bagMulti" type="button" title="Select several spare gear pieces and sell them together">Sell multiple</button><button class="btn" id="bagClose" type="button">Close</button></div>
+    </div>
+  </div>
+
+  <div class="modal" id="pgw" hidden>
+    <div class="card panel bagwin">
+      <div id="pgwPets"></div>
+      <div class="bwbody">
+        <div class="bwhero">
+          <div class="bwstage"><div id="pgwHead"><b id="pgwName"></b><span id="pgwDesc"></span></div><button id="pgwPet" type="button" aria-label="Selected pet"></button><div class="bwcol bwl" id="pgwEq"></div></div>
+        </div>
+        <div class="bwside">
+          <div class="bagtop"><h2>Pet Gear Bag</h2><span id="pgwCnt"></span></div>
+          <div id="pgwCur"><div class="chip ore"><u></u><span class="cl">Ore</span><span id="pgwOre">0</span></div></div>
+          <div id="pgwItems"></div>
+          <div id="pgwInfo"></div>
+        </div>
+      </div>
+      <div class="bagbtns"><button class="btn pri" id="pgwAuto" type="button">Auto-equip best</button><button class="btn" id="pgwMulti" type="button">Salvage many</button><button class="btn" id="pgwClose" type="button">Close</button></div>
     </div>
   </div>
 
@@ -2301,7 +2324,61 @@ html.phone #sysWin{width:min(300px,calc(100vw - 16px - env(safe-area-inset-left,
 @keyframes xspin{to{transform:rotate(360deg)}}@keyframes xpulse{0%,100%{transform:scale(.7);opacity:.7}50%{transform:scale(1.25);opacity:1}}@keyframes xbar{0%{margin-left:-38%}100%{margin-left:100%}}
 @media (prefers-reduced-motion:reduce){#xfer .xg i,#xfer .xg b,#xfer .xr i{animation-duration:3s}}</style>
 <div id="xfer" hidden><div class="xb"><div class="xg"><i></i><i></i><i></i><b></b></div><div class="xt" id="xfT">Entering...</div><div class="xs" id="xfS">Opening the World Gate...</div><div class="xr"><i></i></div></div></div>
-<style>#netWall{position:fixed;left:0;top:0;right:0;bottom:0;z-index:2147482000;display:flex;align-items:center;justify-content:center;background:rgba(6,8,11,.82);color:#e8e0ca;font-family:'Marcellus SC',Georgia,serif;opacity:0;transition:opacity .25s;pointer-events:none;text-align:center}#netWall[hidden]{display:none}#netWall.on{opacity:1;pointer-events:auto}#netWall .nb{width:min(80vw,340px)}#netWall .ng{width:54px;height:54px;margin:0 auto 18px;border-radius:50%;border:3px solid rgba(232,224,202,.18);border-top-color:#ff4b38;animation:nwspin 1s linear infinite}#netWall .nt{font-size:22px;letter-spacing:.04em;margin-bottom:8px}#netWall .ns{font-family:Figtree,system-ui,sans-serif;font-size:14px;color:#a9b4bb;line-height:1.4}@keyframes nwspin{to{transform:rotate(360deg)}}</style>
+<style>#netWall{position:fixed;left:0;top:0;right:0;bottom:0;z-index:2147482000;display:flex;align-items:center;justify-content:center;background:rgba(6,8,11,.82);color:#e8e0ca;font-family:'Marcellus SC',Georgia,serif;opacity:0;transition:opacity .25s;pointer-events:none;text-align:center}#netWall[hidden]{display:none}#netWall.on{opacity:1;pointer-events:auto}#netWall .nb{width:min(80vw,340px)}#netWall .ng{width:54px;height:54px;margin:0 auto 18px;border-radius:50%;border:3px solid rgba(232,224,202,.18);border-top-color:#ff4b38;animation:nwspin 1s linear infinite}#netWall .nt{font-size:22px;letter-spacing:.04em;margin-bottom:8px}#netWall .ns{font-family:Figtree,system-ui,sans-serif;font-size:14px;color:#a9b4bb;line-height:1.4}@keyframes nwspin{to{transform:rotate(360deg)}}#pgw{z-index:30}#pgwPet{position:absolute;left:0;top:0;width:100%;height:100%;box-sizing:border-box;padding:0 0 0 46px;background:none;border:0;cursor:pointer}
+#pgwPet canvas{display:block;width:100%;height:100%}#pgwPet>svg{width:84%;height:84%}#pgw .bwcol{z-index:2}
+#pgw .bslot svg{width:82%;height:82%}
+#pgwPets{display:flex;gap:6px;overflow-x:auto;flex:0 0 auto;padding:2px 2px 6px;-webkit-overflow-scrolling:touch}
+#pgwPets button{position:relative;flex:none;width:52px;height:52px;padding:4px;border-radius:8px;border:1px solid #2a4a7a;background:rgba(10,24,48,.7);cursor:pointer}
+#pgwPets button.sel{border:2px solid #ffc43d;background:rgba(255,196,61,.16)}
+#pgwPets svg{width:100%;height:100%}
+#pgwPets b,#pgwPets i{position:absolute;font:700 9px var(--body);font-style:normal;line-height:1;text-shadow:0 1px 2px #000}
+#pgwPets b{left:3px;top:3px;color:#34e6a4}#pgwPets i{right:3px;bottom:3px;color:#fff}
+@media (orientation:landscape) and (max-height:520px){#pgwPets button{width:38px;height:38px;padding:2px}}
+#pgwHead{flex:0 0 auto;text-align:center;padding:2px 8px 6px}#pgwHead b{display:block;font-size:17px;color:#ffd36b}#pgwHead span{display:block;font-size:12px;line-height:1.35;color:#9fb0c8}
+html.phone #pgwHead{padding:0 4px 2px}html.phone #pgwHead b{font-size:12px}html.phone #pgwHead span{font-size:9.5px;line-height:1.2}
+#nest .pgs{display:flex;flex-wrap:wrap;align-items:center;gap:6px}
+#nest .pgs .bslot{position:relative;display:flex;flex-direction:column;align-items:center;justify-content:center;width:52px;height:52px;flex:none;aspect-ratio:auto;padding:0;border-radius:8px;cursor:pointer}
+#nest .pgs .bslot svg{width:82%;height:82%}
+#nest .pgs .bslot.empty{opacity:1;background:rgba(0,0,0,.28);border:1px dashed #5a7aaa;color:#8d9aa2}
+#nest .pgs .bslot.empty .sl{position:static;font-size:10px;font-weight:700}#nest .pgs .bslot.empty small{font-size:9px}
+#nest .pgs .btn{flex:1 1 140px}
+/* v5_677 pet gear details come first: they get their full height, the pet box takes what is left; the title sits inside the pet box */
+#pgw .bwhero{display:flex!important;flex-direction:column;gap:8px;min-height:0}
+#pgw .bwstage{position:relative;flex:1 1 0!important;height:auto!important;min-height:150px!important;max-height:none!important;aspect-ratio:auto!important}
+#pgw #pgwHead{position:absolute;left:0;right:0;top:0;z-index:3;pointer-events:none;padding:8px 8px 0;text-shadow:0 1px 3px #000}
+#pgw #pgwPet{padding-top:52px}
+#pgw #pgwInfo{flex:0 0 auto!important;max-height:none;overflow-y:auto;align-content:flex-start}
+#pgw.dleft #pgwInfo{max-height:calc(100% - 158px)}
+#pgw:not(.dleft) #pgwInfo{max-height:60%}
+#pgw:not(.dleft) .bwstage{min-height:130px!important}
+html.phone #pgw #pgwPet{padding-top:34px}html.phone #pgw #pgwHead{padding:3px 4px 0}
+/* v5_678 the gear column starts under the pet title; the three slots shrink together in a short box */
+#pgw .bwcol{top:60px!important;bottom:6px!important}
+#pgw .bwcol .bslot{flex:0 1 auto;height:30%!important;max-height:56px;min-height:0;width:auto!important;aspect-ratio:1!important;margin:0 auto}
+#pgw.dleft .bwstage{min-height:200px!important}#pgw.dleft #pgwInfo{max-height:calc(100% - 208px)}
+html.phone #pgw .bwcol{top:42px!important}
+/* v5_679 merged pet gear tiles */
+#nest .pgr{flex-wrap:wrap;align-items:stretch}
+#nest .pgr .pg{width:58px;height:62px;box-sizing:border-box;justify-content:space-between;cursor:pointer}
+#nest .pgr .pg>svg{width:36px;height:36px;opacity:1}
+#nest .pgr .pg.none{border-style:dashed}#nest .pgr .pg>em{font-style:normal;font-size:10px;color:#8d9aa2;margin-top:12px}
+#nest .pgr>.btn{flex:1 1 140px}
+/* v5_690 pet card: icon top left with the stats under it, small Pet Gear Bag button */
+#nest .pwc{align-items:flex-start}
+#nest .pwsd{flex:0 0 216px;min-width:0;display:flex;flex-direction:column;align-items:flex-start;gap:6px}
+#nest .pwsd .pwch{flex-direction:column;align-items:flex-start;max-width:100%}#nest .pwsd .pwch span{white-space:normal}
+html.phone #nest .pwsd{flex-basis:146px}
+#nest .pwst{width:100%;display:grid;grid-template-columns:1fr auto auto auto;gap:2px 5px;font-size:10.5px;color:#cfd8e3;white-space:nowrap}
+#nest .pwst b{color:#8d9aa2;font-weight:600;text-align:right;border-bottom:1px solid rgba(232,224,202,.16)}#nest .pwst span:not(:nth-child(4n+1)){text-align:right}#nest .pwst .all{color:#34e6a4;font-weight:700}
+html.phone #nest .pwst{font-size:10px;gap:2px 3px}
+/* v5_695 wider stat column; phones held upright keep the narrow one */
+@media (min-width:600px){html.phone #nest .pwsd{flex-basis:216px}#nest .pwst,html.phone #nest .pwst{font-size:11.5px;gap:3px 12px}}
+/* v5_692 My Pets tab is half as wide again (v5_693: fitted to the buttons, 960) and the pet buttons stay on one line where there is room */
+#nest.petstab .nestwin,html.phone #nest.petstab .nestwin{width:min(1000px,100%)}
+@media (min-width:600px){#nest .pwb{flex-wrap:nowrap}#nest .pwb .btn,html.phone #nest .pwb .btn{flex:0 0 auto;width:auto;white-space:nowrap}#nest .pwb .btn.ev,html.phone #nest .pwb .btn.ev{flex:0 1 auto;min-width:0;white-space:normal}#nest .pwb small{display:none}} /* Pet Food is already in the title bar */
+@media (min-width:600px) and (max-width:999px){#nest .pwb{gap:4px}#nest .pwb .btn,html.phone #nest .pwb .btn{padding:3px 7px;font-size:11px;letter-spacing:0}}
+#nest .pgr>.btn,html.phone #nest .pgr>.btn{flex:0 0 auto;width:auto;align-self:center;min-height:0;padding:6px 14px;font-size:12px;line-height:1.5;border-radius:6px}
+</style>
 <div id="netWall" hidden><div class="nb"><div class="ng"></div><div class="nt" id="nwT">Reconnecting…</div><div class="ns" id="nwS"></div></div></div>
   <div class="modal" id="title"><canvas id="wSky" aria-hidden="true"></canvas>
 <main>
@@ -2429,4 +2506,5 @@ var f=!document.getElementById('authBox').hidden?document.getElementById('emailI
 <script src="game.js"></script>
 <script src="tutorial.js"></script>
 
+<div id="petUpRes" role="status" hidden><b></b><small></small></div>
 </body></html>

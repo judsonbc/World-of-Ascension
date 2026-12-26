@@ -627,7 +627,7 @@ function make(sp,c){
   const mats=[];cur=mats;
   try{
     const root=G(null),B=G(root);
-    const info=BUILD[sp](B),size=sp===0?1:SIZE[c],K=(info.k||1)*size,hw=info.hc?Math.max(0,info.hc-(info.hh*.5+(info.hv||0))*K):0,   /* v5_549 extra lift (pet units) that holds the body centre at info.hc */fx=classFX(root,c,info.fr*size,info.hh*K+hw),fa={f:0,a:0,n:0},LUNGE=5.5*size;let lastT=null,fs=-1;
+    const info=BUILD[sp](B),size=sp===0?1:SIZE[c],K=(info.k||1)*size;let hw=info.hc?Math.max(0,info.hc-(info.hh*.5+(info.hv||0))*K):0,   /* v5_549 extra lift (pet units) that holds the body centre at info.hc */fx=classFX(root,c,info.fr*size,info.hh*K+hw),fa={f:0,a:0,n:0},LUNGE=5.5*size;let lastT=null,fs=-1;
     const sh=A(root,'disc',bas(0x000000,{transparent:true,opacity:.28,depthWrite:false}),[0,.15,0],info.fr*.78);
     B.scale.setScalar(K);B.position.y=hw;
     return{root,sp,c,h:info.hh*size,back:(info.bk||info.hh*.88)*K,fr:info.fr*size,   /* v5_521 back = height of the pet's back (model units x class size) for riding: seat height / mount scale */
@@ -643,6 +643,8 @@ function make(sp,c){
         updFX(fx,t)},
       rm:info.rm||null,rmK:K,   /* v5_547 body rhythm of the pet (tiger / wolf): y x rmK x the pet's world scale = metres the rider's body bobs */
       lift(){return info.liftNow?info.liftNow()*K:0},
+      /* v5_676 portrait views: a hovering pet keeps the class S gap to its ground ring, in proportion to its size */
+      nearGround(){if(!info.hc)return;const KS=(info.k||1)*SIZE[6];hw=Math.max(0,info.hc-(info.hh*.5+(info.hv||0))*KS)*K/KS;if(fx)fx.hh=info.hh*K+hw},
       setRide(k){if(info.setRide)info.setRide(k)},
       setFly(v){if(info.setFly)info.setFly(v)},
       dispose(){mats.forEach(m=>{try{m.dispose()}catch(e){}});if(info.dispose)info.dispose()}};
