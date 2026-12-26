@@ -2,7 +2,7 @@
 const PET_EX_MAX=3,PET_EX_H=[1,4,8],PET_RACE_DAY=5;
 let petExPick='',petAdvSnap='';
 function parsePetEx(a){return (Array.isArray(a)?a:[]).filter(x=>x&&petKeyClean(x.k)&&x.t>0&&PET_EX_H.includes(x.h)).slice(0,PET_EX_MAX).map(x=>({k:x.k,t:+x.t,h:x.h}))}
-function parsePetRc(o){return{d:(o&&o.d)|0,n:(o&&o.n)|0}}
+function parsePetRc(o){return{d:(o&&o.d)|0,n:(o&&o.n)|0}} /* also used for P.petAr (Pet Arena runs today) */
 const petExList=()=>P.petEx||(P.petEx=[]),petAway=k=>petExList().some(x=>x.k===k);
 function petExReward(k,h){const c=petParse(k).c,m=h*(1+petLvOf(k)/100);return{food:Math.round((1+c*.5)*m),ore:Math.round((2+c)*m),coins:Math.round((1+c*.5)*m)*potPrice()}}
 const petRewTxt=r=>r.food+' Food'+(r.ore?', '+r.ore+' Ore':'')+(r.coins?', '+r.coins.toLocaleString()+' coins':'');
@@ -72,21 +72,24 @@ function petExClaim(i){
   const r=petExReward(x.k,x.h),p=petParse(x.k);petExList().splice(i,1);petGive(r);
   say('Your '+petName(p.s,p.c)+' returned with '+petRewTxt(r)+'.','#9ee08a',6000);save();
 }
-const petRaceUsed=()=>{const d=Math.floor(Date.now()/864e5),o=P.petRc;return o&&o.d===d?o.n:0};
+const petRaceUsed=ar=>{const d=Math.floor(Date.now()/864e5),o=ar?P.petAr:P.petRc;return o&&o.d===d?o.n:0};
 /* v5_618 live races against players (petrace.go). The server moves the pets; this draws them. */
 let petRooms=[],petRoom=null,petFin=null;
-const petPr=(w,i)=>netSend({t:'prc',w,i:i|0,lv:Math.round(Math.min(100,(petStatMul(petLvOf(P.pet))*petGrowMul(P.pet)-1)*30))});
+/* lv = the pet's growth 0..100. The Arena also counts its Collar and Armor. */
+const petStr=ar=>Math.round(Math.max(0,Math.min(100,(petStatMul(petLvOf(P.pet))*petGrowMul(P.pet)*(ar?(petEqMul(P.pet,0)+petEqMul(P.pet,1))/2:1)-1)*(ar?50:30))))||0;
+const petPr=(w,i,ar)=>netSend({t:'prc',w,i:i|0,lv:petStr(ar)});
 function petRaceNet(m){
   if(m.t==='prk'){petLobCands=m.a;petLobUi();return}
   if(m.t==='pri'){petInviteUi(m);return}
-  if(m.t==='prs'){petRooms=m.rooms;petRoom=null}else if(m.t==='prl')petRoom=m;else{petRoom=null;petLobUi();petRaceDraw(m);if(m.t!=='prf')return;petRaceBanner(m,petRaceWin(m))}
+  if(m.t==='prs'){petRooms=m.rooms;petRoom=null}else if(m.t==='prl')petRoom=m;else{petRoom=null;petLobUi();if(m.ar)petArenaDraw(m);else petRaceDraw(m);if(m.t!=='prf')return;petRaceBanner(m,petRaceWin(m))}
   petLobUi();if(nestTab==='adv')nestRender();
 }
 /* v5_621 the race lobby, laid out like the Rift raid lobby: racer slots on the left, race info, rewards and Leave / Start on the right */
 let petLobCands=null;
+const petInvited=new Map(); /* 'lobby:player' -> when the invite was sent; it lasts as long as the invite popup (30 s) */
 function petInviteUi(m){
-  const d=nestEl('div');d.id='petInv';d.appendChild(nestEl('span','',m.n+' invites you to a pet race.'));
-  d.append(nestBtn('Join','pri',()=>{d.remove();if(P.pet)petPr(2,m.id);else say('Summon a pet first.','#8d9aa2')}),nestBtn('No','',()=>d.remove()));
+  const d=nestEl('div');d.id='petInv';d.appendChild(nestEl('span','',m.n+' invites you to a pet '+(m.ar?'arena fight':'race')+'.'));
+  d.append(nestBtn('Join','pri',()=>{d.remove();if(P.pet)petPr(2,m.id,m.ar);else say('Summon a pet first.','#8d9aa2')}),nestBtn('No','',()=>d.remove()));
   const old=$('petInv');if(old)old.remove();document.body.appendChild(d);setTimeout(()=>d.remove(),30000);
 }
 function petLobUi(){
@@ -103,12 +106,16 @@ function petLobUi(){
   }
   if(petLobCands){
     inf.appendChild(nestEl('b','','Invite a player'));
-    if(!petLobCands.length)inf.appendChild(nestEl('span','','Nobody with a summoned pet is free right now.'));
-    for(const q of petLobCands){const r=inf.appendChild(nestEl('div','plrow'));r.append(nestEl('span','',q.n+' \u00b7 Lv. '+q.lv),nestBtn('Invite','',()=>{petPr(6,q.id);say('Invite sent to '+q.n+'.','#8fd0ff')}))}
+    const free=petLobCands.filter(q=>!L.r.some(x=>x.id===q.id)); /* whoever has accepted leaves the list */
+    if(!free.length)inf.appendChild(nestEl('span','','Nobody with a summoned pet is free right now.'));
+    for(const q of free){
+      const key=L.id+':'+q.id,sent=Date.now()-(petInvited.get(key)||0)<30000,r=inf.appendChild(nestEl('div','plrow'));
+      r.append(nestEl('span','',q.n+' \u00b7 Lv. '+q.lv),nestBtn(sent?'Invited':'Invite','',()=>{petPr(6,q.id);petInvited.set(key,Date.now());say('Invite sent to '+q.n+'.','#8fd0ff');petLobUi();setTimeout(petLobUi,30100)},sent));
+    }
     inf.appendChild(nestBtn('Back','',()=>{petLobCands=null;petLobUi()}));return;
   }
-  const ban=inf.appendChild(nestEl('div','plban'));ban.append(nestEl('b','','Recruiting Race'),nestEl('span','','Rift strip \u00b7 2 to 6 racers \u00b7 Public'));
-  inf.appendChild(nestEl('div','plrow','Rewarded races left today: '+(PET_RACE_DAY-petRaceUsed())+' / '+PET_RACE_DAY));
+  const ban=inf.appendChild(nestEl('div','plban'));ban.append(nestEl('b','',L.ar?'Pet Arena \u00b7 pets only':'Recruiting Race'),nestEl('span','',L.ar?'Arena (World 0) \u00b7 2 to 6 pets \u00b7 last pet standing wins':'Rift strip \u00b7 2 to 6 racers \u00b7 Public'));
+  inf.appendChild(nestEl('div','plrow','Rewarded '+(L.ar?'fights':'races')+' left today: '+(PET_RACE_DAY-petRaceUsed(L.ar))+' / '+PET_RACE_DAY));
   const au=inf.appendChild(nestEl('div','plrow','Auto-Start When Full')).appendChild(nestBtn(L.auto?'On':'Off',L.auto?'pri':'',()=>petPr(7),!lead));au.setAttribute('aria-pressed',!!L.auto);
   const c=petParse(L.r.find(x=>x.id===L.you).pet).c+1;
   for(const [n,food,ore,coin] of [['1st place',5,3*c,2*c*potPrice()],['2nd place',2,0,0],['3rd and below',1,0,0]]){
@@ -119,16 +126,16 @@ function petLobUi(){
   bt.append(nestBtn('Leave','',()=>petPr(3)),nestBtn('Start','pri',()=>petPr(4),!lead||L.r.length<2));
 }
 function petRaceWin(m){
-  const at=m.r.find(x=>x.id===m.you);if(!at||petRaceUsed()>=PET_RACE_DAY)return;
+  const at=m.r.find(x=>x.id===m.you);if(!at||petRaceUsed(m.ar)>=PET_RACE_DAY)return;
   const c=petParse(at.pet).c+1,r=at.pl===1?{food:5,ore:3*c,coins:2*c*potPrice()}:{food:at.pl===2?2:1,ore:0,coins:0};
-  P.petRc={d:Math.floor(Date.now()/864e5),n:petRaceUsed()+1};petGive(r);say('Pet race: you finished #'+at.pl+' and won '+petRewTxt(r)+'.','#ffd36b',6000);save();return petRewTxt(r);
+  P[m.ar?'petAr':'petRc']={d:Math.floor(Date.now()/864e5),n:petRaceUsed(m.ar)+1};petGive(r);say((m.ar?'Pet Arena':'Pet race')+': you finished #'+at.pl+' and won '+petRewTxt(r)+'.','#ffd36b',6000);save();return petRewTxt(r);
 }
 /* v5_628 winners banner over the finished race; the race view leaves by itself after a few seconds or with Close */
 function petRaceBanner(m,won){
   const v=petR3;if(!v||v.id!==m.id)return;
   setTimeout(()=>{
     if(petR3!==v)return;
-    const b=v.el.appendChild(nestEl('div','prwin'));b.appendChild(nestEl('h3','','Race results'));
+    const b=v.el.appendChild(nestEl('div','prwin'));b.appendChild(nestEl('h3','',m.ar?'Arena results':'Race results'));
     for(const x of [...m.r].sort((a,c)=>a.pl-c.pl)){
       const row=b.appendChild(nestEl('div',(x.pl===1?'w1':'')+(x.id===m.you?' me':'')));
       row.append(nestEl('span','',['\ud83e\udd47','\ud83e\udd48','\ud83e\udd49'][x.pl-1]||'#'+x.pl),nestEl('span','',x.n));
@@ -155,7 +162,7 @@ function petWorldGrab(wi,strip){
     deco.forEach((d,ix)=>{if(LOW&&ix%3)return;const r=decoR(d,true,kit);if(r>0)solid.push({x:d.x-C,y:C-d.y,rx:r,ry:r})});
     for(const q of bld)solid.push({x:q.x-C,y:C-q.y,rx:q.hw,ry:q.hh||q.hw});
     const types=TYPES,look=(p,boss)=>{const d=at(p);let k=0;while(k<8&&d>=ZD[k])k++;const t=types[boss?boss.ti:k],a={t,col:boss?boss.c:t.c,boss:!!boss,r:boss?30:t.r};return{ti:Math.max(0,types.indexOf(a.t)),col:a.col,boss:a.boss,size:a.r*(a.boss?1.15:1)}};
-    return{wg,fog,solid,look,boss:BOSSES,gh:(x,z)=>{const c=v=>Math.max(0,Math.min(h.N,Math.round((v+h.S)/h.c)));return h.h[c(z)*(h.N+1)+c(x)]}};
+    return{wg,fog,solid,look,hub:T3.hub,boss:BOSSES,gh:!h?()=>0:(x,z)=>{const c=v=>Math.max(0,Math.min(h.N,Math.round((v+h.S)/h.c)));return h.h[c(z)*(h.N+1)+c(x)]}};
   }finally{
     ({curWorld,RIM,TYPES,ZONES,BOSSES,STRIP,worldGen,hfn}=g);P.sel=g.sel;P.pend=g.pend;Object.assign(T3,t3);
     arrs.forEach((a,i)=>{a.length=0;for(const x of keep[i])a.push(x)});buildDecoGrid();buildBldGrid();
@@ -320,19 +327,20 @@ function petRaceDraw(m){
   v.head.textContent=m.map+(m.t==='prf'?' | '+[...m.r].sort((a,b)=>a.pl-b.pl).map(x=>x.pl+'. '+x.n).join('   '):me.x?' | '+(m.sw?'BOSS SLAM! | ':'')+'You are #'+(1+m.r.filter(x=>x.x>me.x).length)+' of '+m.r.length+' | '+Math.round(me.x*100)+'%':' | Get ready...')+(v.head.dataset.err?' | 3D is not available on this device':'');
 }
 const petLeft=t=>{const m=Math.ceil((t-Date.now())/6e4);return m<=0?'Ready':m>=60?Math.floor(m/60)+' h '+m%60+' m':m+' m'};
-const petAdvState=()=>petExList().map(x=>petLeft(x.t)).join()+'#'+petRaceUsed()+'#'+P.pet;
+const petAdvState=()=>petExList().map(x=>petLeft(x.t)).join()+'#'+petRaceUsed()+'#'+petRaceUsed(true)+'#'+P.pet;
 function nestAdvUi(b){
   petAdvSnap=petAdvState();
   const row=(title,sub)=>{const d=nestEl('div','pwk');d.append(nestEl('b','',title),nestEl('small','',sub));b.appendChild(d);return d};
   const nm=k=>{const p=petParse(k);return petName(p.s,p.c)};
-  b.appendChild(nestEl('div','pwh','Pet race lobby ('+(PET_RACE_DAY-petRaceUsed())+' rewards left today)'));
   const has=P.pet&&petsObj()[P.pet]>0;
   if(petRoom){
-    row('You are in a race lobby',petRoom.r.length+' / 6 racers').appendChild(nestBtn('Open','pri',()=>petLobUi()));
-  }else{
-    const d=row(has?nm(P.pet):'No pet summoned',has?'Create a race or join one':'Summon a pet in My Pets to race');
-    d.appendChild(nestBtn('Create','pri',()=>petPr(1),!has));d.appendChild(nestBtn('Refresh','',()=>petPr(0)));
-    for(const r of petRooms)row(r.n+"'s race",r.c+' / 6').appendChild(nestBtn('Join','',()=>petPr(2,r.id),!has));
+    b.appendChild(nestEl('div','pwh',petRoom.ar?'Pet Arena lobby':'Pet race lobby'));
+    row(petRoom.ar?'You are in an arena lobby':'You are in a race lobby',petRoom.r.length+' / 6 pets').appendChild(nestBtn('Open','pri',()=>petLobUi()));
+  }else for(const ar of [true,false]){ /* v5_664 the pet-only arena above the races */
+    b.appendChild(nestEl('div','pwh',(ar?'Pet Arena (':'Pet race lobby (')+(PET_RACE_DAY-petRaceUsed(ar))+' rewards left today)'));
+    const d=row(has?nm(P.pet):'No pet summoned',has?(ar?'Pets only, on the Arena map':'Create a race or join one'):'Summon a pet in My Pets to '+(ar?'fight':'race'));
+    d.appendChild(nestBtn('Create','pri',()=>petPr(1,ar?1:0,ar),!has));d.appendChild(nestBtn('Refresh','',()=>petPr(0)));
+    for(const r of petRooms.filter(r=>!!r.ar===ar))row(r.n+(ar?"'s fight":"'s race"),r.c+' / 6').appendChild(nestBtn('Join','',()=>petPr(2,r.id,ar),!has));
   }
   b.appendChild(nestEl('div','pwh','Expeditions ('+petExList().length+' / '+PET_EX_MAX+')'));
   petExList().forEach((x,i)=>row(nm(x.k),petLeft(x.t)+' | brings '+petRewTxt(petExReward(x.k,x.h)))

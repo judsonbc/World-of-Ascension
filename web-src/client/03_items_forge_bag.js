@@ -359,19 +359,34 @@ function bagItems(){
   for(const it of bagArr()){const q=GEAR.find(z=>z.k===it.slot);a.push({id:'s_'+it.u,n:gearName(q,it),v:1,t:'G'+it.g,r:RAR[it.r].cls||'rare',ic:ICONS[q.k](RAR[it.r].c),d:statTxt(it.st,0,null)+'. Sells for '+oreOf(it)+' ore.'+(it.set>0?' Set piece: sell it only if you do not need it.':''),stored:it,set:it.set|0})}
   return petBagItems(a);
 }
-function sellStored(u){const A=bagArr(),i=A.findIndex(x=>x.u===u);if(i<0)return;const it=A[i],q=GEAR.find(z=>z.k===it.slot),ore=oreOf(it);A.splice(i,1);P.ore+=ore;bagLog('Sold '+gearName(q,it)+' \u2192 '+ore+' ore','#7fe0ee');bagSel=null;bagConfirm=null;save();renderBag()}
+/* item lock: a locked piece (it.lk) cannot be sold, traded or listed on the market */
+function lockBtn(o,redraw){const b=document.createElement('button');b.type='button';b.className='btn';b.textContent=o.lk?'Unlock':'Lock';
+  b.addEventListener('click',()=>{if(o.lk)delete o.lk;else o.lk=1;bagConfirm=null;save();redraw()});return b}
+function lockBadge(el){const s=document.createElement('span');s.className='lkb';s.textContent='\u{1F512}';el.appendChild(s)}
+/* compare: rolled stats of a spare piece minus the worn piece of the same slot (the forge level belongs to the slot, so it is left out) */
+function cmpBox(it){
+  const o=P.gear[it.slot],a=it.st,b=o.g>0?o.st:{},box=document.createElement('div');box.className='cmp';
+  const h=document.createElement('div');h.textContent=o.g>0?'Compared with worn (G'+o.g+', '+RAR[o.r].n+'):':'No dropped piece worn in this slot:';box.appendChild(h);
+  let n=0;
+  for(const k of new Set([...Object.keys(a),...Object.keys(b)])){
+    const d=fmtSt(k,(a[k]||0)-(b[k]||0));if(!d)continue;n++;
+    const s=document.createElement('span');s.className=d>0?'up':'dn';s.textContent=(d>0?'\u25B2 +':'\u25BC \u2212')+Math.abs(d)+STAT_LBL[k];box.appendChild(s)}
+  if(!n){const s=document.createElement('span');s.textContent='Same stats';box.appendChild(s)}
+  if((it.set|0)!==(o.set|0)){const s=document.createElement('div');s.textContent='Set bonuses differ and are not counted above.';box.appendChild(s)}
+  return box}
+function sellStored(u){const A=bagArr(),i=A.findIndex(x=>x.u===u);if(i<0||A[i].lk)return;const it=A[i],q=GEAR.find(z=>z.k===it.slot),ore=oreOf(it);A.splice(i,1);P.ore+=ore;bagLog('Sold '+gearName(q,it)+' \u2192 '+ore+' ore','#7fe0ee');bagSel=null;bagConfirm=null;save();renderBag()}
 function sellMany(){const A=bagArr();let n=0,ore=0;
-  for(let i=A.length-1;i>=0;i--){const it=A[i];if(bagPick.has(it.u)){ore+=oreOf(it);n++;A.splice(i,1)}}
+  for(let i=A.length-1;i>=0;i--){const it=A[i];if(bagPick.has(it.u)&&!it.lk){ore+=oreOf(it);n++;A.splice(i,1)}}
   if(n){P.ore+=ore;bagLog('Sold '+n+' piece'+(n>1?'s':'')+' \u2192 '+ore.toLocaleString()+' ore','#7fe0ee');say('Sold '+n+' piece'+(n>1?'s':'')+' for '+ore.toLocaleString()+' ore.','#7fe0ee',5000);save()}
   bagPick.clear();bagConfirm=null;bagSel=null;renderBag()}
 /* v5_487 a bag item built from a worn slot (keeps the set tag); setScore = gearScore, +25% for set pieces so Auto-equip best does not break a set by accident */
-const itemOf=(o,slot,u)=>{const it={slot,g:o.g,r:o.r,st:o.st,col:RAR[o.r].c,u};if(o.set>0)it.set=o.set;return it};
+const itemOf=(o,slot,u)=>{const it={slot,g:o.g,r:o.r,st:o.st,col:RAR[o.r].c,u};if(o.set>0)it.set=o.set;if(o.lk)it.lk=1;return it};
 const setScore=o=>gearScore(o)*(o.set>0?1.25:1);
 function equipStored(u){const A=bagArr(),i=A.findIndex(x=>x.u===u);if(i<0)return;const it=A[i],o=P.gear[it.slot];
   if(it.set>0&&!setUsable(it.set)){say(setLockMsg(it.set),'#ffc43d',6000);return} /* v5_492 world lock */
   const q=GEAR.find(z=>z.k===it.slot),oldName=o.g>0?gearName(q,o):'';
   if(o.g>0)A[i]=itemOf(o,it.slot,it.u);else A.splice(i,1);
-  o.g=it.g;o.r=it.r;o.st=it.st;if(it.set>0)o.set=it.set;else delete o.set;bagSel=o.g>0&&oldName?'s_'+it.u:null;bagConfirm=null;
+  o.g=it.g;o.r=it.r;o.st=it.st;if(it.set>0)o.set=it.set;else delete o.set;if(it.lk)o.lk=1;else delete o.lk;bagSel=o.g>0&&oldName?'s_'+it.u:null;bagConfirm=null;
   say('Equipped '+gearName(q,it)+(oldName?'. '+oldName+' is in your bag (selected). Tap Equip to wear it again.':'.'),it.col,7000);bagLog('Equipped '+gearName(q,it)+(oldName?'; '+oldName+' \u2192 bag':''),it.col);
   save();renderBag();if(!$('forge').hidden)renderForge()}
 /* v5_76 Unequip: the worn piece goes back to the bag (selected), the slot keeps its forge level. A weapon / robe slot falls back to the plain Blade / Robe.
@@ -379,7 +394,7 @@ function equipStored(u){const A=bagArr(),i=A.findIndex(x=>x.u===u);if(i<0)return
 function unequipGear(k){
   const q=GEAR.find(z=>z.k===k),o=q&&P.gear[k];if(!o||o.g<=0)return;
   const nm=gearName(q,o),it=itemOf(o,k,bagUid++);
-  bagArr().push(it);o.g=0;o.r=0;o.st={};delete o.set;
+  bagArr().push(it);o.g=0;o.r=0;o.st={};delete o.set;delete o.lk;
   P.hp=Math.min(P.hp,maxHp());P.qi=Math.min(P.qi,maxQi());
   bagSel='s_'+it.u;bagConfirm=null;
   say('Unequipped '+nm+'. It is in your bag (selected).',it.col,5000);bagLog('Unequipped '+nm,it.col);
@@ -396,7 +411,7 @@ function autoEquipBest(){
     if(bi<0)continue;
     const it=A[bi],had=o.g>0;
     if(had)A[bi]=itemOf(o,q.k,it.u);else A.splice(bi,1);
-    o.g=it.g;o.r=it.r;o.st=it.st;if(it.set>0)o.set=it.set;else delete o.set;done.push(gearName(q,it));
+    o.g=it.g;o.r=it.r;o.st=it.st;if(it.set>0)o.set=it.set;else delete o.set;if(it.lk)o.lk=1;else delete o.lk;done.push(gearName(q,it));
   }
   bagSel=null;bagConfirm=null;
   if(done.length){say('Auto-equipped: '+done.join(', ')+'.','#ffc43d',7000);bagLog('Auto-equipped '+done.length+' piece'+(done.length>1?'s':''),'#ffc43d');save()}
@@ -405,6 +420,7 @@ function autoEquipBest(){
 }
 function snapSeen(){bagSeen={};for(const it of bagItems())bagSeen[it.id]=it.v}
 function renderBag(){
+  placeBagInfo();
   petCombValidate();const items=bagItems(),total=BAG_CAP;
   if(!bagSeen)snapSeen();
   if(bagSel&&!items.some(i=>i.id===bagSel))bagSel=null;
@@ -412,7 +428,7 @@ function renderBag(){
   $('bagLv').textContent='Lv. '+P.lvl;
   const pick=it=>{
     if(petComb&&!bagMulti&&petCombTap(it))return;
-    if(bagMulti){if(!it.stored){say('Only spare gear in your bag can be sold.','#8d9aa2',2500);return}const u=it.stored.u;bagPick.has(u)?bagPick.delete(u):bagPick.add(u);bagConfirm=null;renderBag();return}
+    if(bagMulti){if(!it.stored){say('Only spare gear in your bag can be sold.','#8d9aa2',2500);return}if(it.stored.lk){say('That piece is locked. Unlock it to sell it.','#8d9aa2',2500);return}const u=it.stored.u;bagPick.has(u)?bagPick.delete(u):bagPick.add(u);bagConfirm=null;renderBag();return}
     if(bagSel!==it.id)bagConfirm=null;bagSel=it.id;renderBag()};
   const mkSlot=it=>{
     const b=document.createElement('button');b.type='button';
@@ -421,6 +437,7 @@ function renderBag(){
     if(it.pet&&P.pet===it.pet.key){const ad=document.createElement('span');ad.className='pout';ad.textContent='OUT';b.appendChild(ad);b.classList.add('pout-on');b.title=it.n+' - summoned, Lv '+petLvOf(it.pet.key)} /* v5_604 */
     const q=document.createElement('span');q.className='q';q.textContent=it.t;b.appendChild(q);
     if(it.set>0&&setOk(it.set)){const sg=document.createElement('span');sg.className='stg';sg.textContent='SET';sg.style.background=SETS[it.set-1].c;b.appendChild(sg);sg.textContent='SET '+it.set;b.classList.add('isset');b.style.setProperty('--setc',SETS[it.set-1].c);b.title=it.n+' - set '+it.set+' gear'} /* v5_651, number v5_652 */
+    if((it.stored&&it.stored.lk)||(it.eq&&it.id.slice(0,2)==='g_'&&P.gear[it.id.slice(2)].lk))lockBadge(b);
     b.addEventListener('click',()=>pick(it));return b};
   /* equipped gear around the avatar: left and right columns */
   const SIDE_L=['wpn','wpn2','glove','brace','ring','belt'],SIDE_R=['ear','neck','robe','legs','boot'];
@@ -451,16 +468,16 @@ function renderBag(){
   $('bagMulti').classList.toggle('on',bagMulti);$('bagMulti').textContent=bagMulti?'Done selecting':'Sell multiple';
   if(petComb&&!bagMulti)petCombPanel(info);else
   if(bagMulti){
-    const A=bagArr();for(const u of [...bagPick])if(!A.some(x=>x.u===u))bagPick.delete(u);
+    const A=bagArr();for(const u of [...bagPick])if(!A.some(x=>x.u===u&&!x.lk))bagPick.delete(u);
     let ore=0;for(const it of A)if(bagPick.has(it.u))ore+=oreOf(it);const n=bagPick.size;
     const d=document.createElement('div'),sm=document.createElement('small');
     sm.textContent=bagConfirm==='multi'?'Sell '+n+' piece'+(n>1?'s':'')+'? You get +'+ore.toLocaleString()+' ore ('+P.ore.toLocaleString()+' \u2192 '+(P.ore+ore).toLocaleString()+'). This cannot be undone.'
-      :(n?n+' selected \u00b7 '+ore.toLocaleString()+' ore':'Tap spare gear to tick it. Select all skips set gear. Equipped gear and potions cannot be selected.');
+      :(n?n+' selected \u00b7 '+ore.toLocaleString()+' ore':'Tap spare gear to tick it. Select all skips set gear. Locked gear cannot be selected. Equipped gear and potions cannot be selected.');
     d.appendChild(sm);info.appendChild(d);
     const w=document.createElement('div');w.className='bagact wrap';
     const mk=(t,c,f,dis)=>{const b=document.createElement('button');b.type='button';b.className='btn'+(c?' '+c:'');b.textContent=t;b.disabled=!!dis;b.addEventListener('click',f);w.appendChild(b)};
     if(bagConfirm==='multi'){mk('Confirm sell','pri',sellMany);mk('Cancel','',()=>{bagConfirm=null;renderBag()})}
-    else{mk('Select all','',()=>{for(const it of A)if(!(it.set>0))bagPick.add(it.u);renderBag()},!A.some(x=>!(x.set>0))); /* v5_651 set gear is never ticked by Select all */mk('Clear','',()=>{bagPick.clear();renderBag()},!n);mk('Sell selected ('+n+')','pri',()=>{bagConfirm='multi';renderBag()},!n)}
+    else{mk('Select all','',()=>{for(const it of A)if(!(it.set>0)&&!it.lk)bagPick.add(it.u);renderBag()},!A.some(x=>!(x.set>0)&&!x.lk)); /* v5_651 set gear is never ticked by Select all */mk('Clear','',()=>{bagPick.clear();renderBag()},!n);mk('Sell selected ('+n+')','pri',()=>{bagConfirm='multi';renderBag()},!n)}
     info.appendChild(w);
   }else
   if(!sel){const e=document.createElement('span');e.style.color='#8d9aa2';e.textContent='Tap an item to see what it does.';info.appendChild(e)}
@@ -468,6 +485,7 @@ function renderBag(){
     const d=document.createElement('div'),nm=document.createElement('b');nm.textContent=sel.n+(sel.pot?' \u00d7 '+sel.v:'');
     nm.style.color=sel.pot?POTS[sel.pot].c:'#e8e0ca';d.appendChild(nm);
     const sm=document.createElement('small');sm.textContent=sel.d;d.appendChild(sm);
+    if(sel.stored)d.appendChild(cmpBox(sel.stored));
     if(sel.set>0&&setOk(sel.set)){const bx=document.createElement('div');bx.innerHTML=setTipHTML(sel.set);d.appendChild(bx.firstChild)} /* v5_487 set bonuses with a tick on the active ones */
     info.appendChild(d);
     if(sel.stored){const u=sel.stored.u,w=document.createElement('div');w.className='bagact';
@@ -482,10 +500,11 @@ function renderBag(){
         const e=document.createElement('button'),b=document.createElement('button');e.type=b.type='button';
         e.className='btn';e.textContent=(sel.set>0&&!setUsable(sel.set))?'Equip (sealed)':'Equip';if(sel.set>0&&!setUsable(sel.set))e.style.opacity='.55';e.addEventListener('click',()=>equipStored(u));
         b.className='btn pri';b.textContent='Sell to ore';b.addEventListener('click',()=>{bagConfirm=u;renderBag()});
-        w.appendChild(e);w.appendChild(b);
+        b.disabled=!!sel.stored.lk;if(b.disabled)b.textContent='Locked';
+        w.appendChild(e);w.appendChild(lockBtn(sel.stored,renderBag));w.appendChild(b);
       }
       info.appendChild(w)}
-    if(sel.eq&&sel.id.slice(0,2)==='g_'){const k=sel.id.slice(2),w=document.createElement('div'),b=document.createElement('button');w.className='bagact';b.type='button';b.className='btn';b.textContent='Unequip';b.addEventListener('click',()=>unequipGear(k));w.appendChild(b);info.appendChild(w)}
+    if(sel.eq&&sel.id.slice(0,2)==='g_'){const k=sel.id.slice(2),w=document.createElement('div'),b=document.createElement('button');w.className='bagact';b.type='button';b.className='btn';b.textContent='Unequip';b.addEventListener('click',()=>unequipGear(k));w.appendChild(b);w.appendChild(lockBtn(P.gear[k],renderBag));info.appendChild(w)}
     if(sel.egg||sel.pet)petBagActions(sel,info);
     {const ba=info.querySelector('.bagact'),cb=$('bagClose'),wd=cb&&cb.offsetWidth;if(ba&&wd)ba.style.flexBasis='min('+wd+'px,55%)'} /* v5_243: buttons right of the description, as wide as Close */
     if(sel.pot){const k=sel.pot,b=document.createElement('button');b.type='button';b.className='btn pri';b.textContent=pot[k]>0?Math.ceil(pot[k])+'s':(k==='tp'&&P.tp>0?'...':'Use');b.disabled=pot[k]>0;b.addEventListener('click',()=>{usePot(k);renderBag()});info.appendChild(b);
@@ -526,6 +545,7 @@ function renderWh(){
       b.className='bslot '+(RAR[it.r].cls||'rare')+(whSel===it.u?' sel':'');b.title=gearName(q,it);b.innerHTML=ICONS[q.k](RAR[it.r].c);
       const t=document.createElement('span');t.className='q';t.textContent='G'+it.g;b.appendChild(t);
       if(it.set>0&&setOk(it.set)){const sg=document.createElement('span');sg.className='stg';sg.textContent='SET';sg.style.background=SETS[it.set-1].c;b.appendChild(sg)}
+      if(it.lk)lockBadge(b);
       b.addEventListener('click',()=>{whSel=it.u;renderWh()});el.appendChild(b);
     }
   };
@@ -535,14 +555,19 @@ function renderWh(){
   if(!it){const e=document.createElement('span');e.style.color='#8d9aa2';e.textContent='Tap a piece to move it between the bag and the Warehouse.';info.appendChild(e);return}
   const q=GEAR.find(z=>z.k===it.slot),d=document.createElement('div'),nm=document.createElement('b');
   nm.textContent=gearName(q,it);nm.style.color=RAR[it.r].c;d.appendChild(nm);
-  const sm=document.createElement('small');sm.textContent=statTxt(it.st,0,null);d.appendChild(sm);
+  const sm=document.createElement('small');sm.textContent=statTxt(it.st,0,null);d.appendChild(sm);d.appendChild(cmpBox(it));
   if(it.set>0&&setOk(it.set)){const bx=document.createElement('div');bx.innerHTML=setTipHTML(it.set);d.appendChild(bx.firstChild)}
   info.appendChild(d);
   const b=document.createElement('button');b.type='button';b.className='btn pri';b.textContent=inW?'Withdraw to bag':'Store in Warehouse';
-  b.addEventListener('click',()=>whMove(it.u,!inW));info.appendChild(b);
+  b.addEventListener('click',()=>whMove(it.u,!inW));info.appendChild(lockBtn(it,()=>{renderWh();if(!$('bag').hidden)renderBag()}));info.appendChild(b);
 }
 $('bWare').addEventListener('click',openWh);$('whClose').addEventListener('click',closeWh);$('whAll').addEventListener('click',whStoreAll);
 $('wh').addEventListener('pointerdown',e=>{if(e.target===$('wh'))closeWh()});
+/* v5_662 larger screens: the item details sit under the avatar (left), where there is room; small screens keep them under the grid */
+const bagWide=window.matchMedia('(min-width:641px) and (min-height:521px)');
+function placeBagInfo(){const left=bagWide.matches&&!document.documentElement.classList.contains('phone');
+  document.querySelector(left?'#bag .bwhero':'#bag .bwside').appendChild($('bagInfo'));$('bag').classList.toggle('dleft',left)}
+if(bagWide.addEventListener)bagWide.addEventListener('change',placeBagInfo);
 function closeBag(){$('bag').hidden=true;bagConfirm=null;petComb=null;bagMulti=false;bagPick.clear();snapSeen()}
 function toggleBag(){if(!started)return;const b=$('bag');if(b.hidden){b.hidden=false;renderBag()}else closeBag()}
 $('bBag').addEventListener('click',toggleBag);$('bagAuto').addEventListener('click',autoEquipBest);$('bagMulti').addEventListener('click',()=>{bagMulti=!bagMulti;bagPick.clear();bagConfirm=null;renderBag()});$('bagClose').addEventListener('click',closeBag);

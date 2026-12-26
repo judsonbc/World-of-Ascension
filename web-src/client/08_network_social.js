@@ -334,6 +334,16 @@ function peerPower(q){
   const atk=Math.round((10+q.lvl*3.5+peerStat(q,'atk'))*(1+peerForgePct(q,'atk'))*(1+ri*.12));
   const def=Math.round((q.lvl*3+peerStat(q,'def'))*(1+peerForgePct(q,'def'))*(1+ri*.04)*(cb.def||1));
   return Math.round(atk*6+def*4+q.mh*.25)}
+/* v5_663 bonus list of each set another player is wearing, counted from the gear they share (not from your own world unlocks) */
+function pgSetBoxes(q){const r={},out=[];
+  for(const g of GEAR){const o=q.eq&&q.eq[g.k];if(o&&setOk(o.set|0)){const e=r[o.set]||(r[o.set]={n:0,lv:1e9});e.n++;e.lv=Math.min(e.lv,o.lv|0)}}
+  for(const id of Object.keys(r).map(Number).sort((a,b)=>r[b].n-r[a].n||b-a)){const e=r[id],S=SETS[id-1],box=frEl('div','setbox');
+    const t=frEl('b','',S.n+' Set ');t.style.color=S.c;box.appendChild(t);box.appendChild(frEl('span','setn',e.n+' / '+SET_COUNTS[SET_COUNTS.length-1]+' worn'));
+    for(const L of setLines(id,setPower(e.lv))){const on=e.n>=L.n;box.appendChild(frEl('div','setl'+(on?' on':''),(on?'\u2714 ':'\u25CB ')+L.n+' pieces: '+L.t))}
+    out.push(box)}
+  return out}
+function pgSetLine(q){const r={};for(const g of GEAR){const o=q.eq&&q.eq[g.k];if(o&&setOk(o.set|0))r[o.set]=(r[o.set]||0)+1}
+  const a=Object.keys(r).sort((x,y)=>r[y]-r[x]||y-x).map(id=>SETS[id-1].n+' \u00d7'+r[id]);return a.length?' \u00b7 Sets: '+a.join(', '):''}
 function pgRender(){
   const box=$('pgear'),q=NET.peers.get(PG.id);
   if(PG.id<0||!q){box.hidden=true;box.innerHTML='';PG.id=-1;return}
@@ -347,6 +357,7 @@ function pgRender(){
     if(o.col)d.style.setProperty('--rc',o.col);
     if(o.ic)s.innerHTML=o.ic;else s.appendChild(frEl('span','sl',o.slotLetter));
     d.appendChild(s);
+    if(o.set>0&&setOk(o.set)){const c=SETS[o.set-1].c,sg=frEl('span','stg','SET '+o.set);sg.style.background=c;s.appendChild(sg);s.classList.add('isset');s.style.setProperty('--setc',c)}
     const t=frEl('div','pgt'),nm=frEl('div','pgn'),a=frEl('span','',o.name);if(o.col)a.style.color=o.col;nm.appendChild(a);
     if(o.ic)nm.appendChild(frEl('span','pgl','+'+o.lv));t.appendChild(nm);
     t.appendChild(frEl('div','pgr',o.sub));
@@ -354,13 +365,14 @@ function pgRender(){
     d.appendChild(t);body.appendChild(d)};
   for(const k of PG_ORDER){
     const g=GEAR.find(z=>z.k===k),o=q.eq&&q.eq[k];
-    if(o){n++;add({ic:ICONS[k](RAR[o.r].c),cls:RAR[o.r].cls||'rare',name:gearName(g,o),lv:o.lv,col:RAR[o.r].c,sub:RAR[o.r].n+' \u00b7 Grade '+o.g+' \u00b7 '+g.n,stats:pgStats(o.st,o.lv,g)})}
+    if(o){n++;add({ic:ICONS[k](RAR[o.r].c),cls:RAR[o.r].cls||'rare',name:gearName(g,o),lv:o.lv,col:RAR[o.r].c,sub:RAR[o.r].n+' \u00b7 Grade '+o.g+' \u00b7 '+g.n,set:o.set|0,stats:pgStats(o.st,o.lv,g)})}
     else if(k==='wpn'&&q.wlv>0){n++;add({ic:ICONS.blade('#ffc43d'),cls:'epic',name:'Primary Weapon (Blade)',lv:q.wlv,col:'#ffc43d',sub:'Starting blade \u00b7 forge level +'+q.wlv,stats:corePctArr(GQ.wpn,forgeFrac(q.wlv),q.wlv)})}
     else if(k==='robe'&&q.alv>0){n++;add({ic:ICONS.robe('#ffc43d'),cls:'epic',name:'Robe',lv:q.alv,col:'#ffc43d',sub:'Starting robe \u00b7 forge level +'+q.alv,stats:corePctArr(GQ.robe,forgeFrac(q.alv),q.alv)})}
     else add({slotLetter:g.ic,name:g.n,sub:'Empty'});
   }
+  body.append(...pgSetBoxes(q));
   pw.textContent='\u26A1 Power '+peerPower(q).toLocaleString();
-  sub.textContent='Lv. '+q.lvl+(cls?' \u00b7 '+cls.n:'')+' \u00b7 HP '+q.mh.toLocaleString()+' \u00b7 '+n+'/'+PG_ORDER.length+' equipped';
+  sub.textContent='Lv. '+q.lvl+(cls?' \u00b7 '+cls.n:'')+' \u00b7 HP '+q.mh.toLocaleString()+' \u00b7 '+n+'/'+PG_ORDER.length+' equipped'+pgSetLine(q);
   body.scrollTop=scr;
 }
 window.addEventListener('resize',()=>{const b=$('pgear');if(b&&!b.hidden){b.style.left='';b.style.top='';b.style.transform=''}});

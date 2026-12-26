@@ -1,3 +1,31 @@
+v5_668  PET LOBBY INVITES (web-src/client/03_pets_nest_adventure.js, web/game.js, VERSION; client only)
+  - Pet Arena and race lobby: the Invite button reads "Invited" after you tap it (for 30 s), and a player who accepts leaves the list. Run build.bat.
+
+v5_667  PET ARENA: FASTER IN AND OUT (petarena.go, web-src/client/03_pets_nest_arena.js, web/game.js, VERSION; client and server)
+  - Pets move much faster, charge their opponent, strike, and spring back out. Run build.bat and restart the server.
+
+v5_666  PET ARENA: SMOOTHER PET MOVEMENT (petarena.go, web-src/client/03_pets_nest_arena.js, web/game.js, VERSION; client and server)
+  - No more side-stepping: pets face where they run, move at an even speed, circle and weave much less, and dodge with a hop back. Run build.bat and restart the server.
+
+v5_665  PET ARENA: SKILLS, DODGE, MOVEMENT, EFFECTS (petarena.go, petrace.go, web-src/client/03_pets_nest_arena.js, web/index.html, web/game.js, VERSION; client and server)
+  - Signature skill every 6 s: Frantic Peck, Inferno, Blessing, Flame Dive, Pounce (stuns), Howl. Pets dodge, circle, dash and leap; ranged pets back off.
+  - Hit bursts, slashes, fire pillars, shockwaves, projectile trails, dust, stun stars, KO blast and camera shake. Run build.bat and restart the server.
+
+v5_664  PET ARENA (petarena.go, petarena_test.go, petrace.go, web-src/client/03_pets_nest_arena.js + 03_pets_nest_adventure.js, 01_core.js, 03_pets.js, web/index.html, web/game.js, VERSION; client and server)
+  - Pet Nest > Adventures > Pet Arena: a pets-only free-for-all for 2 to 6 players on the Arena (World 0) map. Last pet standing wins. Same lobby and invites as pet races.
+  - Pets fight by themselves. Class and growth (level, evolution, bond, Collar, Armor) count; each species fights differently. Sudden death after 30 s, limit 75 s.
+  - 5 rewarded fights a day, counted apart from races, with the same prizes. The normal PvP Arena is unchanged. Run build.bat and restart the server.
+
+v5_663  INSPECT SHOWS SET GEAR (web-src/client/08_network_social.js, web/index.html, web/game.js, VERSION; client only)
+  - Set pieces get their coloured frame and SET number, and each worn set lists its bonuses with the active ones ticked.
+
+v5_662  BAG: ITEM DETAILS GET THE ROOM (web-src/client/03_items_forge_bag.js, web/index.html, web/game.js, VERSION; client only)
+  - Larger screens: details sit under the avatar. Item buttons are a small row under the text on every screen.
+
+v5_661  ITEM LOCK AND COMPARE (web-src/client/01_core.js, 03_items_forge_bag.js, 09_trade_market.js, web/index.html, web/game.js, VERSION; client only)
+  - Lock / Unlock on spare, worn and Warehouse gear. Locked pieces cannot be sold, traded or listed on the market. The lock stays with the piece and is saved.
+  - Spare and Warehouse pieces show each stat gained or lost against the worn piece.
+
 v5_660  DUMMY COPY IS A DUEL SIMULATION (dummystats.go, game.go, web-src/client/04_dummy.js, 02_combat.js, 08_network_social.js, web/game.js, VERSION; client and server)
   - Hits on a copied friend or clan mate use the PvP rules: their DEF, dodge, crit EVA, crit DMG cut, PvP DMG cut, per-hit cap, class balance, Iron Guardian guard.
   - They do not fight back. Each player must log in once on this version to share all stats. Run go test, then build.bat and restart the server.

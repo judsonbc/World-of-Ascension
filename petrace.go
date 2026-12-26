@@ -3,7 +3,10 @@ package main
 // v5_618 PET RACES: lobbies and a live race between players. The server moves the pets; clients only draw.
 // Client -> {"t":"prc","w":op,"i":lobby,"lv":strength}  op 0 list, 1 create, 2 join, 3 leave, 4 start (leader).
 
-import "math/rand"
+import (
+	"math"
+	"math/rand"
+)
 
 const petRaceMax = 6
 
@@ -17,15 +20,18 @@ type petRacer struct {
 	lv, ps    int
 	x, sp     float64
 	place     int
-	next      int     // next monster in this lane
+	next      int // next monster in this lane
 	ob        []float64
-	stun, hop float64 // seconds left knocked down / jumping
-	after     bool    // v5_622 still has to jump over the monster that knocked it down
+	stun, hop float64    // seconds left knocked down / jumping
+	after     bool       // v5_622 still has to jump over the monster that knocked it down
+	f         *paFighter // v5_664 Pet Arena only
 }
 type petRoom struct {
 	id, mapI, tick, done int
 	on                   bool
 	auto                 bool
+	ar                   bool        // v5_664 true = Pet Arena fight, false = race
+	ev                   [][4]int    // v5_664 hits since the last message: from, to, amount, kind
 	slam                 float64     // seconds until the boss slams (0 = idle)
 	r                    []*petRacer // r[0] is the leader while waiting
 }
@@ -61,7 +67,23 @@ func (m *petRoom) msg(t string) map[string]interface{} {
 		if q.p != nil {
 			id = q.p.id
 		}
+		if m.ar {
+			o := map[string]interface{}{"id": id, "n": q.name, "pet": q.pet, "pl": q.place, "lv": q.lv, "ps": q.ps}
+			if f := q.f; f != nil {
+				o["x"], o["y"], o["h"], o["mh"], o["foe"] = math.Round(f.x), math.Round(f.y), f.hp, f.max, f.foe
+				o["st"], o["rg"] = f.stun > 0, f.rage > 0
+			}
+			list = append(list, o)
+			continue
+		}
 		list = append(list, map[string]interface{}{"id": id, "n": q.name, "pet": q.pet, "x": q.x, "pl": q.place, "st": q.stun > 0, "hp": q.hop > 0, "lv": q.lv, "ps": q.ps, "ob": q.ob})
+	}
+	if m.ar {
+		ev := m.ev
+		if ev == nil {
+			ev = [][4]int{}
+		}
+		return map[string]interface{}{"t": t, "id": m.id, "r": list, "ar": true, "auto": m.auto, "ev": ev, "s": math.Max(0, float64(m.tick)/tickHz), "rush": paRush, "limit": paLimit}
 	}
 	d := &riftDefs[m.mapI]
 	return map[string]interface{}{"t": t, "id": m.id, "r": list, "strip": riftStripShape(riftGeo), "auto": m.auto, "map": d.name, "wi": d.wi, "bi": d.bi, "sw": m.slam > 0,
@@ -76,6 +98,7 @@ func (m *petRoom) push(t string) {
 			q.p.send(jsonBytes(o))
 		}
 	}
+	m.ev = nil // each hit is sent once
 }
 
 func (h *Hub) petRaceList(p *Player) {
@@ -88,7 +111,7 @@ func (h *Hub) petRaceList(p *Player) {
 	rooms := []map[string]interface{}{}
 	for _, m := range h.petRooms {
 		if !m.on && len(m.r) < petRaceMax {
-			rooms = append(rooms, map[string]interface{}{"id": m.id, "n": m.r[0].name, "c": len(m.r)})
+			rooms = append(rooms, map[string]interface{}{"id": m.id, "n": m.r[0].name, "c": len(m.r), "ar": m.ar})
 		}
 	}
 	p.send(jsonBytes(map[string]interface{}{"t": "prs", "rooms": rooms}))
@@ -128,7 +151,7 @@ func (h *Hub) onPetRace(p *Player, in *inMsg) {
 				h.petRooms = map[int]*petRoom{}
 			}
 			h.petRoomSeq++
-			h.petRooms[h.petRoomSeq] = &petRoom{id: h.petRoomSeq, mapI: rand.Intn(len(riftDefs)), r: []*petRacer{me}}
+			h.petRooms[h.petRoomSeq] = &petRoom{id: h.petRoomSeq, mapI: rand.Intn(len(riftDefs)), ar: in.I == 1, r: []*petRacer{me}}
 		} else if to := h.petRooms[in.I]; to != nil && !to.on && len(to.r) < petRaceMax {
 			to.r = append(to.r, me)
 			to.push("prl")
@@ -156,7 +179,7 @@ func (h *Hub) onPetRace(p *Player, in *inMsg) {
 	case 6: // invite player in.I
 		for _, q := range h.players {
 			if m != nil && !m.on && q.id == in.I {
-				q.send(jsonBytes(map[string]interface{}{"t": "pri", "id": m.id, "n": p.name}))
+				q.send(jsonBytes(map[string]interface{}{"t": "pri", "id": m.id, "n": p.name, "ar": m.ar}))
 			}
 		}
 		return
@@ -223,11 +246,15 @@ func (m *petRoom) run(dt float64) {
 }
 
 func (m *petRoom) start() {
-	for m.mapI = rand.Intn(len(riftDefs)); riftDefs[m.mapI].dg; { // Rift maps only
-		m.mapI = rand.Intn(len(riftDefs))
-	}
-	for _, q := range m.r {
-		q.ob = petScatter()
+	if m.ar {
+		m.arenaStart()
+	} else {
+		for m.mapI = rand.Intn(len(riftDefs)); riftDefs[m.mapI].dg; { // Rift maps only
+			m.mapI = rand.Intn(len(riftDefs))
+		}
+		for _, q := range m.r {
+			q.ob = petScatter()
+		}
 	}
 	m.on, m.tick = true, -5*tickHz // v5_654 5 s countdown (keep equal to petRaceCount in the client)
 	m.push("prg")
@@ -243,8 +270,14 @@ func (h *Hub) petRaceStep(dt float64) {
 		if m.tick <= 0 {
 			continue
 		}
-		m.run(dt)
-		if m.done == len(m.r) {
+		over := false
+		if m.ar {
+			over = m.arena(dt)
+		} else {
+			m.run(dt)
+			over = m.done == len(m.r)
+		}
+		if over {
 			m.push("prf")
 			delete(h.petRooms, id)
 		} else if m.tick%2 == 0 {

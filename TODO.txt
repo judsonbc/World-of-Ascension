@@ -58,6 +58,7 @@ Combat and replay
 Collecting and building
 [ ] Monster Codex: kill counts unlock lore, small permanent bonuses and titles.  [monsters, achievements]
 [ ] Skill and gear loadouts: save 2-3 setups and switch with one tap outside combat.  [Skill Book, forge, bag]
+[ ] Item lock and compare: coded (v5_661), play-test pending. Protects gear from sale, trade and market; shows stat differences. The auto-salvage filter must skip locked pieces.  [bag, forge]
 [ ] Auto-salvage filter: choose which grades turn into ore by themselves.  [bag, forge ore]
 [ ] Cooking and fishing: fishing spots in each realm, meals that give short buffs.  [mining, potions, realms]
 
