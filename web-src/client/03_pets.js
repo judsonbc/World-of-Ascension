@@ -7,7 +7,7 @@ const EGG_SPECIAL_CHANCE=20;                                    /* % chance a ha
 const PET_CLS=['F','E','D','C','B','A','S'],PET_CLS_COL=['#c4cdd2','#5aa9ff','#c07bff','#ff6a4a','#ffb02e','#4de3b0','#ff7ae0'],PET_CLS_SLOT=['cm','','pu','epic','leg','pa','ps'];
 const PET_UP=[20,16,12,8,4,2];                                    /* % chance to combine class i + class i into class i+1 (v5_482 x4: F>E 20, E>D 16, D>C 12, C>B 8, B>A 4, A>S 2; original 5 / 4 / 3 / 2 / 1 / .5) */
 const PET_SP=[{n:'Chicken',col:'#f3e6c4'},{n:'Dragon',col:'#f4b6cc'},{n:'Fairy',col:'#ff9ad5'},{n:'Phoenix',col:'#ff7a2a'},{n:'Tiger',col:'#ffb347'},{n:'Wolf',col:'#b9a38a'}];
-P.eggs=0;P.pets={};P.petLv={};P.petEv={};P.petBd={};P.petEq={};P.petEx=[];P.petRc={};P.petAr={};P.pet=null;P.pf=null;P.mnt=false; /* P.pet = key of the summoned pet ('s:c') or null; P.pf = where it is (follows you) */
+P.eggs=0;P.pets={};P.petLv={};P.petEv={};P.petBd={};P.petEq={};P.petBag=[];P.petGr={};P.petEx=[];P.petRc={};P.petAr={};P.pet=null;P.pf=null;P.mnt=false; /* P.pet = key of the summoned pet ('s:c') or null; P.pf = where it is (follows you) */
 let petComb=null; /* combine mode: {a:'s:c' first pet, b:'s:c' second pet or null} */
 const petKey=(s,c)=>s+':'+c,petParse=k=>{const a=k.split(':');return{s:a[0]|0,c:a[1]|0}};
 const petsObj=()=>P.pets||(P.pets={});
@@ -17,7 +17,7 @@ const petStacks=()=>Object.keys(petsObj()).filter(k=>petsObj()[k]>0).length;
 const petName=(s,c)=>s===0?'Chicken':PET_SP[s].n+' [Class '+PET_CLS[c]+']';
 const petCol=(s,c)=>s===0?PET_SP[0].col:PET_CLS_COL[c];
 function petAdd(s,c,n){const o=petsObj(),k=petKey(s,c);o[k]=(o[k]||0)+n}
-function petTake(s,c,n){const o=petsObj(),k=petKey(s,c);o[k]=(o[k]||0)-n;if(o[k]<=0){delete o[k];if(P.petLv)delete P.petLv[k];if(P.petEv)delete P.petEv[k];if(P.petBd)delete P.petBd[k];if(P.petEq)delete P.petEq[k]}} /* v5_601 the last copy of a type is gone: its level goes with it */
+function petTake(s,c,n){const o=petsObj(),k=petKey(s,c);o[k]=(o[k]||0)-n;if(o[k]<=0){delete o[k];if(P.petLv)delete P.petLv[k];if(P.petEv)delete P.petEv[k];if(P.petBd)delete P.petBd[k];petGrReturn(k);if(P.petEq)delete P.petEq[k]}} /* v5_601 the last copy of a type is gone: its level goes with it */
 function parsePets(o){const out={};if(o&&typeof o==='object')for(const k in o){const p=petParse(k);if(p.s<0||p.s>=PET_SP.length||p.c<0||p.c>=PET_CLS.length)continue;if(p.s===0&&p.c!==0)continue;const n=Math.min(99999,o[k]|0);if(n>0)out[petKey(p.s,p.c)]=n}return out}
 /* ---- icons ---- */
 ICONS.egg=()=>svgW('<path d="M32 5C20 5 11 28 11 40c0 12 9 19 21 19s21-7 21-19C53 28 44 5 32 5z" fill="#f4ecd8" stroke="#8a7a56" stroke-width="2"/><circle cx="24" cy="38" r="4" fill="#ffc43d"/><circle cx="39" cy="30" r="3.5" fill="#7fb0e8"/><circle cx="36" cy="47" r="4" fill="#e88aa8"/><path d="M20 22q4-9 10-12" stroke="#fff" stroke-width="3" fill="none" opacity=".7" stroke-linecap="round"/>');
@@ -210,7 +210,7 @@ function petMeleeStep(f,m,dt){ /* v5_284 SMOOTH MELEE: the pet keeps ONE slot on
    The SUMMONED pet earns PET_XP_SHARE of the progress you make: every EXP you gain counts as (EXP / EXP needed for your level) player levels, and the pet gets that fraction x PET_XP_SHARE.
    Pet level L -> L+1 needs petLvNeed(L) of those units (tune the two numbers), so it stays the same speed whatever your own level is. The class caps the level (PET_LV_CAP in 01_core.js: F 10 ... S 100).
    Each level: +PET_LV_STAT_K stats given to you and +PET_LV_ATK_K attack damage. The level belongs to the pet TYPE (species + class), shared by every copy of it. Saved as pl in the save. */
-const PET_XP_SHARE=.5,petLvNeed=l=>.4+.05*l;
+const PET_XP_SHARE=.5,petLvNeed=l=>4+.5*l; /* v5_681 x10 (was .4+.05*l) */
 function parsePetLv(o,pets){const out={};if(o&&typeof o==='object')for(const k in o){if(!(pets&&pets[k]>0))continue;const p=petParse(k);if(p.s<0||p.s>=PET_SP.length||p.c<0||p.c>=PET_CLS.length)continue;const e=o[k];if(!e||typeof e!=='object')continue;const cap=PET_LV_CAP[p.c],lv=Math.max(1,Math.min(cap,e.lv|0)),xp=+e.xp;out[k]={lv,xp:lv>=cap||!isFinite(xp)?0:Math.max(0,Math.min(xp,petLvNeed(lv)))}}return out}
 function petAddUnits(k,u){ /* adds EXP units to the pet type k, levels it up inside its class cap; returns the level before and after */
   const p=petParse(k),cap=PET_LV_CAP[p.c],o=(P.petLv||(P.petLv={}))[k]||(P.petLv[k]={lv:1,xp:0}),from=o.lv;
@@ -227,10 +227,10 @@ function petAddBond(k,v){
 function petGainXp(n){
   const k=P.pet;if(!k||!(n>0)||!(petsObj()[k]>0))return;
   petAddBond(k,1);
-  const r=petAddUnits(k,n/Math.max(1,expNext())*PET_XP_SHARE);
+  const r=petAddUnits(k,n/Math.max(1,expNext())*PET_XP_SHARE*(1+petGrStat(k,'xp')/100));
   if(r.to>r.from)petLvUp(k,r.from,r.to);
 }
-/* v5_602 PET FOOD (potion key 'pf' in P.pots, stock / shop / drops in 03_items_forge_bag.js + 02_combat.js): each one is PET_FOOD_U EXP units, the same units as petLvNeed(L) (.45 at level 1, 5.35 at level 99),
+/* v5_602 PET FOOD (potion key 'pf' in P.pots, stock / shop / drops in 03_items_forge_bag.js + 02_combat.js): each one is PET_FOOD_U EXP units, the same units as petLvNeed(L) (4.5 at level 1, 53.5 at level 99),
    so a level-1 pet needs 2 foods per level and a level-99 pet 18. Fed to the SUMMONED pet; nothing is used up when the pet is already at its class cap. */
 const PET_FOOD_U=.3,ICON_PF=()=>svgW('<path d="M10 30h44q-1 20-22 24Q11 50 10 30z" fill="#b9854f" stroke="#5a3a18" stroke-width="2"/><ellipse cx="32" cy="30" rx="22" ry="6" fill="#d9a46a" stroke="#5a3a18" stroke-width="2"/><circle cx="22" cy="24" r="5" fill="#9a5a2a" stroke="#4a2a0c" stroke-width="1.5"/><circle cx="33" cy="20" r="5.5" fill="#b8723a" stroke="#4a2a0c" stroke-width="1.5"/><circle cx="43" cy="25" r="5" fill="#9a5a2a" stroke="#4a2a0c" stroke-width="1.5"/><path d="M20 38q12 8 24 0" stroke="#7a4a20" stroke-width="2" fill="none" opacity=".6"/>');
 ICONS.pf=ICON_PF;
@@ -255,7 +255,7 @@ function petLvUp(k,from,to){
   petValidate();P.hp=Math.min(P.hp,maxHp());save();if(!$('bag').hidden)renderBag();
 }
 function parsePetEv(o,pets){const out={};if(o&&typeof o==='object')for(const k in o)if(o[k]&&pets&&pets[k]>0)out[k]=1;return out}
-const petEvCost=k=>{const food=PET_EV_FOOD[petParse(k).c];return{food,coins:food*potPrice()}};
+const petEvCost=k=>{const food=PET_EV_FOOD[petParse(k).c];return{food,coins:food*5*potPrice()}}; /* v5_688 coins x50 of the old price (food is already x10) */
 function petEvolve(k){
   const p=petParse(k),cap=PET_LV_CAP[p.c],q=petEvCost(k);
   if(!(petsObj()[k]>0)||petEvolved(k))return;
@@ -267,12 +267,24 @@ function petEvolve(k){
 }
 function parsePetEq(o,pets){const out={};if(o&&typeof o==='object')for(const k in o)if(Array.isArray(o[k])&&pets&&pets[k]>0)out[k]=PET_EQ.map((e,i)=>clamp(o[k][i]|0,0,PET_EQ_MAX));return out}
 const petEqCost=(k,i)=>{const l=petEqLv(k,i);return{ore:PET_EQ_ORE[l],coins:PET_EQ_COIN[l]*potPrice()}};
+let petUpT=0;
+function petUpPop(ok,nm,lv){ /* v5_684 small SUCCESS / FAILED popup over the Pet Nest; does not block taps and hides after ~1.7 s */
+  const e=$('petUpRes');if(!e)return;
+  e.className=ok?'ok':'bad';e.firstChild.textContent=ok?'SUCCESS':'FAILED';
+  e.lastChild.textContent=ok?'Pet '+nm+' upgraded to +'+lv:'Pet '+nm+' stays +'+lv+' \u00b7 materials lost';
+  e.hidden=false;e.style.animation='none';void e.offsetWidth;e.style.animation='frPop .25s ease-out';
+  clearTimeout(petUpT);petUpT=setTimeout(()=>{e.hidden=true},1700);
+}
 function petEqUp(k,i){
   if(!(petsObj()[k]>0)||petEqLv(k,i)>=PET_EQ_MAX)return;
+  if(!(P.petGr&&P.petGr[k]&&P.petGr[k][i])){say('Equip a '+PET_EQ[i].n+' before upgrading that slot.','#8d9aa2',4000);return}
   const q=petEqCost(k,i);
   if(P.ore<q.ore||P.coins<q.coins){say('This upgrade needs '+q.ore+' Darksteel Ore and '+q.coins.toLocaleString()+' coins.','#8d9aa2',5000);return}
-  P.ore-=q.ore;P.coins-=q.coins;const a=(P.petEq||(P.petEq={}))[k]||(P.petEq[k]=[0,0,0]);a[i]++;P.hp=Math.min(P.hp,maxHp());
-  say('Pet '+PET_EQ[i].n+' is now level '+a[i]+'.','#ffd36b',4000);SFX('levelup');save();if(!$('bag').hidden)renderBag();
+  P.ore-=q.ore;P.coins-=q.coins;
+  if(Math.random()*100>=PET_EQ_CHANCE[petEqLv(k,i)]){ /* v5_683 a failed upgrade burns the materials and keeps the level */
+    say('Pet '+PET_EQ[i].n+' upgrade failed. Materials lost, level '+petEqLv(k,i)+' kept.','#ff4b38',4000);SFX('fail');petUpPop(false,PET_EQ[i].n,petEqLv(k,i));save();if(!$('bag').hidden)renderBag();return}
+  const a=(P.petEq||(P.petEq={}))[k]||(P.petEq[k]=[0,0,0]);a[i]++;P.hp=Math.min(P.hp,maxHp());
+  say('Pet '+PET_EQ[i].n+' is now level '+a[i]+'.','#ffd36b',4000);SFX('levelup');petUpPop(true,PET_EQ[i].n,a[i]);save();if(!$('bag').hidden)renderBag();
 }
 function petLvLine(s,c){
   const k=petKey(s,c),L=petLvOf(k),cap=PET_LV_CAP[c],o=P.petLv&&P.petLv[k],pc=o&&L<cap?Math.min(99,Math.floor(o.xp/petLvNeed(L)*100)):0,sks=PET_SK[s]||[];
@@ -360,7 +372,7 @@ function petFight(dt){
     if(!b)return;
     f.tgt=b;petTgt=b;
     if(petCd>0||dist(f.x,f.y,b.x,b.y)>b.r+PET_HIT_REACH)return; /* still running up to it, or recovering */
-    petCd=F.iv;petFightAt=time;petAtkN++;
+    petCd=F.iv/(1+petGrStat(P.pet,'aspd')/100);petFightAt=time;petAtkN++;
     const d=Math.max(1,Math.round(petHitDmg()*(.9+rnd()*.2)));if(b.isPl)petHitPl(b,d);else if(hitMonster(b,d,false)>0)monHitFx(b,false,false,f.x,f.y); /* v5_380 the enemy recoils away from the pet */
     spark(b.x,b.y,F.col,8,150,.35,3);
     return;
@@ -369,7 +381,7 @@ function petFight(dt){
   if(petCd>0||moving)return; /* v5_283 no attacks while you are moving */
   const b=petPickFoe();
   if(!b)return;
-  petCd=F.iv;petFightAt=time;petAtkN++;petTgt=b;
+  petCd=F.iv/(1+petGrStat(P.pet,'aspd')/100);petFightAt=time;petAtkN++;petTgt=b;
   const base=petHitDmg(),one=(m,mul)=>{const d=Math.max(1,Math.round(base*(mul||1)*(.9+rnd()*.2)));if(m.isPl)return petHitPl(m,d)>0?d:0;if(hitMonster(m,d,false)>0)monHitFx(m,false,false,f.x,f.y);return d};
   sigLine(f.x,f.y,b.x,b.y,F.col,6);spark(b.x,b.y,F.col,8,150,.35,3);
   const d=one(b);

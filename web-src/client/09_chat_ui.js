@@ -5,7 +5,8 @@ const CMDHELP=[
  'Stats:  /lvl N  \u00b7 /exp N  \u00b7 /coins N  \u00b7 /ore N  \u00b7 /pots N  \u00b7 /gear [grade] [common|rare|epic|legendary] [count] \u00b7 /set list|status|clear|wear|1-10 ...',
  'Reset:  /coinsreset (coins to 0)  \u00b7 /orereset (ore to 0)  \u00b7 /walletreset (both)   also /coins reset  \u00b7 /ore reset',
  'Pets:  /pet [species] [class] [count] (species: chicken dragon fairy phoenix tiger wolf random \u00b7 class: F E D C B A S)  \u00b7 /egg [count]  \u00b7 /petreset (remove every pet and egg)',
- 'Pet equipment:  /petgear (show)  \u00b7 /petgear [collar|armor|charm|all] 0-5|max [every]  \u00b7 /petgear reset [every]',
+ 'Pet equipment:  /petgear (show)  \u00b7 /petgear [collar|armor|charm|all] 0-10|max [every]  \u00b7 /petgear reset [every]',
+ 'Pet gear drops:  /petgear give [collar|armor|charm|all] [rarity|random] [grade] [count]  \u00b7 /petgear bag  \u00b7 /petgear clear',
  'Forge:  /forge (show levels)  \u00b7 /forge [slot|all] 0-'+FORGE_MAX+' (set forge level)  \u00b7 /forgereset [slot|all] (back to 0)  \u00b7 slots: wpn wpn2 robe ear neck ring brace glove belt legs boot',
  'View:  /minimap 500-'+3080*MAP_K+' | max | min (radar range, default 2000; max = full map radius)',
  'Party:  /invite name [rift|dungeon]  \u00b7 /accept  \u00b7 /decline  \u00b7 /leave  \u00b7 /p message or the Party chat tab  \u00b7 leader: /ptype rift|dungeon  \u00b7 /kick name  \u00b7 /leader name  \u00b7 /disband  (Rift party = 5 players, Dungeon party = 15)',
@@ -81,6 +82,16 @@ const CMDS={
   petgear(a){
     const usage=()=>say('Usage: /petgear [collar|armor|charm|all] 0-'+PET_EQ_MAX+'|max [every]   or  /petgear reset [every]','#ff4b38');
     let slot=-1,lv=null,every=false;
+    const sub1=String(a[0]||'').toLowerCase(),redraw=()=>{P.hp=Math.min(P.hp,maxHp());save();if(!$('bag').hidden)renderBag();if(!$('pgw').hidden)petBagRender()};
+    if(sub1==='bag'){petBagOpen();return}
+    if(sub1==='clear'){const n=(P.petBag||[]).length;P.petBag=[];redraw();say('Removed '+n+' spare pet gear piece(s). Worn pieces stay.','#ffc43d');return}
+    if(sub1==='give'){ /* v5_670: /petgear give [slot|all] [rarity|random] [grade] [count] */
+      let s=-1,r=-1;const num=[];
+      for(const w0 of a.slice(1)){const w=String(w0).toLowerCase(),i=PET_EQ.findIndex(e=>e.n.toLowerCase()===w);
+        if(i>=0)s=i;else if(w in RARNAME)r=RARNAME[w];else if(/^\d+$/.test(w))num.push(parseInt(w,10));else if(w!=='all'&&w!=='random'){say('Usage: /petgear give [collar|armor|charm|all] [rarity|random] [grade 1-'+NW+'] [count]','#ff4b38');return}}
+      const g=clamp(num.length?num[0]:Math.max(1,curWorld),1,NW),n=clamp(num.length>1?num[1]:1,1,20),b=P.petBag||(P.petBag=[]);let made=0;
+      for(let c=0;c<n;c++)for(const i of s<0?[0,1,2]:[s])if(b.length<PET_BAG_CAP){b.push(rollPetGear(g,.5,r<0?rollRarity():r,i));made++}
+      redraw();say('Added '+made+' grade '+g+' pet gear piece(s)'+(b.length>=PET_BAG_CAP?' (bag full).':'.'),'#ffc43d');return}
     for(const w0 of a){const w=String(w0).toLowerCase(),i=PET_EQ.findIndex(e=>e.n.toLowerCase()===w);
       if(i>=0)slot=i;else if(w==='all')slot=-1;else if(w==='every')every=true;
       else if(w==='max')lv=PET_EQ_MAX;else if(w==='reset')lv=0;

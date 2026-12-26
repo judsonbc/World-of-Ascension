@@ -51,6 +51,7 @@ function wbNet(m){
     case 'wbrw':{
       const r={c:Math.max(0,+m.c||0),o:Math.max(0,+m.o||0),p:Math.max(0,m.p|0),tp:Math.max(0,m.tp|0),e:Math.max(0,m.e|0)*EGG_MULT,g:m.g===undefined?-1:m.g|0,gl:Array.isArray(m.gl)?m.gl.slice(0,8).map(x=>Math.max(0,Math.min(3,x|0))):[]};
       let t=dqPay(r);for(const f of r.gl)t+=(t?', ':'')+dqGear(f); /* v5_580 Rift: one gear piece per entry of gl (its rarity floor) */
+      if(r.gl.length){const it=rollPetGear(Math.max(1,curWorld===ARENA?1:curWorld),.3+rnd()*.5,Math.max(rollRarity(),...r.gl));takePetGear(it);t+=(t?', ':'')+petGrName(it)} /* v5_669 */
       {const tt=tixTxt([m.rt|0,m.dt|0]);if(tt)t+=(t?', ':'')+tt} /* v5_589 the server already paid the tickets, this only shows them */
       if(RF.on){RF.rw={r,t};if(RF.rs)rfResult()} /* v5_574 a Rift reward: shown in the Rift result window */
       say(String(m.n||'World Boss reward')+': '+t+'.','#ffd24a',9000);bagLog(String(m.n||'World Boss reward')+': '+t,'#ffd24a');save();break}
@@ -70,6 +71,7 @@ function wbGive(t){
     let gr=sid?rollSetRarity():Math.max(2,rollRarity());if(!sid&&r>=3)gr=Math.max(gr,3);
     const it=rollGear(q,curWorld,Math.min(1,.5+rnd()*.5),gr,sid);gears.push(gearName(q,it));takeGear(it);
   }
+  takePetGear(rollPetGear(Math.max(1,curWorld),Math.min(1,.5+rnd()*.5),Math.max(2,rollRarity()))); /* v5_669 */
   const nm='World Boss '+RAR[r].n+' chest',txt=nm+': +'+coins.toLocaleString()+' coins, +'+ore.toLocaleString()+' ore, '+eggs+' Pet Egg'+(eggs>1?'s':'')+', '+gears.join(', ');
   say(txt,col,12000);bagLog(txt,col);
   const n=2+r;pop(P.x,P.y-50,nm+'!',col,18+r);ring(P.x,P.y,120+20*r,col);ring(P.x,P.y,70,'#ffffff');spark(P.x,P.y,col,24+8*n,240,1,3.4,130);spark(P.x,P.y,'#ffffff',12+4*n,160,.8,2.8,110);shake=Math.max(shake,.3);

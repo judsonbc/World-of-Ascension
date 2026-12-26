@@ -88,6 +88,7 @@ function rewardKill(m,noLoot,tower){
   addPot('pf',m.boss?2+Math.floor(rnd()*3):(rnd()<PF_DROP?1:0)); /* v5_602 Pet Food */
   addPot('tp',m.boss?1+Math.floor(rnd()*2):(rnd()<TP_DROP?1:0));
   if(m.boss&&rnd()<GEAR_DROP_CHANCE)dropGear(m);
+  if(m.boss&&rnd()<PET_GEAR_DROP_CHANCE)dropPetGear(m);
   if(m.boss&&rnd()<EGG_DROP_CHANCE)giveEgg(m);
 }
 function dropGear(m){

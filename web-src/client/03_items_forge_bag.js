@@ -426,6 +426,7 @@ function renderBag(){
   if(bagSel&&!items.some(i=>i.id===bagSel))bagSel=null;
   $('bagCnt').textContent=items.length+' / '+BAG_CAP;
   $('bagLv').textContent='Lv. '+P.lvl;
+  $('bagPetGear').textContent='Pet Gear ('+(P.petBag||[]).length+')';
   const pick=it=>{
     if(petComb&&!bagMulti&&petCombTap(it))return;
     if(bagMulti){if(!it.stored){say('Only spare gear in your bag can be sold.','#8d9aa2',2500);return}if(it.stored.lk){say('That piece is locked. Unlock it to sell it.','#8d9aa2',2500);return}const u=it.stored.u;bagPick.has(u)?bagPick.delete(u):bagPick.add(u);bagConfirm=null;renderBag();return}

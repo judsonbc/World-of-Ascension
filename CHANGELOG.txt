@@ -1,3 +1,88 @@
+v5_696  PET NEST: SKILLS BESIDE THE STATS (web-src/client 03_pets_nest.js, web/index.html, web/game.js, VERSION; client only)
+  - Under the pet buttons. Upright phones keep them below the card. Run build.bat.
+
+v5_695  PET NEST: WIDER STATS (web/index.html, web/game.js, VERSION; client only)
+  - Stat column 176 to 216 wide, window 960 to 1000. Run build.bat.
+
+v5_694  PET NEST: BOND BONUS SHOWN (web-src/client 03_pets_nest.js, web/game.js, VERSION; client only)
+  - The Bond line ends with the stats and attack it adds. Run build.bat.
+
+v5_693  PET NEST LESS WIDE (web/index.html, web/game.js, VERSION; client only)
+  - My Pets tab up to 960 wide. The second Pet Food count is hidden except on narrow phones. Run build.bat.
+
+v5_692  WIDER PET NEST, PET BUTTONS ON ONE LINE (web/index.html, web/game.js, VERSION; client only)
+  - My Pets tab up to 1230 wide. Run build.bat.
+
+v5_691  PET NEST: GEAR, UPGRADE AND OVERALL BONUSES (web-src/client 03_pets_nest.js, web/index.html, web/game.js, VERSION; client only)
+  - A table under the pet stats. The Hits time now includes gear attack speed. Run build.bat.
+
+v5_690  PET NEST: ICON TOP LEFT, STATS UNDER IT, SMALLER PET GEAR BAG BUTTON (web-src/client 03_pets_nest.js, web/index.html, web/game.js, VERSION; client only)
+  - Run build.bat.
+
+v5_689  PET GEAR UPGRADES GO TO 10 (web-src/client 01_core.js, 09_chat_ui.js, web/game.js, VERSION; client only)
+  - Success 100% down to 10% in 10% steps. Ore 100 to 1,000 in steps of 100. Levels already earned are kept. Run build.bat.
+
+v5_688  PET EVOLVE COSTS MORE (web-src/client 01_core.js, 03_pets.js, web/game.js, VERSION; client only)
+  - Pet Food x10, coins x50. Already evolved pets are unchanged. Run build.bat.
+
+v5_687  PET GEAR UPGRADE CHANCE (web-src/client 01_core.js, web/game.js, VERSION; client only)
+  - Success: 0>1 100%, 1>2 60%, 2>3 30%, 3>4 20%, 4>5 10%. Run build.bat.
+
+v5_686  YOUR COINS AND ORE IN THE PET GEAR PANEL (web-src/client 03_pets_nest.js, web/index.html, web/game.js, VERSION; client only)
+  - Icon and amount at the top right. Run build.bat.
+
+v5_685  PET GEAR UPGRADE CHANCE (web-src/client 01_core.js, web/game.js, VERSION; client only)
+  - Success: 0>1 100%, 1>2 60%, 2>3 30%, 3>4 15%, 4>5 5%. Run build.bat.
+
+v5_684  PET GEAR UPGRADE POPUP (web-src/client 03_pets.js, web/index.html, web/game.js, VERSION; client only)
+  - A small SUCCESS / FAILED popup after each upgrade. Run build.bat.
+
+v5_683  PET GEAR UPGRADES CAN FAIL, COST x5 (web-src/client 01_core.js, 03_pets.js, 03_pets_nest.js, web/game.js, VERSION; client only)
+  - Success: 0>1 100%, 1>2 80%, 2>3 60%, 3>4 40%, 4>5 20%. A failure burns the materials and keeps the level. Run build.bat.
+
+v5_682  PET UPGRADES NEED WORN GEAR (web-src/client 01_core.js, 03_pets.js, 03_pets_nest.js, web/game.js, VERSION; client only)
+  - An empty slot cannot be upgraded and its upgrade bonus is off. The upgrade level is kept and works again when gear is equipped. Run build.bat.
+
+v5_681  PET LEVELS NEED 10x MORE EXP (web-src/client 03_pets.js, web/game.js, VERSION; client only)
+  - Applies to EXP from play and from Pet Food. Pet levels already earned are kept. Run build.bat.
+
+v5_680  PET NEST: GEAR DETAILS CLOSE ON OUTSIDE TAP (web-src/client 03_pets_nest.js, web/game.js, VERSION; client only)
+  - Tap or click outside, or press Escape. Run build.bat.
+
+v5_679  PET NEST: ONE GEAR ROW (web-src/client 03_pets_nest.js, web/index.html, web/game.js, VERSION; client only)
+  - Upgrade icons and worn gear are one tile per slot. Tap a tile to upgrade or change gear. Run build.bat.
+
+v5_678  PET GEAR BAG: TITLE NO LONGER OVERLAPS THE GEAR ICONS (web/index.html, VERSION; client only)
+  - Gear slots start below the pet title. Run build.bat.
+
+v5_677  PET GEAR BAG: DETAILS FIRST, TITLE IN THE PET BOX (web-src/client 03_pets_nest.js, web/index.html, web/game.js, VERSION; client only)
+  - Gear details get their full height and the pet box shrinks to fit. Pet title and description are inside the pet box. Run build.bat.
+
+v5_676  PET GEAR BAG: TITLE AND DESCRIPTION, FAIRY RING (web/pets3d.js, web-src/client 03_pets_nest.js, web/index.html, web/game.js, VERSION; client only)
+  - Pet name and stats above the pet. Every fairy class sits close to its ring like Class S. Fixes the name overlapping the buttons. Run build.bat.
+
+v5_675  PET GEAR COMPARE, PET AVATAR LOWER (web-src/client 03_pets_nest.js, web/game.js, VERSION; client only)
+  - Spare pet gear shows each stat gained or lost like the Bag. The pet in the window sits lower. Run build.bat.
+
+v5_674  AVAILABLE PETS IN THE PET GEAR BAG (web-src/client 03_pets_nest.js, web/index.html, web/game.js, VERSION; client only)
+  - A row of all your pets at the top of the window; tap one to equip it. Run build.bat.
+
+v5_673  WORN PET GEAR IN THE PET NEST, BIGGER PET AVATAR (web-src/client 03_pets_nest.js, web/index.html, web/game.js, VERSION; client only)
+  - The pet card shows Collar / Armor / Charm gear or an empty slot. The pet in the Pet Gear Bag is larger. Run build.bat.
+
+v5_672  PET AVATAR IN THE PET GEAR BAG (web-src/client 03_pets_nest.js, web/index.html, web/game.js, VERSION; client only)
+  - The window shows the pet's animated 3D model in place of the icon. Run build.bat.
+
+v5_671  PET GEAR ICONS, PET GEAR BAG LIKE THE BAG (web-src/client 01_core.js, 03_pets_nest.js, web/index.html, web/game.js, VERSION; client only)
+  - New Collar / Armor / Charm icons by rarity. Pet Gear Bag uses the Bag layout: tile grid, details, compare, lock, auto-equip, salvage many. Run build.bat.
+
+v5_670  PET GEAR BAG AND ADMIN COMMANDS (web-src/client 03_items_forge_bag.js, 03_pets_nest.js, 09_chat_ui.js, web/index.html, web/game.js, VERSION; client only)
+  - Pet Gear button in the Bag and in the Pet Nest opens the Pet Gear Bag. /petgear give, bag, clear. Run build.bat.
+
+v5_669  PET GEAR DROPS (web-src/client 01_core.js, 02_combat.js, 03_pets.js, 03_pets_nest.js, 04_worldboss.js, web/index.html, web/game.js, VERSION; client only)
+  - Bosses drop Pet Collar / Armor / Charm with random rarity, grade and stats (50% per boss kill; World Boss chests always give one, Epic or better; Rift / Dungeon rewards that include gear add one too).
+  - Equip, unequip or salvage them in the Pet Nest. Upgrade levels stay and add on top. Run build.bat.
+
 v5_668  PET LOBBY INVITES (web-src/client/03_pets_nest_adventure.js, web/game.js, VERSION; client only)
   - Pet Arena and race lobby: the Invite button reads "Invited" after you tap it (for 30 s), and a player who accepts leaves the list. Run build.bat.
 
