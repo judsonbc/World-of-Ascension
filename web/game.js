@@ -211,7 +211,7 @@ function stripIn(x,y,m){m=m||0;const dx=Math.abs(x-C);return y<=C-STRIP.y0+m&&y>
 function stripClamp(x,y){let yy=clamp(y,C-STRIP.y2,C-STRIP.y0);const gy=stripGateY();if(gy!==null&&yy<gy)yy=gy; /* v5_577 the gate of the first group that is not cleared (stripGateY in 04_rift.js) */
   const w=yy<C-STRIP.y1?STRIP.w2:STRIP.w1;return{x:clamp(x,C-w,C+w),y:yy}} /* keep equal to riftPlayerClamp in riftstrip.go */
 function stripPts(){const s=STRIP;return[[C-s.w1,C-s.y0],[C-s.w1,C-s.y1],[C-s.w2,C-s.y1],[C-s.w2,C-s.y2],[C+s.w2,C-s.y2],[C+s.w2,C-s.y1],[C+s.w1,C-s.y1],[C+s.w1,C-s.y0]]}
-const GAME_VERSION='v5_660'; /* v5_444 filled in by tools/build_client.js from the file VERSION (the same number as in the zip name) */
+const GAME_VERSION='v5_668'; /* v5_444 filled in by tools/build_client.js from the file VERSION (the same number as in the zip name) */
 (function(){try{const mk=()=>{const e=document.createElement('div');e.id='verTag';e.textContent=GAME_VERSION;e.style.cssText='position:fixed;right:8px;bottom:3px;z-index:101;font:600 10px/1 Figtree,Arial,sans-serif;letter-spacing:.04em;color:#ffc43d;opacity:.55;pointer-events:none;text-shadow:0 1px 2px #000;user-select:none';document.body.appendChild(e)};if(document.body)mk();else document.addEventListener('DOMContentLoaded',mk)}catch(e){}})();
 const NW=16,ARENA=0,ARENA_R=2250; /* World 0 (Arena) is the PvP arena, worlds 1-15 are the hunting worlds; keep equal to arenaWi / arenaR in game.go */
 const WORLDS=[
@@ -1105,7 +1105,7 @@ document.addEventListener('visibilitychange',()=>{if(document.hidden)saveNow()})
 window.addEventListener('pagehide',saveNow);window.addEventListener('beforeunload',saveNow);
 function save(){
   if(!AUTH.ok)return;
-  const str=JSON.stringify({v:2,pm:PVPLVL,ts:Date.now(),gv:GEAR_VER,sv:AUTH.ver===null?undefined:AUTH.ver,lvl:P.lvl,exp:P.exp,coins:P.coins,ore:P.ore,wlv:P.wlv,alv:P.alv,wv:2,wi:curWorld===ARENA?1:curWorld,eq:EQ,as:AUTOSK.map(x=>x?1:0),sk:SKIN,lkv:2,lk:LOOKS.map((v,i)=>i===P.cls?SKIN:v),gear:P.gear,bag:bagArr(),pots:P.pots,wh:whArr(),eg:P.eggs|0,pt:P.pets,pl:P.petLv||{},pe:P.petEv||{},pb:P.petBd||{},pq:P.petEq||{},px:P.petEx||[],pr:P.petRc||{},sp:P.pet||'',fb:P.fightBack?1:0,tm:P.tapMove?1:0,js:P.joySmall?1:0,mk:1,sg:1,q:qSave(),wp:wpSave(),wx:wpxSave(),tr:treSave(),ac:achSave(),dq:dqSave(),cl:P.cls,cs:CLS_STORE.map(x=>x?{e:x.e,a:x.a.map(y=>y?1:0)}:null),ap:P.autoPot?1:0,ah:P.apHp,aq:P.apQi});
+  const str=JSON.stringify({v:2,pm:PVPLVL,ts:Date.now(),gv:GEAR_VER,sv:AUTH.ver===null?undefined:AUTH.ver,lvl:P.lvl,exp:P.exp,coins:P.coins,ore:P.ore,wlv:P.wlv,alv:P.alv,wv:2,wi:curWorld===ARENA?1:curWorld,eq:EQ,as:AUTOSK.map(x=>x?1:0),sk:SKIN,lkv:2,lk:LOOKS.map((v,i)=>i===P.cls?SKIN:v),gear:P.gear,bag:bagArr(),pots:P.pots,wh:whArr(),eg:P.eggs|0,pt:P.pets,pl:P.petLv||{},pe:P.petEv||{},pb:P.petBd||{},pq:P.petEq||{},px:P.petEx||[],pr:P.petRc||{},pf2:P.petAr||{},sp:P.pet||'',fb:P.fightBack?1:0,tm:P.tapMove?1:0,js:P.joySmall?1:0,mk:1,sg:1,q:qSave(),wp:wpSave(),wx:wpxSave(),tr:treSave(),ac:achSave(),dq:dqSave(),cl:P.cls,cs:CLS_STORE.map(x=>x?{e:x.e,a:x.a.map(y=>y?1:0)}:null),ap:P.autoPot?1:0,ah:P.apHp,aq:P.apQi});
   try{localStorage.setItem(saveKey(),str)}catch(e){}
   cloudPush(str);
   netInfo();
@@ -1116,9 +1116,9 @@ function load(){
     if(!s)return false;
     P.lvl=Math.min(MAXLV,Math.max(1,s.lvl|0));P.exp=s.exp|0;P.coins=s.coins|0;P.ore=s.ore|0;P.wlv=s.wlv|0;P.alv=s.alv|0;applyLook(s.sk===undefined?(parseInt(localStorage.getItem(lookKey())||'0',10)||0):s.sk);
     const gm=s.gv===GEAR_VER?()=>1:GEAR_OLD[s.gv]?gearMulFrom(s.gv):gearMul; /* older saves: rolled stats were on the old scale, bring them to the new one (v3 saves are already scaled, so only the ratio is applied) */
-    if(s.gear&&typeof s.gear==='object')for(const q of GEAR){const o=s.gear[q.k];if(o){const t=P.gear[q.k];t.g=clamp(o.g|0,0,NW);t.lv=clamp(o.lv|0,0,FORGE_MAX);t.r=clamp(o.r|0,0,RAR.length-1);t.st={};delete t.set;if(setOk(o.set|0)&&t.r>=2)t.set=o.set|0;if(o.st&&typeof o.st==='object')for(const k in o.st)if(k in STATBASE||k in SPECIAL){const v=+o.st[k];if(v>=0&&v<1e6)t.st[k]=r2(v*gm(k))}fixGear(t,q)}}
-    const parseGear=(arr,cap)=>{const out=[];if(Array.isArray(arr))for(const o of arr.slice(0,cap)){const q=o&&GEAR.find(z=>z.k===o.slot);if(!q)continue;const it={slot:q.k,g:clamp(o.g|0,1,NW),r:clamp(o.r|0,0,RAR.length-1),st:{}};if(o.st&&typeof o.st==='object')for(const k in o.st)if(k in STATBASE||k in SPECIAL){const v=+o.st[k];if(v>=0&&v<1e6)it.st[k]=r2(v*gm(k))}if(setOk(o.set|0)&&it.r>=2)it.set=o.set|0;addQrg(it,q);it.col=RAR[it.r].c;it.u=bagUid++;out.push(it)}return out};
-    P.bag=parseGear(s.bag,200);P.wh=parseGear(s.wh,WH_CAP);P.eggs=clamp(s.eg|0,0,99999);P.pets=parsePets(s.pt);P.petLv=parsePetLv(s.pl,P.pets);P.petEv=parsePetEv(s.pe,P.pets);P.petBd=parsePetBd(s.pb,P.pets);P.petEq=parsePetEq(s.pq,P.pets);P.petEx=parsePetEx(s.px);P.petRc=parsePetRc(s.pr);P.pet=petLoad(s.sp);P.pf=null;
+    if(s.gear&&typeof s.gear==='object')for(const q of GEAR){const o=s.gear[q.k];if(o){const t=P.gear[q.k];t.g=clamp(o.g|0,0,NW);t.lv=clamp(o.lv|0,0,FORGE_MAX);t.r=clamp(o.r|0,0,RAR.length-1);t.st={};delete t.set;if(setOk(o.set|0)&&t.r>=2)t.set=o.set|0;delete t.lk;if(o.lk&&t.g>0)t.lk=1;if(o.st&&typeof o.st==='object')for(const k in o.st)if(k in STATBASE||k in SPECIAL){const v=+o.st[k];if(v>=0&&v<1e6)t.st[k]=r2(v*gm(k))}fixGear(t,q)}}
+    const parseGear=(arr,cap)=>{const out=[];if(Array.isArray(arr))for(const o of arr.slice(0,cap)){const q=o&&GEAR.find(z=>z.k===o.slot);if(!q)continue;const it={slot:q.k,g:clamp(o.g|0,1,NW),r:clamp(o.r|0,0,RAR.length-1),st:{}};if(o.st&&typeof o.st==='object')for(const k in o.st)if(k in STATBASE||k in SPECIAL){const v=+o.st[k];if(v>=0&&v<1e6)it.st[k]=r2(v*gm(k))}if(setOk(o.set|0)&&it.r>=2)it.set=o.set|0;if(o.lk)it.lk=1;addQrg(it,q);it.col=RAR[it.r].c;it.u=bagUid++;out.push(it)}return out};
+    P.bag=parseGear(s.bag,200);P.wh=parseGear(s.wh,WH_CAP);P.eggs=clamp(s.eg|0,0,99999);P.pets=parsePets(s.pt);P.petLv=parsePetLv(s.pl,P.pets);P.petEv=parsePetEv(s.pe,P.pets);P.petBd=parsePetBd(s.pb,P.pets);P.petEq=parsePetEq(s.pq,P.pets);P.petEx=parsePetEx(s.px);P.petRc=parsePetRc(s.pr);P.petAr=parsePetRc(s.pf2);P.pet=petLoad(s.sp);P.pf=null;
     PVPLVL=clamp(s.pm|0,0,3);
     if(s.pots)P.pots={hp:clamp(s.pots.hp|0,0,9999),qi:clamp(s.pots.qi|0,0,9999),tp:clamp(s.pots.tp|0,0,9999),ck:clamp(s.pots.ck|0,0,9999),pf:clamp(s.pots.pf|0,0,9999)};P.autoPot=s.ap!==0;P.apHp=clamp((s.ah|0)||35,5,95);P.apQi=clamp((s.aq|0)||20,5,95);P.fightBack=s.fb!==0;P.tapMove=s.tm!==0;P.joySmall=s.js===1;applyJoySize();
     wpLoad(s.wp);wpxLoad(s.wx);treLoad(s.tr);achLoad(s.ac);dqLoad(s.dq); /* v5_469 waypoints, v5_470 bought waypoints */
@@ -2606,19 +2606,34 @@ function bagItems(){
   for(const it of bagArr()){const q=GEAR.find(z=>z.k===it.slot);a.push({id:'s_'+it.u,n:gearName(q,it),v:1,t:'G'+it.g,r:RAR[it.r].cls||'rare',ic:ICONS[q.k](RAR[it.r].c),d:statTxt(it.st,0,null)+'. Sells for '+oreOf(it)+' ore.'+(it.set>0?' Set piece: sell it only if you do not need it.':''),stored:it,set:it.set|0})}
   return petBagItems(a);
 }
-function sellStored(u){const A=bagArr(),i=A.findIndex(x=>x.u===u);if(i<0)return;const it=A[i],q=GEAR.find(z=>z.k===it.slot),ore=oreOf(it);A.splice(i,1);P.ore+=ore;bagLog('Sold '+gearName(q,it)+' \u2192 '+ore+' ore','#7fe0ee');bagSel=null;bagConfirm=null;save();renderBag()}
+/* item lock: a locked piece (it.lk) cannot be sold, traded or listed on the market */
+function lockBtn(o,redraw){const b=document.createElement('button');b.type='button';b.className='btn';b.textContent=o.lk?'Unlock':'Lock';
+  b.addEventListener('click',()=>{if(o.lk)delete o.lk;else o.lk=1;bagConfirm=null;save();redraw()});return b}
+function lockBadge(el){const s=document.createElement('span');s.className='lkb';s.textContent='\u{1F512}';el.appendChild(s)}
+/* compare: rolled stats of a spare piece minus the worn piece of the same slot (the forge level belongs to the slot, so it is left out) */
+function cmpBox(it){
+  const o=P.gear[it.slot],a=it.st,b=o.g>0?o.st:{},box=document.createElement('div');box.className='cmp';
+  const h=document.createElement('div');h.textContent=o.g>0?'Compared with worn (G'+o.g+', '+RAR[o.r].n+'):':'No dropped piece worn in this slot:';box.appendChild(h);
+  let n=0;
+  for(const k of new Set([...Object.keys(a),...Object.keys(b)])){
+    const d=fmtSt(k,(a[k]||0)-(b[k]||0));if(!d)continue;n++;
+    const s=document.createElement('span');s.className=d>0?'up':'dn';s.textContent=(d>0?'\u25B2 +':'\u25BC \u2212')+Math.abs(d)+STAT_LBL[k];box.appendChild(s)}
+  if(!n){const s=document.createElement('span');s.textContent='Same stats';box.appendChild(s)}
+  if((it.set|0)!==(o.set|0)){const s=document.createElement('div');s.textContent='Set bonuses differ and are not counted above.';box.appendChild(s)}
+  return box}
+function sellStored(u){const A=bagArr(),i=A.findIndex(x=>x.u===u);if(i<0||A[i].lk)return;const it=A[i],q=GEAR.find(z=>z.k===it.slot),ore=oreOf(it);A.splice(i,1);P.ore+=ore;bagLog('Sold '+gearName(q,it)+' \u2192 '+ore+' ore','#7fe0ee');bagSel=null;bagConfirm=null;save();renderBag()}
 function sellMany(){const A=bagArr();let n=0,ore=0;
-  for(let i=A.length-1;i>=0;i--){const it=A[i];if(bagPick.has(it.u)){ore+=oreOf(it);n++;A.splice(i,1)}}
+  for(let i=A.length-1;i>=0;i--){const it=A[i];if(bagPick.has(it.u)&&!it.lk){ore+=oreOf(it);n++;A.splice(i,1)}}
   if(n){P.ore+=ore;bagLog('Sold '+n+' piece'+(n>1?'s':'')+' \u2192 '+ore.toLocaleString()+' ore','#7fe0ee');say('Sold '+n+' piece'+(n>1?'s':'')+' for '+ore.toLocaleString()+' ore.','#7fe0ee',5000);save()}
   bagPick.clear();bagConfirm=null;bagSel=null;renderBag()}
 /* v5_487 a bag item built from a worn slot (keeps the set tag); setScore = gearScore, +25% for set pieces so Auto-equip best does not break a set by accident */
-const itemOf=(o,slot,u)=>{const it={slot,g:o.g,r:o.r,st:o.st,col:RAR[o.r].c,u};if(o.set>0)it.set=o.set;return it};
+const itemOf=(o,slot,u)=>{const it={slot,g:o.g,r:o.r,st:o.st,col:RAR[o.r].c,u};if(o.set>0)it.set=o.set;if(o.lk)it.lk=1;return it};
 const setScore=o=>gearScore(o)*(o.set>0?1.25:1);
 function equipStored(u){const A=bagArr(),i=A.findIndex(x=>x.u===u);if(i<0)return;const it=A[i],o=P.gear[it.slot];
   if(it.set>0&&!setUsable(it.set)){say(setLockMsg(it.set),'#ffc43d',6000);return} /* v5_492 world lock */
   const q=GEAR.find(z=>z.k===it.slot),oldName=o.g>0?gearName(q,o):'';
   if(o.g>0)A[i]=itemOf(o,it.slot,it.u);else A.splice(i,1);
-  o.g=it.g;o.r=it.r;o.st=it.st;if(it.set>0)o.set=it.set;else delete o.set;bagSel=o.g>0&&oldName?'s_'+it.u:null;bagConfirm=null;
+  o.g=it.g;o.r=it.r;o.st=it.st;if(it.set>0)o.set=it.set;else delete o.set;if(it.lk)o.lk=1;else delete o.lk;bagSel=o.g>0&&oldName?'s_'+it.u:null;bagConfirm=null;
   say('Equipped '+gearName(q,it)+(oldName?'. '+oldName+' is in your bag (selected). Tap Equip to wear it again.':'.'),it.col,7000);bagLog('Equipped '+gearName(q,it)+(oldName?'; '+oldName+' \u2192 bag':''),it.col);
   save();renderBag();if(!$('forge').hidden)renderForge()}
 /* v5_76 Unequip: the worn piece goes back to the bag (selected), the slot keeps its forge level. A weapon / robe slot falls back to the plain Blade / Robe.
@@ -2626,7 +2641,7 @@ function equipStored(u){const A=bagArr(),i=A.findIndex(x=>x.u===u);if(i<0)return
 function unequipGear(k){
   const q=GEAR.find(z=>z.k===k),o=q&&P.gear[k];if(!o||o.g<=0)return;
   const nm=gearName(q,o),it=itemOf(o,k,bagUid++);
-  bagArr().push(it);o.g=0;o.r=0;o.st={};delete o.set;
+  bagArr().push(it);o.g=0;o.r=0;o.st={};delete o.set;delete o.lk;
   P.hp=Math.min(P.hp,maxHp());P.qi=Math.min(P.qi,maxQi());
   bagSel='s_'+it.u;bagConfirm=null;
   say('Unequipped '+nm+'. It is in your bag (selected).',it.col,5000);bagLog('Unequipped '+nm,it.col);
@@ -2643,7 +2658,7 @@ function autoEquipBest(){
     if(bi<0)continue;
     const it=A[bi],had=o.g>0;
     if(had)A[bi]=itemOf(o,q.k,it.u);else A.splice(bi,1);
-    o.g=it.g;o.r=it.r;o.st=it.st;if(it.set>0)o.set=it.set;else delete o.set;done.push(gearName(q,it));
+    o.g=it.g;o.r=it.r;o.st=it.st;if(it.set>0)o.set=it.set;else delete o.set;if(it.lk)o.lk=1;else delete o.lk;done.push(gearName(q,it));
   }
   bagSel=null;bagConfirm=null;
   if(done.length){say('Auto-equipped: '+done.join(', ')+'.','#ffc43d',7000);bagLog('Auto-equipped '+done.length+' piece'+(done.length>1?'s':''),'#ffc43d');save()}
@@ -2652,6 +2667,7 @@ function autoEquipBest(){
 }
 function snapSeen(){bagSeen={};for(const it of bagItems())bagSeen[it.id]=it.v}
 function renderBag(){
+  placeBagInfo();
   petCombValidate();const items=bagItems(),total=BAG_CAP;
   if(!bagSeen)snapSeen();
   if(bagSel&&!items.some(i=>i.id===bagSel))bagSel=null;
@@ -2659,7 +2675,7 @@ function renderBag(){
   $('bagLv').textContent='Lv. '+P.lvl;
   const pick=it=>{
     if(petComb&&!bagMulti&&petCombTap(it))return;
-    if(bagMulti){if(!it.stored){say('Only spare gear in your bag can be sold.','#8d9aa2',2500);return}const u=it.stored.u;bagPick.has(u)?bagPick.delete(u):bagPick.add(u);bagConfirm=null;renderBag();return}
+    if(bagMulti){if(!it.stored){say('Only spare gear in your bag can be sold.','#8d9aa2',2500);return}if(it.stored.lk){say('That piece is locked. Unlock it to sell it.','#8d9aa2',2500);return}const u=it.stored.u;bagPick.has(u)?bagPick.delete(u):bagPick.add(u);bagConfirm=null;renderBag();return}
     if(bagSel!==it.id)bagConfirm=null;bagSel=it.id;renderBag()};
   const mkSlot=it=>{
     const b=document.createElement('button');b.type='button';
@@ -2668,6 +2684,7 @@ function renderBag(){
     if(it.pet&&P.pet===it.pet.key){const ad=document.createElement('span');ad.className='pout';ad.textContent='OUT';b.appendChild(ad);b.classList.add('pout-on');b.title=it.n+' - summoned, Lv '+petLvOf(it.pet.key)} /* v5_604 */
     const q=document.createElement('span');q.className='q';q.textContent=it.t;b.appendChild(q);
     if(it.set>0&&setOk(it.set)){const sg=document.createElement('span');sg.className='stg';sg.textContent='SET';sg.style.background=SETS[it.set-1].c;b.appendChild(sg);sg.textContent='SET '+it.set;b.classList.add('isset');b.style.setProperty('--setc',SETS[it.set-1].c);b.title=it.n+' - set '+it.set+' gear'} /* v5_651, number v5_652 */
+    if((it.stored&&it.stored.lk)||(it.eq&&it.id.slice(0,2)==='g_'&&P.gear[it.id.slice(2)].lk))lockBadge(b);
     b.addEventListener('click',()=>pick(it));return b};
   /* equipped gear around the avatar: left and right columns */
   const SIDE_L=['wpn','wpn2','glove','brace','ring','belt'],SIDE_R=['ear','neck','robe','legs','boot'];
@@ -2698,16 +2715,16 @@ function renderBag(){
   $('bagMulti').classList.toggle('on',bagMulti);$('bagMulti').textContent=bagMulti?'Done selecting':'Sell multiple';
   if(petComb&&!bagMulti)petCombPanel(info);else
   if(bagMulti){
-    const A=bagArr();for(const u of [...bagPick])if(!A.some(x=>x.u===u))bagPick.delete(u);
+    const A=bagArr();for(const u of [...bagPick])if(!A.some(x=>x.u===u&&!x.lk))bagPick.delete(u);
     let ore=0;for(const it of A)if(bagPick.has(it.u))ore+=oreOf(it);const n=bagPick.size;
     const d=document.createElement('div'),sm=document.createElement('small');
     sm.textContent=bagConfirm==='multi'?'Sell '+n+' piece'+(n>1?'s':'')+'? You get +'+ore.toLocaleString()+' ore ('+P.ore.toLocaleString()+' \u2192 '+(P.ore+ore).toLocaleString()+'). This cannot be undone.'
-      :(n?n+' selected \u00b7 '+ore.toLocaleString()+' ore':'Tap spare gear to tick it. Select all skips set gear. Equipped gear and potions cannot be selected.');
+      :(n?n+' selected \u00b7 '+ore.toLocaleString()+' ore':'Tap spare gear to tick it. Select all skips set gear. Locked gear cannot be selected. Equipped gear and potions cannot be selected.');
     d.appendChild(sm);info.appendChild(d);
     const w=document.createElement('div');w.className='bagact wrap';
     const mk=(t,c,f,dis)=>{const b=document.createElement('button');b.type='button';b.className='btn'+(c?' '+c:'');b.textContent=t;b.disabled=!!dis;b.addEventListener('click',f);w.appendChild(b)};
     if(bagConfirm==='multi'){mk('Confirm sell','pri',sellMany);mk('Cancel','',()=>{bagConfirm=null;renderBag()})}
-    else{mk('Select all','',()=>{for(const it of A)if(!(it.set>0))bagPick.add(it.u);renderBag()},!A.some(x=>!(x.set>0))); /* v5_651 set gear is never ticked by Select all */mk('Clear','',()=>{bagPick.clear();renderBag()},!n);mk('Sell selected ('+n+')','pri',()=>{bagConfirm='multi';renderBag()},!n)}
+    else{mk('Select all','',()=>{for(const it of A)if(!(it.set>0)&&!it.lk)bagPick.add(it.u);renderBag()},!A.some(x=>!(x.set>0)&&!x.lk)); /* v5_651 set gear is never ticked by Select all */mk('Clear','',()=>{bagPick.clear();renderBag()},!n);mk('Sell selected ('+n+')','pri',()=>{bagConfirm='multi';renderBag()},!n)}
     info.appendChild(w);
   }else
   if(!sel){const e=document.createElement('span');e.style.color='#8d9aa2';e.textContent='Tap an item to see what it does.';info.appendChild(e)}
@@ -2715,6 +2732,7 @@ function renderBag(){
     const d=document.createElement('div'),nm=document.createElement('b');nm.textContent=sel.n+(sel.pot?' \u00d7 '+sel.v:'');
     nm.style.color=sel.pot?POTS[sel.pot].c:'#e8e0ca';d.appendChild(nm);
     const sm=document.createElement('small');sm.textContent=sel.d;d.appendChild(sm);
+    if(sel.stored)d.appendChild(cmpBox(sel.stored));
     if(sel.set>0&&setOk(sel.set)){const bx=document.createElement('div');bx.innerHTML=setTipHTML(sel.set);d.appendChild(bx.firstChild)} /* v5_487 set bonuses with a tick on the active ones */
     info.appendChild(d);
     if(sel.stored){const u=sel.stored.u,w=document.createElement('div');w.className='bagact';
@@ -2729,10 +2747,11 @@ function renderBag(){
         const e=document.createElement('button'),b=document.createElement('button');e.type=b.type='button';
         e.className='btn';e.textContent=(sel.set>0&&!setUsable(sel.set))?'Equip (sealed)':'Equip';if(sel.set>0&&!setUsable(sel.set))e.style.opacity='.55';e.addEventListener('click',()=>equipStored(u));
         b.className='btn pri';b.textContent='Sell to ore';b.addEventListener('click',()=>{bagConfirm=u;renderBag()});
-        w.appendChild(e);w.appendChild(b);
+        b.disabled=!!sel.stored.lk;if(b.disabled)b.textContent='Locked';
+        w.appendChild(e);w.appendChild(lockBtn(sel.stored,renderBag));w.appendChild(b);
       }
       info.appendChild(w)}
-    if(sel.eq&&sel.id.slice(0,2)==='g_'){const k=sel.id.slice(2),w=document.createElement('div'),b=document.createElement('button');w.className='bagact';b.type='button';b.className='btn';b.textContent='Unequip';b.addEventListener('click',()=>unequipGear(k));w.appendChild(b);info.appendChild(w)}
+    if(sel.eq&&sel.id.slice(0,2)==='g_'){const k=sel.id.slice(2),w=document.createElement('div'),b=document.createElement('button');w.className='bagact';b.type='button';b.className='btn';b.textContent='Unequip';b.addEventListener('click',()=>unequipGear(k));w.appendChild(b);w.appendChild(lockBtn(P.gear[k],renderBag));info.appendChild(w)}
     if(sel.egg||sel.pet)petBagActions(sel,info);
     {const ba=info.querySelector('.bagact'),cb=$('bagClose'),wd=cb&&cb.offsetWidth;if(ba&&wd)ba.style.flexBasis='min('+wd+'px,55%)'} /* v5_243: buttons right of the description, as wide as Close */
     if(sel.pot){const k=sel.pot,b=document.createElement('button');b.type='button';b.className='btn pri';b.textContent=pot[k]>0?Math.ceil(pot[k])+'s':(k==='tp'&&P.tp>0?'...':'Use');b.disabled=pot[k]>0;b.addEventListener('click',()=>{usePot(k);renderBag()});info.appendChild(b);
@@ -2773,6 +2792,7 @@ function renderWh(){
       b.className='bslot '+(RAR[it.r].cls||'rare')+(whSel===it.u?' sel':'');b.title=gearName(q,it);b.innerHTML=ICONS[q.k](RAR[it.r].c);
       const t=document.createElement('span');t.className='q';t.textContent='G'+it.g;b.appendChild(t);
       if(it.set>0&&setOk(it.set)){const sg=document.createElement('span');sg.className='stg';sg.textContent='SET';sg.style.background=SETS[it.set-1].c;b.appendChild(sg)}
+      if(it.lk)lockBadge(b);
       b.addEventListener('click',()=>{whSel=it.u;renderWh()});el.appendChild(b);
     }
   };
@@ -2782,14 +2802,19 @@ function renderWh(){
   if(!it){const e=document.createElement('span');e.style.color='#8d9aa2';e.textContent='Tap a piece to move it between the bag and the Warehouse.';info.appendChild(e);return}
   const q=GEAR.find(z=>z.k===it.slot),d=document.createElement('div'),nm=document.createElement('b');
   nm.textContent=gearName(q,it);nm.style.color=RAR[it.r].c;d.appendChild(nm);
-  const sm=document.createElement('small');sm.textContent=statTxt(it.st,0,null);d.appendChild(sm);
+  const sm=document.createElement('small');sm.textContent=statTxt(it.st,0,null);d.appendChild(sm);d.appendChild(cmpBox(it));
   if(it.set>0&&setOk(it.set)){const bx=document.createElement('div');bx.innerHTML=setTipHTML(it.set);d.appendChild(bx.firstChild)}
   info.appendChild(d);
   const b=document.createElement('button');b.type='button';b.className='btn pri';b.textContent=inW?'Withdraw to bag':'Store in Warehouse';
-  b.addEventListener('click',()=>whMove(it.u,!inW));info.appendChild(b);
+  b.addEventListener('click',()=>whMove(it.u,!inW));info.appendChild(lockBtn(it,()=>{renderWh();if(!$('bag').hidden)renderBag()}));info.appendChild(b);
 }
 $('bWare').addEventListener('click',openWh);$('whClose').addEventListener('click',closeWh);$('whAll').addEventListener('click',whStoreAll);
 $('wh').addEventListener('pointerdown',e=>{if(e.target===$('wh'))closeWh()});
+/* v5_662 larger screens: the item details sit under the avatar (left), where there is room; small screens keep them under the grid */
+const bagWide=window.matchMedia('(min-width:641px) and (min-height:521px)');
+function placeBagInfo(){const left=bagWide.matches&&!document.documentElement.classList.contains('phone');
+  document.querySelector(left?'#bag .bwhero':'#bag .bwside').appendChild($('bagInfo'));$('bag').classList.toggle('dleft',left)}
+if(bagWide.addEventListener)bagWide.addEventListener('change',placeBagInfo);
 function closeBag(){$('bag').hidden=true;bagConfirm=null;petComb=null;bagMulti=false;bagPick.clear();snapSeen()}
 function toggleBag(){if(!started)return;const b=$('bag');if(b.hidden){b.hidden=false;renderBag()}else closeBag()}
 $('bBag').addEventListener('click',toggleBag);$('bagAuto').addEventListener('click',autoEquipBest);$('bagMulti').addEventListener('click',()=>{bagMulti=!bagMulti;bagPick.clear();bagConfirm=null;renderBag()});$('bagClose').addEventListener('click',closeBag);
@@ -2934,7 +2959,7 @@ const EGG_SPECIAL_CHANCE=20;                                    /* % chance a ha
 const PET_CLS=['F','E','D','C','B','A','S'],PET_CLS_COL=['#c4cdd2','#5aa9ff','#c07bff','#ff6a4a','#ffb02e','#4de3b0','#ff7ae0'],PET_CLS_SLOT=['cm','','pu','epic','leg','pa','ps'];
 const PET_UP=[20,16,12,8,4,2];                                    /* % chance to combine class i + class i into class i+1 (v5_482 x4: F>E 20, E>D 16, D>C 12, C>B 8, B>A 4, A>S 2; original 5 / 4 / 3 / 2 / 1 / .5) */
 const PET_SP=[{n:'Chicken',col:'#f3e6c4'},{n:'Dragon',col:'#f4b6cc'},{n:'Fairy',col:'#ff9ad5'},{n:'Phoenix',col:'#ff7a2a'},{n:'Tiger',col:'#ffb347'},{n:'Wolf',col:'#b9a38a'}];
-P.eggs=0;P.pets={};P.petLv={};P.petEv={};P.petBd={};P.petEq={};P.petEx=[];P.petRc={};P.pet=null;P.pf=null;P.mnt=false; /* P.pet = key of the summoned pet ('s:c') or null; P.pf = where it is (follows you) */
+P.eggs=0;P.pets={};P.petLv={};P.petEv={};P.petBd={};P.petEq={};P.petEx=[];P.petRc={};P.petAr={};P.pet=null;P.pf=null;P.mnt=false; /* P.pet = key of the summoned pet ('s:c') or null; P.pf = where it is (follows you) */
 let petComb=null; /* combine mode: {a:'s:c' first pet, b:'s:c' second pet or null} */
 const petKey=(s,c)=>s+':'+c,petParse=k=>{const a=k.split(':');return{s:a[0]|0,c:a[1]|0}};
 const petsObj=()=>P.pets||(P.pets={});
@@ -3906,7 +3931,7 @@ $('bNest').addEventListener('click',()=>{if(started){$('menu').hidden=true;nestO
 const PET_EX_MAX=3,PET_EX_H=[1,4,8],PET_RACE_DAY=5;
 let petExPick='',petAdvSnap='';
 function parsePetEx(a){return (Array.isArray(a)?a:[]).filter(x=>x&&petKeyClean(x.k)&&x.t>0&&PET_EX_H.includes(x.h)).slice(0,PET_EX_MAX).map(x=>({k:x.k,t:+x.t,h:x.h}))}
-function parsePetRc(o){return{d:(o&&o.d)|0,n:(o&&o.n)|0}}
+function parsePetRc(o){return{d:(o&&o.d)|0,n:(o&&o.n)|0}} /* also used for P.petAr (Pet Arena runs today) */
 const petExList=()=>P.petEx||(P.petEx=[]),petAway=k=>petExList().some(x=>x.k===k);
 function petExReward(k,h){const c=petParse(k).c,m=h*(1+petLvOf(k)/100);return{food:Math.round((1+c*.5)*m),ore:Math.round((2+c)*m),coins:Math.round((1+c*.5)*m)*potPrice()}}
 const petRewTxt=r=>r.food+' Food'+(r.ore?', '+r.ore+' Ore':'')+(r.coins?', '+r.coins.toLocaleString()+' coins':'');
@@ -3976,21 +4001,24 @@ function petExClaim(i){
   const r=petExReward(x.k,x.h),p=petParse(x.k);petExList().splice(i,1);petGive(r);
   say('Your '+petName(p.s,p.c)+' returned with '+petRewTxt(r)+'.','#9ee08a',6000);save();
 }
-const petRaceUsed=()=>{const d=Math.floor(Date.now()/864e5),o=P.petRc;return o&&o.d===d?o.n:0};
+const petRaceUsed=ar=>{const d=Math.floor(Date.now()/864e5),o=ar?P.petAr:P.petRc;return o&&o.d===d?o.n:0};
 /* v5_618 live races against players (petrace.go). The server moves the pets; this draws them. */
 let petRooms=[],petRoom=null,petFin=null;
-const petPr=(w,i)=>netSend({t:'prc',w,i:i|0,lv:Math.round(Math.min(100,(petStatMul(petLvOf(P.pet))*petGrowMul(P.pet)-1)*30))});
+/* lv = the pet's growth 0..100. The Arena also counts its Collar and Armor. */
+const petStr=ar=>Math.round(Math.max(0,Math.min(100,(petStatMul(petLvOf(P.pet))*petGrowMul(P.pet)*(ar?(petEqMul(P.pet,0)+petEqMul(P.pet,1))/2:1)-1)*(ar?50:30))))||0;
+const petPr=(w,i,ar)=>netSend({t:'prc',w,i:i|0,lv:petStr(ar)});
 function petRaceNet(m){
   if(m.t==='prk'){petLobCands=m.a;petLobUi();return}
   if(m.t==='pri'){petInviteUi(m);return}
-  if(m.t==='prs'){petRooms=m.rooms;petRoom=null}else if(m.t==='prl')petRoom=m;else{petRoom=null;petLobUi();petRaceDraw(m);if(m.t!=='prf')return;petRaceBanner(m,petRaceWin(m))}
+  if(m.t==='prs'){petRooms=m.rooms;petRoom=null}else if(m.t==='prl')petRoom=m;else{petRoom=null;petLobUi();if(m.ar)petArenaDraw(m);else petRaceDraw(m);if(m.t!=='prf')return;petRaceBanner(m,petRaceWin(m))}
   petLobUi();if(nestTab==='adv')nestRender();
 }
 /* v5_621 the race lobby, laid out like the Rift raid lobby: racer slots on the left, race info, rewards and Leave / Start on the right */
 let petLobCands=null;
+const petInvited=new Map(); /* 'lobby:player' -> when the invite was sent; it lasts as long as the invite popup (30 s) */
 function petInviteUi(m){
-  const d=nestEl('div');d.id='petInv';d.appendChild(nestEl('span','',m.n+' invites you to a pet race.'));
-  d.append(nestBtn('Join','pri',()=>{d.remove();if(P.pet)petPr(2,m.id);else say('Summon a pet first.','#8d9aa2')}),nestBtn('No','',()=>d.remove()));
+  const d=nestEl('div');d.id='petInv';d.appendChild(nestEl('span','',m.n+' invites you to a pet '+(m.ar?'arena fight':'race')+'.'));
+  d.append(nestBtn('Join','pri',()=>{d.remove();if(P.pet)petPr(2,m.id,m.ar);else say('Summon a pet first.','#8d9aa2')}),nestBtn('No','',()=>d.remove()));
   const old=$('petInv');if(old)old.remove();document.body.appendChild(d);setTimeout(()=>d.remove(),30000);
 }
 function petLobUi(){
@@ -4007,12 +4035,16 @@ function petLobUi(){
   }
   if(petLobCands){
     inf.appendChild(nestEl('b','','Invite a player'));
-    if(!petLobCands.length)inf.appendChild(nestEl('span','','Nobody with a summoned pet is free right now.'));
-    for(const q of petLobCands){const r=inf.appendChild(nestEl('div','plrow'));r.append(nestEl('span','',q.n+' \u00b7 Lv. '+q.lv),nestBtn('Invite','',()=>{petPr(6,q.id);say('Invite sent to '+q.n+'.','#8fd0ff')}))}
+    const free=petLobCands.filter(q=>!L.r.some(x=>x.id===q.id)); /* whoever has accepted leaves the list */
+    if(!free.length)inf.appendChild(nestEl('span','','Nobody with a summoned pet is free right now.'));
+    for(const q of free){
+      const key=L.id+':'+q.id,sent=Date.now()-(petInvited.get(key)||0)<30000,r=inf.appendChild(nestEl('div','plrow'));
+      r.append(nestEl('span','',q.n+' \u00b7 Lv. '+q.lv),nestBtn(sent?'Invited':'Invite','',()=>{petPr(6,q.id);petInvited.set(key,Date.now());say('Invite sent to '+q.n+'.','#8fd0ff');petLobUi();setTimeout(petLobUi,30100)},sent));
+    }
     inf.appendChild(nestBtn('Back','',()=>{petLobCands=null;petLobUi()}));return;
   }
-  const ban=inf.appendChild(nestEl('div','plban'));ban.append(nestEl('b','','Recruiting Race'),nestEl('span','','Rift strip \u00b7 2 to 6 racers \u00b7 Public'));
-  inf.appendChild(nestEl('div','plrow','Rewarded races left today: '+(PET_RACE_DAY-petRaceUsed())+' / '+PET_RACE_DAY));
+  const ban=inf.appendChild(nestEl('div','plban'));ban.append(nestEl('b','',L.ar?'Pet Arena \u00b7 pets only':'Recruiting Race'),nestEl('span','',L.ar?'Arena (World 0) \u00b7 2 to 6 pets \u00b7 last pet standing wins':'Rift strip \u00b7 2 to 6 racers \u00b7 Public'));
+  inf.appendChild(nestEl('div','plrow','Rewarded '+(L.ar?'fights':'races')+' left today: '+(PET_RACE_DAY-petRaceUsed(L.ar))+' / '+PET_RACE_DAY));
   const au=inf.appendChild(nestEl('div','plrow','Auto-Start When Full')).appendChild(nestBtn(L.auto?'On':'Off',L.auto?'pri':'',()=>petPr(7),!lead));au.setAttribute('aria-pressed',!!L.auto);
   const c=petParse(L.r.find(x=>x.id===L.you).pet).c+1;
   for(const [n,food,ore,coin] of [['1st place',5,3*c,2*c*potPrice()],['2nd place',2,0,0],['3rd and below',1,0,0]]){
@@ -4023,16 +4055,16 @@ function petLobUi(){
   bt.append(nestBtn('Leave','',()=>petPr(3)),nestBtn('Start','pri',()=>petPr(4),!lead||L.r.length<2));
 }
 function petRaceWin(m){
-  const at=m.r.find(x=>x.id===m.you);if(!at||petRaceUsed()>=PET_RACE_DAY)return;
+  const at=m.r.find(x=>x.id===m.you);if(!at||petRaceUsed(m.ar)>=PET_RACE_DAY)return;
   const c=petParse(at.pet).c+1,r=at.pl===1?{food:5,ore:3*c,coins:2*c*potPrice()}:{food:at.pl===2?2:1,ore:0,coins:0};
-  P.petRc={d:Math.floor(Date.now()/864e5),n:petRaceUsed()+1};petGive(r);say('Pet race: you finished #'+at.pl+' and won '+petRewTxt(r)+'.','#ffd36b',6000);save();return petRewTxt(r);
+  P[m.ar?'petAr':'petRc']={d:Math.floor(Date.now()/864e5),n:petRaceUsed(m.ar)+1};petGive(r);say((m.ar?'Pet Arena':'Pet race')+': you finished #'+at.pl+' and won '+petRewTxt(r)+'.','#ffd36b',6000);save();return petRewTxt(r);
 }
 /* v5_628 winners banner over the finished race; the race view leaves by itself after a few seconds or with Close */
 function petRaceBanner(m,won){
   const v=petR3;if(!v||v.id!==m.id)return;
   setTimeout(()=>{
     if(petR3!==v)return;
-    const b=v.el.appendChild(nestEl('div','prwin'));b.appendChild(nestEl('h3','','Race results'));
+    const b=v.el.appendChild(nestEl('div','prwin'));b.appendChild(nestEl('h3','',m.ar?'Arena results':'Race results'));
     for(const x of [...m.r].sort((a,c)=>a.pl-c.pl)){
       const row=b.appendChild(nestEl('div',(x.pl===1?'w1':'')+(x.id===m.you?' me':'')));
       row.append(nestEl('span','',['\ud83e\udd47','\ud83e\udd48','\ud83e\udd49'][x.pl-1]||'#'+x.pl),nestEl('span','',x.n));
@@ -4059,7 +4091,7 @@ function petWorldGrab(wi,strip){
     deco.forEach((d,ix)=>{if(LOW&&ix%3)return;const r=decoR(d,true,kit);if(r>0)solid.push({x:d.x-C,y:C-d.y,rx:r,ry:r})});
     for(const q of bld)solid.push({x:q.x-C,y:C-q.y,rx:q.hw,ry:q.hh||q.hw});
     const types=TYPES,look=(p,boss)=>{const d=at(p);let k=0;while(k<8&&d>=ZD[k])k++;const t=types[boss?boss.ti:k],a={t,col:boss?boss.c:t.c,boss:!!boss,r:boss?30:t.r};return{ti:Math.max(0,types.indexOf(a.t)),col:a.col,boss:a.boss,size:a.r*(a.boss?1.15:1)}};
-    return{wg,fog,solid,look,boss:BOSSES,gh:(x,z)=>{const c=v=>Math.max(0,Math.min(h.N,Math.round((v+h.S)/h.c)));return h.h[c(z)*(h.N+1)+c(x)]}};
+    return{wg,fog,solid,look,hub:T3.hub,boss:BOSSES,gh:!h?()=>0:(x,z)=>{const c=v=>Math.max(0,Math.min(h.N,Math.round((v+h.S)/h.c)));return h.h[c(z)*(h.N+1)+c(x)]}};
   }finally{
     ({curWorld,RIM,TYPES,ZONES,BOSSES,STRIP,worldGen,hfn}=g);P.sel=g.sel;P.pend=g.pend;Object.assign(T3,t3);
     arrs.forEach((a,i)=>{a.length=0;for(const x of keep[i])a.push(x)});buildDecoGrid();buildBldGrid();
@@ -4224,19 +4256,20 @@ function petRaceDraw(m){
   v.head.textContent=m.map+(m.t==='prf'?' | '+[...m.r].sort((a,b)=>a.pl-b.pl).map(x=>x.pl+'. '+x.n).join('   '):me.x?' | '+(m.sw?'BOSS SLAM! | ':'')+'You are #'+(1+m.r.filter(x=>x.x>me.x).length)+' of '+m.r.length+' | '+Math.round(me.x*100)+'%':' | Get ready...')+(v.head.dataset.err?' | 3D is not available on this device':'');
 }
 const petLeft=t=>{const m=Math.ceil((t-Date.now())/6e4);return m<=0?'Ready':m>=60?Math.floor(m/60)+' h '+m%60+' m':m+' m'};
-const petAdvState=()=>petExList().map(x=>petLeft(x.t)).join()+'#'+petRaceUsed()+'#'+P.pet;
+const petAdvState=()=>petExList().map(x=>petLeft(x.t)).join()+'#'+petRaceUsed()+'#'+petRaceUsed(true)+'#'+P.pet;
 function nestAdvUi(b){
   petAdvSnap=petAdvState();
   const row=(title,sub)=>{const d=nestEl('div','pwk');d.append(nestEl('b','',title),nestEl('small','',sub));b.appendChild(d);return d};
   const nm=k=>{const p=petParse(k);return petName(p.s,p.c)};
-  b.appendChild(nestEl('div','pwh','Pet race lobby ('+(PET_RACE_DAY-petRaceUsed())+' rewards left today)'));
   const has=P.pet&&petsObj()[P.pet]>0;
   if(petRoom){
-    row('You are in a race lobby',petRoom.r.length+' / 6 racers').appendChild(nestBtn('Open','pri',()=>petLobUi()));
-  }else{
-    const d=row(has?nm(P.pet):'No pet summoned',has?'Create a race or join one':'Summon a pet in My Pets to race');
-    d.appendChild(nestBtn('Create','pri',()=>petPr(1),!has));d.appendChild(nestBtn('Refresh','',()=>petPr(0)));
-    for(const r of petRooms)row(r.n+"'s race",r.c+' / 6').appendChild(nestBtn('Join','',()=>petPr(2,r.id),!has));
+    b.appendChild(nestEl('div','pwh',petRoom.ar?'Pet Arena lobby':'Pet race lobby'));
+    row(petRoom.ar?'You are in an arena lobby':'You are in a race lobby',petRoom.r.length+' / 6 pets').appendChild(nestBtn('Open','pri',()=>petLobUi()));
+  }else for(const ar of [true,false]){ /* v5_664 the pet-only arena above the races */
+    b.appendChild(nestEl('div','pwh',(ar?'Pet Arena (':'Pet race lobby (')+(PET_RACE_DAY-petRaceUsed(ar))+' rewards left today)'));
+    const d=row(has?nm(P.pet):'No pet summoned',has?(ar?'Pets only, on the Arena map':'Create a race or join one'):'Summon a pet in My Pets to '+(ar?'fight':'race'));
+    d.appendChild(nestBtn('Create','pri',()=>petPr(1,ar?1:0,ar),!has));d.appendChild(nestBtn('Refresh','',()=>petPr(0)));
+    for(const r of petRooms.filter(r=>!!r.ar===ar))row(r.n+(ar?"'s fight":"'s race"),r.c+' / 6').appendChild(nestBtn('Join','',()=>petPr(2,r.id,ar),!has));
   }
   b.appendChild(nestEl('div','pwh','Expeditions ('+petExList().length+' / '+PET_EX_MAX+')'));
   petExList().forEach((x,i)=>row(nm(x.k),petLeft(x.t)+' | brings '+petRewTxt(petExReward(x.k,x.h)))
@@ -4252,6 +4285,158 @@ function nestAdvUi(b){
 }
 setInterval(()=>{const w=$('nest');if(w&&!w.hidden&&nestTab==='adv'&&petAdvState()!==petAdvSnap)nestRender()},1000);
 $('nTabA').addEventListener('click',()=>{if(nestBusy)return;nestTab='adv';nestRes=null;petPr(0);nestRender()});
+/* v5_664 PET ARENA: pet-only free-for-all on the World 0 (Arena) map. petarena.go runs the fight; this only draws it. Lobby, invites and Close are shared with the pet race.
+   Positions from the server are relative to the middle of the map. Event kinds (keep equal to petarena.go): 0 hit, 1 critical, 2 burn, 3 heal, 4 dodge, 5 signature skill [caster, target, species]. */
+const PA_R=420,PA_RANGED=[0,1,1,1,0,0],PA_SKILL=['Frantic Peck','Inferno','Blessing','Flame Dive','Pounce','Howl'],PA_COL=['#ffe9a8','#ff6a1e','#ff9ad5','#ffb02e','#ffd23f','#9fc4ff'];
+function petArenaOpen(m){
+  petRaceShut();
+  const el=nestEl('div'),head=nestEl('div','prh');el.id='petRace';el.className='arena';el.appendChild(head);document.body.appendChild(el);
+  el.appendChild(nestBtn('Close','',()=>{petR3Shut=m.id;petRaceShut()}));
+  const v=petR3={id:m.id,ar:true,el,head,pets:[],geos:[],mats:[],me:0,raf:0,rd:null,last:0,mons:[],fx:[],cam:{yaw:0,pitch:0,zoom:1}};
+  m.r.forEach((x,i)=>{
+    const tag=el.appendChild(nestEl('div','prn pat')),p=petParse(x.pet);
+    tag.appendChild(nestEl('b','',x.n));const bar=tag.appendChild(nestEl('i')).appendChild(nestEl('s'));
+    v.pets.push({tag,bar,s:p.s,c:p.c,x:x.x,y:x.y,tx:x.x,ty:x.y,h:x.h,mh:x.mh,foe:-1,atkAt:-9,atkN:0,st:false,rg:false,dg:9,jt:9,jl:1,jh:0,lx:0,ly:0,ox:x.x,oy:x.y,it:9,vx:0,vy:0,face:Math.atan2(-x.x,-x.y),dead:0,pr:null});
+    if(x.id===m.you)v.me=i;
+  });
+  try{petArena3d(v,m)}catch(e){
+    console.error('pet arena 3d',e);if(v.rd){v.rd.dispose();v.rd.domElement.remove();v.rd=null}petArena2d(v);
+  }
+}
+/* the fight on the real Arena map: floor, wall, beacons and buildings come from the game's own builder; the hub statue in the middle is taken out so the pets have the floor */
+function petArena3d(v,m){
+  const T=window.THREE,el=v.el;if(!petRigFor.ok){PET3D.init(T,LOW);petRigFor.ok=1}
+  const rd=v.rd=new T.WebGLRenderer({antialias:true});rd.setPixelRatio(Math.min(2,window.devicePixelRatio||1));el.appendChild(rd.domElement);
+  petCamBind(v,rd.domElement);
+  const map=petWorldGrab(ARENA,null);if(map.hub)map.wg.remove(map.hub);
+  const sc=new T.Scene(),cam=new T.PerspectiveCamera(50,1,10,9000);sc.add(map.wg);sc.background=map.fog;sc.fog=new T.FogExp2(map.fog.getHex(),.00028);
+  sc.add(new T.AmbientLight(0xffffff,.7*LK));const sun=new T.DirectionalLight(0xfff1d8,.8*LK);sun.position.set(300,700,250);sc.add(sun);
+  const geo=g=>(v.geos.push(g),g),basic=o=>{const x=new T.MeshBasicMaterial(o);v.mats.push(x);return x};
+  const ring=new T.Mesh(geo(new T.RingGeometry(PA_R+22,PA_R+34,96).rotateX(-Math.PI/2)),basic({color:0xffc43d,transparent:true,opacity:.75,depthWrite:false,side:T.DoubleSide}));ring.position.y=2;sc.add(ring);
+  const mine=new T.Mesh(geo(new T.RingGeometry(27,34,32).rotateX(-Math.PI/2)),basic({color:0x6ea8ff,transparent:true,opacity:.9,depthWrite:false,side:T.DoubleSide}));sc.add(mine);
+  const shot=geo(new T.SphereGeometry(7,10,8)),shotMat={};
+  const star=new T.Shape();for(let k=0;k<10;k++){const a=Math.PI/2+k*Math.PI/5,r=k%2?2.3:5.5;star[k?'lineTo':'moveTo'](Math.cos(a)*r,Math.sin(a)*r)}
+  const sg=geo(new T.ShapeGeometry(star)),sm=basic({color:0xffd23f,side:T.DoubleSide}),ag=geo(new T.RingGeometry(36,46,24).rotateX(-Math.PI/2));
+  for(const q of v.pets){const pr=q.pr=PET3D.make(q.s,q.c);pr.root.scale.setScalar(34/(pr.fr||1));sc.add(pr.root);
+    q.stars=new T.Group();for(let k=0;k<3;k++)q.stars.add(new T.Mesh(sg,sm));q.stars.visible=false;sc.add(q.stars);
+    q.aura=new T.Mesh(ag,basic({color:0xff5a3a,transparent:true,opacity:.8,depthWrite:false,side:T.DoubleSide}));q.aura.visible=false;sc.add(q.aura)}
+  petArenaKit(v,sc,geo);
+  const V=new T.Vector3(),look=new T.Vector3();let W=0,H=0,dist=0;
+  const project=(x,y,z)=>{V.set(x,y,z).project(cam);return V.z<1?{x:(V.x+1)*W/2,y:(1-V.y)*H/2}:null};v.project=(q,up)=>project(q.x,up,q.y);
+  petArenaLoop(v,(t,dt)=>{
+    if(el.clientWidth!==W||el.clientHeight!==H){W=el.clientWidth;H=el.clientHeight;rd.setSize(W,H);cam.aspect=W/H;cam.updateProjectionMatrix()}
+    const live=v.pets.filter(q=>q.h>0),set=live.length?live:v.pets,cx=set.reduce((a,q)=>a+q.x,0)/set.length,cz=set.reduce((a,q)=>a+q.y,0)/set.length;
+    const spread=Math.max(...set.map(q=>Math.hypot(q.x-cx,q.y-cz))),want=Math.max(400,(spread+80)*2.1/Math.min(1.25,cam.aspect));
+    dist=dist?dist+(want-dist)*Math.min(1,dt*2):want;look.x+=(cx-look.x)*Math.min(1,dt*3);look.z+=(cz-look.z)*Math.min(1,dt*3);
+    for(const q of v.pets){
+      const o=q.pr.root;o.position.set(q.x,q.up,q.y);
+      q.aura.visible=q.rg&&q.h>0;if(q.aura.visible){q.aura.position.set(q.x,3,q.y);q.aura.scale.setScalar(1+Math.sin(t*12)*.12)}
+      petStunFx(q,t,cam);
+      if(q.h>0){o.rotation.z=0;
+        if(q.mv&&(q.dust-=dt)<=0){q.dust=.09;v.puff(q.x,q.y,'#e8d3a0',1,18,8,.45)}const da=q.face-o.rotation.y;o.rotation.y+=Math.atan2(Math.sin(da),Math.cos(da))*Math.min(1,dt*11);q.pr.anim(t,q.mv?1:0,1,q.atkAt,q.atkN)}
+      else{q.dead=Math.min(1,q.dead+dt*3);o.rotation.z=q.dead*1.45;o.position.y=q.dead*9}
+    }
+    const me=v.pets[v.me];mine.visible=me.h>0;mine.position.set(me.x,2.5,me.y);
+    const c=v.cam,pitch=Math.max(.15,Math.min(1.45,.66+c.pitch)),r=dist*c.zoom;
+    cam.position.set(look.x+Math.sin(c.yaw)*Math.cos(pitch)*r,Math.sin(pitch)*r+20,look.z+Math.cos(c.yaw)*Math.cos(pitch)*r);cam.lookAt(look.x,20,look.z);
+    if(v.shake>0){v.shake=Math.max(0,v.shake-dt*3);const s=v.shake*v.shake*14;cam.position.x+=(Math.random()-.5)*s;cam.position.y+=(Math.random()-.5)*s}
+    cam.updateMatrixWorld();
+    rd.render(sc,cam);
+  });
+}
+/* no 3D on this device: the same fight seen from above on a plain canvas */
+function petArena2d(v){
+  const el=v.el,c=el.appendChild(nestEl('canvas')),g=c.getContext('2d');let W=0,H=0,k=1;
+  const at=(x,y)=>({x:W/2+x*k,y:H/2+y*k});v.project=q=>at(q.x,q.y);
+  petArenaLoop(v,()=>{
+    if(el.clientWidth!==W||el.clientHeight!==H){W=c.width=el.clientWidth;H=c.height=el.clientHeight;k=Math.min(W,H)/(PA_R*2.3)}
+    g.fillStyle='#07101f';g.fillRect(0,0,W,H);g.beginPath();g.arc(W/2,H/2,(PA_R+30)*k,0,6.2832);g.fillStyle='#c9ab73';g.fill();g.lineWidth=4;g.strokeStyle='#ff5a4a';g.stroke();
+    v.pets.forEach((q,i)=>{const p=at(q.x,q.y);g.globalAlpha=q.h>0?1:.35;g.beginPath();g.arc(p.x,p.y,Math.max(8,24*k),0,6.2832);g.fillStyle=petCol(q.s,q.c);g.fill();g.lineWidth=i===v.me?4:1.5;g.strokeStyle=i===v.me?'#2f6fe0':'#222';g.stroke();
+      g.fillStyle='#111';g.font='bold 11px sans-serif';g.textAlign='center';g.fillText(PET_SP[q.s].n,p.x,p.y+4);g.globalAlpha=1});
+  });
+}
+/* shared per-frame work: ease toward the server positions, run effects, keep the name / HP tags over the pets */
+function petArenaLoop(v,draw){
+  const frame=ms=>{
+    if(petR3!==v)return;v.raf=requestAnimationFrame(frame);
+    const t=ms/1000,dt=Math.min(.1,Math.max(0,t-v.last));v.last=t;v.now=t;
+    for(const q of v.pets){
+      const px=q.x,py=q.y;q.it+=dt;q.jt+=dt;q.dg+=dt;q.up=0;
+      if(q.jt<q.jl){const k=q.jt/q.jl;q.x=q.lx+(q.tx-q.lx)*k;q.y=q.ly+(q.ty-q.ly)*k;q.up=Math.sin(k*Math.PI)*q.jh}
+      else{const k=Math.min(1,q.it/.2);q.x=q.ox+(q.tx-q.ox)*k;q.y=q.oy+(q.ty-q.oy)*k;if(q.dg<.35)q.up=Math.sin(q.dg/.35*Math.PI)*26} /* even speed between the server's updates (one every 0.2 s) */
+      /* it looks where it runs; it faces its enemy to strike, dodge, spring back, or when it stands almost still */
+      const ease=Math.min(1,dt*10);q.vx+=((q.x-px)/(dt||.016)-q.vx)*ease;q.vy+=((q.y-py)/(dt||.016)-q.vy)*ease;
+      const sp=Math.hypot(q.vx,q.vy),f=v.pets[q.foe];q.mv=sp>14;
+      if(f&&f.h>0&&(sp<28||q.dg<.35||(f.x-q.x)*q.vx+(f.y-q.y)*q.vy<0||t-q.atkAt<.25))q.face=Math.atan2(f.x-q.x,f.y-q.y);else if(q.mv)q.face=Math.atan2(q.vx,q.vy);
+    }
+    for(let i=v.fx.length-1;i>=0;i--){const f=v.fx[i];f.t+=dt;f.step(Math.min(1,f.t/f.life));if(f.t>=f.life){f.end();v.fx.splice(i,1)}}
+    draw(t,dt);
+    for(const q of v.pets){const p=v.project(q,q.h>0?78:40);q.tag.style.display=p?'':'none';if(p){q.tag.style.left=p.x+'px';q.tag.style.top=p.y+'px'}}
+  };
+  v.raf=requestAnimationFrame(frame);
+}
+function petArenaNum(v,q,txt,cls){
+  if(!v.project||v.el.querySelectorAll('.padm').length>30)return;
+  const p=v.project(q,62);if(!p)return;
+  const d=v.el.appendChild(nestEl('span','padm '+cls,txt));d.style.left=p.x+(Math.random()*28-14)+'px';d.style.top=p.y+'px';setTimeout(()=>d.remove(),900);
+}
+function petArenaDraw(m){
+  if(m.id===petR3Shut)return;
+  if(!petR3||petR3.id!==m.id||!petR3.ar){const t0=Date.now();petArenaOpen(m);if(m.t==='prg'&&!m.s)petRaceCount(petR3,t0)}
+  const v=petR3,now=v.now||0;
+  m.r.forEach((x,i)=>{const q=v.pets[i];if(!q)return;if(q.h>0&&x.h<=0&&v.puff){v.puff(x.x,x.y,'#cfd6dd',14,90,60,.9);v.ring(x.x,x.y,'#ffffff',10,110,.5);v.shake=1}
+    q.ox=q.x;q.oy=q.y;q.it=0;q.tx=x.x;q.ty=x.y;q.st=x.st;q.rg=x.rg;q.h=x.h;q.mh=x.mh;q.foe=x.foe;
+    q.bar.style.width=Math.max(0,100*x.h/x.mh)+'%';q.tag.classList.toggle('ko',x.h<=0);q.tag.classList.toggle('me',x.id===m.you);q.tag.firstChild.textContent=(x.h<=0?'KO #'+x.pl+' ':'')+x.n});
+  const casting=new Set();
+  for(const [a,b,n,k] of m.ev){
+    const from=v.pets[a],to=v.pets[b];if(!from||!to)continue;
+    if(k===3){petArenaNum(v,to,'+'+n.toLocaleString(),'heal');if(v.puff)v.puff(to.x,to.y,'#8ee07a',3,26,60,.7);continue}
+    if(k===2){petArenaNum(v,to,n.toLocaleString(),'burn');if(v.puff)v.puff(to.x,to.y,'#ff8a2a',4,20,55,.5);continue}
+    if(k===4){to.dg=0;petArenaNum(v,to,'DODGE','dodge');if(v.puff){v.puff(to.x,to.y,'#ffffff',6,34,14,.4);v.ring(to.x,to.y,'#bfe6ff',8,48,.3)}continue}
+    if(k===5){casting.add(a);from.atkAt=now;from.atkN++;petArenaSkill(v,from,to,n);continue}
+    const fresh=now-from.atkAt>.3;if(fresh){from.atkAt=now;from.atkN++}
+    const big=k===1,land=()=>{if(!v.puff)return;v.puff(to.x,to.y,big?'#ffd23f':'#ffffff',big?10:5,big?55:32,30,.35);v.ring(to.x,to.y,big?'#ffd23f':PA_COL[from.s],6,big?70:36,.25);if(big||b===v.me)v.shake=Math.max(v.shake,big?.8:.35)};
+    if(PA_RANGED[from.s]&&v.shoot&&!casting.has(a))v.shoot(from,to,PA_COL[from.s],land);else{land();if(v.slash&&!casting.has(a))v.slash(to,PA_COL[from.s])}
+    petArenaNum(v,to,n.toLocaleString()+(big?'!':''),big?'crit':b===v.me?'me':'');
+  }
+  const left=m.r.filter(x=>x.h>0).length,me=m.r.find(x=>x.id===m.you),s=Math.floor(m.s);
+  v.head.textContent='Pet Arena | '+(m.t==='prf'?[...m.r].sort((a,b)=>a.pl-b.pl).map(x=>x.pl+'. '+x.n).join('   '):
+    !m.s?'Get ready...':left+' of '+m.r.length+' pets standing | '+s+' s'+(m.s>m.rush?' | SUDDEN DEATH':'')+(me&&me.h<=0?' | Your pet is out':''));
+}
+/* signature skills: the name over the caster, then the effect of the species */
+function petArenaSkill(v,from,to,s){
+  petArenaNum(v,from,PA_SKILL[s]+'!','skill');
+  if(!v.puff)return;
+  const leap=(t,h)=>{from.lx=from.x;from.ly=from.y;from.jt=0;from.jl=t;from.jh=h};
+  if(s===0){for(let i=0;i<3;i++)v.later(i*.12,()=>{from.atkAt=v.now;from.atkN++;v.slash(to,PA_COL[0]);v.puff(to.x,to.y,'#fff4c0',5,30,35,.35)})}
+  else if(s===1){v.shoot(from,to,'#ff6a1e',()=>{v.pillar(to.x,to.y,'#ff5a14',95,150,.7);v.pillar(to.x,to.y,'#ffd23f',50,190,.5);v.ring(to.x,to.y,'#ff8a2a',20,140,.5);v.puff(to.x,to.y,'#ff7a22',26,130,110,.8);v.shake=1.2},2.6)}
+  else if(s===2){v.ring(from.x,from.y,'#ff9ad5',15,140,.6);v.ring(from.x,from.y,'#ffffff',5,100,.45);v.pillar(from.x,from.y,'#ffc4ea',34,170,.8);v.puff(from.x,from.y,'#ffd1ef',20,80,130,1)}
+  else if(s===3){leap(.45,110);v.later(.4,()=>{v.pillar(to.x,to.y,'#ff9a1e',80,120,.6);v.ring(to.x,to.y,'#ffb02e',15,125,.5);v.puff(to.x,to.y,'#ffb02e',24,110,90,.8);v.shake=1.1});
+    for(let i=1;i<7;i++)v.later(i*.06,()=>v.puff(from.x,from.y,'#ffb02e',3,14,20,.45))}
+  else if(s===4){leap(.35,75);v.later(.32,()=>{for(let i=-1;i<2;i++)v.slash(to,'#ffd23f',i*16);v.ring(to.x,to.y,'#ffd23f',10,95,.4);v.puff(to.x,to.y,'#e8d3a0',16,80,25,.6);v.shake=1.1})}
+  else{for(let i=0;i<3;i++)v.later(i*.16,()=>v.ring(from.x,from.y,'#9fc4ff',12,120,.55));v.puff(from.x,from.y,'#cfe0ff',12,50,90,.8);v.shake=.6}
+}
+/* the 3D effects kit: short-lived glowing shapes, capped so a phone keeps its frame rate */
+function petArenaKit(v,sc,geo){
+  const T=window.THREE,CAP=LOW?70:190;v.shake=0;
+  const dot=geo(new T.SphereGeometry(1,7,5)),flat=geo(new T.RingGeometry(.84,1,40).rotateX(-Math.PI/2)),col=geo(new T.CylinderGeometry(.6,1,1,20,1,true).translate(0,.5,0)),arc=geo(new T.TorusGeometry(24,3.2,6,20,2.3));
+  const add=(g,color,life,step,force)=>{
+    if(!force&&v.fx.length>=CAP)return;
+    const m=new T.MeshBasicMaterial({color,transparent:true,depthWrite:false,side:T.DoubleSide,blending:T.AdditiveBlending}),o=new T.Mesh(g,m);o.frustumCulled=false;sc.add(o);
+    const f={t:0,life,step(k){step(o,m,k)},end(){sc.remove(o);m.dispose()}};f.step(0);v.fx.push(f);
+  };
+  v.later=(sec,fn)=>v.fx.push({t:0,life:sec,step(){},end:fn});
+  v.puff=(x,y,color,n,spread,up,life)=>{for(let i=0;i<(LOW?Math.ceil(n/2):n);i++){const a=Math.random()*6.2832,r=spread*(.35+Math.random()*.65),h=up*(.4+Math.random()*.8),s=2.5+Math.random()*3.5;
+    add(dot,color,life*(.7+Math.random()*.5),(o,m,k)=>{o.position.set(x+Math.cos(a)*r*k,16+h*k*(1.6-k),y+Math.sin(a)*r*k);o.scale.setScalar(s*(1-k*.6));m.opacity=1-k})}};
+  v.ring=(x,y,color,r0,r1,life)=>add(flat,color,life,(o,m,k)=>{o.position.set(x,5,y);o.scale.setScalar(r0+(r1-r0)*(1-(1-k)*(1-k)));m.opacity=1-k},true);
+  v.pillar=(x,y,color,r,h,life)=>add(col,color,life,(o,m,k)=>{o.position.set(x,0,y);o.scale.set(r*(.4+k*.8),h*Math.min(1,k*4),r*(.4+k*.8));o.rotation.y=k*5;m.opacity=.65*(1-k)},true);
+  v.slash=(q,color,off)=>{const tilt=Math.random()*3-1.5,face=Math.random()*6.28;
+    add(arc,color,.22,(o,m,k)=>{o.position.set(q.x+(off||0),30,q.y);o.rotation.set(tilt,face,-1.2+k*2.6);o.scale.setScalar(.8+k*.6);m.opacity=1-k*k},true)};
+  v.shoot=(a,b,color,land,size)=>{const x=a.x,y=a.y,z=size||1;let tail=0;
+    add(dot,color,.22,(o,m,k)=>{const px=x+(b.x-x)*k,py=y+(b.y-y)*k,h=30+Math.sin(k*Math.PI)*34;o.position.set(px,h,py);o.scale.setScalar(8*z);
+      if(k>tail){tail+=.16;add(dot,color,.22,(t,tm,j)=>{t.position.set(px,h,py);t.scale.setScalar(6*z*(1-j));tm.opacity=.7*(1-j)})}},true);
+    if(land)v.later(.22,land)};
+}
 /* ---------- QUESTS (v5_385): one seal quest per world, World 1 -> 14 (each one opens the next world) ----------
    The quest of world N has to be finished before world N+1 can be entered (World Gate, G). Quest N is given in the hub of world N by that world's
    Gatekeeper (key 'ren') and, when a step needs one, its Smith (key 'hua'); the NPC names change per world, the two spots in the hub do not.
@@ -11986,6 +12171,16 @@ function peerPower(q){
   const atk=Math.round((10+q.lvl*3.5+peerStat(q,'atk'))*(1+peerForgePct(q,'atk'))*(1+ri*.12));
   const def=Math.round((q.lvl*3+peerStat(q,'def'))*(1+peerForgePct(q,'def'))*(1+ri*.04)*(cb.def||1));
   return Math.round(atk*6+def*4+q.mh*.25)}
+/* v5_663 bonus list of each set another player is wearing, counted from the gear they share (not from your own world unlocks) */
+function pgSetBoxes(q){const r={},out=[];
+  for(const g of GEAR){const o=q.eq&&q.eq[g.k];if(o&&setOk(o.set|0)){const e=r[o.set]||(r[o.set]={n:0,lv:1e9});e.n++;e.lv=Math.min(e.lv,o.lv|0)}}
+  for(const id of Object.keys(r).map(Number).sort((a,b)=>r[b].n-r[a].n||b-a)){const e=r[id],S=SETS[id-1],box=frEl('div','setbox');
+    const t=frEl('b','',S.n+' Set ');t.style.color=S.c;box.appendChild(t);box.appendChild(frEl('span','setn',e.n+' / '+SET_COUNTS[SET_COUNTS.length-1]+' worn'));
+    for(const L of setLines(id,setPower(e.lv))){const on=e.n>=L.n;box.appendChild(frEl('div','setl'+(on?' on':''),(on?'\u2714 ':'\u25CB ')+L.n+' pieces: '+L.t))}
+    out.push(box)}
+  return out}
+function pgSetLine(q){const r={};for(const g of GEAR){const o=q.eq&&q.eq[g.k];if(o&&setOk(o.set|0))r[o.set]=(r[o.set]||0)+1}
+  const a=Object.keys(r).sort((x,y)=>r[y]-r[x]||y-x).map(id=>SETS[id-1].n+' \u00d7'+r[id]);return a.length?' \u00b7 Sets: '+a.join(', '):''}
 function pgRender(){
   const box=$('pgear'),q=NET.peers.get(PG.id);
   if(PG.id<0||!q){box.hidden=true;box.innerHTML='';PG.id=-1;return}
@@ -11999,6 +12194,7 @@ function pgRender(){
     if(o.col)d.style.setProperty('--rc',o.col);
     if(o.ic)s.innerHTML=o.ic;else s.appendChild(frEl('span','sl',o.slotLetter));
     d.appendChild(s);
+    if(o.set>0&&setOk(o.set)){const c=SETS[o.set-1].c,sg=frEl('span','stg','SET '+o.set);sg.style.background=c;s.appendChild(sg);s.classList.add('isset');s.style.setProperty('--setc',c)}
     const t=frEl('div','pgt'),nm=frEl('div','pgn'),a=frEl('span','',o.name);if(o.col)a.style.color=o.col;nm.appendChild(a);
     if(o.ic)nm.appendChild(frEl('span','pgl','+'+o.lv));t.appendChild(nm);
     t.appendChild(frEl('div','pgr',o.sub));
@@ -12006,13 +12202,14 @@ function pgRender(){
     d.appendChild(t);body.appendChild(d)};
   for(const k of PG_ORDER){
     const g=GEAR.find(z=>z.k===k),o=q.eq&&q.eq[k];
-    if(o){n++;add({ic:ICONS[k](RAR[o.r].c),cls:RAR[o.r].cls||'rare',name:gearName(g,o),lv:o.lv,col:RAR[o.r].c,sub:RAR[o.r].n+' \u00b7 Grade '+o.g+' \u00b7 '+g.n,stats:pgStats(o.st,o.lv,g)})}
+    if(o){n++;add({ic:ICONS[k](RAR[o.r].c),cls:RAR[o.r].cls||'rare',name:gearName(g,o),lv:o.lv,col:RAR[o.r].c,sub:RAR[o.r].n+' \u00b7 Grade '+o.g+' \u00b7 '+g.n,set:o.set|0,stats:pgStats(o.st,o.lv,g)})}
     else if(k==='wpn'&&q.wlv>0){n++;add({ic:ICONS.blade('#ffc43d'),cls:'epic',name:'Primary Weapon (Blade)',lv:q.wlv,col:'#ffc43d',sub:'Starting blade \u00b7 forge level +'+q.wlv,stats:corePctArr(GQ.wpn,forgeFrac(q.wlv),q.wlv)})}
     else if(k==='robe'&&q.alv>0){n++;add({ic:ICONS.robe('#ffc43d'),cls:'epic',name:'Robe',lv:q.alv,col:'#ffc43d',sub:'Starting robe \u00b7 forge level +'+q.alv,stats:corePctArr(GQ.robe,forgeFrac(q.alv),q.alv)})}
     else add({slotLetter:g.ic,name:g.n,sub:'Empty'});
   }
+  body.append(...pgSetBoxes(q));
   pw.textContent='\u26A1 Power '+peerPower(q).toLocaleString();
-  sub.textContent='Lv. '+q.lvl+(cls?' \u00b7 '+cls.n:'')+' \u00b7 HP '+q.mh.toLocaleString()+' \u00b7 '+n+'/'+PG_ORDER.length+' equipped';
+  sub.textContent='Lv. '+q.lvl+(cls?' \u00b7 '+cls.n:'')+' \u00b7 HP '+q.mh.toLocaleString()+' \u00b7 '+n+'/'+PG_ORDER.length+' equipped'+pgSetLine(q);
   body.scrollTop=scr;
 }
 window.addEventListener('resize',()=>{const b=$('pgear');if(b&&!b.hidden){b.style.left='';b.style.top='';b.style.transform=''}});
@@ -13544,7 +13741,7 @@ const trOnline=()=>NET.on&&NET.joined;
 /* ---------------- the offer of this player ---------------- */
 function trMine(){ /* the offer as it would be sent now; null when the character no longer owns something in it */
   const m=TRS.a,out={it:[],c:m.c|0,o:m.o|0,e:m.e|0,pt:{},rt:m.rt|0,dt:m.dt|0};
-  for(const u of m.u){const it=trQ(u);if(!it||it.bd)return null;out.it.push(trOut(it))}
+  for(const u of m.u){const it=trQ(u);if(!it||it.bd||it.lk)return null;out.it.push(trOut(it))}
   if(out.c>P.coins||out.o>P.ore||out.e>(P.eggs|0)||out.c<0||out.o<0||out.e<0)return null;
   if(out.rt<0||out.dt<0||out.rt>TRS.tk[0]||out.dt>TRS.tk[1])return null; /* v5_594 */
   for(const k in m.pt){const n=m.pt[k]|0;if(n<=0)continue;if(n>(petsObj()[k]||0))return null;out.pt[k]=n}
@@ -13706,7 +13903,7 @@ function trDragBind(el,id,from){ /* from: 'bag' (a tile of the bag panel) or 'of
 function trBagList(){
   const A=TRS.a,out=[],add=(id,it)=>{const n=trTotal(id)-trOffered(id);if(n>0)out.push({id:id,it:it||null,qty:n})};
   add('c');add('o');add('rt');add('dt');
-  for(const it of bagArr())if(!it.bd&&!A.u.includes(it.u))out.push({id:'g:'+it.u,it:it,qty:1});
+  for(const it of bagArr())if(!it.bd&&!it.lk&&!A.u.includes(it.u))out.push({id:'g:'+it.u,it:it,qty:1});
   add('e');
   const po=petsObj();for(const k of Object.keys(po).filter(k=>po[k]>0).sort((x,y)=>{const a=petParse(x),b=petParse(y);return b.c-a.c||a.s-b.s}))add('p:'+k);
   return out}
@@ -13865,7 +14062,7 @@ function mkBuy(l,it){
   if(MK.pend)return;if(P.coins<l.p){say('Not enough coins.','#ff4b38');return}
   P.coins-=l.p;MK.pend={k:'buy',price:l.p,n:it?trName(it)+' (G'+it.g+')':'Item',it:it?trOut(it):null};save();netSend({t:'mkt',m:'buy',tr:{id:l.id,p:l.p}});mkRender()}
 function mkSell(){
-  const it=trQ(MK.sellU);if(!it||MK.pend)return;const p=Math.floor(+MK.price||0);
+  const it=trQ(MK.sellU);if(!it||it.lk||MK.pend)return;const p=Math.floor(+MK.price||0);
   if(p<1||p>1000000000){say('Enter a price from 1 to 1,000,000,000 coins.','#ff4b38');return}
   const A=bagArr(),i=A.indexOf(it);A.splice(i,1);MK.pend={k:'sell'};save();
   netSend({t:'mkt',m:'sell',tr:{it:trOut(it),p:p,h:MK.hrs}});if(!$('bag').hidden)try{renderBag()}catch(e){}mkRender()}
@@ -13946,14 +14143,14 @@ function mkRender(){
   const list=mkEl('div','mklist');
   if(MK.tab==='b'){mkSearch(body);const l2=body.querySelector('.mklist2');if(l2)l2.scrollTop=sc;return}
   else if(MK.tab==='s'){
-    const spare=bagArr().filter(it=>!it.bd);
+    const spare=bagArr().filter(it=>!it.bd&&!it.lk);
     list.className='mklist mkbig';
     if(!spare.length)list.appendChild(mkEl('div','trempty','No spare gear in the bag to sell.'));
     for(const it of spare){const r=trItemRow(it,null);r.classList.add('click');if(MK.sellU===it.u)r.classList.add('sel');r.addEventListener('click',()=>{MK.sellU=it.u;mkRender()});list.appendChild(r)}
     const f=mkEl('div','mkfilter');
     const p=mkEl('input');p.type='number';p.min=1;p.placeholder='Price in coins';p.value=MK.price;p.addEventListener('input',()=>{MK.price=p.value});f.appendChild(p);
     const h=mkEl('select');for(const v of [6,24,72]){const o=mkEl('option','',v+' hours');o.value=v;h.appendChild(o)}h.value=MK.hrs;h.addEventListener('change',()=>{MK.hrs=+h.value});f.appendChild(h);
-    const go=trBtn('List item',mkSell,'pri');go.disabled=!MK.sellU||!!MK.pend;f.appendChild(go);body.appendChild(list);body.appendChild(f);return
+    const go=trBtn('List item',mkSell,'pri');go.disabled=!spare.some(x=>x.u===MK.sellU)||!!MK.pend;f.appendChild(go);body.appendChild(list);body.appendChild(f);return
   }else if(MK.tab==='m'){
     list.className='mklist mkbig';
     const rows=MK.list.filter(l=>l.o).map(l=>({l:l,it:trSan(l.it)})).filter(x=>x.it);
