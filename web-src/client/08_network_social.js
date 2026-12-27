@@ -8,12 +8,17 @@ function netSend(o){const w=NET.ws;if(w&&w.readyState===1)w.send(JSON.stringify(
 function partyShare(kind,v){if(typeof MP!=='undefined'&&MP&&typeof PARTY!=='undefined'&&PARTY.m.length>1&&v>0)netSend({t:'pbuff',m:kind,d:+v.toFixed(3)})}
 function fxs(o){if(MP){o.t='fx';netSend(o)}}
 /* equipped gear shared with other players (so they can inspect you): slot -> [grade, rarity, forge level, stat rolls] */
-function eqPack(){const o={};for(const q of GEAR){const g=P.gear[q.k];if(g&&g.g>0){const st={};for(const k in g.st){const v=+g.st[k];if(isFinite(v))st[k]=Math.round(v*100)/100}o[q.k]=g.set>0?[g.g|0,g.r|0,g.lv|0,st,g.set|0]:[g.g|0,g.r|0,g.lv|0,st]}}return o} /* v5_487 5th number = set id (older clients ignore it) */
+function eqPack(){const o={};for(const q of GEAR){const g=P.gear[q.k];if(g&&g.g>0){const st={};for(const k in g.st){const v=+g.st[k];if(isFinite(v))st[k]=Math.round(v*100)/100}o[q.k]=g.set>0?[g.g|0,g.r|0,g.lv|0,st,g.set|0]:[g.g|0,g.r|0,g.lv|0,st]}}
+  /* v5_733 working socketed gems, so Inspect can show them: gm = {slot: "atk2:2.5,cdb3:4.1"} (older clients ignore it) */
+  const gm={};for(const q of GEAR){const a=gemKeysOf(q.k).filter(k=>P.gemS&&P.gemS[k]&&gemOpen(k)).map(k=>P.gemS[k].join(':'));if(a.length)gm[q.k]=a.join()}
+  o.gm=gm;return o} /* v5_487 5th number = set id (older clients ignore it) */
 function eqClean(raw){const o={};if(!raw||typeof raw!=='object')return o;
   for(const q of GEAR){const a=raw[q.k];if(!Array.isArray(a))continue;
     const g=clamp(a[0]|0,1,TIER.length),r=clamp(a[1]|0,0,RAR.length-1),lv=clamp(a[2]|0,0,500),st={};
     if(a[3]&&typeof a[3]==='object')for(const k in a[3]){if(Object.prototype.hasOwnProperty.call(STAT_LBL,k)){const v=+a[3][k];if(isFinite(v))st[k]=v}}
     o[q.k]={g,r,lv,st};if(setOk(a[4]|0)&&r>=2)o[q.k].set=a[4]|0}
+  o.gm={};for(const q of GEAR){const s=raw.gm&&raw.gm[q.k];if(typeof s!=='string')continue;
+    const a=s.split(',').slice(0,3).map(x=>x.split(':')).filter(x=>gemOk(x[0])&&gemFits(q.k,x[0])).map(x=>[x[0],gemFix(+x[0].slice(-1),x[1],false)]);if(a.length)o.gm[q.k]=a}
   return o}
 function mkPeer(i){
   return {isPl:true,eq:eqClean(i.eq),id:i.id,name:String(i.n||'?').slice(0,16),sk:i.sk|0,lvl:clamp(i.lv|0,1,MAXLV),wlv:i.wl|0,alv:i.al|0,mh:Math.max(1,i.mh|0),hp:Math.max(1,i.mh|0),
@@ -366,13 +371,14 @@ function pgRender(){
     if(o.ic)nm.appendChild(frEl('span','pgl','+'+o.lv));t.appendChild(nm);
     t.appendChild(frEl('div','pgr',o.sub));
     if(o.stats&&o.stats.length){const ul=frEl('ul','pgst');for(const z of o.stats)ul.appendChild(frEl('li','',z));t.appendChild(ul)}
+    if(o.gems){const w=frEl('div','pggm');for(const [c,v] of o.gems){const z=frEl('span','pgg'),ic=frEl('i');ic.innerHTML=gemIcon(c);z.title=gemName(c);z.appendChild(ic);z.appendChild(document.createTextNode('+'+v+'% '+GEMS[c.slice(0,-1)]));w.appendChild(z)}t.appendChild(w)}
     d.appendChild(t);body.appendChild(d)};
   for(const k of PG_ORDER){
-    const g=GEAR.find(z=>z.k===k),o=q.eq&&q.eq[k];
-    if(o){n++;add({ic:ICONS[k](RAR[o.r].c),cls:RAR[o.r].cls||'rare',name:gearName(g,o),lv:o.lv,col:RAR[o.r].c,sub:RAR[o.r].n+' \u00b7 Grade '+o.g+' \u00b7 '+g.n,set:o.set|0,stats:pgStats(o.st,o.lv,g)})}
-    else if(k==='wpn'&&q.wlv>0){n++;add({ic:ICONS.blade('#ffc43d'),cls:'epic',name:'Primary Weapon (Blade)',lv:q.wlv,col:'#ffc43d',sub:'Starting blade \u00b7 forge level +'+q.wlv,stats:corePctArr(GQ.wpn,forgeFrac(q.wlv),q.wlv)})}
-    else if(k==='robe'&&q.alv>0){n++;add({ic:ICONS.robe('#ffc43d'),cls:'epic',name:'Robe',lv:q.alv,col:'#ffc43d',sub:'Starting robe \u00b7 forge level +'+q.alv,stats:corePctArr(GQ.robe,forgeFrac(q.alv),q.alv)})}
-    else add({slotLetter:g.ic,name:g.n,sub:'Empty'});
+    const g=GEAR.find(z=>z.k===k),o=q.eq&&q.eq[k],gems=q.eq&&q.eq.gm&&q.eq.gm[k];
+    if(o){n++;add({ic:ICONS[k](RAR[o.r].c),cls:RAR[o.r].cls||'rare',name:gearName(g,o),lv:o.lv,col:RAR[o.r].c,sub:RAR[o.r].n+' \u00b7 Grade '+o.g+' \u00b7 '+g.n,set:o.set|0,stats:pgStats(o.st,o.lv,g),gems})}
+    else if(k==='wpn'&&q.wlv>0){n++;add({ic:ICONS.blade('#ffc43d'),cls:'epic',name:'Primary Weapon (Blade)',gems,lv:q.wlv,col:'#ffc43d',sub:'Starting blade \u00b7 forge level +'+q.wlv,stats:corePctArr(GQ.wpn,forgeFrac(q.wlv),q.wlv)})}
+    else if(k==='robe'&&q.alv>0){n++;add({ic:ICONS.robe('#ffc43d'),cls:'epic',name:'Robe',gems,lv:q.alv,col:'#ffc43d',sub:'Starting robe \u00b7 forge level +'+q.alv,stats:corePctArr(GQ.robe,forgeFrac(q.alv),q.alv)})}
+    else add({slotLetter:g.ic,name:g.n,sub:'Empty',gems});
   }
   body.append(...pgSetBoxes(q));
   pw.textContent='\u26A1 Power '+peerPower(q).toLocaleString();
@@ -402,11 +408,11 @@ function mgRender(){
   for(const r of rows){const d=frEl('div','mr');d.appendChild(frEl('span','',r[0]));d.appendChild(frEl('span','',r[1]));b.appendChild(d)}
 }
 makeDrag($('mgear'),'h4');
-/* action bar under the target frame when a PLAYER is selected (phone has no right click) */
+/* action bar under the target frame when a PLAYER is selected (phone has no right click); v5_732 hidden while you are duelling */
 let tgActKey='';
 function tgActRender(t){
   const box=$('tgAct');
-  if(!t){if(tgActKey){tgActKey='';box.classList.remove('on');box.innerHTML=''}return}
+  if(!t||DUEL){if(tgActKey){tgActKey='';box.classList.remove('on');box.innerHTML=''}return}
   const inP=PARTY.ids.has(t.id),isF=frIs(t.name),sent=FR.out.some(n=>n.toLowerCase()===t.name.toLowerCase());
   const canCl=!!CL.c&&!clIs(t.name)&&!CL.out.some(n=>n.toLowerCase()===t.name.toLowerCase());
   const key=[t.id,inP,isF,sent,canCl,PARTY.m.length,PVPLVL,inTown()].join('|');

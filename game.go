@@ -1465,7 +1465,7 @@ func (h *Hub) applyInfo(p *Player, in *inMsg) bool {
 		}
 		accts.noteStats(strings.ToLower(p.email), st)
 	}
-	if n := len(in.Eq); n > 0 && n <= 3000 && string(in.Eq) != string(p.eq) {
+	if n := len(in.Eq); n > 0 && n <= 4096 && string(in.Eq) != string(p.eq) {
 		p.eq = append(json.RawMessage(nil), in.Eq...)
 		changed = true
 	}

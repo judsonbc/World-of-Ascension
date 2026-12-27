@@ -1,3 +1,7 @@
+v5_733  INSPECT SHOWS SOCKETED GEMS (web-src/client 08_network_social, web/index.html, game.go: gear share limit 3000 -> 4096; client and server. Run build.bat and restart)
+
+v5_732  DUEL: the target action buttons are hidden while the duel is running and come back when it ends (web-src/client 08_network_social; client only)
+
 v5_731  GEMS IN TRADE AND MARKET: bag gems can be traded, listed, searched and collected from the delivery box (web-src/client 09_trade_market; client only, every player needs this build)
 
 v5_730  BAG GEM SOCKETS moved a little away from the gear icons (web/index.html; client only)
