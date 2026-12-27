@@ -211,7 +211,7 @@ function stripIn(x,y,m){m=m||0;const dx=Math.abs(x-C);return y<=C-STRIP.y0+m&&y>
 function stripClamp(x,y){let yy=clamp(y,C-STRIP.y2,C-STRIP.y0);const gy=stripGateY();if(gy!==null&&yy<gy)yy=gy; /* v5_577 the gate of the first group that is not cleared (stripGateY in 04_rift.js) */
   const w=yy<C-STRIP.y1?STRIP.w2:STRIP.w1;return{x:clamp(x,C-w,C+w),y:yy}} /* keep equal to riftPlayerClamp in riftstrip.go */
 function stripPts(){const s=STRIP;return[[C-s.w1,C-s.y0],[C-s.w1,C-s.y1],[C-s.w2,C-s.y1],[C-s.w2,C-s.y2],[C+s.w2,C-s.y2],[C+s.w2,C-s.y1],[C+s.w1,C-s.y1],[C+s.w1,C-s.y0]]}
-const GAME_VERSION='v5_696'; /* v5_444 filled in by tools/build_client.js from the file VERSION (the same number as in the zip name) */
+const GAME_VERSION='v5_706'; /* v5_444 filled in by tools/build_client.js from the file VERSION (the same number as in the zip name) */
 (function(){try{const mk=()=>{const e=document.createElement('div');e.id='verTag';e.textContent=GAME_VERSION;e.style.cssText='position:fixed;right:8px;bottom:3px;z-index:101;font:600 10px/1 Figtree,Arial,sans-serif;letter-spacing:.04em;color:#ffc43d;opacity:.55;pointer-events:none;text-shadow:0 1px 2px #000;user-select:none';document.body.appendChild(e)};if(document.body)mk();else document.addEventListener('DOMContentLoaded',mk)}catch(e){}})();
 const NW=16,ARENA=0,ARENA_R=2250; /* World 0 (Arena) is the PvP arena, worlds 1-15 are the hunting worlds; keep equal to arenaWi / arenaR in game.go */
 const WORLDS=[
@@ -2039,6 +2039,7 @@ function autoRealmClamp(){
   if(P.target&&!P.target.isPl){const tz=zoneIdxAt(P.target.x,P.target.y);if(tz<L[0]||tz>L[1])P.target=null}
   if(time-(P.arMsgAt===undefined?-99:P.arMsgAt)>4){P.arMsgAt=time;say('Auto-hunt: you can only go 1 zone up or down from where you started it ('+ZONES[autoAnc.z].n+'). You were sent back.','#8d9aa2',4000)}
 }
+const AUTO_SEE=1600; /* v5_699 auto-hunt detection range (was 1000 to pick but 650 to keep). Keep below the server's viewR 1800. */
 function nearest(maxd){
   let best=null,bd=maxd;
   if(pvpOnly()){for(const q of foes()){const d=dist(q.x,q.y,P.x,P.y);if(d<bd){bd=d;best=q}}return best}
@@ -2289,9 +2290,10 @@ function respawn(){
   P.dashT=0;P.dg=0;
   {const q=(typeof RF!=='undefined'&&RF.on)?rfCp():{x:C,y:C+110};P.x=q.x;P.y=q.y} /* v5_575 in a Rift strip you get up at the start pad / the last cleared group */
   P.hp=maxHp();P.qi=maxQi();P.dead=0;P.bfT=0;P.sh=0;
-  P.fol=null; /* v5_338 a death ends 'follow the leader' */
+  /* v5_697 a death no longer ends 'follow the leader' */
   /* v5_335 auto-hunt still on after a death: run from the hub back to where auto-hunt was started instead of being teleported by autoRealmClamp (05_render2d.js) */
   P.arRun=(auto&&autoAnc&&autoAnc.w===curWorld&&curWorld!==ARENA&&autoAnc.x!==undefined)?{x:autoAnc.x,y:autoAnc.y,t:0}:null;
+  if(P.fol)P.arRun=null; /* v5_697 following: go back to the leader, not to the auto-hunt spot */
 }
 
 /* ---------- forge ---------- */
@@ -4008,6 +4010,11 @@ $('nTabC').addEventListener('click',()=>{if(nestBusy)return;nestTab='combine';ne
 $('nestClose').addEventListener('click',nestClose);
 $('nest').addEventListener('click',e=>{if(e.target===$('nest'))nestClose()});
 $('bNest').addEventListener('click',()=>{if(started){$('menu').hidden=true;nestOpen()}});
+/* v5_706 the top buttons showing around the open Pet Nest work: a tap on one closes the Nest and presses it (Nest itself just closes) */
+$('nest').addEventListener('click',e=>{
+  if(e.target!==$('nest')||e.clientY>100)return;
+  const b=document.elementsFromPoint(e.clientX,e.clientY).map(x=>x.closest('button')).find(x=>x&&!$('nest').contains(x));
+  if(!b)return;e.stopPropagation();nestClose();if(b.id!=='bNest')b.click()});
 
 /* v5_671 pet gear icons: one drawing per slot, the metal takes the rarity colour; Epic adds a gem glow, Legendary a star */
 function petGrIcon(it){
@@ -7495,14 +7502,14 @@ function cvClick0(e){
     if(m){
       const now=performance.now(),touch=e.pointerType==='touch'||e.pointerType==='pen';
       /* mouse: 2nd click on the selected monster attacks; touch: DOUBLE TAP (within 0.45 s) attacks, a single tap only selects */
-      if(P.sel===m&&(!touch||(tapO===m&&now-tapT<450))){P.target=m;P.task=null;P.mv=null;P.fol=null;tapT=0}
+      if(P.sel===m&&(!touch||(tapO===m&&now-tapT<450))){P.target=m;P.task=null;P.mv=null;if(P.fol)P.fol.man=m;tapT=0}
       else{P.sel=m;tapO=m;tapT=now}
       return}
   }
   {const tc=trePick(e,wx,wy);if(tc){P.sel=null;treStart(tc);return}} /* v5_568 click / tap a treasure chest on a roof: opens it (5-10 s) */
   /* players: left click selects (above), right click attacks (contextmenu handler) */
   for(const o of ores){
-    if(o.cd<=0&&dist(o.x,o.y,wx,wy)<50+ex){P.sel=null;P.task=o;P.target=null;P.mv=null;P.fol=null;P.mine=0;return}
+    if(o.cd<=0&&dist(o.x,o.y,wx,wy)<50+ex){P.sel=null;P.task=o;P.target=null;P.mv=null;P.mine=0;return}
   }
   /* v5_110 left click / single tap on the ground = move there. A ripple + a marker on the ground show the destination. */
   let gx=wx,gy=wy;if(MODE3D&&T3.r&&!w3){const h=skyHeading(e);if(!h)return;gx=P.x+h.x*600;gy=P.y+h.y*600}
@@ -7510,7 +7517,7 @@ function cvClick0(e){
   {const dc=dist(gx,gy,C,C);if(dc>RIM-60){gx=C+(gx-C)/dc*(RIM-60);gy=C+(gy-C)/dc*(RIM-60)}} /* v5_312 the world-edge clamp now also applies to a normal ground click */ /* v5_276 clicked the sky / above the horizon: walk 600 units toward that direction */
   if(PHONE&&P.tapMove===false)return; /* v5_134 phone option 'Tap to move' is off: the joystick is the only way to walk (monsters, ore and the shop can still be tapped) */
   {const fd=freeDest(gx,gy);gx=fd.x;gy=fd.y} /* v5_466 clicked inside a building / solid: walk to the nearest spot outside it */
-  P.sel=null;P.mv={x:gx,y:gy};P.target=null;P.task=null;P.fol=null;stopMine('Auto-mine off.');
+  P.sel=null;P.mv={x:gx,y:gy};P.target=null;P.task=null;stopMine('Auto-mine off.');
   ring(gx,gy,46,'#8ff0c4');ring(gx,gy,26,'#ffffff');
 }
 
@@ -8022,7 +8029,7 @@ const rfEsc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;
 /* the server moves you into / out of a run by itself (a plain "world" message): put the player at the arrival spot of the new realm like arriveWorld() does */
 /* v5_575 where you stand up (arrival, after a death): in a Rift strip the start pad, or the last group you cleared; anywhere else the hub */
 function rfCp(){const s=STRIP;if(!s)return{x:C,y:C+110};const k=Math.min(RF.gs|0,s.g.length);return{x:C+(Math.random()*2-1)*180,y:k>0?C-s.g[k-1]:C-s.y0-110}}
-function rfArrive(){{const q=rfCp();P.x=q.x;P.y=q.y}P.target=null;P.mv=null;P.task=null;P.mine=0;P.pvpT=0;P.fol=null;stopMine();ring(P.x,P.y,110,'#ffffff');ring(P.x,P.y,70,'#c58bff');spark(P.x,P.y,'#ffffff',26,240,.8,3.2,100)}
+function rfArrive(){{const q=rfCp();P.x=q.x;P.y=q.y}P.target=null;P.mv=null;P.task=null;P.mine=0;P.pvpT=0;stopMine();ring(P.x,P.y,110,'#ffffff');ring(P.x,P.y,70,'#c58bff');spark(P.x,P.y,'#ffffff',26,240,.8,3.2,100)}
 /* v5_586 tabs: the best entry of a tab = the highest one your PS qualifies for, else the first */
 /* v5_589 RAID TICKETS AS REWARDS: [Rift Tickets, Dungeon Tickets] a source pays. The SERVER decides and pays each source once per period (day / week / month / once);
    this table is for the texts and to know what to ask for. Keep it equal to tixSources in raidtix.go (node tools/check_constants.js compares them). qm:W / qc:W: see tixOf. The World Boss pays its tickets itself (server). */
@@ -8768,7 +8775,7 @@ function treStart(t){
 function treBegin(t,dur){
   if(P.tp>0)cancelTp();
   if(auto){auto=false;$('bAuto').classList.remove('on')}
-  stopMine();P.mv=null;P.task=null;P.target=null;P.fol=null;P.mine=0;
+  stopMine();P.mv=null;P.task=null;P.target=null;P.mine=0;
   TRE.op={t:t,el:0,dur:dur,x:P.x,y:P.y,ft:0,act:0};
   P.act={n:'open',id:(P.act?P.act.id:0)+1};fxs({k:'ac',e:'open'});
   say('Opening the '+treName(t)+'… stand still for '+Math.round(dur)+' s. Being hit cancels it.',RAR[t.rar].c,4500);
@@ -8977,7 +8984,7 @@ function wpGo(k){
   if(WP.cd>0){say('Fast travel is recharging ('+Math.ceil(WP.cd)+'s).','#8d9aa2');return}
   if(dist(P.x,P.y,p[0],p[1])<250){say('You are already close to that waypoint. Just walk.','#8d9aa2');return}
   const n=q.n||'the waypoint';
-  WP.dest={x:p[0],y:p[1],n:n};P.tp=TP_CHANNEL;P.tpx=P.x;P.tpy=P.y;P.target=null;P.task=null;P.mine=0;P.mv=null;P.arRun=null;P.fol=null;
+  WP.dest={x:p[0],y:p[1],n:n};P.tp=TP_CHANNEL;P.tpx=P.x;P.tpy=P.y;P.target=null;P.task=null;P.mine=0;P.mv=null;P.arRun=null;
   say('Fast travel to '+n+' in '+TP_CHANNEL+'s\u2026 stay still.','#8ff0c4');
 }
 /* called by finishTp when the channel was a fast travel (no scroll is used) */
@@ -9588,7 +9595,7 @@ function monSolid(m){
 }
 function updatePlayer(dt){
   if(P.dead>0){P.air=false;P.vz=0;P.jz=0;P.jn=0;P.dju=-1;P.dead-=dt;if(P.dead<=0)respawn();return}
-  if(P.xfer){P.mv=null;P.target=null;P.task=null;P.mine=0;P.arRun=null;P.fol=null;return} /* v5_341 world transfer: standing still while the next world loads */
+  if(P.xfer){P.mv=null;P.target=null;P.task=null;P.mine=0;P.arRun=null;return} /* v5_341 world transfer: standing still while the next world loads */
   P.atkCd-=dt;P.hurt-=dt;P.swing-=dt;
   P.pvpT=(MP&&(PVPLVL>0||CW.en.size>0||DUEL)&&P.dead<=0&&!inTown())?1:0; /* v5_158 legacy flag, now simply 'my mode lets me attack players' (the old 30 s flag and the always-on Arena are gone) */
   const ox0=P.x,oy0=P.y;
@@ -9620,7 +9627,7 @@ function updatePlayer(dt){
     {const r=camRot(ix,iy);ix=r[0];iy=r[1]}
     const l=Math.max(.001,Math.hypot(ix,iy));   /* v5_307 unit direction: the speed no longer follows the push, only the walk zone slows it (sf) */
     P.x+=ix/l*speed*sf*dt;P.y+=iy/l*speed*sf*dt;if(!(P.dashT>0&&P.dg===3))P.face=Math.atan2(iy,ix);   /* v5_304 a back dive keeps facing the front */
-    P.mv=null;P.task=null;P.mine=0;P.fatk=false;P.arRun=null;P.fol=null;stopMine('Auto-mine off.');P.arMvNow=true; /* v5_311 you are steering by hand */
+    P.mv=null;P.task=null;P.mine=0;P.fatk=false;P.arRun=null;stopMine('Auto-mine off.');P.arMvNow=true; /* v5_311 you are steering by hand */
   }else if(P.fol&&folStep(dt,speed)){
     /* v5_338 following the party leader (see folStep): out of range -> run to the leader; in range the normal fight / auto-hunt rules below apply */
   }else if(P.arRun){
@@ -9649,12 +9656,13 @@ function updatePlayer(dt){
       const cur=MP&&m.hpAuth!==undefined?m.hpAuth:m.hp;
       if(P.tgM!==m){P.tgM=m;P.tgHp=cur;P.tgT=0}
       else if(cur<P.tgHp-.5){P.tgT=0;P.tgHp=cur}else{P.tgT+=dt;P.tgHp=Math.min(P.tgHp,cur)}
+      if(dist(m.x,m.y,P.x,P.y)>650)P.tgT=0; /* v5_699 still running to a far monster: not stuck */
       if(m.pend||P.tgT>5){P.skipM=m;P.skipT=10;P.target=null;P.tgM=null;P.fatk=false}
     }else P.tgM=null;
     if(!P.target){/* dropped by the watchdog: nothing to do this frame, the next frame picks a new target */}
     else if(inTown())P.target=null; /* v5_90 no attacking inside the hub */
     else if(m.isPl&&(!MP||!NET.peers.has(m.id)||!pvpOk(m)))P.target=null; /* v5_158 a player target is only valid while my PvP mode allows it (outside the hub) */
-    else if(dist(m.x,m.y,P.x,P.y)>(m.isPl?900:STRIP?RF_HUNT_R+150:650)){P.target=null}
+    else if(dist(m.x,m.y,P.x,P.y)>(m.isPl?900:STRIP?RF_HUNT_R+150:AUTO_SEE+150)){P.target=null}
     else if(moveToward(m.x,m.y,rng?rng*BASIC_STAND:reach-6,dt,speed,'target')===false){/* chasing */}
     if(P.target&&dist(m.x,m.y,P.x,P.y)<=reach&&P.atkCd<=0&&!(P.atkBlk>0)&&!trOpen()){ /* v5_362 no normal attack for SKILL_ATK_BLOCK (1 s) after a skill cast starts; it comes back by itself */
       P.face=Math.atan2(m.y-P.y,m.x-P.x);
@@ -9671,7 +9679,7 @@ function updatePlayer(dt){
     P.target=null;const m0=nearest(6000),an=m0?Math.atan2(m0.y-C,m0.x-C):Math.atan2(P.y-C,P.x-C);
     moveToward(C+Math.cos(an)*(TOWN+60),C+Math.sin(an)*(TOWN+60),4,dt,speed,'hub');
   }else if(auto&&P.tp<=0){
-    P.target=nearest(STRIP?RF_HUNT_R:1000); /* v5_577 Rift: the reach covers a whole group (RF_HUNT_R) */
+    P.target=nearest(STRIP?RF_HUNT_R:AUTO_SEE); /* v5_577 Rift: the reach covers a whole group (RF_HUNT_R) */
     if(!P.target&&STRIP){const w=rfAutoGo();if(w)moveToward(w.x,w.y,w.s,dt,speed,'rfgo')} /* v5_577 group cleared: auto-hunt walks on to the next group (then the boss) */
     if(!P.target&&curWorld===ARENA){let b=null,bd=1000;for(const q of foes()){const d=dist(q.x,q.y,P.x,P.y);if(d<bd){bd=d;b=q}}P.target=b}
   }
@@ -11824,7 +11832,7 @@ function wmMenuClose(){WM.sel=null;const m=$('wmMenu');m.style.display='none'}
 function wmMove(x,y){
   if(P.dead>0){say('You cannot move while defeated.','#8d9aa2');return}
   {const fd=freeDest(x,y);x=fd.x;y=fd.y} /* v5_466 a spot inside a building: the nearest spot outside it */
-  P.sel=null;P.target=null;P.task=null;P.fol=null;stopMine('Auto-mine off.');P.mv={x,y};
+  P.sel=null;P.target=null;P.task=null;stopMine('Auto-mine off.');P.mv={x,y};
   ring(x,y,46,'#8ff0c4');ring(x,y,26,'#ffffff');wmClose();
 }
 function wmOpen(){
@@ -12231,6 +12239,8 @@ function pinvShow(name,secs,kind){
 function setParty(list,lead,kind){
   const was=PARTY.m.length>1;PARTY.lead=lead|0;PARTY.k=kind===1?1:0;
   PARTY.m=list.map(e=>({id:e[0]|0,n:String(e[1]),lv:e[2]|0,hp:+e[3]||0,mh:Math.max(1,e[4]|0),w:e[5]|0,dead:!!e[6]}));
+  if(P.fol){ /* v5_697 follow whoever leads now; it ends only if you have no party or lead it yourself */
+    if(PARTY.m.length<2||PARTY.lead===NET.id){P.fol=null;say('Stopped following: no leader to follow.','#8d9aa2')}else P.fol.id=PARTY.lead}
   PARTY.ids=new Set(PARTY.m.map(x=>x.id));
   if(!was&&PARTY.m.length>1&&PUI.hidden){PUI.hidden=false;partyUiSave()} /* a new party shows the window again */
   if(was!==(PARTY.m.length>1)){if(PARTY.m.length<2&&CP.cur==='party')CP.cur='all';cpSched()}
@@ -12288,7 +12298,7 @@ function pmOpen(r,x){
   /* v5_338 only the party LEADER's row offers Follow, and only to the other members */
   if(x.id===PARTY.lead&&!isLeader()){
     if(P.fol&&P.fol.id===x.id)mk('\u23F9 Stop following',()=>{P.fol=null;say('You stopped following '+x.n+'.','#8d9aa2')});
-    else mk('\u{1F463} Follow',()=>{if(P.dead>0)return;const q=pmPeer(x,'follow');if(!q)return;P.sel=null;P.target=null;P.task=null;P.mv=null;stopMine('Auto-mine off.');P.fol={id:x.id,go:true};say('Following '+x.n+'. Walk, click the ground or pick a target to stop.','#34e6a4')});
+    else mk('\u{1F463} Follow',()=>{if(P.dead>0)return;const q=pmPeer(x,'follow');if(!q)return;P.sel=null;P.target=null;P.task=null;P.mv=null;stopMine('Auto-mine off.');P.fol={id:x.id,go:true};say('Following '+x.n+'. Tap Stop following on the leader to stop.','#34e6a4')});
   }
   m.style.display='flex';
   const hr=hud.getBoundingClientRect(),rr=r.getBoundingClientRect(),w=m.offsetWidth||130,h=m.offsetHeight||120;
@@ -12296,17 +12306,19 @@ function pmOpen(r,x){
   m.style.left=lx+'px';m.style.top=clamp(rr.top-hr.top,0,Math.max(0,hr.height-h))+'px';
 }
 /* v5_338 FOLLOW THE LEADER: run after the party leader (same world). It starts when you are more than FOL_FAR away and runs until you are within FOL_NEAR; in between your normal
-   fighting / auto-hunt rules apply, so you can fight next to the leader. It ends when you steer, click the ground / a monster / an ore, die, the leader changes or is not in your world. */
+   fighting / auto-hunt rules apply, so you can fight next to the leader. v5_697: only 'Stop following' (or no longer being in a party) ends it.
+   Your own actions pause it; it resumes when they are done. */
 const FOL_FAR=260,FOL_NEAR=110;
 function folStep(dt,speed){
   const f=P.fol;if(!f)return false;
-  if(!MP||PARTY.m.length<2||PARTY.lead!==f.id||PARTY.lead===NET.id){P.fol=null;return false}
+  if(!MP||PARTY.m.length<2||PARTY.lead!==f.id)return false;
   const q=NET.peers.get(f.id);
-  if(!q){const m=PARTY.m.find(x=>x.id===f.id);P.fol=null;say('Stopped following'+(m?' '+m.n:'')+': not in your world.','#8d9aa2');return false}
-  if(q.dead)return false;
+  if(!q||q.dead)return false; /* leader in another world or down: wait */
+  /* v5_697 your own command comes first: joystick (handled by the caller), walking to a spot, mining, a monster you picked, teleporting, opening a chest */
+  if(P.tp>0||TRE.op||P.mv||(P.task&&!amine)||(f.man&&P.target===f.man&&!f.man.dead)){f.go=false;return false}
   if(f.wait>0){f.wait-=dt;return false} /* v5_464 could not find a way round an obstacle: rest a few seconds, then try again */
   const d=dist(q.x,q.y,P.x,P.y);
-  if(!f.go&&d>FOL_FAR){f.go=true;P.target=null;P.fatk=false}
+  if(!f.go&&d>FOL_FAR){f.go=true;P.target=null;P.fatk=false;P.task=null;P.mine=0;P.arRun=null}
   if(!f.go)return false;
   /* v5_464 obstacles: moveToward sidesteps buildings / props like click-to-move (kind 'fol'); with no way round, mvGiveUp pauses the follow for a few seconds */
   if(moveToward(q.x,q.y,FOL_NEAR,dt,speed,'fol')){f.go=false;return false}
@@ -12944,6 +12956,7 @@ function renderOnline(){
 }
 /* ---------- chat commands: type /help in chat. On the server only -admin accounts may use them; boss/bossclear/who/announce run on the server, the rest run here. ---------- */
 const CMDHELP=[
+ 'World Boss:  /wb now [world]  \u00b7 /wb end  \u00b7 /wb status  \u00b7 /wb hp N (next boss)',
  'Spawn:  /boss [1-5] [level]  \u00b7 /bossclear  \u00b7 /bosses (list + distance)  \u00b7 /gotoboss',
  'Me:  /heal  \u00b7 /god (invincible on/off)  \u00b7 /speed 0.5-5  \u00b7 /home  \u00b7 /where',
  'Stats:  /lvl N  \u00b7 /exp N  \u00b7 /coins N  \u00b7 /ore N  \u00b7 /pots N  \u00b7 /gear [grade] [common|rare|epic|legendary] [count] \u00b7 /set list|status|clear|wear|1-10 ...',
@@ -13954,19 +13967,26 @@ const trOpen=()=>!!TRS.a;
 const trNew=()=>({u:[],c:0,o:0,e:0,pt:{},rt:0,dt:0}); /* v5_594 rt / dt = Rift / Dungeon Tickets (held by the server, not in the bag) */
 const MK={lastAck:null,ackN:0,ackWait:false,ackT:0,seen:new Set(),tab:'b',list:[],t0:0,q:'',rar:'',sort:'new',pend:null,sellU:null,price:'',hrs:24,box:null,claiming:false,warned:0};
 const trFmt=n=>(+n||0).toLocaleString();
-const trQ=(u)=>bagArr().find(x=>x.u===u);
-const trOut=it=>{const o={slot:it.slot,g:it.g,r:it.r,st:it.st};if(it.set>0)o.set=it.set;return o}; /* v5_487 the set tag travels with the piece */
+/* v5_701 PET GEAR IN TRADE AND MARKET: spare, unlocked Pet Gear Bag pieces are offered like gear. They travel as {pg:1,s,g,r,st}. Upgrade levels belong to your pet's slot and stay. */
+const petTr=()=>(P.petBag||[]).map(it=>{if(!it.u)it.u=bagUid++;it.pg=1;it.slot='pg'+it.s;it.col=RAR[it.r].c;return it});
+const trAll=()=>bagArr().concat(petTr());
+function trDrop(it){const A=it.pg?P.petBag:bagArr(),i=A.indexOf(it);if(i>=0)A.splice(i,1)}
+const trStat=it=>it.pg?petGrTxt(it):statTxt(it.st,0,null);
+const trQ=(u)=>trAll().find(x=>x.u===u);
+const trOut=it=>{if(it.pg)return{pg:1,slot:it.slot,s:it.s,g:it.g,r:it.r,st:it.st};const o={slot:it.slot,g:it.g,r:it.r,st:it.st};if(it.set>0)o.set=it.set;return o}; /* v5_487 the set tag travels with the piece */
 function trSan(o){ /* an item that came from another player / the server: rebuilt field by field, exactly like a save is loaded */
-  if(!o||typeof o!=='object')return null;const q=GEAR.find(z=>z.k===o.slot);if(!q)return null;
+  if(!o||typeof o!=='object')return null;
+  if(o.pg){const p=parsePetGrItem(o);if(!p)return null;delete p.lk;p.pg=1;p.slot='pg'+p.s;p.col=RAR[p.r].c;return p}
+  const q=GEAR.find(z=>z.k===o.slot);if(!q)return null;
   const it={slot:q.k,g:clamp(o.g|0,1,NW),r:clamp(o.r|0,0,RAR.length-1),st:{}};
   if(o.st&&typeof o.st==='object')for(const k in o.st)if(k in STATBASE||k in SPECIAL){const v=+o.st[k];if(v>=0&&v<1e6)it.st[k]=r2(v)}
   if(setOk(o.set|0)&&it.r>=2)it.set=o.set|0;
   addQrg(it,q);it.col=RAR[it.r].c;return it}
-const trName=it=>{const q=GEAR.find(z=>z.k===it.slot);return gearName(q,it)};
+const trName=it=>{if(it.pg)return RAR[it.r].n+' Pet '+PET_EQ[it.s].n;const q=GEAR.find(z=>z.k===it.slot);return gearName(q,it)};
 function trItemRow(it,right){
   const d=document.createElement('div');d.className='trit';
   const a=document.createElement('div');a.className='trin';const b=document.createElement('b');b.textContent=trName(it)+' (G'+it.g+')';b.style.color=it.set>0&&setOk(it.set)?SETS[it.set-1].c:it.col;
-  const s=document.createElement('small');s.textContent=statTxt(it.st,0,null);a.appendChild(b);a.appendChild(s);const lf=document.createElement('div');lf.className='trlf';lf.appendChild(mkIcon(it));lf.appendChild(a);d.appendChild(lf);if(right)d.appendChild(right);return d} /* v5_565 every item row shows the item's real icon (same SVG as the bag) */
+  const s=document.createElement('small');s.textContent=trStat(it);a.appendChild(b);a.appendChild(s);const lf=document.createElement('div');lf.className='trlf';lf.appendChild(mkIcon(it));lf.appendChild(a);d.appendChild(lf);if(right)d.appendChild(right);return d} /* v5_565 every item row shows the item's real icon (same SVG as the bag) */
 function trBtn(txt,fn,cls){const b=document.createElement('button');b.type='button';b.className='btn'+(cls?' '+cls:'');b.textContent=txt;b.addEventListener('click',e=>{e.stopPropagation();fn()});return b}
 const trOnline=()=>NET.on&&NET.joined;
 /* ---------------- the offer of this player ---------------- */
@@ -13980,8 +14000,7 @@ function trMine(){ /* the offer as it would be sent now; null when the character
 function trSend(m,tr){netSend(tr===undefined?{t:'trade',m:m}:{t:'trade',m:m,tr:tr})}
 function trSendOffer(){const o=trMine();if(!o){say('Something in your offer is no longer yours. Offer cleared.','#ff4b38');TRS.a=trNew();TRS.ra=false;trSend('off',{o:{}});return}trSend('off',{o:o})}
 function trTakeOut(o){ /* the offer leaves the character (it is now held by the server) */
-  const A=bagArr();
-  for(const u of TRS.a.u){const i=A.findIndex(x=>x.u===u);if(i>=0)A.splice(i,1)}
+  for(const u of TRS.a.u){const it=trQ(u);if(it)trDrop(it)}
   P.coins-=o.c;P.ore-=o.o;P.eggs=(P.eggs|0)-o.e;
   for(const k in o.pt){const p=petParse(k);petTake(p.s,p.c,o.pt[k])}
   if(typeof nestRender==='function')try{nestRender()}catch(e){}
@@ -14044,14 +14063,14 @@ function trTotal(id){ /* how many of this you own in all (what is in the offer i
   if(id==='rt')return TRS.tk[0]|0;if(id==='dt')return TRS.tk[1]|0;
   if(trIsPet(id))return petsObj()[id.slice(2)]|0;
   return trIsGear(id)&&trGearByid(id)?1:0}
-function trGearByid(id){return bagArr().find(x=>'g:'+x.u===id)||null}
+function trGearByid(id){return trAll().find(x=>'g:'+x.u===id)||null}
 function trOffered(id,m){m=m||TRS.a;
   if(id==='c'||id==='o'||id==='e'||id==='rt'||id==='dt')return m[id]|0;
   if(trIsPet(id))return m.pt[id.slice(2)]|0;
   return trIsGear(id)&&m.u.some(u=>'g:'+u===id)?1:0}
 function trInfo(id,it){ /* what a tile shows: icon, rarity class, little corner text, name, description, name colour */
   if(trIsGear(id)){const q=GEAR.find(z=>z.k===it.slot),rc=RAR[it.r]||RAR[0],set=it.set>0&&setOk(it.set)?it.set:0;
-    return{ic:ICONS[q.k](rc.c),cls:rc.cls||'rare',n:trName(it)+' (G'+it.g+')',d:statTxt(it.st,0,null),col:set?SETS[set-1].c:rc.c,set:set,t:'G'+it.g}}
+    return{ic:it.pg?petGrIcon(it):ICONS[q.k](rc.c),cls:rc.cls||'rare',n:trName(it)+' (G'+it.g+')',d:trStat(it),col:set?SETS[set-1].c:rc.c,set:set,t:'G'+it.g}}
   if(id==='c')return{ic:ICONS.coin(),cls:'leg',n:'Coins',d:'Spend them at the Potion Merchant.',col:'#ffd27a'};
   if(id==='o')return{ic:ICONS.ore(),cls:'leg',n:'Darksteel Ore',d:'Temper your gear at the Lotus Forge (O in a hub).',col:'#7fe0ee'};
   if(id==='e')return{ic:ICONS.egg(),cls:'pu',n:'Pet Egg',d:'Open the Pet Nest to hatch it: '+EGG_SPECIAL_CHANCE+'% a special pet (Dragon, Fairy, Phoenix, Tiger or Wolf, Class F), '+(100-EGG_SPECIAL_CHANCE)+'% a Chicken.',col:'#c79bff'};
@@ -14134,7 +14153,7 @@ function trDragBind(el,id,from){ /* from: 'bag' (a tile of the bag panel) or 'of
 function trBagList(){
   const A=TRS.a,out=[],add=(id,it)=>{const n=trTotal(id)-trOffered(id);if(n>0)out.push({id:id,it:it||null,qty:n})};
   add('c');add('o');add('rt');add('dt');
-  for(const it of bagArr())if(!it.bd&&!it.lk&&!A.u.includes(it.u))out.push({id:'g:'+it.u,it:it,qty:1});
+  for(const it of trAll())if(!it.bd&&!it.lk&&!A.u.includes(it.u))out.push({id:'g:'+it.u,it:it,qty:1});
   add('e');
   const po=petsObj();for(const k of Object.keys(po).filter(k=>po[k]>0).sort((x,y)=>{const a=petParse(x),b=petParse(y);return b.c-a.c||a.s-b.s}))add('p:'+k);
   return out}
@@ -14232,8 +14251,8 @@ function boxApply(b){
       if(MK.seen.has(bi.id)){ids.push(bi.id);continue} /* v5_365 already collected (an older box reply arrived late): never add it twice, just tell the server again */
       const it=trSan(bi.it);
       if(!it){ids.push(bi.id);continue} /* not a valid item for this game: drop it from the box */
-      if(bagCount()>=BAG_CAP){full=true;continue}
-      it.u=bagUid++;bagArr().push(it);ids.push(bi.id);MK.seen.add(bi.id);nItems++}
+      if(it.pg?(P.petBag||(P.petBag=[])).length>=PET_BAG_CAP:bagCount()>=BAG_CAP){full=true;continue}
+      it.u=bagUid++;(it.pg?P.petBag:bagArr()).push(it);ids.push(bi.id);MK.seen.add(bi.id);nItems++}
     if(MK.seen.size>2000)MK.seen=new Set([...MK.seen].slice(-500));
     let gc=0,go=0,ge=0,gp=0; /* v5_367 numbered payouts (b.cr): collected once, remembered by id, so a repeated or late box reply can never pay twice */
     for(const cr of b.cr||[]){
@@ -14286,7 +14305,7 @@ function mkTrack(){const cur={};for(const l of MK.list)if(l&&l.o)cur[l.id]={it:l
     if(MK.canc[id]||(e.e||0)<=(MK.now||0)+5||MK.sold.some(x=>x.id===id))continue; /* cancelled by you, expired, or already logged */
     mkSoldAdd(id,e.it,e.p,'')}
   MK.mine=cur;mkSave('woa_mkmine',cur)}
-function mkLeft(l){const s=Math.max(0,(l.e||0)-(MK.now||0)-Math.floor((Date.now()-MK.t0)/1000));return s>=3600?Math.floor(s/3600)+'h '+Math.floor(s%3600/60)+'m':Math.max(1,Math.floor(s/60))+'m'}
+function mkLeft(l){const s=Math.max(0,(l.e||0)-(MK.now||0)-Math.floor((Date.now()-MK.t0)/1000));return s>=86400?Math.floor(s/86400)+'d '+Math.floor(s%86400/3600)+'h':s>=3600?Math.floor(s/3600)+'h '+Math.floor(s%3600/60)+'m':Math.max(1,Math.floor(s/60))+'m'}
 function mkOpen(tab){if(!trOnline()){say('The market needs the multiplayer server.','#8d9aa2');return}if(tab)MK.tab=tab;$('mkt').hidden=false;netSend({t:'mkt',m:'list'});mkRender()}
 function mkClose(){$('mkt').hidden=true}
 function mkBuy(l,it){
@@ -14295,18 +14314,18 @@ function mkBuy(l,it){
 function mkSell(){
   const it=trQ(MK.sellU);if(!it||it.lk||MK.pend)return;const p=Math.floor(+MK.price||0);
   if(p<1||p>1000000000){say('Enter a price from 1 to 1,000,000,000 coins.','#ff4b38');return}
-  const A=bagArr(),i=A.indexOf(it);A.splice(i,1);MK.pend={k:'sell'};save();
+  trDrop(it);MK.pend={k:'sell'};save();
   netSend({t:'mkt',m:'sell',tr:{it:trOut(it),p:p,h:MK.hrs}});if(!$('bag').hidden)try{renderBag()}catch(e){}mkRender()}
 /* v5_563 market polish: Search / Register / My listings / Settlement tabs, category sidebar, filter bar, grouped rows (lowest price + sale count) */
-const MK_CATS=[['Weapon',['wpn','wpn2']],['Armor',['robe','legs','boot','glove','belt']],['Accessory',['ear','ring','neck','brace']]];
+const MK_CATS=[['Weapon',['wpn','wpn2']],['Armor',['robe','legs','boot','glove','belt']],['Accessory',['ear','ring','neck','brace']],['Pet gear',['pg0','pg1','pg2']]];
 const mkLoad=k=>{try{return JSON.parse(localStorage.getItem(k)||'null')}catch(e){return null}},mkSave=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}};
 MK.sold=mkLoad('woa_mksold')||[];MK.mine=mkLoad('woa_mkmine')||{};MK.canc={};MK.cat='';MK.open={};MK.gmin='';MK.gmax='';MK.fav=mkLoad('woa_mkfav')||{};MK.favOnly=false;MK.hist=mkLoad('woa_mkhist')||[];MK.col='new';MK.dir=1;
 const mkEl=(t,c,x)=>{const e=document.createElement(t);if(c)e.className=c;if(x!=null)e.textContent=x;return e};
-const mkSlotName=k=>{const q=GEAR.find(z=>z.k===k);return q?q.n:k};
+const mkSlotName=k=>{if(/^pg\d$/.test(k))return 'Pet '+PET_EQ[+k[2]].n;const q=GEAR.find(z=>z.k===k);return q?q.n:k};
 const mkKey=it=>it.slot+'|'+it.g+'|'+it.r+'|'+(it.set|0);
 function mkIcon(it){ /* v5_565 the same item icon as the bag slot (rarity background + gear SVG + grade + SET tag) instead of a plain box with a letter */
   const q=GEAR.find(z=>z.k===it.slot),rc=RAR[it.r]||RAR[0],d=mkEl('div','bslot mkbs '+(rc.cls||'rare'));
-  if(q&&ICONS[q.k])d.innerHTML=ICONS[q.k](rc.c);
+  if(it.pg)d.innerHTML=petGrIcon(it);else if(q&&ICONS[q.k])d.innerHTML=ICONS[q.k](rc.c);
   d.appendChild(mkEl('span','q','G'+it.g));
   if(it.set>0&&setOk(it.set)){const sg=mkEl('span','stg','SET');sg.style.background=SETS[it.set-1].c;d.appendChild(sg)}
   return d}
@@ -14336,7 +14355,7 @@ function mkSearch(body){
   main.appendChild(fb);
   let rows=all;
   if(MK.cat){const ks=MK_CATS.find(c=>c[0]===MK.cat);const set=ks?ks[1]:[MK.cat];rows=rows.filter(x=>set.includes(x.it.slot))}
-  const qq=MK.q.trim().toLowerCase();if(qq)rows=rows.filter(x=>(trName(x.it)+' '+statTxt(x.it.st,0,null)).toLowerCase().includes(qq));
+  const qq=MK.q.trim().toLowerCase();if(qq)rows=rows.filter(x=>(trName(x.it)+' '+trStat(x.it)).toLowerCase().includes(qq));
   if(MK.rar!=='')rows=rows.filter(x=>String(x.it.r)===MK.rar);
   const lo=parseInt(MK.gmin)||0,hi=parseInt(MK.gmax)||1e9;rows=rows.filter(x=>x.it.g>=lo&&x.it.g<=hi);
   if(MK.favOnly)rows=rows.filter(x=>MK.fav[mkKey(x.it)]);
@@ -14361,26 +14380,28 @@ function mkSearch(body){
       const sub=mkEl('div','mksub');
       for(const x of g.ls.slice().sort((a,b)=>a.l.p-b.l.p)){
         const btn=trBtn('Buy',()=>mkBuy(x.l,x.it),'pri sm');btn.disabled=!!MK.pend||P.coins<x.l.p;
-        const d=mkEl('div','mkoff');const inf=mkEl('div','mkinf');inf.appendChild(mkEl('span','',statTxt(x.it.st,0,null)));inf.appendChild(mkEl('small','','Seller: '+x.l.n+' · '+mkLeft(x.l)+' left'));
+        const d=mkEl('div','mkoff');const inf=mkEl('div','mkinf');inf.appendChild(mkEl('span','',trStat(x.it)));inf.appendChild(mkEl('small','','Seller: '+x.l.n+' · '+mkLeft(x.l)+' left'));
         d.appendChild(inf);d.appendChild(mkCoin(x.l.p));d.appendChild(btn);sub.appendChild(d)}
       list.appendChild(sub)}}
   main.appendChild(list);wrap.appendChild(side);wrap.appendChild(main);body.appendChild(wrap)}
 function mkRender(){
-  const body=$('mkBody');if(!body||$('mkt').hidden)return;const keep=body.querySelector('.mklist2'),sc=keep?keep.scrollTop:0;body.innerHTML='';
+  const body=$('mkBody');if(!body||$('mkt').hidden)return;const keep=body.querySelector('.mklist2,.mklist'),sc=keep&&body.dataset.tab===MK.tab?keep.scrollTop:0;body.dataset.tab=MK.tab;body.innerHTML=''; /* v5_702 a redraw of the same tab keeps the scroll position */
   const top=mkEl('div','mktop');
   const tabs=mkEl('div','mktabs');
   for(const [k,t] of [['b','Search'],['s','Register Sales'],['m','My Listings'],['x','Settlement'+(boxHas(MK.box)?' •':'')],['h','Purchase History']]){const b=mkEl('button','mktab'+(MK.tab===k?' on':''),t);b.type='button';b.addEventListener('click',()=>{MK.tab=k;mkRender()});tabs.appendChild(b)}
   top.appendChild(tabs);const cn=mkEl('div','mkcoins');cn.appendChild(mkEl('span','mkcoin'));cn.appendChild(document.createTextNode(trFmt(P.coins)));top.appendChild(cn);body.appendChild(top);
   const list=mkEl('div','mklist');
-  if(MK.tab==='b'){mkSearch(body);const l2=body.querySelector('.mklist2');if(l2)l2.scrollTop=sc;return}
+  const back=()=>{const l=body.querySelector('.mklist2,.mklist');if(l)l.scrollTop=sc};
+  queueMicrotask(back); /* runs once this redraw has filled the list, whichever tab */
+  if(MK.tab==='b'){mkSearch(body);return}
   else if(MK.tab==='s'){
-    const spare=bagArr().filter(it=>!it.bd&&!it.lk);
+    const spare=trAll().filter(it=>!it.bd&&!it.lk);
     list.className='mklist mkbig';
-    if(!spare.length)list.appendChild(mkEl('div','trempty','No spare gear in the bag to sell.'));
+    if(!spare.length)list.appendChild(mkEl('div','trempty','No spare gear or pet gear to sell.'));
     for(const it of spare){const r=trItemRow(it,null);r.classList.add('click');if(MK.sellU===it.u)r.classList.add('sel');r.addEventListener('click',()=>{MK.sellU=it.u;mkRender()});list.appendChild(r)}
     const f=mkEl('div','mkfilter');
     const p=mkEl('input');p.type='number';p.min=1;p.placeholder='Price in coins';p.value=MK.price;p.addEventListener('input',()=>{MK.price=p.value});f.appendChild(p);
-    const h=mkEl('select');for(const v of [6,24,72]){const o=mkEl('option','',v+' hours');o.value=v;h.appendChild(o)}h.value=MK.hrs;h.addEventListener('change',()=>{MK.hrs=+h.value});f.appendChild(h);
+    const h=mkEl('select');for(const v of [6,24,72,168,360]){const o=mkEl('option','',v<24?v+' hours':v===24?'1 day':v/24+' days');o.value=v;h.appendChild(o)}h.value=MK.hrs;h.addEventListener('change',()=>{MK.hrs=+h.value});f.appendChild(h);
     const go=trBtn('List item',mkSell,'pri');go.disabled=!spare.some(x=>x.u===MK.sellU)||!!MK.pend;f.appendChild(go);body.appendChild(list);body.appendChild(f);return
   }else if(MK.tab==='m'){
     list.className='mklist mkbig';
