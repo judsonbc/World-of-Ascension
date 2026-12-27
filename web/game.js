@@ -211,7 +211,7 @@ function stripIn(x,y,m){m=m||0;const dx=Math.abs(x-C);return y<=C-STRIP.y0+m&&y>
 function stripClamp(x,y){let yy=clamp(y,C-STRIP.y2,C-STRIP.y0);const gy=stripGateY();if(gy!==null&&yy<gy)yy=gy; /* v5_577 the gate of the first group that is not cleared (stripGateY in 04_rift.js) */
   const w=yy<C-STRIP.y1?STRIP.w2:STRIP.w1;return{x:clamp(x,C-w,C+w),y:yy}} /* keep equal to riftPlayerClamp in riftstrip.go */
 function stripPts(){const s=STRIP;return[[C-s.w1,C-s.y0],[C-s.w1,C-s.y1],[C-s.w2,C-s.y1],[C-s.w2,C-s.y2],[C+s.w2,C-s.y2],[C+s.w2,C-s.y1],[C+s.w1,C-s.y1],[C+s.w1,C-s.y0]]}
-const GAME_VERSION='v5_706'; /* v5_444 filled in by tools/build_client.js from the file VERSION (the same number as in the zip name) */
+const GAME_VERSION='v5_730'; /* v5_444 filled in by tools/build_client.js from the file VERSION (the same number as in the zip name) */
 (function(){try{const mk=()=>{const e=document.createElement('div');e.id='verTag';e.textContent=GAME_VERSION;e.style.cssText='position:fixed;right:8px;bottom:3px;z-index:101;font:600 10px/1 Figtree,Arial,sans-serif;letter-spacing:.04em;color:#ffc43d;opacity:.55;pointer-events:none;text-shadow:0 1px 2px #000;user-select:none';document.body.appendChild(e)};if(document.body)mk();else document.addEventListener('DOMContentLoaded',mk)}catch(e){}})();
 const NW=16,ARENA=0,ARENA_R=2250; /* World 0 (Arena) is the PvP arena, worlds 1-15 are the hunting worlds; keep equal to arenaWi / arenaR in game.go */
 const WORLDS=[
@@ -627,7 +627,7 @@ const maxHp=()=>Math.round((100+P.lvl*32+gearStat('hp'))*(1+forgeP('hp'))*(1+rea
 const qrgVal=()=>Math.min(QRG_CAP,gearStat('qrg')); /* v5_143 gear Qi regen, % of max Qi per second */
 const QI_MUL=1.5; /* v5_143: max Qi reduced by 25% (was 2 since v5_123 = 2x max Qi). 1 = base pool, 2 = the old doubled pool */
 const maxQi=()=>Math.round((60+P.lvl*4)*(CLB[P.cls].qi||1)*QI_MUL);
-const atkVal=()=>Math.round((10+P.lvl*3.5+gearStat('atk'))*(1+forgeP('atk'))*(1+realmIdx()*.12)*(1+(P.bfT>0?P.bf:0))*(1+petPct('atk'))*(1+setPct('atk')));
+const atkVal=()=>Math.round((10+P.lvl*3.5+gearStat('atk'))*(1+gemPct('atk')/100)*(1+forgeP('atk'))*(1+realmIdx()*.12)*(1+(P.bfT>0?P.bf:0))*(1+petPct('atk'))*(1+setPct('atk')));
 /* DEF now grows with level (3 per level, +4% per realm) and armor level. Shared defense curve (keep equal to pDef* in game.go):
    reduction = def / (def + PDEF_K + attackerLevel*PDEF_K_LV), capped at PDEF_CAP. The ATTACKER's level is in the formula, so
    the same DEF protects less against a higher-level monster or player. */
@@ -639,7 +639,7 @@ const MON_ATK_MUL=3;
 const monGap=(mLv,pLv)=>{const g=mLv-pLv;return g>=0?1+Math.min(3,g*.03):Math.max(.4,1+g*.01)};
 /* level gap, you hitting a monster: monsters above your level shrug off more damage (x1/(1+0.03*gap), down to x0.2) */
 const atkGap=(mLv,pLv)=>{const g=mLv-pLv;return g>0?Math.max(.2,1/(1+g*.03)):1};
-const defVal=()=>Math.round((P.lvl*3+gearStat('def'))*(1+forgeP('def'))*(1+realmIdx()*.04)*(CLB[P.cls].def||1)*(1+petPct('def'))*(1+setPct('def')));
+const defVal=()=>Math.round((P.lvl*3+gearStat('def'))*(1+gemPct('def')/100)*(1+forgeP('def'))*(1+realmIdx()*.04)*(CLB[P.cls].def||1)*(1+petPct('def'))*(1+setPct('def')));
 /* ---------- EVASION + ACCURACY ----------
    Evasion: % chance to dodge a monster / player hit completely (base 5% + gear, capped at EVA_CAP). An attacker above your level pierces it:
    -EVA_LV_PEN %-points of dodge per level above you.
@@ -648,8 +648,8 @@ const defVal=()=>Math.round((P.lvl*3+gearStat('def'))*(1+forgeP('def'))*(1+realm
    Equipment: Gloves roll accuracy, Boots roll evasion, and any Rare+ piece can roll either as an extra stat. Tune the constants below. */
 const EVA_BASE=5,EVA_CAP=50,EVA_LV_PEN=.4,ACC_BASE=100,ACC_MIN_HIT=.2;
 const EVA_PER_LV=.02,ACC_PER_LV=.04; /* level scaling: +0.02% evasion, +0.04 accuracy per level */
-const evaVal=()=>Math.min(EVA_CAP,EVA_BASE+P.lvl*EVA_PER_LV+gearStat('eva')+petPct('eva'));
-const accVal=()=>ACC_BASE+P.lvl*ACC_PER_LV+gearStat('acc')+petPct('acc');
+const evaVal=()=>Math.min(EVA_CAP,EVA_BASE+P.lvl*EVA_PER_LV+gearStat('eva')+petPct('eva')+gemPct('eva'));
+const accVal=()=>(ACC_BASE+P.lvl*ACC_PER_LV+gearStat('acc')+petPct('acc'))*(1+gemPct('acc')/100);
 /* ---------- CRIT STATS (all in %, each = level part + gear + forge) ----------
    Crit chance      15% base +0.01% per level + gear (cap 75%).
    Crit ATK DMG boost  added to the 180% crit multiplier: +0.05% per level + gear.   crit multiplier = 180% + boost.
@@ -657,7 +657,7 @@ const accVal=()=>ACC_BASE+P.lvl*ACC_PER_LV+gearStat('acc')+petPct('acc');
                     +0.03% per level + gear, capped at CEV_CAP. Also gives a chance to turn a crit from another player into a normal hit.
    Crit DMG reduction  cuts the extra damage of a crit you take (a monster crit is x1.5, a player crit loses part of its bonus): +0.03% per level + gear, capped at CDR_CAP. */
 const CDB_PER_LV=.05,CEV_PER_LV=.03,CDR_PER_LV=.03,CEV_CAP=75,CDR_CAP=90,MON_CRIT=12,MON_CRIT_MUL=1.5;
-const cdbVal=()=>P.lvl*CDB_PER_LV+gearStat('cdb');
+const cdbVal=()=>P.lvl*CDB_PER_LV+gearStat('cdb')+gemPct('cdb');
 const cevVal=()=>Math.min(CEV_CAP,P.lvl*CEV_PER_LV+gearStat('cev'));
 const cdrVal=()=>Math.min(CDR_CAP,P.lvl*CDR_PER_LV+gearStat('cdr'));
 const critMul=()=>CRIT_MUL+cdbVal()/100;
@@ -1153,7 +1153,7 @@ document.addEventListener('visibilitychange',()=>{if(document.hidden)saveNow()})
 window.addEventListener('pagehide',saveNow);window.addEventListener('beforeunload',saveNow);
 function save(){
   if(!AUTH.ok)return;
-  const str=JSON.stringify({v:2,pm:PVPLVL,ts:Date.now(),gv:GEAR_VER,sv:AUTH.ver===null?undefined:AUTH.ver,lvl:P.lvl,exp:P.exp,coins:P.coins,ore:P.ore,wlv:P.wlv,alv:P.alv,wv:2,wi:curWorld===ARENA?1:curWorld,eq:EQ,as:AUTOSK.map(x=>x?1:0),sk:SKIN,lkv:2,lk:LOOKS.map((v,i)=>i===P.cls?SKIN:v),gear:P.gear,bag:bagArr(),pots:P.pots,wh:whArr(),eg:P.eggs|0,pt:P.pets,pl:P.petLv||{},pe:P.petEv||{},pb:P.petBd||{},pq:P.petEq||{},pgb:P.petBag||[],pgr:P.petGr||{},px:P.petEx||[],pr:P.petRc||{},pf2:P.petAr||{},sp:P.pet||'',fb:P.fightBack?1:0,tm:P.tapMove?1:0,js:P.joySmall?1:0,mk:1,sg:1,q:qSave(),wp:wpSave(),wx:wpxSave(),tr:treSave(),ac:achSave(),dq:dqSave(),cl:P.cls,cs:CLS_STORE.map(x=>x?{e:x.e,a:x.a.map(y=>y?1:0)}:null),ap:P.autoPot?1:0,ah:P.apHp,aq:P.apQi});
+  const str=JSON.stringify({v:2,pm:PVPLVL,ts:Date.now(),gv:GEAR_VER,sv:AUTH.ver===null?undefined:AUTH.ver,lvl:P.lvl,exp:P.exp,coins:P.coins,ore:P.ore,wlv:P.wlv,alv:P.alv,wv:2,wi:curWorld===ARENA?1:curWorld,eq:EQ,as:AUTOSK.map(x=>x?1:0),sk:SKIN,lkv:2,lk:LOOKS.map((v,i)=>i===P.cls?SKIN:v),gear:P.gear,bag:bagArr(),pots:P.pots,wh:whArr(),eg:P.eggs|0,pt:P.pets,pl:P.petLv||{},pe:P.petEv||{},pb:P.petBd||{},pq:P.petEq||{},pgb:P.petBag||[],pgr:P.petGr||{},px:P.petEx||[],pr:P.petRc||{},pf2:P.petAr||{},sp:P.pet||'',fb:P.fightBack?1:0,tm:P.tapMove?1:0,js:P.joySmall?1:0,mk:1,sg:1,q:qSave(),wp:wpSave(),wx:wpxSave(),tr:treSave(),ac:achSave(),dq:dqSave(),gem:P.gems||{},gs:P.gemS||{},gmv:2,cl:P.cls,cs:CLS_STORE.map(x=>x?{e:x.e,a:x.a.map(y=>y?1:0)}:null),ap:P.autoPot?1:0,ah:P.apHp,aq:P.apQi});
   try{localStorage.setItem(saveKey(),str)}catch(e){}
   cloudPush(str);
   netInfo();
@@ -1169,7 +1169,7 @@ function load(){
     P.bag=parseGear(s.bag,200);P.wh=parseGear(s.wh,WH_CAP);P.eggs=clamp(s.eg|0,0,99999);P.pets=parsePets(s.pt);P.petLv=parsePetLv(s.pl,P.pets);P.petEv=parsePetEv(s.pe,P.pets);P.petBd=parsePetBd(s.pb,P.pets);P.petEq=parsePetEq(s.pq,P.pets);parsePetGear(s.pgb,s.pgr,P.pets);P.petEx=parsePetEx(s.px);P.petRc=parsePetRc(s.pr);P.petAr=parsePetRc(s.pf2);P.pet=petLoad(s.sp);P.pf=null;
     PVPLVL=clamp(s.pm|0,0,3);
     if(s.pots)P.pots={hp:clamp(s.pots.hp|0,0,9999),qi:clamp(s.pots.qi|0,0,9999),tp:clamp(s.pots.tp|0,0,9999),ck:clamp(s.pots.ck|0,0,9999),pf:clamp(s.pots.pf|0,0,9999)};P.autoPot=s.ap!==0;P.apHp=clamp((s.ah|0)||35,5,95);P.apQi=clamp((s.aq|0)||20,5,95);P.fightBack=s.fb!==0;P.tapMove=s.tm!==0;P.joySmall=s.js===1;applyJoySize();
-    wpLoad(s.wp);wpxLoad(s.wx);treLoad(s.tr);achLoad(s.ac);dqLoad(s.dq); /* v5_469 waypoints, v5_470 bought waypoints */
+    wpLoad(s.wp);wpxLoad(s.wx);treLoad(s.tr);achLoad(s.ac);dqLoad(s.dq);gemLoad(s.gem,s.gs,s.gmv); /* v5_469 waypoints, v5_470 bought waypoints */
     qLoad(s); /* v5_384 quests: before the saved world is checked against the world locks */
     let wi=s.wi|0;if(s.wv!==2&&wi<=10)wi++; /* older saves: world numbers started at 0 for Ashen Reach */
     wi=clamp(wi,0,NW-1);if(wi===ARENA)wi=1;if(!worldOpen(wi))wi=1;if(wi!==curWorld)buildWorld(wi);
@@ -2296,6 +2296,222 @@ function respawn(){
   if(P.fol)P.arRun=null; /* v5_697 following: go back to the leader, not to the auto-hunt spot */
 }
 
+/* v5_710 GEMS: bag items with a rarity. A code is kind + rarity (0 Common .. 3 Legendary), P.gems = {code: count}. v5_711: every gem has its own rolled stat %, P.gems = {code: [roll,...] high to low}; any 4 of one rarity combine into the next (result type is picked from the 4 used). Sockets are below. */
+const GEMS={atk:'Attack',def:'Defense',acc:'Accuracy',eva:'Evasion',cdb:'Crit Damage'};
+const GEM_ODDS_BOX=[.15,.06,.025,.01]; /* World Boss chest: Common, Rare, Epic, Legendary */
+const gemOk=c=>/^(atk|def|acc|eva|cdb)[0-3]$/.test(c);
+const gemName=c=>RAR[+c.slice(-1)].n+' '+GEMS[c.slice(0,-1)]+' Gem';
+const GEM_MAX=999,GEM_NEED=4;
+const GEM_UP=[20,16,12]; /* % success Common>Rare, Rare>Epic, Epic>Legendary (same as pet F>E, E>D, D>C) */
+const gemRange=r=>[[.5,1],[1.1,2],[2.1,3],[3.1,5]][r];
+const gem1=v=>Math.round(v*10)/10;
+function gemRoll(r){const g=gemRange(r);return gem1(g[0]+Math.floor(rnd()*(Math.round((g[1]-g[0])*10)+1))/10)}
+const gemList=c=>(P.gems&&P.gems[c])||[];
+const gemCanCombine=c=>+c.slice(-1)<3;
+/* a value saved on the v5_714 ranges keeps its place inside the new range */
+function gemFix(r,v,old){
+  const g=gemRange(r);v=+v||0;
+  if(old){const o=[[1,3],[4,6],[7,10],[11,15]][r];v=g[0]+(v-o[0])/(o[1]-o[0])*(g[1]-g[0])}
+  return gem1(Math.max(g[0],Math.min(g[1],v)));
+}
+function gemLoad(o,s,ver){
+  P.gems={};P.gemS={};const old=ver!==2;
+  for(const c in o||{}){
+    if(!gemOk(c))continue;
+    const r=+c.slice(-1);
+    const a=Array.isArray(o[c])?o[c].slice(0,GEM_MAX).map(v=>gemFix(r,v,old)):Array.from({length:Math.max(0,Math.min(GEM_MAX,o[c]|0))},()=>gemRoll(r));
+    if(a.length)P.gems[c]=a.sort((x,y)=>y-x);
+  }
+  for(const q of GEAR)for(const k of gemKeysOf(q.k)){const e=s&&s[k];if(e&&gemOk(e[0])&&gemFits(k,e[0]))P.gemS[k]=[e[0],gemFix(+e[0].slice(-1),e[1],false)]}
+}
+/* ---- v5_715 SOCKETS: one per gear SLOT (stays when you swap gear), open at forge +10. P.gemS = {slot: [code, roll]} ---- */
+const gemBase=k=>k.split('_')[0]; /* sockets of a gear slot: slot, slot+'_2', slot+'_3' */
+const gemKeysOf=k=>[k,k+'_2',k+'_3'];
+function gemFits(k,c){return (['wpn','wpn2','ear','neck','ring'].includes(gemBase(k))?['atk','cdb','acc']:['def','eva']).includes(c.slice(0,-1))}
+const gemNo=k=>+k.split('_')[1]||1;
+const GEM_REQ=()=>[[10,0],[50,300],[90,900]]; /* [forge level, player level] for socket 1, 2, 3 */
+const gemOpen=k=>{const q=GEM_REQ()[gemNo(k)-1];return (P.gear[gemBase(k)].lv|0)>=q[0]&&P.lvl>=q[1]};
+const gemNeed=k=>{const q=GEM_REQ()[gemNo(k)-1];return 'forge +'+q[0]+(q[1]?' and level '+q[1]:'')};
+const gemFee=c=>[1000,5000,20000,80000][+c.slice(-1)];
+function gemPct(t){
+  if(!P.gemS)return 0;
+  let n=0;for(const k in P.gemS){const e=P.gemS[k];if(e[0].slice(0,-1)===t&&gemOpen(k))n+=e[1]}
+  return t==='eva'?Math.min(15,n):n;
+}
+const gemTotals=()=>Object.keys(GEMS).filter(t=>gemPct(t)).map(t=>GEMS[t]+' +'+gem1(gemPct(t))+'%').join(', ')||'none';
+/* take the gem out of a slot; costs coins and returns it to the bag */
+function gemUnsocket(k){
+  const e=P.gemS&&P.gemS[k];if(!e)return true;
+  const fee=gemFee(e[0]);
+  if(P.coins<fee){say('Removing this gem costs '+fee.toLocaleString()+' coins.','#ff8a7a');return false}
+  P.coins-=fee;const a=P.gems[e[0]]||(P.gems[e[0]]=[]);a.push(e[1]);a.sort((x,y)=>y-x);delete P.gemS[k];return true;
+}
+function gemSocket(k,c,v){
+  const i=gemList(c).indexOf(v);
+  if(i<0||!gemOpen(k)||!gemFits(k,c)||!gemUnsocket(k))return false;
+  const a=P.gems[c];a.splice(a.indexOf(v),1);if(!a.length)delete P.gems[c];
+  P.gemS[k]=[c,v];return true;
+}
+function gemDone(){P.hp=Math.min(P.hp,maxHp());save();if(!$('bag').hidden)renderBag()}
+function gemSlotBtn(k){
+  const b=document.createElement('button'),e=(P.gemS||{})[k],open=gemOpen(k);b.type='button';
+  b.className='gslot'+(e?' full bslot '+gemCls(e[0]):open?'':' lock');
+  if(e){b.innerHTML=gemIcon(e[0]);b.title=gemName(e[0])+' +'+e[1]+'%'+(open?'':' (inactive until '+gemNeed(k)+')')}
+  else{b.textContent=open?'+':'\uD83D\uDD12';b.title=open?'Empty gem socket':'Gem socket opens at '+gemNeed(k)}
+  b.addEventListener('click',ev=>{ev.stopPropagation();gemSockOpen(k)});return b;
+}
+function gemSockOpen(k){
+  let m=$('gemSock');
+  if(!m){m=document.createElement('div');m.id='gemSock';m.className='modal';$('nest').parentNode.appendChild(m);m.addEventListener('click',e=>{if(e.target===m)m.hidden=true})}
+  m.hidden=false;m.textContent='';
+  const el=(t,cl,x)=>{const e=document.createElement(t);if(cl)e.className=cl;if(x)e.textContent=x;return e};
+  const btn=(x,f,dis)=>{const b=el('button','btn',x);b.type='button';b.disabled=!!dis;b.addEventListener('click',f);return b};
+  const w=el('div','card panel gswin'),e=(P.gemS||{})[k],q=GEAR.find(x=>x.k===gemBase(k));
+  w.appendChild(el('h2','',gearName(q,P.gear[gemBase(k)])+' socket '+gemNo(k)));
+  if(e){
+    w.appendChild(el('div','','In socket: '+gemName(e[0])+' +'+e[1]+'%'));
+    w.appendChild(btn('Remove ('+gemFee(e[0]).toLocaleString()+' coins)',()=>{if(gemUnsocket(k)){gemDone();gemSockOpen(k)}}));
+  }else w.appendChild(el('div','',gemOpen(k)?'Empty socket.':'Locked. Needs '+gemNeed(k)+'.'));
+  const L=el('div','gslist');
+  if(gemOpen(k)){
+    const all=[];
+    for(const c in P.gems||{})if(gemFits(k,c))for(const v of new Set(P.gems[c]))all.push([c,v]);
+    all.sort((a,b)=>b[1]-a[1]);
+    if(!all.length)L.appendChild(el('div','','No gems that fit this slot.'));
+    for(const [c,v] of all){const nb=btn(gemName(c)+' +'+v+'% \u00d7'+P.gems[c].filter(x=>x===v).length+(e?' (replace, '+gemFee(e[0]).toLocaleString()+' coins)':''),()=>{if(gemSocket(k,c,v)){gemDone();m.hidden=true}});
+      const ic=el('span','bslot gsic '+gemCls(c));ic.innerHTML=gemIcon(c);nb.prepend(ic);L.appendChild(nb)}
+  }
+  w.appendChild(L);w.appendChild(el('div','','Gem totals: '+gemTotals()));
+  w.appendChild(btn('Close',()=>{m.hidden=true}));m.appendChild(w);
+}
+function gemAdd(c){
+  if(!P.gems)P.gems={};
+  const a=P.gems[c]||(P.gems[c]=[]),v=gemRoll(+c.slice(-1));
+  if(a.length<GEM_MAX){a.push(v);a.sort((x,y)=>y-x)}
+  return v;
+}
+function gemTake(c){if(!gemOk(c))return '';const v=gemAdd(c);return gemName(c)+' (+'+v+'%)'}
+function gemBoxRoll(){
+  let x=rnd();
+  for(let r=0;r<GEM_ODDS_BOX.length;r++){if(x<GEM_ODDS_BOX[r])return gemTake(Object.keys(GEMS)[Math.floor(rnd()*5)]+r);x-=GEM_ODDS_BOX[r]}
+  return '';
+}
+/* v5_720 gem colour = stat, background = rarity. White rim + dark edge keep it clear on every background. */
+const gemCol=c=>({atk:'#ff3b3b',def:'#2f6bff',acc:'#2fd35a',eva:'#ff8c1a',cdb:'#ff4fd0'})[c.slice(0,-1)];
+const gemIcon=c=>'<svg viewBox="0 0 32 32" width="100%" height="100%"><path d="M9 5h14l6 8-13 15L3 13z" fill="none" stroke="#10161a" stroke-width="4" stroke-linejoin="round"/><path d="M9 5h14l6 8-13 15L3 13z" fill="'+gemCol(c)+'" stroke="#fff" stroke-width="1.6" stroke-linejoin="round"/><path d="M3 13h26M9 5l7 23 7-23" fill="none" stroke="#fff" stroke-opacity=".45"/></svg>';
+const gemCls=c=>RAR[+c.slice(-1)].cls||'rare';
+function gemBagItems(a){ /* one stack per type + rarity + roll: only identical gems group */
+  for(const c in P.gems||{}){
+    const count={};for(const v of P.gems[c])count[v]=(count[v]||0)+1;
+    for(const v of Object.keys(count).map(Number).sort((x,y)=>y-x)){
+      const n=count[v];
+      a.push({id:'gem_'+c+'_'+v,gem:c,n:gemName(c)+' +'+v+'%'+(n>1?' \u00d7 '+n:''),v:n,t:'+'+v+(n>1?' \u00d7'+fmtQ(n):''),r:gemCls(c),ic:gemIcon(c),
+        d:GEMS[c.slice(0,-1)]+' +'+v+'%. Combine any 4 gems of this rarity for a higher one (lowest rolls are used first). Socket it from an equipped gear piece in your bag.'});
+    }
+  }
+  return a;
+}
+/* ---- Gems tab of the Pet Nest window, laid out like the pet combine tab ---- */
+let gemRows=Array.from({length:10},()=>[]),gemOut=[],gemSnap=null;
+const gemUsed=c=>gemRows.reduce((n,r)=>n+r.filter(x=>x===c).length,0);
+const gemRar=c=>+c.slice(-1),gemShort=c=>({atk:'Atk',def:'Def',acc:'Acc',eva:'Eva',cdb:'Crit'})[c.slice(0,-1)];
+const gemAvail=c=>gemList(c).length-gemUsed(c);
+function gemReset(){gemRows.forEach(r=>r.length=0);gemOut=[];gemSnap=null}
+function gemValidate(){
+  for(let i=gemRows.length-1;i>=0;i--){const r=gemRows[i];for(let k=r.length-1;k>=0;k--)if(gemUsed(r[k])>gemList(r[k]).length)r.splice(k,1)}
+}
+function gemPick(c){
+  if(nestBusy||!gemCanCombine(c)||gemAvail(c)<=0)return;
+  gemOut=[];
+  const r=gemRows.find(x=>x.length&&x.length<GEM_NEED&&gemRar(x[0])===gemRar(c))||gemRows.find(x=>!x.length);
+  if(r)r.push(c);else say('All combine slots are full.','#8d9aa2',3000);
+  nestRender();
+}
+const gemKeysSorted=()=>Object.keys(P.gems||{}).filter(c=>gemList(c).length&&gemCanCombine(c)).sort((x,y)=>x.slice(-1)-y.slice(-1)||x.localeCompare(y));
+function gemAuto(){ /* finish started rows, then full sets of 4, lowest rarity first: single-type sets, then mixed from the leftovers */
+  if(nestBusy)return;gemOut=[];
+  const keys=gemKeysSorted(),free=()=>gemRows.find(x=>!x.length);
+  for(const r of gemRows)if(r.length)for(const c of keys)while(r.length<GEM_NEED&&gemRar(c)===gemRar(r[0])&&gemAvail(c)>0)r.push(c);
+  for(let t=0;t<3;t++){
+    const K=keys.filter(c=>gemRar(c)===t);
+    for(const c of K)while(gemAvail(c)>=GEM_NEED&&free())free().push(c,c,c,c);
+    while(free()&&K.reduce((n,c)=>n+gemAvail(c),0)>=GEM_NEED){
+      const r=free();for(const c of K)while(r.length<GEM_NEED&&gemAvail(c)>0)r.push(c);
+    }
+  }
+  nestRender();
+}
+function gemCombineAll(){
+  if(nestBusy)return;
+  const rows=gemRows.map(r=>r.slice()),out=[];let ok=0,bad=0;
+  for(let i=0;i<rows.length;i++){
+    const r=rows[i];
+    if(r.length!==GEM_NEED||!gemCanCombine(r[0])||r.some(c=>gemRar(c)!==gemRar(r[0])||gemList(c).length<r.filter(x=>x===c).length))continue;
+    for(const c of r){P.gems[c].pop();if(!P.gems[c].length)delete P.gems[c]} /* the lowest rolls are used first */
+    const c=r[Math.floor(rnd()*GEM_NEED)];
+    const t=+c.slice(-1);
+    if(rnd()*100<GEM_UP[t]){
+      const nc=c.slice(0,-1)+(t+1),v=gemAdd(nc);ok++;out[i]={ok:1,c:nc,v};
+      bagLog('Combined \u2192 '+gemName(nc)+' (+'+v+'%)',RAR[t+1].c);
+    }else{bad++;out[i]={ok:0};bagLog('Gem combine failed: lost '+r.map(gemName).join(', '),'#ff8a7a')}
+    gemRows[i].length=0;
+  }
+  if(!ok&&!bad)return;
+  say('Gem combine: '+ok+' success'+(ok===1?'':'es')+', '+bad+' failed'+(bad?' ('+bad*GEM_NEED+' gems lost)':'')+'.',ok?'#ffe14a':'#ff8a7a',8000);
+  gemSnap=rows;gemOut=out;save();if(!$('bag').hidden)renderBag();
+  nestBusy=true;nestRender();
+  clearTimeout(nestT);nestT=setTimeout(()=>{nestBusy=false;gemSnap=null;if(ok)SFX('levelup');nestRender()},1000);
+}
+function gemCombUi(b){
+  const rows=nestBusy&&gemSnap?gemSnap:gemRows,ready=rows.filter(r=>r.length===GEM_NEED).length,keys=gemKeysSorted();
+  const wrap=nestEl('div','ncomb'),L=nestEl('div','nleft'),R=nestEl('div','nright');
+  L.appendChild(nestEl('div','nhd','Your gems'));
+  if(!keys.length)L.appendChild(nestEl('div','nline','No gems to combine. Gems drop from raid bosses and World Boss chests.'));
+  else{
+    const g=nestEl('div','ngrid');
+    for(const c of keys){
+      const av=gemAvail(c),s=nestEl('button','bslot '+gemCls(c)+(av<=0?' dim':''));
+      s.type='button';s.title=gemName(c)+' \u00d7'+av;s.innerHTML=gemIcon(c);
+      s.appendChild(nestEl('span','q',gemShort(c)+' \u00d7'+av));
+      s.addEventListener('click',()=>gemPick(c));g.appendChild(s);
+    }
+    L.appendChild(g);
+  }
+  R.appendChild(nestEl('div','nhd','Combine slots ('+ready+' ready)'));
+  const list=nestEl('div','nrows gemrows'),next={};
+  rows.forEach((r,i)=>{
+    const res=!nestBusy?gemOut[i]:null,c=r[0],full=r.length===GEM_NEED;
+    const d=nestEl('div','nrw'+(full?' rdy':'')+(nestBusy&&full?' merge':''));
+    d.appendChild(nestEl('span','nno',String(i+1)));
+    for(let k=0;k<GEM_NEED;k++){
+      const e=nestEl('button','bslot nslot');e.type='button';
+      const g=r[k];
+      if(g){
+        const l=gemList(g),at=l.length-1-(next[g]|0),v=nestBusy?0:l[at];next[g]=(next[g]|0)+1;
+        e.className+=' '+gemCls(g);e.innerHTML=gemIcon(g);e.title=gemName(g)+(v?' +'+v+'%':'')+' (tap to remove)';
+        e.appendChild(nestEl('span','q',gemShort(g)+(v?' '+v:'')));
+        e.addEventListener('click',()=>{if(nestBusy)return;gemOut=[];gemRows[i].splice(k,1);nestRender()});
+      }else{e.className+=' empty';e.disabled=true}
+      d.appendChild(e);
+    }
+    d.appendChild(nestEl('span','nop','\u2192'));
+    const o=nestEl('div','bslot nslot nout');
+    if(res&&res.ok){o.className+=' '+gemCls(res.c)+' won';o.innerHTML=gemIcon(res.c);o.appendChild(nestEl('span','q',gemShort(res.c)+' '+res.v));o.title=gemName(res.c)+' +'+res.v+'%'}
+    else if(res){o.className+=' lost';o.textContent='\u2717';o.title='Failed: 4 gems lost'}
+    else if(c){const nc=c.slice(0,-1)+(+c.slice(-1)+1);o.className+=' '+gemCls(nc)+' ghost';o.innerHTML=gemIcon(nc);o.title=r.every(x=>x===c)?gemName(nc):'Type is picked from the 4 gems used'}
+    else o.className+=' empty';
+    d.appendChild(o);
+    d.appendChild(nestEl('span','nch',res?(res.ok?'OK':'Lost'):(c?GEM_UP[+c.slice(-1)]+'%':'')));
+    list.appendChild(d);
+  });
+  R.appendChild(list);wrap.appendChild(L);wrap.appendChild(R);b.appendChild(wrap);
+  const bt=nestEl('div','nbtns');
+  bt.appendChild(nestBtn('Combine all ('+ready+')','pri',gemCombineAll,!ready||nestBusy));
+  bt.appendChild(nestBtn('Auto fill','',gemAuto,nestBusy||!keys.length));
+  bt.appendChild(nestBtn('Clear all','',()=>{gemReset();nestRender()},nestBusy||(!gemRows.some(r=>r.length)&&!gemOut.length)));
+  b.appendChild(bt);
+}
+$('nTabG').addEventListener('click',()=>{if(nestBusy)return;nestTab='gems';nestRes=null;gemOut=[];nestRender()});
 /* ---------- forge ---------- */
 /* success chance: -9% per level down to 30% at +8, then a gradual linear decline to 5% at +75 (floor 5%) */
 function forgeChance(lv){
@@ -2655,7 +2871,7 @@ function bagItems(){
   if(P.alv>0&&P.gear.robe.g===0)a.push({id:'robe',n:'Robe',v:P.alv,t:'+'+P.alv,r:'epic',eq:1,ic:ICONS.robe(skinOf(SKIN).robe),d:'Your starting Robe, forge level +'+P.alv+'. A boss-dropped Robe can replace it. Temper it at the Lotus Forge.'});
   for(const q of GEAR){const o=P.gear[q.k];if(o.g>0)a.push({id:'g_'+q.k,n:gearName(q,o),v:o.r*1e6+Math.round(gearScore(o)*100)+o.lv,t:'+'+o.lv,r:RAR[o.r].cls||'rare',eq:1,ic:ICONS[q.k](RAR[o.r].c),d:gearDesc(q,o),set:o.set|0})}
   for(const it of bagArr()){const q=GEAR.find(z=>z.k===it.slot);a.push({id:'s_'+it.u,n:gearName(q,it),v:1,t:'G'+it.g,r:RAR[it.r].cls||'rare',ic:ICONS[q.k](RAR[it.r].c),d:statTxt(it.st,0,null)+'. Sells for '+oreOf(it)+' ore.'+(it.set>0?' Set piece: sell it only if you do not need it.':''),stored:it,set:it.set|0})}
-  return petBagItems(a);
+  return gemBagItems(petBagItems(a)); /* v5_710 */
 }
 /* item lock: a locked piece (it.lk) cannot be sold, traded or listed on the market */
 function lockBtn(o,redraw){const b=document.createElement('button');b.type='button';b.className='btn';b.textContent=o.lk?'Unlock':'Lock';
@@ -2746,9 +2962,13 @@ function renderBag(){
       const q=GEAR.find(z=>z.k===k),o=P.gear[k];
       const id=o.g>0?'g_'+k:(k==='wpn'?'blade':k==='robe'?'robe':null);
       const it=id&&items.find(x=>x.id===id);
-      if(it){el.appendChild(mkSlot(it));continue}
-      const b=document.createElement('div');b.className='bslot empty';b.title=q.n+' (empty)';
-      const sl=document.createElement('span');sl.className='sl';sl.textContent=q.ic;b.appendChild(sl);el.appendChild(b);
+      const w=document.createElement('div');w.className='gw';
+      if(it)w.appendChild(mkSlot(it));
+      else{
+        const b=document.createElement('div');b.className='bslot empty';b.title=q.n+' (empty)';
+        const sl=document.createElement('span');sl.className='sl';sl.textContent=q.ic;b.appendChild(sl);w.appendChild(b);
+      }
+      const gp=document.createElement('div');gp.className='gpair';gp.append(...gemKeysOf(k).map(gemSlotBtn));w.appendChild(gp);el.appendChild(w); /* v5_719 gem socket beside each worn slot */
     }
   };
   fillSide($('bagEqL'),SIDE_L);fillSide($('bagEqR'),SIDE_R);
@@ -2803,7 +3023,7 @@ function renderBag(){
         w.appendChild(e);w.appendChild(lockBtn(sel.stored,renderBag));w.appendChild(b);
       }
       info.appendChild(w)}
-    if(sel.eq&&sel.id.slice(0,2)==='g_'){const k=sel.id.slice(2),w=document.createElement('div'),b=document.createElement('button');w.className='bagact';b.type='button';b.className='btn';b.textContent='Unequip';b.addEventListener('click',()=>unequipGear(k));w.appendChild(b);w.appendChild(lockBtn(P.gear[k],renderBag));info.appendChild(w)}
+    if(sel.eq&&sel.id.slice(0,2)==='g_'){const k=sel.id.slice(2),w=document.createElement('div'),b=document.createElement('button');w.className='bagact onerow';b.type='button';b.className='btn';b.textContent='Unequip';b.addEventListener('click',()=>unequipGear(k));w.appendChild(b);w.appendChild(lockBtn(P.gear[k],renderBag));for(const s of gemKeysOf(k)){const gs=document.createElement('button'),e=(P.gemS||{})[s];gs.type='button';gs.className='btn';const ic=document.createElement('span');ic.className='bgic'+(e?' bslot '+gemCls(e[0]):'');if(e)ic.innerHTML=gemIcon(e[0]);else ic.textContent=gemOpen(s)?'+':'\uD83D\uDD12';gs.appendChild(ic);if(e)gs.appendChild(document.createTextNode('+'+e[1]+'%'));gs.title=e?gemName(e[0])+' +'+e[1]+'%'+(gemOpen(s)?'':' (inactive until '+gemNeed(s)+')'):gemOpen(s)?'Empty gem socket':'Gem socket opens at '+gemNeed(s);gs.setAttribute('aria-label','Socket '+gemNo(s)+': '+gs.title);gs.addEventListener('click',()=>gemSockOpen(s));w.appendChild(gs)}info.appendChild(w)}
     if(sel.egg||sel.pet)petBagActions(sel,info);
     {const ba=info.querySelector('.bagact'),cb=$('bagClose'),wd=cb&&cb.offsetWidth;if(ba&&wd)ba.style.flexBasis='min('+wd+'px,55%)'} /* v5_243: buttons right of the description, as wide as Close */
     if(sel.pot){const k=sel.pot,b=document.createElement('button');b.type='button';b.className='btn pri';b.textContent=pot[k]>0?Math.ceil(pot[k])+'s':(k==='tp'&&P.tp>0?'...':'Use');b.disabled=pot[k]>0;b.addEventListener('click',()=>{usePot(k);renderBag()});info.appendChild(b);
@@ -3142,7 +3362,8 @@ function fryChicken(n){
 function petBagActions(sel,info){
   const w=document.createElement('div');w.className='bagact';
   const mk=(t,c,f,dis)=>{const b=document.createElement('button');b.type='button';b.className='btn'+(c?' '+c:'');b.textContent=t;b.disabled=!!dis;b.addEventListener('click',f);w.appendChild(b)};
-  if(sel.egg){mk('Pet Nest','pri',()=>nestOpen('hatch'))}
+  if(sel.gem){if(gemCanCombine(sel.gem))mk('Combine','pri',()=>{nestOpen('gems');gemPick(sel.gem)})}
+  else if(sel.egg){mk('Pet Nest','pri',()=>nestOpen('hatch'))}
   else if(sel.pet){
     const on=P.pet===sel.pet.key;
     mk(on?'Dismiss':'Summon',on?'':'pri',()=>on?petDismiss():petSummon(sel.pet.key));
@@ -3680,13 +3901,13 @@ function nestInit(){nestRows=[];for(let i=0;i<NEST_ROWS;i++)nestRows.push({a:nul
 nestInit();
 function nestOpen(tab,key){
   if(!started)return;
-  clearTimeout(nestT);nestBusy=false;nestRes=null;nestInit();
+  clearTimeout(nestT);nestBusy=false;nestRes=null;nestInit();gemReset();
   if(tab)nestTab=tab;
   $('nest').hidden=false;
   if(key&&nestTab==='combine'&&petsObj()[key]>0&&petCanCombine(petParse(key)))nestPick(key);
   nestRender();
 }
-function nestClose(){nestGearSel=-1;clearTimeout(nestT);nestBusy=false;nestRes=null;nestInit();const n=$('nest');if(n)n.hidden=true;if(!$('bag').hidden)renderBag()} /* v5_604 the bag shows what the Nest changed (summoned pet, levels, Pet Food) */
+function nestClose(){nestGearSel=-1;clearTimeout(nestT);nestBusy=false;nestRes=null;nestInit();gemReset();const n=$('nest');if(n)n.hidden=true;if(!$('bag').hidden)renderBag()} /* v5_604 the bag shows what the Nest changed (summoned pet, levels, Pet Food) */
 /* v5_616: details open below the icon; above only if there is no room below. Keeps them out from under the tabs. */
 function nestTipPlace(g){
   const b=$('nestBody'),t=g.querySelector('.pgt');g.classList.remove('up');
@@ -3698,12 +3919,14 @@ function nestTipPlace(g){
 function nestRender(){
   const w=$('nest');if(!w||w.hidden)return;
   if(nestTab==='combine')nestValidate();
-  w.classList.toggle('wide',nestTab==='combine');w.classList.toggle('petstab',nestTab==='pets'||nestTab==='adv');$('nTabA').classList.toggle('on',nestTab==='adv');
+  if(nestTab==='gems')gemValidate();
+  w.querySelector('h2').textContent=nestTab==='gems'?'Gem Combine':'Pet Nest';$('nTabG').classList.toggle('on',nestTab==='gems');
+  w.classList.toggle('wide',nestTab==='combine'||nestTab==='gems');w.classList.toggle('petstab',nestTab==='pets'||nestTab==='adv');$('nTabA').classList.toggle('on',nestTab==='adv');
   w.classList.toggle('hatchtab',nestTab==='hatch');   /* v5_272: hook for the compact landscape-phone hatch layout */
   $('nTabH').classList.toggle('on',nestTab==='hatch');$('nTabC').classList.toggle('on',nestTab==='combine');$('nTabP').classList.toggle('on',nestTab==='pets');
-  $('nestCnt').textContent=nestTab==='pets'?'Pet Food: '+(P.pots.pf|0):'Eggs: '+P.eggs;
+  $('nestCnt').textContent=nestTab==='gems'?'':nestTab==='pets'?'Pet Food: '+(P.pots.pf|0):'Eggs: '+P.eggs;
   const b=$('nestBody');b.textContent='';
-  if(nestTab==='hatch')nestHatchUi(b);else if(nestTab==='pets')nestPetsUi(b);else if(nestTab==='adv')nestAdvUi(b);else nestCombUi(b);
+  if(nestTab==='hatch')nestHatchUi(b);else if(nestTab==='pets')nestPetsUi(b);else if(nestTab==='adv')nestAdvUi(b);else if(nestTab==='gems')gemCombUi(b);else nestCombUi(b);
   const tip=b.querySelector('.pg.show');if(tip)nestTipPlace(tip);
 }
 /* ---- v5_603 MY PETS tab: the summoned pet (level, EXP bar, stats, Pet Food), its skills and every pet you own (tap one to summon it) ---- */
@@ -9067,6 +9290,7 @@ function wbNet(m){
       let t=dqPay(r);for(const f of r.gl)t+=(t?', ':'')+dqGear(f); /* v5_580 Rift: one gear piece per entry of gl (its rarity floor) */
       if(r.gl.length){const it=rollPetGear(Math.max(1,curWorld===ARENA?1:curWorld),.3+rnd()*.5,Math.max(rollRarity(),...r.gl));takePetGear(it);t+=(t?', ':'')+petGrName(it)} /* v5_669 */
       {const tt=tixTxt([m.rt|0,m.dt|0]);if(tt)t+=(t?', ':'')+tt} /* v5_589 the server already paid the tickets, this only shows them */
+      if(m.gm){const g=gemTake(String(m.gm));if(g)t+=(t?', ':'')+g} /* v5_709 */
       if(RF.on){RF.rw={r,t};if(RF.rs)rfResult()} /* v5_574 a Rift reward: shown in the Rift result window */
       say(String(m.n||'World Boss reward')+': '+t+'.','#ffd24a',9000);bagLog(String(m.n||'World Boss reward')+': '+t,'#ffd24a');save();break}
   }
@@ -9086,7 +9310,8 @@ function wbGive(t){
     const it=rollGear(q,curWorld,Math.min(1,.5+rnd()*.5),gr,sid);gears.push(gearName(q,it));takeGear(it);
   }
   takePetGear(rollPetGear(Math.max(1,curWorld),Math.min(1,.5+rnd()*.5),Math.max(2,rollRarity()))); /* v5_669 */
-  const nm='World Boss '+RAR[r].n+' chest',txt=nm+': +'+coins.toLocaleString()+' coins, +'+ore.toLocaleString()+' ore, '+eggs+' Pet Egg'+(eggs>1?'s':'')+', '+gears.join(', ');
+  const gem=gemBoxRoll(); /* v5_710 gems (up to Legendary) come only from these chests */
+  const nm='World Boss '+RAR[r].n+' chest',txt=nm+': +'+coins.toLocaleString()+' coins, +'+ore.toLocaleString()+' ore, '+eggs+' Pet Egg'+(eggs>1?'s':'')+', '+gears.join(', ')+(gem?', '+gem:'');
   say(txt,col,12000);bagLog(txt,col);
   const n=2+r;pop(P.x,P.y-50,nm+'!',col,18+r);ring(P.x,P.y,120+20*r,col);ring(P.x,P.y,70,'#ffffff');spark(P.x,P.y,col,24+8*n,240,1,3.4,130);spark(P.x,P.y,'#ffffff',12+4*n,160,.8,2.8,110);shake=Math.max(shake,.3);
   SFX('levelup');save();
@@ -11685,7 +11910,28 @@ vec3 skinColor(vec3 base){
 const el={hp:$('hp'),qi:$('qi'),xp:$('xp'),tg:$('tg'),tgHp:$('tgHp')};
 const power=()=>Math.round(atkVal()*6+defVal()*4+maxHp()*.25);
 /* v5_510 PS for the clan requirement = the HUD Power without the temporary ATK buff (the same number other players see when they inspect you). The server stores what the client reports, like max HP / DEF. */
-const psVal=()=>Math.round(Math.round(atkVal()/(1+(P.bfT>0?P.bf:0)))*6+defVal()*4+maxHp()*.25);
+/* v5_717 PS counts every stat: ATK is raised by the offence stats, DEF + HP by the survival stats.
+   The number is the % of PS one point of that stat is worth (tune freely). Base values and temporary buffs are left out. */
+const psOff=()=>.8*(gearStat('crit')+(CLB[P.cls].crit||0)*100)+.2*cdbVal()+.8*gearStat('aspd')+.5*(accVal()-ACC_BASE)+.2*babVal()+.3*pabVal()+.5*mabVal()+.4*bsaVal()+2*qrgVal();
+const psDef=()=>.8*(evaVal()-EVA_BASE)+.2*cevVal()+.2*cdrVal()+.2*bdrVal()+.3*pdrVal()+.5*mdrVal()+.4*bsdVal()+.3*Math.min(25,gearStat('spd'));
+const psVal=()=>Math.round(Math.round(atkVal()/(1+(P.bfT>0?P.bf:0)))*6*(1+psOff()/100)+(defVal()*4+maxHp()*.25)*(1+psDef()/100));
+/* v5_716 PS change pop-up: looks at PS a few times a second, so every cause is caught (gear, gems, forge, pet, level ...) */
+let psLast=null,psWait=0,psSum=0,psHide=0,psBuff=false;
+setInterval(()=>{
+  if(!started){psLast=null;return}
+  const v=psVal(),buff=P.bfT>0,flip=buff!==psBuff;psBuff=buff;
+  if(psLast===null){psLast=v;psWait=Date.now()+2000;return}
+  const d=v-psLast;psLast=v;
+  if(!d||Date.now()<psWait||(flip&&Math.abs(d)<=20))return; /* first seconds: still loading. A buff starting or ending only moves PS by rounding */
+  let e=$('psPop');
+  if(!e){e=document.createElement('div');e.id='psPop';e.hidden=true;document.body.appendChild(e)}
+  psSum=e.hidden?d:psSum+d;clearTimeout(psHide);
+  if(!psSum){e.hidden=true;return}
+  e.hidden=true;void e.offsetWidth; /* restart the animation */
+  e.className=psSum>0?'up':'down';
+  e.textContent='PS '+(psSum>0?'\u25b2 +':'\u25bc \u2212')+Math.abs(psSum).toLocaleString();
+  e.hidden=false;psHide=setTimeout(()=>{e.hidden=true},2200);
+},300);
 const kfmt=n=>n>=1e6?(n/1e6).toFixed(1)+'M':n>=1e4?(n/1e3).toFixed(1)+'K':String(n);
 const pad2=n=>(n<10?'0':'')+n;
 /* v5_143 buff tooltip: hover (PC) or tap (phone) a buff icon to see its name, description and time left. The panel follows the live buff data, so the numbers
@@ -11989,6 +12235,7 @@ function statsUpdate(){
   st($('swHp'),maxHp().toLocaleString());st($('swQi'),maxQi().toLocaleString());st($('swQrg'),'+'+(Math.round(qrgVal()*100)/100)+'%/s');
   st($('swAtk'),atkVal().toLocaleString());st($('swDef'),defVal().toLocaleString());
   st($('swRed'),Math.round(defRedAt(defVal(),P.lvl)*100)+'%');
+  {let x=$('swGem');if(!x){x=document.createElement('div');x.id='swGem';w.appendChild(x)}st(x,'Gems: '+gemTotals())}
   st($('swCrit'),Math.round(critChance()*100)+'%');st($('swCd'),Math.round(critMul()*100)+'%');st($('swCdb'),Math.round(cdbVal()*10)/10+'%');st($('swCev'),Math.round(cevVal()*10)/10+'%');st($('swCdr'),Math.round(cdrVal()*10)/10+'%');
   st($('swBab'),Math.round(babVal()*10)/10+'%');st($('swBdr'),Math.round(bdrVal()*10)/10+'%');st($('swPab'),Math.round(pabVal()*10)/10+'%');st($('swPdr'),Math.round(pdrVal()*10)/10+'%');
   st($('swMab'),Math.round(mabVal()*10)/10+'%');st($('swMdr'),Math.round(mdrVal()*10)/10+'%');st($('swBsa'),Math.round(bsaVal()*10)/10+'%');st($('swBsd'),Math.round(bsdVal()*10)/10+'%');
@@ -12691,6 +12938,7 @@ function netMsg(m){
       if(P.target&&P.target.isPl)P.target=null;break}
     case 'pkf':say(String(m.k)+' defeated '+String(m.v)+' in PvP'+(m.n>1?' (kill #'+m.n+')':'')+'.','#ff8a7a',8000);break;
     case 'sys':say(String(m.m),'#ffc43d',12000);if(RF_UI&&!RF_UI.hidden)rfToast(String(m.m));break; /* v5_574 the Rift window covers the chat: show the message in it too */
+    case 'pmh':pmMerge(m.l);break; /* v5_708 */
     case 'pm':{const out=m.d==='to',nm=String(m.n);
       if(!out)PM_LAST=nm;
       {const Q=out?P:NET.peers.get(m.id);if(Q)setBubble(Q,String(m.m),out?'#d9b8ff':'#ff9ee8',true)}
@@ -12964,6 +13212,7 @@ const CMDHELP=[
  'Pets:  /pet [species] [class] [count] (species: chicken dragon fairy phoenix tiger wolf random \u00b7 class: F E D C B A S)  \u00b7 /egg [count]  \u00b7 /petreset (remove every pet and egg)',
  'Pet equipment:  /petgear (show)  \u00b7 /petgear [collar|armor|charm|all] 0-10|max [every]  \u00b7 /petgear reset [every]',
  'Pet gear drops:  /petgear give [collar|armor|charm|all] [rarity|random] [grade] [count]  \u00b7 /petgear bag  \u00b7 /petgear clear',
+ 'Gems:  /gem [attack|defense|accuracy|evasion|crit|all|random] [common|rare|epic|legendary] [count]  \u00b7 /gem list  \u00b7 /gemreset (remove every gem)',
  'Forge:  /forge (show levels)  \u00b7 /forge [slot|all] 0-'+FORGE_MAX+' (set forge level)  \u00b7 /forgereset [slot|all] (back to 0)  \u00b7 slots: wpn wpn2 robe ear neck ring brace glove belt legs boot',
  'View:  /minimap 500-'+3080*MAP_K+' | max | min (radar range, default 2000; max = full map radius)',
  'Party:  /invite name [rift|dungeon]  \u00b7 /accept  \u00b7 /decline  \u00b7 /leave  \u00b7 /p message or the Party chat tab  \u00b7 leader: /ptype rift|dungeon  \u00b7 /kick name  \u00b7 /leader name  \u00b7 /disband  (Rift party = 5 players, Dungeon party = 15)',
@@ -13072,6 +13321,25 @@ const CMDS={
     if(!L.length){say('No bosses alive. Try /boss','#8d9aa2');return}
     const dirs=['E','SE','S','SW','W','NW','N','NE'];
     for(const m of L)say(m.name+' Lv '+m.lvl+' \u00b7 '+Math.round(dist(m.x,m.y,P.x,P.y))+' away to the '+dirs[Math.round(((Math.atan2(m.y-P.y,m.x-P.x)+6.2832)%6.2832)/.7854)%8],'#ff9a6a',12000)},
+  /* v5_712 admin: /gem [type|all|random] [rarity] [count], any order. Defaults: random type, common, 1 */
+  gem(a){
+    const T={attack:'atk',atk:'atk',defense:'def',def:'def',accuracy:'acc',acc:'acc',evasion:'eva',eva:'eva',crit:'cdb',cdb:'cdb',all:'all',random:''};
+    let t='',r=0,n=1;
+    if(String(a[0]||'').toLowerCase()==='list'){
+      const L=Object.keys(P.gems||{}).sort();
+      if(!L.length)say('No gems.','#8d9aa2');
+      for(const c of L)say(gemName(c)+' \u00d7 '+gemList(c).length,'#ffc43d',9000);
+      return}
+    for(const x of a){
+      const w=x.toLowerCase();
+      if(Object.prototype.hasOwnProperty.call(T,w))t=T[w];else if(Object.prototype.hasOwnProperty.call(RARNAME,w))r=RARNAME[w];else if(/^\d+$/.test(w))n=clamp(+w,1,100);
+      else{say('Usage: /gem [attack|defense|accuracy|evasion|crit|all|random] [common|rare|epic|legendary] [count]','#ff4b38');return}}
+    const K=Object.keys(GEMS);
+    if(t==='all')for(const k of K)for(let i=0;i<n;i++)gemAdd(k+r);
+    else for(let i=0;i<n;i++)gemAdd((t||K[Math.floor(rnd()*K.length)])+r);
+    save();if(!$('bag').hidden)renderBag();nestRender();
+    say('Added '+n*(t==='all'?K.length:1)+' '+RAR[r].n+' gem(s)'+(t==='all'?' ('+n+' of each type)':'')+'.',RAR[r].c)},
+  gemreset(){P.gems={};P.gemS={};gemReset();save();if(!$('bag').hidden)renderBag();nestRender();say('All gems removed.','#ffc43d')},
   dq(a){dqAdmin(a)}, /* v5_568 admin: dq status|done|reset|streak N|day N|login */
   chest(a){treAdmin(a)},cache(a){treAdmin(a)},treasure(a){treAdmin(a)},tre(a){treAdmin(a)}, /* v5_568 admin: chest list|goto|open|openall|reset|fast */
   gotoboss(){
@@ -13301,11 +13569,27 @@ function pmLoad(){
   }catch(e){}
   PM_LOADED=true;cpSched();
 }
+/* v5_708 the server's whisper history: add what this browser does not have (re-deploy, new address, other device). Local-only older lines stay first. */
+function pmMerge(list){
+  const local=CP.log.filter(m=>m.k==='pm'),used=new Set(),out=[];let added=0;
+  for(let i=(list||[]).length-1;i>=0;i--){
+    const x=list[i],k=pcKey(x.n),me=!!x.me,text=String(x.m);
+    let j=local.length-1;while(j>=0&&(used.has(j)||local[j].th!==k||local[j].me!==me||local[j].m!==text))j--;
+    if(j>=0){used.add(j);out.push(local[j]);continue}
+    if(!CP.th.has(k))CP.th.set(k,{name:String(x.n),un:0});
+    out.push({k:'pm',th:k,n:me?'You':String(x.n),m:text,me:me,sk:0,lv:0,off:false,ts:cpFmt(+x.t||0)});added++;
+  }
+  if(!added)return;
+  out.reverse();
+  CP.log=local.filter((m,j)=>!used.has(j)).concat(out,CP.log.filter(m=>m.k!=='pm'));
+  pmSaveSoon();cpSched();
+}
 window.addEventListener('pagehide',pmSaveNow);
 window.addEventListener('beforeunload',pmSaveNow);
 /* ----- whisper threads (messages live in CP.log; a thread is just a tab + unread count) ----- */
 function pcThread(name,mk){const k=pcKey(name);let t=CP.th.get(k);if(!t&&mk){t={name:String(name),un:0};CP.th.set(k,t);pmSaveSoon()}return t}
 function cpCloseThread(k){
+  const t=CP.th.get(k);if(t)netSend({t:'pmdel',name:t.name});
   CP.th.delete(k);CP.log=CP.log.filter(m=>!(m.k==='pm'&&m.th===k));
   if(CP.cur==='pm:'+k)CP.cur='all';CP.stick=true;cpRender();pmSaveSoon();
 }
@@ -13416,7 +13700,7 @@ function cpSettings(){
     c.addEventListener('change',()=>{CPREF[k]=c.checked;cpSavePref();CP.stick=true;cpRender()});
     l.appendChild(c);l.appendChild(cpEl('span','',lb));p.appendChild(l);
   }
-  cpItem(p,'Clear this tab',undefined,()=>{CP.log=CP.log.filter(m=>!cpMatch(m));CP.stick=true;cpPopHide();cpRender();pmSaveSoon()});
+  cpItem(p,'Clear this tab',undefined,()=>{const th=CP.cur.startsWith('pm:')&&CP.th.get(CP.cur.slice(3));if(th)netSend({t:'pmdel',name:th.name});else if(CP.cur==='all'&&CPREF.pm)netSend({t:'pmdel',on:1});CP.log=CP.log.filter(m=>!cpMatch(m));CP.stick=true;cpPopHide();cpRender();pmSaveSoon()});
 }
 function cpNewChat(){
   const p=cpPopOpen('new',true);if(!p)return;
@@ -14705,10 +14989,12 @@ requestAnimationFrame(frame);
 const KA={on:true,aud:null,lock:false,seq:0,tryAt:0};
 try{KA.on=!/[?&]ka=0(&|$)/.test(location.search)&&localStorage.getItem('woa_ka')!=='0'}catch(e){}
 function kaWavUrl(){
-  const n=8000,b=new Uint8Array(44+n*2),dv=new DataView(b.buffer),w=(o,t)=>{for(let i=0;i<t.length;i++)b[o+i]=t.charCodeAt(i)};
+  const n=80000,b=new Uint8Array(44+n*2),dv=new DataView(b.buffer),w=(o,t)=>{for(let i=0;i<t.length;i++)b[o+i]=t.charCodeAt(i)};
   w(0,'RIFF');dv.setUint32(4,36+n*2,true);w(8,'WAVEfmt ');dv.setUint32(16,16,true);dv.setUint16(20,1,true);dv.setUint16(22,1,true);
   dv.setUint32(24,8000,true);dv.setUint32(28,16000,true);dv.setUint16(32,2,true);dv.setUint16(34,16,true);w(36,'data');dv.setUint32(40,n*2,true);
-  for(let i=0;i<n;i++)dv.setInt16(44+i*2,(i&1)?2:-2,true); /* about -84 dBFS: inaudible, but not digital silence (some systems stop a silent stream) */
+  /* v5_707 10 s long (phones ignore media under 5 s for background / lock screen playback) and a 20 Hz tone near -53 dBFS: too low and quiet to hear,
+     but above the level the browser counts as silence (the old +-2 samples were treated as silent, so the locked page was still frozen) */
+  for(let i=0;i<n;i++)dv.setInt16(44+i*2,Math.round(100*Math.sin(2*Math.PI*20*i/8000)),true);
   return URL.createObjectURL(new Blob([b],{type:'audio/wav'}));
 }
 function kaPlay(){

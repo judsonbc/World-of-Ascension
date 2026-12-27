@@ -1564,6 +1564,33 @@ html.phone :is(#bag,#pgw) :is(#bagInfo,#pgwInfo).pinf .bagact .btn{min-height:0;
 #nest .nrw .nop{font-size:11px}
 #nest .nrw .nch{font-size:10px;min-width:0;margin-left:auto}
 #nest .nhd{font-size:12px}
+#psPop{position:fixed;left:50%;top:calc(env(safe-area-inset-top,0px) + 22%);transform:translateX(-50%);z-index:200;pointer-events:none;padding:6px 16px;border-radius:20px;background:rgba(8,14,26,.9);border:1px solid currentColor;font:800 18px var(--body);white-space:nowrap;animation:psIn .25s ease-out}
+#psPop.up{color:#34e6a4}#psPop.down{color:#ff6a55}#psPop[hidden]{display:none}@keyframes psIn{from{opacity:0;margin-top:14px}}
+#bag .bwcol .gw{position:relative;width:100%;flex:none}#bag #bagEqR{right:24px}
+#gemSock .gsic{display:inline-block;width:28px;height:28px;margin-right:8px;vertical-align:middle;flex:none}
+#bag .gpair{position:absolute;left:calc(100% - 1px);top:50%;transform:translateY(-50%);display:flex;flex-direction:column;gap:2px;z-index:2}
+#bag .gslot{flex:none;width:17px;height:17px;box-sizing:border-box;padding:1px;border-radius:5px;border:1px dashed #7fb0ff;background:rgba(8,14,26,.85);color:#cfe6ff;font:700 14px/1 var(--body);cursor:pointer;display:flex;align-items:center;justify-content:center}
+#bag .gslot.lock{font-size:10px;opacity:.65}#bag .gslot svg{width:100%;height:100%}
+#bag .bwcol .gpair button.gslot.bslot{position:relative;aspect-ratio:auto;width:17px;height:17px;margin:0;border-radius:5px;border-style:solid;overflow:hidden}
+#bag .gpair button.gslot.bslot svg{position:static;width:100%;height:100%}
+html.phone #bag .gslot,html.phone #bag .bwcol .gpair button.gslot.bslot{width:13px;height:13px;font-size:8px}
+html.phone #bag #bagEqR{right:24px}
+html.phone #bag .gpair{left:calc(100% + 3px)}
+html.phone #bag .gpair{gap:1px}
+html:not(.phone) #bag.dleft .bwstage{height:clamp(360px,44vh,420px)}
+@media (orientation:portrait){html.phone #bag .bwstage{height:clamp(270px,35vh,300px);height:clamp(270px,35dvh,300px)}}
+#gemSock{z-index:60}#gemSock .gswin{width:min(420px,100%);max-height:100%;box-sizing:border-box;display:flex;flex-direction:column;gap:6px;padding:12px;font-size:13px}#gemSock .gslist{display:flex;flex-direction:column;gap:4px;overflow-y:auto;min-height:0;max-height:45vh}#swGem{font-size:11px;padding-top:4px}
+/* v5_725 socket window on phones: no 1.3x card zoom, rows keep their height, only the gem list scrolls */
+#gemSock .gswin>*{flex:none}#gemSock .gswin>.gslist{flex:1 1 auto}#gemSock .gslist>*{flex:none}
+#gemSock .gslist .btn{display:flex;align-items:center;justify-content:flex-start;text-align:left}
+html.phone #gemSock.modal{padding:8px}
+html.phone #gemSock .gswin{zoom:1;width:min(340px,100%);padding:8px;gap:4px;font-size:10.5px;overflow:hidden}
+html.phone #gemSock h2{margin:0;font-size:12.5px;line-height:1.25;letter-spacing:0}
+html.phone #gemSock .btn{min-height:28px;margin:0;padding:3px 8px;border-radius:7px;font-size:10.5px;font-weight:600;line-height:1.25;letter-spacing:0}
+html.phone #gemSock .gslist{max-height:none;-webkit-overflow-scrolling:touch;overscroll-behavior:contain}
+html.phone #gemSock .gslist .btn{min-height:30px}html.phone #gemSock .gsic{width:20px;height:20px;margin-right:6px}
+@media (orientation:landscape){html.phone #gemSock .gswin{width:min(480px,100%)}html.phone #gemSock .gslist{display:grid;grid-template-columns:1fr 1fr;align-content:start}}
+#nest .nrows.gemrows{grid-template-columns:1fr}#nest .gemrows .nslot{position:relative}#nest .gemrows .nslot{width:34px;height:34px}#nest .gemrows .nslot .q{font-size:8px}
 @media (orientation:portrait){#nest .ncomb .nleft{flex:1 1 0;min-height:0}#nest .ncomb .nright{flex:0 0 auto}#nest .ncomb{height:min(540px,calc(100dvh - 150px))}}
 
 /* v5_242 hatch result list scrolls + smaller; bag pet buttons big, as wide as Close */
@@ -1789,6 +1816,19 @@ html.phone #sysWin{width:min(300px,calc(100vw - 16px - env(safe-area-inset-left,
 @media (orientation:portrait){#petLob{flex-direction:column;overflow-y:auto}#petLob .plsl,#petLob .plin{flex:0 0 auto;overflow:visible}}
 #nest .pgt .pghd{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:2px 14px}#nest .pgt .pghv{display:flex;gap:10px;margin-left:auto}#nest .pgt .pghv>span{display:flex;align-items:center;gap:3px}#nest .pgt .pghv svg{width:15px;height:15px}#nest .pgt .pghv i{font-style:normal}
 #nest .pgt .ok{color:#34e6a4}#nest .pgt .no{color:#ff8a7a}#nest .pgt small{color:#8d9aa2}
+/* v5_727 worn item buttons: one line at the bottom, sockets shown as icons */
+#bag #bagInfo .bagact.onerow{flex-wrap:nowrap;justify-content:flex-start;overflow-x:auto;gap:4px}
+#bag #bagInfo .bagact.onerow>:first-child{margin-left:auto}
+html #bag #bagInfo.pinf .bagact.onerow .btn{flex:0 0 auto;display:flex;align-items:center;justify-content:center;gap:4px;min-width:32px;min-height:30px;padding:3px 8px;font-size:12px;white-space:nowrap;letter-spacing:0}
+#bag .bagact .bgic{position:static;display:flex;align-items:center;justify-content:center;width:18px;height:18px;margin:0;padding:1px;box-sizing:border-box;border-radius:5px;overflow:hidden;flex:none}
+#bag .bagact .bgic svg{position:static;width:100%;height:100%}
+@media (max-width:420px){html #bag #bagInfo.pinf .bagact.onerow .btn{padding:3px 6px;min-width:28px;font-size:11px}}
+/* v5_728 level label at the top of the gear panel, just right of the left column and its sockets */
+#bag .bwlv{top:8px;bottom:auto;left:calc(clamp(40px,17%,62px) + 30px)}
+html.phone #bag .bwlv{left:66px}
+/* v5_729 no rotate hint; the gear panel ends under the last gear and the description takes the freed height */
+#bag .bwhint{display:none}#bag .bwcol{bottom:6px}
+@media (orientation:portrait){html.phone #bag #bagInfo.pinf{max-height:196px}html.phone #bag #bagInfo.pinf>div:first-child{max-height:146px}}
 </style>
 
 <div id="stage">
@@ -2258,7 +2298,7 @@ html.phone #sysWin{width:min(300px,calc(100vw - 16px - env(safe-area-inset-left,
   <div class="modal" id="nest" hidden>
     <div class="card panel nestwin">
       <div class="bagtop"><h2>Pet Nest</h2><span id="nestCnt"></span></div>
-      <div class="nesttabs"><button class="btn" id="nTabP" type="button">My Pets</button><button class="btn" id="nTabH" type="button">Hatch</button><button class="btn" id="nTabC" type="button">Combine</button><button class="btn" id="nTabA" type="button">Adventures</button></div>
+      <div class="nesttabs"><button class="btn" id="nTabG" type="button" style="order:9">Gems</button><button class="btn" id="nTabP" type="button">My Pets</button><button class="btn" id="nTabH" type="button">Hatch</button><button class="btn" id="nTabC" type="button">Combine</button><button class="btn" id="nTabA" type="button">Adventures</button></div>
       <div id="nestBody"></div>
       <div class="bagbtns"><button class="btn" id="nestClose" type="button">Close</button></div>
     </div>
