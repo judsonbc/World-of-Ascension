@@ -9,6 +9,7 @@ import "time"
 const (
 	towerAtk     = 1.15 // boss attack multiplier per floor
 	towerPayCap  = 5    // coins and ore stop growing after this many floors
+	towerDur     = 5 * 60 // seconds for a whole Tower run, the 5 monster groups included (v5_703: was riftDur, 30 minutes)
 	towerStep    = 10   // every towerStep floors pay a milestone bonus, once a week per tower
 	towerEggs    = 5    // Pet Eggs in one milestone bonus
 	towerLvlStep = 100  // one Tower for every 100 boss levels that has a monster world (not 1000: the Arena band)

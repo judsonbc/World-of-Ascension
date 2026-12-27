@@ -1271,7 +1271,7 @@ func (h *Hub) leaveRealm(p *Player) {
 	if p.joined {
 		r.sendAll([]byte(`{"t":"pl","id":`+itoa(p.id)+`}`), nil)
 	}
-	if len(r.players) == 0 {
+	if len(r.players) == 0 && (r.rift == nil || r.rift.done || len(r.rift.away) == 0) { // v5_704 a raid with a held place stays alive
 		delete(h.realms, r.key) // empty worlds are dropped and rebuilt fresh on the next visit (v5_573 key: also Rift runs)
 	}
 }
@@ -1299,6 +1299,9 @@ func (h *Hub) placeIn(p *Player, r *Realm) {
 	p.send(r.worldMsg())
 	h.wbJoin(p) // v5_571
 	r.sendAll(jsonBytes(map[string]interface{}{"t": "pj", "p": p.info()}), p)
+	if r.rift == nil {
+		h.raidHomeBack(p) // v5_705
+	}
 	h.partyRejoin(p) // v5_316 a seat kept for this account (after a disconnect) is taken back
 }
 
@@ -1306,6 +1309,7 @@ func (h *Hub) onLeave(p *Player) {
 	if p.gone {
 		return
 	}
+	h.riftHold(p) // v5_704 before leaveRealm: a lost connection does not take you out of a raid
 	h.leaveRealm(p)
 	h.petRaceLeave(p)
 	h.riftLobbyLeave(p, "") // v5_574 a Rift raid lobby is left at once (no kept seat)
@@ -1506,7 +1510,9 @@ func (h *Hub) onMsg(p *Player, raw []byte) {
 		p.email = email
 		p.name = ign
 		h.applyInfo(p, &in)
-		h.enterRealm(p, in.W)
+		if !h.riftResume(p) { // v5_704 back into the raid you were disconnected from
+			h.enterRealm(p, in.W)
+		}
 		log.Printf("%s joined %d (%d online)", p.name, p.realm.wi+1, h.joinedCount())
 		h.broadcastOnline()
 		if offl != nil {

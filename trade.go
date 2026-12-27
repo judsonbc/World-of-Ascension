@@ -35,7 +35,7 @@ const (
 	tradePutTTL     = 20.0 // seconds both players have to hand their offer in after both pressed Ready
 	mktMaxPerSeller = 20
 	mktMaxList      = 200
-	mktMaxHours     = 72
+	mktMaxHours     = 360 // 15 days
 	mktPriceMax     = 1000000000
 )
 

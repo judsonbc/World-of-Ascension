@@ -12,7 +12,7 @@ const rfEsc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;
 /* the server moves you into / out of a run by itself (a plain "world" message): put the player at the arrival spot of the new realm like arriveWorld() does */
 /* v5_575 where you stand up (arrival, after a death): in a Rift strip the start pad, or the last group you cleared; anywhere else the hub */
 function rfCp(){const s=STRIP;if(!s)return{x:C,y:C+110};const k=Math.min(RF.gs|0,s.g.length);return{x:C+(Math.random()*2-1)*180,y:k>0?C-s.g[k-1]:C-s.y0-110}}
-function rfArrive(){{const q=rfCp();P.x=q.x;P.y=q.y}P.target=null;P.mv=null;P.task=null;P.mine=0;P.pvpT=0;P.fol=null;stopMine();ring(P.x,P.y,110,'#ffffff');ring(P.x,P.y,70,'#c58bff');spark(P.x,P.y,'#ffffff',26,240,.8,3.2,100)}
+function rfArrive(){{const q=rfCp();P.x=q.x;P.y=q.y}P.target=null;P.mv=null;P.task=null;P.mine=0;P.pvpT=0;stopMine();ring(P.x,P.y,110,'#ffffff');ring(P.x,P.y,70,'#c58bff');spark(P.x,P.y,'#ffffff',26,240,.8,3.2,100)}
 /* v5_586 tabs: the best entry of a tab = the highest one your PS qualifies for, else the first */
 /* v5_589 RAID TICKETS AS REWARDS: [Rift Tickets, Dungeon Tickets] a source pays. The SERVER decides and pays each source once per period (day / week / month / once);
    this table is for the texts and to know what to ask for. Keep it equal to tixSources in raidtix.go (node tools/check_constants.js compares them). qm:W / qc:W: see tixOf. The World Boss pays its tickets itself (server). */

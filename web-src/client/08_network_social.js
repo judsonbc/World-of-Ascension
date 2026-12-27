@@ -174,6 +174,8 @@ function pinvShow(name,secs,kind){
 function setParty(list,lead,kind){
   const was=PARTY.m.length>1;PARTY.lead=lead|0;PARTY.k=kind===1?1:0;
   PARTY.m=list.map(e=>({id:e[0]|0,n:String(e[1]),lv:e[2]|0,hp:+e[3]||0,mh:Math.max(1,e[4]|0),w:e[5]|0,dead:!!e[6]}));
+  if(P.fol){ /* v5_697 follow whoever leads now; it ends only if you have no party or lead it yourself */
+    if(PARTY.m.length<2||PARTY.lead===NET.id){P.fol=null;say('Stopped following: no leader to follow.','#8d9aa2')}else P.fol.id=PARTY.lead}
   PARTY.ids=new Set(PARTY.m.map(x=>x.id));
   if(!was&&PARTY.m.length>1&&PUI.hidden){PUI.hidden=false;partyUiSave()} /* a new party shows the window again */
   if(was!==(PARTY.m.length>1)){if(PARTY.m.length<2&&CP.cur==='party')CP.cur='all';cpSched()}
@@ -231,7 +233,7 @@ function pmOpen(r,x){
   /* v5_338 only the party LEADER's row offers Follow, and only to the other members */
   if(x.id===PARTY.lead&&!isLeader()){
     if(P.fol&&P.fol.id===x.id)mk('\u23F9 Stop following',()=>{P.fol=null;say('You stopped following '+x.n+'.','#8d9aa2')});
-    else mk('\u{1F463} Follow',()=>{if(P.dead>0)return;const q=pmPeer(x,'follow');if(!q)return;P.sel=null;P.target=null;P.task=null;P.mv=null;stopMine('Auto-mine off.');P.fol={id:x.id,go:true};say('Following '+x.n+'. Walk, click the ground or pick a target to stop.','#34e6a4')});
+    else mk('\u{1F463} Follow',()=>{if(P.dead>0)return;const q=pmPeer(x,'follow');if(!q)return;P.sel=null;P.target=null;P.task=null;P.mv=null;stopMine('Auto-mine off.');P.fol={id:x.id,go:true};say('Following '+x.n+'. Tap Stop following on the leader to stop.','#34e6a4')});
   }
   m.style.display='flex';
   const hr=hud.getBoundingClientRect(),rr=r.getBoundingClientRect(),w=m.offsetWidth||130,h=m.offsetHeight||120;
@@ -239,17 +241,19 @@ function pmOpen(r,x){
   m.style.left=lx+'px';m.style.top=clamp(rr.top-hr.top,0,Math.max(0,hr.height-h))+'px';
 }
 /* v5_338 FOLLOW THE LEADER: run after the party leader (same world). It starts when you are more than FOL_FAR away and runs until you are within FOL_NEAR; in between your normal
-   fighting / auto-hunt rules apply, so you can fight next to the leader. It ends when you steer, click the ground / a monster / an ore, die, the leader changes or is not in your world. */
+   fighting / auto-hunt rules apply, so you can fight next to the leader. v5_697: only 'Stop following' (or no longer being in a party) ends it.
+   Your own actions pause it; it resumes when they are done. */
 const FOL_FAR=260,FOL_NEAR=110;
 function folStep(dt,speed){
   const f=P.fol;if(!f)return false;
-  if(!MP||PARTY.m.length<2||PARTY.lead!==f.id||PARTY.lead===NET.id){P.fol=null;return false}
+  if(!MP||PARTY.m.length<2||PARTY.lead!==f.id)return false;
   const q=NET.peers.get(f.id);
-  if(!q){const m=PARTY.m.find(x=>x.id===f.id);P.fol=null;say('Stopped following'+(m?' '+m.n:'')+': not in your world.','#8d9aa2');return false}
-  if(q.dead)return false;
+  if(!q||q.dead)return false; /* leader in another world or down: wait */
+  /* v5_697 your own command comes first: joystick (handled by the caller), walking to a spot, mining, a monster you picked, teleporting, opening a chest */
+  if(P.tp>0||TRE.op||P.mv||(P.task&&!amine)||(f.man&&P.target===f.man&&!f.man.dead)){f.go=false;return false}
   if(f.wait>0){f.wait-=dt;return false} /* v5_464 could not find a way round an obstacle: rest a few seconds, then try again */
   const d=dist(q.x,q.y,P.x,P.y);
-  if(!f.go&&d>FOL_FAR){f.go=true;P.target=null;P.fatk=false}
+  if(!f.go&&d>FOL_FAR){f.go=true;P.target=null;P.fatk=false;P.task=null;P.mine=0;P.arRun=null}
   if(!f.go)return false;
   /* v5_464 obstacles: moveToward sidesteps buildings / props like click-to-move (kind 'fol'); with no way round, mvGiveUp pauses the follow for a few seconds */
   if(moveToward(q.x,q.y,FOL_NEAR,dt,speed,'fol')){f.go=false;return false}

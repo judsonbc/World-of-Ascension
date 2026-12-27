@@ -85,7 +85,7 @@ function wpGo(k){
   if(WP.cd>0){say('Fast travel is recharging ('+Math.ceil(WP.cd)+'s).','#8d9aa2');return}
   if(dist(P.x,P.y,p[0],p[1])<250){say('You are already close to that waypoint. Just walk.','#8d9aa2');return}
   const n=q.n||'the waypoint';
-  WP.dest={x:p[0],y:p[1],n:n};P.tp=TP_CHANNEL;P.tpx=P.x;P.tpy=P.y;P.target=null;P.task=null;P.mine=0;P.mv=null;P.arRun=null;P.fol=null;
+  WP.dest={x:p[0],y:p[1],n:n};P.tp=TP_CHANNEL;P.tpx=P.x;P.tpy=P.y;P.target=null;P.task=null;P.mine=0;P.mv=null;P.arRun=null;
   say('Fast travel to '+n+' in '+TP_CHANNEL+'s\u2026 stay still.','#8ff0c4');
 }
 /* called by finishTp when the channel was a fast travel (no scroll is used) */

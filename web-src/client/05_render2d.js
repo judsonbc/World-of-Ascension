@@ -438,7 +438,7 @@ function monSolid(m){
 }
 function updatePlayer(dt){
   if(P.dead>0){P.air=false;P.vz=0;P.jz=0;P.jn=0;P.dju=-1;P.dead-=dt;if(P.dead<=0)respawn();return}
-  if(P.xfer){P.mv=null;P.target=null;P.task=null;P.mine=0;P.arRun=null;P.fol=null;return} /* v5_341 world transfer: standing still while the next world loads */
+  if(P.xfer){P.mv=null;P.target=null;P.task=null;P.mine=0;P.arRun=null;return} /* v5_341 world transfer: standing still while the next world loads */
   P.atkCd-=dt;P.hurt-=dt;P.swing-=dt;
   P.pvpT=(MP&&(PVPLVL>0||CW.en.size>0||DUEL)&&P.dead<=0&&!inTown())?1:0; /* v5_158 legacy flag, now simply 'my mode lets me attack players' (the old 30 s flag and the always-on Arena are gone) */
   const ox0=P.x,oy0=P.y;
@@ -470,7 +470,7 @@ function updatePlayer(dt){
     {const r=camRot(ix,iy);ix=r[0];iy=r[1]}
     const l=Math.max(.001,Math.hypot(ix,iy));   /* v5_307 unit direction: the speed no longer follows the push, only the walk zone slows it (sf) */
     P.x+=ix/l*speed*sf*dt;P.y+=iy/l*speed*sf*dt;if(!(P.dashT>0&&P.dg===3))P.face=Math.atan2(iy,ix);   /* v5_304 a back dive keeps facing the front */
-    P.mv=null;P.task=null;P.mine=0;P.fatk=false;P.arRun=null;P.fol=null;stopMine('Auto-mine off.');P.arMvNow=true; /* v5_311 you are steering by hand */
+    P.mv=null;P.task=null;P.mine=0;P.fatk=false;P.arRun=null;stopMine('Auto-mine off.');P.arMvNow=true; /* v5_311 you are steering by hand */
   }else if(P.fol&&folStep(dt,speed)){
     /* v5_338 following the party leader (see folStep): out of range -> run to the leader; in range the normal fight / auto-hunt rules below apply */
   }else if(P.arRun){
@@ -499,12 +499,13 @@ function updatePlayer(dt){
       const cur=MP&&m.hpAuth!==undefined?m.hpAuth:m.hp;
       if(P.tgM!==m){P.tgM=m;P.tgHp=cur;P.tgT=0}
       else if(cur<P.tgHp-.5){P.tgT=0;P.tgHp=cur}else{P.tgT+=dt;P.tgHp=Math.min(P.tgHp,cur)}
+      if(dist(m.x,m.y,P.x,P.y)>650)P.tgT=0; /* v5_699 still running to a far monster: not stuck */
       if(m.pend||P.tgT>5){P.skipM=m;P.skipT=10;P.target=null;P.tgM=null;P.fatk=false}
     }else P.tgM=null;
     if(!P.target){/* dropped by the watchdog: nothing to do this frame, the next frame picks a new target */}
     else if(inTown())P.target=null; /* v5_90 no attacking inside the hub */
     else if(m.isPl&&(!MP||!NET.peers.has(m.id)||!pvpOk(m)))P.target=null; /* v5_158 a player target is only valid while my PvP mode allows it (outside the hub) */
-    else if(dist(m.x,m.y,P.x,P.y)>(m.isPl?900:STRIP?RF_HUNT_R+150:650)){P.target=null}
+    else if(dist(m.x,m.y,P.x,P.y)>(m.isPl?900:STRIP?RF_HUNT_R+150:AUTO_SEE+150)){P.target=null}
     else if(moveToward(m.x,m.y,rng?rng*BASIC_STAND:reach-6,dt,speed,'target')===false){/* chasing */}
     if(P.target&&dist(m.x,m.y,P.x,P.y)<=reach&&P.atkCd<=0&&!(P.atkBlk>0)&&!trOpen()){ /* v5_362 no normal attack for SKILL_ATK_BLOCK (1 s) after a skill cast starts; it comes back by itself */
       P.face=Math.atan2(m.y-P.y,m.x-P.x);
@@ -521,7 +522,7 @@ function updatePlayer(dt){
     P.target=null;const m0=nearest(6000),an=m0?Math.atan2(m0.y-C,m0.x-C):Math.atan2(P.y-C,P.x-C);
     moveToward(C+Math.cos(an)*(TOWN+60),C+Math.sin(an)*(TOWN+60),4,dt,speed,'hub');
   }else if(auto&&P.tp<=0){
-    P.target=nearest(STRIP?RF_HUNT_R:1000); /* v5_577 Rift: the reach covers a whole group (RF_HUNT_R) */
+    P.target=nearest(STRIP?RF_HUNT_R:AUTO_SEE); /* v5_577 Rift: the reach covers a whole group (RF_HUNT_R) */
     if(!P.target&&STRIP){const w=rfAutoGo();if(w)moveToward(w.x,w.y,w.s,dt,speed,'rfgo')} /* v5_577 group cleared: auto-hunt walks on to the next group (then the boss) */
     if(!P.target&&curWorld===ARENA){let b=null,bd=1000;for(const q of foes()){const d=dist(q.x,q.y,P.x,P.y);if(d<bd){bd=d;b=q}}P.target=b}
   }

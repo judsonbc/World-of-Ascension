@@ -1,5 +1,6 @@
 /* ---------- chat commands: type /help in chat. On the server only -admin accounts may use them; boss/bossclear/who/announce run on the server, the rest run here. ---------- */
 const CMDHELP=[
+ 'World Boss:  /wb now [world]  \u00b7 /wb end  \u00b7 /wb status  \u00b7 /wb hp N (next boss)',
  'Spawn:  /boss [1-5] [level]  \u00b7 /bossclear  \u00b7 /bosses (list + distance)  \u00b7 /gotoboss',
  'Me:  /heal  \u00b7 /god (invincible on/off)  \u00b7 /speed 0.5-5  \u00b7 /home  \u00b7 /where',
  'Stats:  /lvl N  \u00b7 /exp N  \u00b7 /coins N  \u00b7 /ore N  \u00b7 /pots N  \u00b7 /gear [grade] [common|rare|epic|legendary] [count] \u00b7 /set list|status|clear|wear|1-10 ...',

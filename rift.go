@@ -283,6 +283,9 @@ func (d *riftDef) maxN() int {
 }
 
 func (d *riftDef) dur() int {
+	if d.tower {
+		return towerDur
+	}
 	if d.dg {
 		return dgDur
 	}
@@ -452,6 +455,7 @@ type riftRun struct {
 	lastID  int // id of the player who made the last hit
 	party   *Party // v5_580 the raid party made at Start (nil for a solo run): leaving the raid / the end of the raid takes you out of it
 	tp      int
+	away    map[string]int // v5_704 e-mail -> old player id of members who lost the connection; their place is held until the run ends
 	// v5_575 strip map
 	cleared [riftGroupsMax]bool // monster groups wiped out
 	midBy   map[int]bool       // v5_586 Dungeon: players who hit the medium boss
@@ -1005,10 +1009,67 @@ func (h *Hub) riftPartyLocked(p *Player) bool {
 	return p.party != nil && r != nil && r.rift != nil && r.rift.party != nil && r.rift.party == p.party
 }
 
+// riftHold (v5_704) is called when p LOSES THE CONNECTION, before p leaves the realm: inside a running raid the place is kept.
+func (h *Hub) riftHold(p *Player) {
+	r := p.realm
+	if r == nil || r.rift == nil || r.rift.done || p.email == "" {
+		return
+	}
+	if r.rift.away == nil {
+		r.rift.away = map[string]int{}
+	}
+	r.rift.away[strings.ToLower(p.email)] = p.id
+}
+
+// riftAway: p's place in this run is being held (p disconnected; they did not use Leave raid).
+func (run *riftRun) riftAway(p *Player) bool {
+	id, ok := run.away[strings.ToLower(p.email)]
+	return ok && id == p.id
+}
+
+// riftResume (v5_704) runs when an account signs in: if a running raid holds its place, p goes back in (same damage total, same way home).
+func (h *Hub) riftResume(p *Player) bool {
+	email := strings.ToLower(p.email)
+	for _, r := range h.realms {
+		run := r.rift
+		if run == nil || run.done {
+			continue
+		}
+		old, ok := run.away[email]
+		if !ok {
+			continue
+		}
+		delete(run.away, email)
+		if wi, ok := run.back[old]; ok {
+			delete(run.back, old)
+			run.back[p.id] = wi
+		}
+		if e := run.dmg[old]; e != nil {
+			delete(run.dmg, old)
+			run.dmg[p.id] = e
+		}
+		if run.midBy[old] {
+			delete(run.midBy, old)
+			run.midBy[p.id] = true
+		}
+		if run.lastID == old {
+			run.lastID = p.id
+		}
+		h.placeIn(p, r)
+		p.sysMsg("You are back in your raid.")
+		h.riftNote(r, p.name+" is back in the raid.", "#8ff0c4")
+		if len(r.mons) > 0 {
+			h.riftDamageMsgs(r, r.mons[0])
+		}
+		return true
+	}
+	return false
+}
+
 // riftPartyOut (v5_580): p is leaving the realm r. When r is a Rift run, p is taken out of the raid party at once: Leave raid, the OK button, the end of the run
 // (riftClose), the world map and a lost connection all pass through leaveRealm. Nothing happens for a player who is in another party or in none.
 func (h *Hub) riftPartyOut(p *Player, r *Realm) {
-	if r == nil || r.rift == nil || r.rift.party == nil || p.party != r.rift.party {
+	if r == nil || r.rift == nil || r.rift.party == nil || p.party != r.rift.party || r.rift.riftAway(p) {
 		return
 	}
 	if r.rift.done { // the raid is over: one message for p, the others are not spammed once per leaver
@@ -1033,6 +1094,23 @@ func (h *Hub) riftClose(r *Realm) {
 		h.leaveRealm(q)
 		h.enterRealm(q, back)
 		q.send(jsonBytes(map[string]interface{}{"t": "rfe", "ok": 0, "x": 1}))
+	}
+	if pt := run.party; pt != nil { // v5_705 a member who never came back does not keep a seat in the finished raid party
+		for email := range run.away {
+			for i, o := range pt.off {
+				if o.email == email && !o.raid {
+					pt.off = append(pt.off[:i], pt.off[i+1:]...)
+					break
+				}
+			}
+		}
+		if len(run.away) > 0 && len(pt.members)+len(pt.off) < 2 {
+			for _, m := range pt.members {
+				m.party = nil
+				m.send(partyNone)
+			}
+			delete(h.parties, pt.id)
+		}
 	}
 	delete(h.realms, r.key) // also when it was already empty
 	h.broadcastOnline()

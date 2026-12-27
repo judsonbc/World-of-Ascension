@@ -8,19 +8,26 @@ const trOpen=()=>!!TRS.a;
 const trNew=()=>({u:[],c:0,o:0,e:0,pt:{},rt:0,dt:0}); /* v5_594 rt / dt = Rift / Dungeon Tickets (held by the server, not in the bag) */
 const MK={lastAck:null,ackN:0,ackWait:false,ackT:0,seen:new Set(),tab:'b',list:[],t0:0,q:'',rar:'',sort:'new',pend:null,sellU:null,price:'',hrs:24,box:null,claiming:false,warned:0};
 const trFmt=n=>(+n||0).toLocaleString();
-const trQ=(u)=>bagArr().find(x=>x.u===u);
-const trOut=it=>{const o={slot:it.slot,g:it.g,r:it.r,st:it.st};if(it.set>0)o.set=it.set;return o}; /* v5_487 the set tag travels with the piece */
+/* v5_701 PET GEAR IN TRADE AND MARKET: spare, unlocked Pet Gear Bag pieces are offered like gear. They travel as {pg:1,s,g,r,st}. Upgrade levels belong to your pet's slot and stay. */
+const petTr=()=>(P.petBag||[]).map(it=>{if(!it.u)it.u=bagUid++;it.pg=1;it.slot='pg'+it.s;it.col=RAR[it.r].c;return it});
+const trAll=()=>bagArr().concat(petTr());
+function trDrop(it){const A=it.pg?P.petBag:bagArr(),i=A.indexOf(it);if(i>=0)A.splice(i,1)}
+const trStat=it=>it.pg?petGrTxt(it):statTxt(it.st,0,null);
+const trQ=(u)=>trAll().find(x=>x.u===u);
+const trOut=it=>{if(it.pg)return{pg:1,slot:it.slot,s:it.s,g:it.g,r:it.r,st:it.st};const o={slot:it.slot,g:it.g,r:it.r,st:it.st};if(it.set>0)o.set=it.set;return o}; /* v5_487 the set tag travels with the piece */
 function trSan(o){ /* an item that came from another player / the server: rebuilt field by field, exactly like a save is loaded */
-  if(!o||typeof o!=='object')return null;const q=GEAR.find(z=>z.k===o.slot);if(!q)return null;
+  if(!o||typeof o!=='object')return null;
+  if(o.pg){const p=parsePetGrItem(o);if(!p)return null;delete p.lk;p.pg=1;p.slot='pg'+p.s;p.col=RAR[p.r].c;return p}
+  const q=GEAR.find(z=>z.k===o.slot);if(!q)return null;
   const it={slot:q.k,g:clamp(o.g|0,1,NW),r:clamp(o.r|0,0,RAR.length-1),st:{}};
   if(o.st&&typeof o.st==='object')for(const k in o.st)if(k in STATBASE||k in SPECIAL){const v=+o.st[k];if(v>=0&&v<1e6)it.st[k]=r2(v)}
   if(setOk(o.set|0)&&it.r>=2)it.set=o.set|0;
   addQrg(it,q);it.col=RAR[it.r].c;return it}
-const trName=it=>{const q=GEAR.find(z=>z.k===it.slot);return gearName(q,it)};
+const trName=it=>{if(it.pg)return RAR[it.r].n+' Pet '+PET_EQ[it.s].n;const q=GEAR.find(z=>z.k===it.slot);return gearName(q,it)};
 function trItemRow(it,right){
   const d=document.createElement('div');d.className='trit';
   const a=document.createElement('div');a.className='trin';const b=document.createElement('b');b.textContent=trName(it)+' (G'+it.g+')';b.style.color=it.set>0&&setOk(it.set)?SETS[it.set-1].c:it.col;
-  const s=document.createElement('small');s.textContent=statTxt(it.st,0,null);a.appendChild(b);a.appendChild(s);const lf=document.createElement('div');lf.className='trlf';lf.appendChild(mkIcon(it));lf.appendChild(a);d.appendChild(lf);if(right)d.appendChild(right);return d} /* v5_565 every item row shows the item's real icon (same SVG as the bag) */
+  const s=document.createElement('small');s.textContent=trStat(it);a.appendChild(b);a.appendChild(s);const lf=document.createElement('div');lf.className='trlf';lf.appendChild(mkIcon(it));lf.appendChild(a);d.appendChild(lf);if(right)d.appendChild(right);return d} /* v5_565 every item row shows the item's real icon (same SVG as the bag) */
 function trBtn(txt,fn,cls){const b=document.createElement('button');b.type='button';b.className='btn'+(cls?' '+cls:'');b.textContent=txt;b.addEventListener('click',e=>{e.stopPropagation();fn()});return b}
 const trOnline=()=>NET.on&&NET.joined;
 /* ---------------- the offer of this player ---------------- */
@@ -34,8 +41,7 @@ function trMine(){ /* the offer as it would be sent now; null when the character
 function trSend(m,tr){netSend(tr===undefined?{t:'trade',m:m}:{t:'trade',m:m,tr:tr})}
 function trSendOffer(){const o=trMine();if(!o){say('Something in your offer is no longer yours. Offer cleared.','#ff4b38');TRS.a=trNew();TRS.ra=false;trSend('off',{o:{}});return}trSend('off',{o:o})}
 function trTakeOut(o){ /* the offer leaves the character (it is now held by the server) */
-  const A=bagArr();
-  for(const u of TRS.a.u){const i=A.findIndex(x=>x.u===u);if(i>=0)A.splice(i,1)}
+  for(const u of TRS.a.u){const it=trQ(u);if(it)trDrop(it)}
   P.coins-=o.c;P.ore-=o.o;P.eggs=(P.eggs|0)-o.e;
   for(const k in o.pt){const p=petParse(k);petTake(p.s,p.c,o.pt[k])}
   if(typeof nestRender==='function')try{nestRender()}catch(e){}
@@ -98,14 +104,14 @@ function trTotal(id){ /* how many of this you own in all (what is in the offer i
   if(id==='rt')return TRS.tk[0]|0;if(id==='dt')return TRS.tk[1]|0;
   if(trIsPet(id))return petsObj()[id.slice(2)]|0;
   return trIsGear(id)&&trGearByid(id)?1:0}
-function trGearByid(id){return bagArr().find(x=>'g:'+x.u===id)||null}
+function trGearByid(id){return trAll().find(x=>'g:'+x.u===id)||null}
 function trOffered(id,m){m=m||TRS.a;
   if(id==='c'||id==='o'||id==='e'||id==='rt'||id==='dt')return m[id]|0;
   if(trIsPet(id))return m.pt[id.slice(2)]|0;
   return trIsGear(id)&&m.u.some(u=>'g:'+u===id)?1:0}
 function trInfo(id,it){ /* what a tile shows: icon, rarity class, little corner text, name, description, name colour */
   if(trIsGear(id)){const q=GEAR.find(z=>z.k===it.slot),rc=RAR[it.r]||RAR[0],set=it.set>0&&setOk(it.set)?it.set:0;
-    return{ic:ICONS[q.k](rc.c),cls:rc.cls||'rare',n:trName(it)+' (G'+it.g+')',d:statTxt(it.st,0,null),col:set?SETS[set-1].c:rc.c,set:set,t:'G'+it.g}}
+    return{ic:it.pg?petGrIcon(it):ICONS[q.k](rc.c),cls:rc.cls||'rare',n:trName(it)+' (G'+it.g+')',d:trStat(it),col:set?SETS[set-1].c:rc.c,set:set,t:'G'+it.g}}
   if(id==='c')return{ic:ICONS.coin(),cls:'leg',n:'Coins',d:'Spend them at the Potion Merchant.',col:'#ffd27a'};
   if(id==='o')return{ic:ICONS.ore(),cls:'leg',n:'Darksteel Ore',d:'Temper your gear at the Lotus Forge (O in a hub).',col:'#7fe0ee'};
   if(id==='e')return{ic:ICONS.egg(),cls:'pu',n:'Pet Egg',d:'Open the Pet Nest to hatch it: '+EGG_SPECIAL_CHANCE+'% a special pet (Dragon, Fairy, Phoenix, Tiger or Wolf, Class F), '+(100-EGG_SPECIAL_CHANCE)+'% a Chicken.',col:'#c79bff'};
@@ -188,7 +194,7 @@ function trDragBind(el,id,from){ /* from: 'bag' (a tile of the bag panel) or 'of
 function trBagList(){
   const A=TRS.a,out=[],add=(id,it)=>{const n=trTotal(id)-trOffered(id);if(n>0)out.push({id:id,it:it||null,qty:n})};
   add('c');add('o');add('rt');add('dt');
-  for(const it of bagArr())if(!it.bd&&!it.lk&&!A.u.includes(it.u))out.push({id:'g:'+it.u,it:it,qty:1});
+  for(const it of trAll())if(!it.bd&&!it.lk&&!A.u.includes(it.u))out.push({id:'g:'+it.u,it:it,qty:1});
   add('e');
   const po=petsObj();for(const k of Object.keys(po).filter(k=>po[k]>0).sort((x,y)=>{const a=petParse(x),b=petParse(y);return b.c-a.c||a.s-b.s}))add('p:'+k);
   return out}
@@ -286,8 +292,8 @@ function boxApply(b){
       if(MK.seen.has(bi.id)){ids.push(bi.id);continue} /* v5_365 already collected (an older box reply arrived late): never add it twice, just tell the server again */
       const it=trSan(bi.it);
       if(!it){ids.push(bi.id);continue} /* not a valid item for this game: drop it from the box */
-      if(bagCount()>=BAG_CAP){full=true;continue}
-      it.u=bagUid++;bagArr().push(it);ids.push(bi.id);MK.seen.add(bi.id);nItems++}
+      if(it.pg?(P.petBag||(P.petBag=[])).length>=PET_BAG_CAP:bagCount()>=BAG_CAP){full=true;continue}
+      it.u=bagUid++;(it.pg?P.petBag:bagArr()).push(it);ids.push(bi.id);MK.seen.add(bi.id);nItems++}
     if(MK.seen.size>2000)MK.seen=new Set([...MK.seen].slice(-500));
     let gc=0,go=0,ge=0,gp=0; /* v5_367 numbered payouts (b.cr): collected once, remembered by id, so a repeated or late box reply can never pay twice */
     for(const cr of b.cr||[]){
@@ -340,7 +346,7 @@ function mkTrack(){const cur={};for(const l of MK.list)if(l&&l.o)cur[l.id]={it:l
     if(MK.canc[id]||(e.e||0)<=(MK.now||0)+5||MK.sold.some(x=>x.id===id))continue; /* cancelled by you, expired, or already logged */
     mkSoldAdd(id,e.it,e.p,'')}
   MK.mine=cur;mkSave('woa_mkmine',cur)}
-function mkLeft(l){const s=Math.max(0,(l.e||0)-(MK.now||0)-Math.floor((Date.now()-MK.t0)/1000));return s>=3600?Math.floor(s/3600)+'h '+Math.floor(s%3600/60)+'m':Math.max(1,Math.floor(s/60))+'m'}
+function mkLeft(l){const s=Math.max(0,(l.e||0)-(MK.now||0)-Math.floor((Date.now()-MK.t0)/1000));return s>=86400?Math.floor(s/86400)+'d '+Math.floor(s%86400/3600)+'h':s>=3600?Math.floor(s/3600)+'h '+Math.floor(s%3600/60)+'m':Math.max(1,Math.floor(s/60))+'m'}
 function mkOpen(tab){if(!trOnline()){say('The market needs the multiplayer server.','#8d9aa2');return}if(tab)MK.tab=tab;$('mkt').hidden=false;netSend({t:'mkt',m:'list'});mkRender()}
 function mkClose(){$('mkt').hidden=true}
 function mkBuy(l,it){
@@ -349,18 +355,18 @@ function mkBuy(l,it){
 function mkSell(){
   const it=trQ(MK.sellU);if(!it||it.lk||MK.pend)return;const p=Math.floor(+MK.price||0);
   if(p<1||p>1000000000){say('Enter a price from 1 to 1,000,000,000 coins.','#ff4b38');return}
-  const A=bagArr(),i=A.indexOf(it);A.splice(i,1);MK.pend={k:'sell'};save();
+  trDrop(it);MK.pend={k:'sell'};save();
   netSend({t:'mkt',m:'sell',tr:{it:trOut(it),p:p,h:MK.hrs}});if(!$('bag').hidden)try{renderBag()}catch(e){}mkRender()}
 /* v5_563 market polish: Search / Register / My listings / Settlement tabs, category sidebar, filter bar, grouped rows (lowest price + sale count) */
-const MK_CATS=[['Weapon',['wpn','wpn2']],['Armor',['robe','legs','boot','glove','belt']],['Accessory',['ear','ring','neck','brace']]];
+const MK_CATS=[['Weapon',['wpn','wpn2']],['Armor',['robe','legs','boot','glove','belt']],['Accessory',['ear','ring','neck','brace']],['Pet gear',['pg0','pg1','pg2']]];
 const mkLoad=k=>{try{return JSON.parse(localStorage.getItem(k)||'null')}catch(e){return null}},mkSave=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}};
 MK.sold=mkLoad('woa_mksold')||[];MK.mine=mkLoad('woa_mkmine')||{};MK.canc={};MK.cat='';MK.open={};MK.gmin='';MK.gmax='';MK.fav=mkLoad('woa_mkfav')||{};MK.favOnly=false;MK.hist=mkLoad('woa_mkhist')||[];MK.col='new';MK.dir=1;
 const mkEl=(t,c,x)=>{const e=document.createElement(t);if(c)e.className=c;if(x!=null)e.textContent=x;return e};
-const mkSlotName=k=>{const q=GEAR.find(z=>z.k===k);return q?q.n:k};
+const mkSlotName=k=>{if(/^pg\d$/.test(k))return 'Pet '+PET_EQ[+k[2]].n;const q=GEAR.find(z=>z.k===k);return q?q.n:k};
 const mkKey=it=>it.slot+'|'+it.g+'|'+it.r+'|'+(it.set|0);
 function mkIcon(it){ /* v5_565 the same item icon as the bag slot (rarity background + gear SVG + grade + SET tag) instead of a plain box with a letter */
   const q=GEAR.find(z=>z.k===it.slot),rc=RAR[it.r]||RAR[0],d=mkEl('div','bslot mkbs '+(rc.cls||'rare'));
-  if(q&&ICONS[q.k])d.innerHTML=ICONS[q.k](rc.c);
+  if(it.pg)d.innerHTML=petGrIcon(it);else if(q&&ICONS[q.k])d.innerHTML=ICONS[q.k](rc.c);
   d.appendChild(mkEl('span','q','G'+it.g));
   if(it.set>0&&setOk(it.set)){const sg=mkEl('span','stg','SET');sg.style.background=SETS[it.set-1].c;d.appendChild(sg)}
   return d}
@@ -390,7 +396,7 @@ function mkSearch(body){
   main.appendChild(fb);
   let rows=all;
   if(MK.cat){const ks=MK_CATS.find(c=>c[0]===MK.cat);const set=ks?ks[1]:[MK.cat];rows=rows.filter(x=>set.includes(x.it.slot))}
-  const qq=MK.q.trim().toLowerCase();if(qq)rows=rows.filter(x=>(trName(x.it)+' '+statTxt(x.it.st,0,null)).toLowerCase().includes(qq));
+  const qq=MK.q.trim().toLowerCase();if(qq)rows=rows.filter(x=>(trName(x.it)+' '+trStat(x.it)).toLowerCase().includes(qq));
   if(MK.rar!=='')rows=rows.filter(x=>String(x.it.r)===MK.rar);
   const lo=parseInt(MK.gmin)||0,hi=parseInt(MK.gmax)||1e9;rows=rows.filter(x=>x.it.g>=lo&&x.it.g<=hi);
   if(MK.favOnly)rows=rows.filter(x=>MK.fav[mkKey(x.it)]);
@@ -415,26 +421,28 @@ function mkSearch(body){
       const sub=mkEl('div','mksub');
       for(const x of g.ls.slice().sort((a,b)=>a.l.p-b.l.p)){
         const btn=trBtn('Buy',()=>mkBuy(x.l,x.it),'pri sm');btn.disabled=!!MK.pend||P.coins<x.l.p;
-        const d=mkEl('div','mkoff');const inf=mkEl('div','mkinf');inf.appendChild(mkEl('span','',statTxt(x.it.st,0,null)));inf.appendChild(mkEl('small','','Seller: '+x.l.n+' · '+mkLeft(x.l)+' left'));
+        const d=mkEl('div','mkoff');const inf=mkEl('div','mkinf');inf.appendChild(mkEl('span','',trStat(x.it)));inf.appendChild(mkEl('small','','Seller: '+x.l.n+' · '+mkLeft(x.l)+' left'));
         d.appendChild(inf);d.appendChild(mkCoin(x.l.p));d.appendChild(btn);sub.appendChild(d)}
       list.appendChild(sub)}}
   main.appendChild(list);wrap.appendChild(side);wrap.appendChild(main);body.appendChild(wrap)}
 function mkRender(){
-  const body=$('mkBody');if(!body||$('mkt').hidden)return;const keep=body.querySelector('.mklist2'),sc=keep?keep.scrollTop:0;body.innerHTML='';
+  const body=$('mkBody');if(!body||$('mkt').hidden)return;const keep=body.querySelector('.mklist2,.mklist'),sc=keep&&body.dataset.tab===MK.tab?keep.scrollTop:0;body.dataset.tab=MK.tab;body.innerHTML=''; /* v5_702 a redraw of the same tab keeps the scroll position */
   const top=mkEl('div','mktop');
   const tabs=mkEl('div','mktabs');
   for(const [k,t] of [['b','Search'],['s','Register Sales'],['m','My Listings'],['x','Settlement'+(boxHas(MK.box)?' •':'')],['h','Purchase History']]){const b=mkEl('button','mktab'+(MK.tab===k?' on':''),t);b.type='button';b.addEventListener('click',()=>{MK.tab=k;mkRender()});tabs.appendChild(b)}
   top.appendChild(tabs);const cn=mkEl('div','mkcoins');cn.appendChild(mkEl('span','mkcoin'));cn.appendChild(document.createTextNode(trFmt(P.coins)));top.appendChild(cn);body.appendChild(top);
   const list=mkEl('div','mklist');
-  if(MK.tab==='b'){mkSearch(body);const l2=body.querySelector('.mklist2');if(l2)l2.scrollTop=sc;return}
+  const back=()=>{const l=body.querySelector('.mklist2,.mklist');if(l)l.scrollTop=sc};
+  queueMicrotask(back); /* runs once this redraw has filled the list, whichever tab */
+  if(MK.tab==='b'){mkSearch(body);return}
   else if(MK.tab==='s'){
-    const spare=bagArr().filter(it=>!it.bd&&!it.lk);
+    const spare=trAll().filter(it=>!it.bd&&!it.lk);
     list.className='mklist mkbig';
-    if(!spare.length)list.appendChild(mkEl('div','trempty','No spare gear in the bag to sell.'));
+    if(!spare.length)list.appendChild(mkEl('div','trempty','No spare gear or pet gear to sell.'));
     for(const it of spare){const r=trItemRow(it,null);r.classList.add('click');if(MK.sellU===it.u)r.classList.add('sel');r.addEventListener('click',()=>{MK.sellU=it.u;mkRender()});list.appendChild(r)}
     const f=mkEl('div','mkfilter');
     const p=mkEl('input');p.type='number';p.min=1;p.placeholder='Price in coins';p.value=MK.price;p.addEventListener('input',()=>{MK.price=p.value});f.appendChild(p);
-    const h=mkEl('select');for(const v of [6,24,72]){const o=mkEl('option','',v+' hours');o.value=v;h.appendChild(o)}h.value=MK.hrs;h.addEventListener('change',()=>{MK.hrs=+h.value});f.appendChild(h);
+    const h=mkEl('select');for(const v of [6,24,72,168,360]){const o=mkEl('option','',v<24?v+' hours':v===24?'1 day':v/24+' days');o.value=v;h.appendChild(o)}h.value=MK.hrs;h.addEventListener('change',()=>{MK.hrs=+h.value});f.appendChild(h);
     const go=trBtn('List item',mkSell,'pri');go.disabled=!spare.some(x=>x.u===MK.sellU)||!!MK.pend;f.appendChild(go);body.appendChild(list);body.appendChild(f);return
   }else if(MK.tab==='m'){
     list.className='mklist mkbig';

@@ -339,6 +339,11 @@ $('nTabC').addEventListener('click',()=>{if(nestBusy)return;nestTab='combine';ne
 $('nestClose').addEventListener('click',nestClose);
 $('nest').addEventListener('click',e=>{if(e.target===$('nest'))nestClose()});
 $('bNest').addEventListener('click',()=>{if(started){$('menu').hidden=true;nestOpen()}});
+/* v5_706 the top buttons showing around the open Pet Nest work: a tap on one closes the Nest and presses it (Nest itself just closes) */
+$('nest').addEventListener('click',e=>{
+  if(e.target!==$('nest')||e.clientY>100)return;
+  const b=document.elementsFromPoint(e.clientX,e.clientY).map(x=>x.closest('button')).find(x=>x&&!$('nest').contains(x));
+  if(!b)return;e.stopPropagation();nestClose();if(b.id!=='bNest')b.click()});
 
 /* v5_671 pet gear icons: one drawing per slot, the metal takes the rarity colour; Epic adds a gem glow, Legendary a star */
 function petGrIcon(it){

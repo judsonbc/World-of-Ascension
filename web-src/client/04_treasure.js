@@ -112,7 +112,7 @@ function treStart(t){
 function treBegin(t,dur){
   if(P.tp>0)cancelTp();
   if(auto){auto=false;$('bAuto').classList.remove('on')}
-  stopMine();P.mv=null;P.task=null;P.target=null;P.fol=null;P.mine=0;
+  stopMine();P.mv=null;P.task=null;P.target=null;P.mine=0;
   TRE.op={t:t,el:0,dur:dur,x:P.x,y:P.y,ft:0,act:0};
   P.act={n:'open',id:(P.act?P.act.id:0)+1};fxs({k:'ac',e:'open'});
   say('Opening the '+treName(t)+'… stand still for '+Math.round(dur)+' s. Being hit cancels it.',RAR[t.rar].c,4500);

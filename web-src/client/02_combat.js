@@ -763,6 +763,7 @@ function autoRealmClamp(){
   if(P.target&&!P.target.isPl){const tz=zoneIdxAt(P.target.x,P.target.y);if(tz<L[0]||tz>L[1])P.target=null}
   if(time-(P.arMsgAt===undefined?-99:P.arMsgAt)>4){P.arMsgAt=time;say('Auto-hunt: you can only go 1 zone up or down from where you started it ('+ZONES[autoAnc.z].n+'). You were sent back.','#8d9aa2',4000)}
 }
+const AUTO_SEE=1600; /* v5_699 auto-hunt detection range (was 1000 to pick but 650 to keep). Keep below the server's viewR 1800. */
 function nearest(maxd){
   let best=null,bd=maxd;
   if(pvpOnly()){for(const q of foes()){const d=dist(q.x,q.y,P.x,P.y);if(d<bd){bd=d;best=q}}return best}
@@ -1013,8 +1014,9 @@ function respawn(){
   P.dashT=0;P.dg=0;
   {const q=(typeof RF!=='undefined'&&RF.on)?rfCp():{x:C,y:C+110};P.x=q.x;P.y=q.y} /* v5_575 in a Rift strip you get up at the start pad / the last cleared group */
   P.hp=maxHp();P.qi=maxQi();P.dead=0;P.bfT=0;P.sh=0;
-  P.fol=null; /* v5_338 a death ends 'follow the leader' */
+  /* v5_697 a death no longer ends 'follow the leader' */
   /* v5_335 auto-hunt still on after a death: run from the hub back to where auto-hunt was started instead of being teleported by autoRealmClamp (05_render2d.js) */
   P.arRun=(auto&&autoAnc&&autoAnc.w===curWorld&&curWorld!==ARENA&&autoAnc.x!==undefined)?{x:autoAnc.x,y:autoAnc.y,t:0}:null;
+  if(P.fol)P.arRun=null; /* v5_697 following: go back to the leader, not to the auto-hunt spot */
 }
 

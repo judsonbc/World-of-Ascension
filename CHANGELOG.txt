@@ -1,3 +1,34 @@
+v5_706  TOP BUTTONS WORK WITH THE PET NEST OPEN (web-src/client 03_pets_nest.js, web/index.html, web/game.js, VERSION; client only)
+  - Nest closes the window; other top buttons close it and open theirs. The X no longer covers Close on the Hatch tab. Run build.bat.
+
+v5_705  A RAID HAS ITS OWN PARTY (party.go, game.go, VERSION; SERVER)
+  - Only the raid team is in it. Your usual party keeps your seat and you are back in it after the raid. Run build.bat and restart the server.
+  - The older party expectations in rift_test.go are not updated.
+
+v5_704  A DISCONNECT NO LONGER REMOVES YOU FROM A RAID (game.go, rift.go, VERSION; SERVER)
+  - Rift, Dungeon and Tower: log back in before the run ends and you are inside again. Leave raid still removes you. Run build.bat and restart the server.
+
+v5_703  ENDLESS TOWER TIMER 5 MINUTES (rift.go, tower.go, VERSION; SERVER)
+  - Was 30. Rift stays 30, Dungeon 45. Run build.bat and restart the server.
+
+v5_702  MARKET LIST KEEPS ITS SCROLL POSITION (web-src/client 09_trade_market.js, web/game.js, VERSION; client only)
+  - Picking an item no longer jumps to the top. Run build.bat.
+
+v5_701  PET GEAR CAN BE TRADED AND SOLD IN THE MARKET (web-src/client 09_trade_market.js, web/game.js, VERSION; client only)
+  - Spare, unlocked pieces only. Upgrade levels stay with your pet slot. Run build.bat.
+
+v5_700  MARKET LISTINGS UP TO 15 DAYS (trade.go, web-src/client 09_trade_market.js, web/game.js, VERSION; SERVER and client)
+  - Choices: 6 hours, 1, 3, 7, 15 days. Run build.bat and restart the server.
+
+v5_699  AUTO-HUNT DETECTS MONSTERS FARTHER (web-src/client 02_combat.js, 05_render2d.js, web/game.js, VERSION; client only)
+  - 650 to 1600. Run build.bat.
+
+v5_698  WORLD BOSS ADMIN COMMAND LISTED IN /help (web-src/client 09_chat_ui.js, web/game.js, VERSION; client only)
+  - The command itself already existed. Run build.bat.
+
+v5_697  FOLLOW THE LEADER NO LONGER GETS INTERRUPTED (web-src/client 02, 04, 05, 07, 08 parts, web/game.js, VERSION; client only)
+  - Only Stop following (or having no leader to follow) ends it. Your actions pause it. Run build.bat.
+
 v5_696  PET NEST: SKILLS BESIDE THE STATS (web-src/client 03_pets_nest.js, web/index.html, web/game.js, VERSION; client only)
   - Under the pet buttons. Upright phones keep them below the card. Run build.bat.
 

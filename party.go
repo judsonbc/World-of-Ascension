@@ -90,6 +90,7 @@ type partyOff struct {
 	email string // lower case
 	name  string
 	until time.Time
+	raid  bool // v5_705 away in a raid party: taken back on returning to a world (raidHomeBack), not by partyRejoin
 }
 
 type partyInvite struct {
@@ -254,7 +255,7 @@ func (h *Hub) partyRejoin(p *Player) {
 	now := time.Now()
 	for _, pt := range h.parties {
 		for i, o := range pt.off {
-			if o.email != email || now.After(o.until) || len(pt.members) >= pt.capacity() {
+			if o.raid || o.email != email || now.After(o.until) || len(pt.members) >= pt.capacity() {
 				continue
 			}
 			pt.off = append(pt.off[:i], pt.off[i+1:]...)
@@ -347,7 +348,7 @@ func (h *Hub) partyRemove(p *Player, reason, others string) {
 	if reason != "" {
 		p.sysMsg(reason)
 	}
-	if len(pt.members) < 2 {
+	if len(pt.members)+pt.raidSeats() < 2 { // v5_705 seats held for raiders keep the party alive
 		for _, m := range pt.members {
 			m.party = nil
 			m.send(partyNone)
@@ -361,7 +362,9 @@ func (h *Hub) partyRemove(p *Player, reason, others string) {
 			m.sysMsg(others)
 		}
 	}
-	if pt.leader == p {
+	if pt.leader == p && len(pt.members) == 0 {
+		pt.leader = nil
+	} else if pt.leader == p {
 		pt.leader = pt.members[0]
 		for _, m := range pt.members {
 			m.sysMsg(pt.leader.name + " is now the party leader.")
@@ -638,82 +641,113 @@ func (r *Realm) partyXPShare(m *Mon) {
 	}
 }
 
-// riftAutoParty (v5_578): the members of a Rift raid that starts are put into ONE party, so they share EXP, party chat and the party list during the run.
-// team[0] should be the lobby leader. The party that already holds most of the team is the host (ties: the first in team order); with nobody in a party a new
-// Rift party is formed with team[0] as its leader. Players without a party join the host while it has seats; a player who is already in ANOTHER party stays
-// there (nobody is pulled out of a party behind their back) and is told so.
-// v5_580 returns the raid party (nil for a lone player). While a member is inside the run they cannot leave it (riftPartyLocked); they are taken out of it
-// automatically when they leave the raid or the raid ends (riftPartyOut).
+// riftAutoParty (v5_578, v5_705): the raid team gets its OWN new party for the run, so EXP share, party chat and the party list hold raiders only.
+// team[0] (the lobby leader) leads it. Returns nil for a lone player. Members cannot leave it while inside (riftPartyLocked); they are taken out
+// when they leave the raid or it ends (riftPartyOut), and go back to their usual party on arriving in a world (raidHomeBack).
 func (h *Hub) riftAutoParty(team []*Player) *Party { return h.riftAutoPartyD(team, false) }
 
-// riftAutoPartyD (v5_587): riftAutoParty for a Rift (dg false) or a Dungeon Raid (dg true). A Dungeon Raid ALWAYS gets a Dungeon party (15 seats), whatever the team size:
-// a new party is made as a Dungeon party at once, and a Rift party that hosts the raid is turned into a Dungeon party (its members are told).
+// riftAutoPartyD (v5_587): riftAutoParty for a Rift (dg false) or a Dungeon Raid (dg true). A Dungeon Raid ALWAYS gets a Dungeon party (15 seats), whatever the team size.
+// v5_705: the raid party is always NEW and holds only the raid team (partySetAside / raidHomeBack look after the usual party).
 func (h *Hub) riftAutoPartyD(team []*Player, dg bool) *Party {
 	if len(team) < 2 {
 		return nil
 	}
-	var host *Party
-	best := 0
+	if h.parties == nil {
+		h.parties = map[int]*Party{}
+	}
+	kind := partyRift
+	if dg || len(team) > partyMaxRift {
+		kind = partyDungeon
+	}
+	h.nextParty++
+	host := &Party{id: h.nextParty, kind: kind, leader: team[0]}
+	h.parties[host.id] = host
+	until := time.Now().Add((dgDur + partyGraceSecs) * time.Second) // the longest raid, then the usual grace
 	for _, q := range team {
-		if q.party == nil {
-			continue
-		}
-		n := 0
-		for _, o := range team {
-			if o.party == q.party {
-				n++
-			}
-		}
-		if n > best {
-			best, host = n, q.party
-		}
-	}
-	var join []*Player
-	for _, q := range team {
-		if q.party == nil {
-			join = append(join, q)
-		}
-	}
-	if host == nil {
-		if h.parties == nil {
-			h.parties = map[int]*Party{}
-		}
-		l := team[0]
-		h.nextParty++
-		kind := partyRift
-		if dg || len(team) > partyMaxRift {
-			kind = partyDungeon // v5_586 a team of more than 5 forms a Dungeon party (up to 15); v5_587 so does every Dungeon Raid, also with 2-5 players
-		}
-		host = &Party{id: h.nextParty, kind: kind, leader: l, members: []*Player{l}}
-		l.party = host
-		h.parties[host.id] = host
-		join = join[1:] // team[0] has no party here, so it is the first entry
-	}
-	if (dg || len(team) > host.capacity()) && host.kind == partyRift {
-		host.kind = partyDungeon // v5_586 the party that hosts a Dungeon Raid becomes a Dungeon party so everybody fits (v5_587 also when the team is small: a Dungeon Raid party is always 15 seats)
-		for _, m := range host.members {
-			m.sysMsg("Dungeon Raid: your party became a " + partyKindLabel(partyDungeon) + ".")
-		}
-	}
-	for _, q := range join {
-		if host.seats() >= host.capacity() {
+		if len(host.members) >= host.capacity() {
 			q.sysMsg("The raid party is full: you fight on without joining it.")
 			continue
 		}
+		h.partySetAside(q, until)
+		q.inv = nil
 		host.members = append(host.members, q)
 		q.party = host
-		for _, m := range host.members {
-			if m != q {
-				m.sysMsg(q.name + " joined the party.")
-			}
-		}
-		q.sysMsg("Raid: you were put into " + host.leader.name + "'s " + partyKindLabel(host.kind) + ".")
-	}
-	for _, q := range team {
-		if q.party != nil && q.party != host {
-			q.sysMsg("Raid: you stay in your own party (a player can only be in one).")
-		}
+		q.sysMsg("Raid: you are in " + host.leader.name + "'s " + partyKindLabel(host.kind) + " until the raid ends.")
 	}
 	h.partyPush(host, true)
 	return host // v5_580 the run remembers it: everybody still in it is taken out when they leave the raid or the raid ends
+}
+
+// partySetAside (v5_705): p goes into a raid party; the seat in the party p was in is held, and its other members stay as they are.
+func (h *Hub) partySetAside(p *Player, until time.Time) {
+	pt := p.party
+	if pt == nil {
+		return
+	}
+	email := strings.ToLower(p.email)
+	if email == "" {
+		h.partyLeave(p, "")
+		return
+	}
+	p.party = nil
+	for i, m := range pt.members {
+		if m == p {
+			pt.members = append(pt.members[:i], pt.members[i+1:]...)
+			break
+		}
+	}
+	pt.off = append(pt.off, partyOff{email: email, name: p.name, until: until, raid: true})
+	if pt.leader == p {
+		if pt.leadOff == "" {
+			pt.leadOff = email
+		}
+		pt.leader = nil
+		if len(pt.members) > 0 {
+			pt.leader = pt.members[0]
+		}
+	}
+	for _, m := range pt.members {
+		m.sysMsg(p.name + " went into a raid and keeps a seat in this party.")
+	}
+	h.partyPush(pt, true)
+}
+
+// raidHomeBack (v5_705) runs when p enters a world (not a raid): the seat held by partySetAside is taken back.
+func (h *Hub) raidHomeBack(p *Player) {
+	email := strings.ToLower(p.email)
+	for _, pt := range h.parties {
+		for i, o := range pt.off {
+			if !o.raid || o.email != email {
+				continue
+			}
+			pt.off = append(pt.off[:i], pt.off[i+1:]...)
+			if p.party != nil {
+				return
+			}
+			pt.members = append(pt.members, p)
+			p.party = pt
+			if pt.leader == nil || pt.leadOff == email {
+				pt.leader = p
+				pt.leadOff = ""
+			}
+			for _, m := range pt.members {
+				if m != p {
+					m.sysMsg(p.name + " is back in the party.")
+				}
+			}
+			p.sysMsg("You are back in your party.")
+			h.partyPush(pt, true)
+			return
+		}
+	}
+}
+
+// raidSeats: how many seats are held for members who are away in a raid.
+func (pt *Party) raidSeats() (n int) {
+	for _, o := range pt.off {
+		if o.raid {
+			n++
+		}
+	}
+	return
 }
