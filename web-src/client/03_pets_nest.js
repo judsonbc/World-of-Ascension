@@ -9,13 +9,13 @@ function nestInit(){nestRows=[];for(let i=0;i<NEST_ROWS;i++)nestRows.push({a:nul
 nestInit();
 function nestOpen(tab,key){
   if(!started)return;
-  clearTimeout(nestT);nestBusy=false;nestRes=null;nestInit();
+  clearTimeout(nestT);nestBusy=false;nestRes=null;nestInit();gemReset();
   if(tab)nestTab=tab;
   $('nest').hidden=false;
   if(key&&nestTab==='combine'&&petsObj()[key]>0&&petCanCombine(petParse(key)))nestPick(key);
   nestRender();
 }
-function nestClose(){nestGearSel=-1;clearTimeout(nestT);nestBusy=false;nestRes=null;nestInit();const n=$('nest');if(n)n.hidden=true;if(!$('bag').hidden)renderBag()} /* v5_604 the bag shows what the Nest changed (summoned pet, levels, Pet Food) */
+function nestClose(){nestGearSel=-1;clearTimeout(nestT);nestBusy=false;nestRes=null;nestInit();gemReset();const n=$('nest');if(n)n.hidden=true;if(!$('bag').hidden)renderBag()} /* v5_604 the bag shows what the Nest changed (summoned pet, levels, Pet Food) */
 /* v5_616: details open below the icon; above only if there is no room below. Keeps them out from under the tabs. */
 function nestTipPlace(g){
   const b=$('nestBody'),t=g.querySelector('.pgt');g.classList.remove('up');
@@ -27,12 +27,14 @@ function nestTipPlace(g){
 function nestRender(){
   const w=$('nest');if(!w||w.hidden)return;
   if(nestTab==='combine')nestValidate();
-  w.classList.toggle('wide',nestTab==='combine');w.classList.toggle('petstab',nestTab==='pets'||nestTab==='adv');$('nTabA').classList.toggle('on',nestTab==='adv');
+  if(nestTab==='gems')gemValidate();
+  w.querySelector('h2').textContent=nestTab==='gems'?'Gem Combine':'Pet Nest';$('nTabG').classList.toggle('on',nestTab==='gems');
+  w.classList.toggle('wide',nestTab==='combine'||nestTab==='gems');w.classList.toggle('petstab',nestTab==='pets'||nestTab==='adv');$('nTabA').classList.toggle('on',nestTab==='adv');
   w.classList.toggle('hatchtab',nestTab==='hatch');   /* v5_272: hook for the compact landscape-phone hatch layout */
   $('nTabH').classList.toggle('on',nestTab==='hatch');$('nTabC').classList.toggle('on',nestTab==='combine');$('nTabP').classList.toggle('on',nestTab==='pets');
-  $('nestCnt').textContent=nestTab==='pets'?'Pet Food: '+(P.pots.pf|0):'Eggs: '+P.eggs;
+  $('nestCnt').textContent=nestTab==='gems'?'':nestTab==='pets'?'Pet Food: '+(P.pots.pf|0):'Eggs: '+P.eggs;
   const b=$('nestBody');b.textContent='';
-  if(nestTab==='hatch')nestHatchUi(b);else if(nestTab==='pets')nestPetsUi(b);else if(nestTab==='adv')nestAdvUi(b);else nestCombUi(b);
+  if(nestTab==='hatch')nestHatchUi(b);else if(nestTab==='pets')nestPetsUi(b);else if(nestTab==='adv')nestAdvUi(b);else if(nestTab==='gems')gemCombUi(b);else nestCombUi(b);
   const tip=b.querySelector('.pg.show');if(tip)nestTipPlace(tip);
 }
 /* ---- v5_603 MY PETS tab: the summoned pet (level, EXP bar, stats, Pet Food), its skills and every pet you own (tap one to summon it) ---- */

@@ -357,7 +357,7 @@ function bagItems(){
   if(P.alv>0&&P.gear.robe.g===0)a.push({id:'robe',n:'Robe',v:P.alv,t:'+'+P.alv,r:'epic',eq:1,ic:ICONS.robe(skinOf(SKIN).robe),d:'Your starting Robe, forge level +'+P.alv+'. A boss-dropped Robe can replace it. Temper it at the Lotus Forge.'});
   for(const q of GEAR){const o=P.gear[q.k];if(o.g>0)a.push({id:'g_'+q.k,n:gearName(q,o),v:o.r*1e6+Math.round(gearScore(o)*100)+o.lv,t:'+'+o.lv,r:RAR[o.r].cls||'rare',eq:1,ic:ICONS[q.k](RAR[o.r].c),d:gearDesc(q,o),set:o.set|0})}
   for(const it of bagArr()){const q=GEAR.find(z=>z.k===it.slot);a.push({id:'s_'+it.u,n:gearName(q,it),v:1,t:'G'+it.g,r:RAR[it.r].cls||'rare',ic:ICONS[q.k](RAR[it.r].c),d:statTxt(it.st,0,null)+'. Sells for '+oreOf(it)+' ore.'+(it.set>0?' Set piece: sell it only if you do not need it.':''),stored:it,set:it.set|0})}
-  return petBagItems(a);
+  return gemBagItems(petBagItems(a)); /* v5_710 */
 }
 /* item lock: a locked piece (it.lk) cannot be sold, traded or listed on the market */
 function lockBtn(o,redraw){const b=document.createElement('button');b.type='button';b.className='btn';b.textContent=o.lk?'Unlock':'Lock';
@@ -448,9 +448,13 @@ function renderBag(){
       const q=GEAR.find(z=>z.k===k),o=P.gear[k];
       const id=o.g>0?'g_'+k:(k==='wpn'?'blade':k==='robe'?'robe':null);
       const it=id&&items.find(x=>x.id===id);
-      if(it){el.appendChild(mkSlot(it));continue}
-      const b=document.createElement('div');b.className='bslot empty';b.title=q.n+' (empty)';
-      const sl=document.createElement('span');sl.className='sl';sl.textContent=q.ic;b.appendChild(sl);el.appendChild(b);
+      const w=document.createElement('div');w.className='gw';
+      if(it)w.appendChild(mkSlot(it));
+      else{
+        const b=document.createElement('div');b.className='bslot empty';b.title=q.n+' (empty)';
+        const sl=document.createElement('span');sl.className='sl';sl.textContent=q.ic;b.appendChild(sl);w.appendChild(b);
+      }
+      const gp=document.createElement('div');gp.className='gpair';gp.append(...gemKeysOf(k).map(gemSlotBtn));w.appendChild(gp);el.appendChild(w); /* v5_719 gem socket beside each worn slot */
     }
   };
   fillSide($('bagEqL'),SIDE_L);fillSide($('bagEqR'),SIDE_R);
@@ -505,7 +509,7 @@ function renderBag(){
         w.appendChild(e);w.appendChild(lockBtn(sel.stored,renderBag));w.appendChild(b);
       }
       info.appendChild(w)}
-    if(sel.eq&&sel.id.slice(0,2)==='g_'){const k=sel.id.slice(2),w=document.createElement('div'),b=document.createElement('button');w.className='bagact';b.type='button';b.className='btn';b.textContent='Unequip';b.addEventListener('click',()=>unequipGear(k));w.appendChild(b);w.appendChild(lockBtn(P.gear[k],renderBag));info.appendChild(w)}
+    if(sel.eq&&sel.id.slice(0,2)==='g_'){const k=sel.id.slice(2),w=document.createElement('div'),b=document.createElement('button');w.className='bagact onerow';b.type='button';b.className='btn';b.textContent='Unequip';b.addEventListener('click',()=>unequipGear(k));w.appendChild(b);w.appendChild(lockBtn(P.gear[k],renderBag));for(const s of gemKeysOf(k)){const gs=document.createElement('button'),e=(P.gemS||{})[s];gs.type='button';gs.className='btn';const ic=document.createElement('span');ic.className='bgic'+(e?' bslot '+gemCls(e[0]):'');if(e)ic.innerHTML=gemIcon(e[0]);else ic.textContent=gemOpen(s)?'+':'\uD83D\uDD12';gs.appendChild(ic);if(e)gs.appendChild(document.createTextNode('+'+e[1]+'%'));gs.title=e?gemName(e[0])+' +'+e[1]+'%'+(gemOpen(s)?'':' (inactive until '+gemNeed(s)+')'):gemOpen(s)?'Empty gem socket':'Gem socket opens at '+gemNeed(s);gs.setAttribute('aria-label','Socket '+gemNo(s)+': '+gs.title);gs.addEventListener('click',()=>gemSockOpen(s));w.appendChild(gs)}info.appendChild(w)}
     if(sel.egg||sel.pet)petBagActions(sel,info);
     {const ba=info.querySelector('.bagact'),cb=$('bagClose'),wd=cb&&cb.offsetWidth;if(ba&&wd)ba.style.flexBasis='min('+wd+'px,55%)'} /* v5_243: buttons right of the description, as wide as Close */
     if(sel.pot){const k=sel.pot,b=document.createElement('button');b.type='button';b.className='btn pri';b.textContent=pot[k]>0?Math.ceil(pot[k])+'s':(k==='tp'&&P.tp>0?'...':'Use');b.disabled=pot[k]>0;b.addEventListener('click',()=>{usePot(k);renderBag()});info.appendChild(b);

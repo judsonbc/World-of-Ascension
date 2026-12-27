@@ -62,7 +62,7 @@ const (
 const (
 	dgMaxLobby       = 15
 	dgLvlStep        = 50      // one dungeon for every 50 boss levels
-	dgPSMul          = 1.5     // required PS = the gearless PS of the boss level x this (a Rift: riftPSMul 1.3)
+	dgPSMul          = 1.5 * psStatBoost     // required PS = the gearless PS of the boss level x this (a Rift: riftPSMul 1.3)
 	dgDur            = 45 * 60 // seconds to clear 7 groups, the medium boss and the final boss
 	dgGroups         = 7
 	dgGroupSize      = 42 // monsters per group (a Rift: 24) = 294 monsters on the way
@@ -341,9 +341,12 @@ var riftDescs = []string{
 
 const (
 	riftLvlStep = 20     // one rift for every 20 boss levels
-	riftPSMul   = 1.3    // required PS = the gearless PS of a player of the boss level x this (so a little gear is needed)
+	riftPSMul   = 1.3 * psStatBoost    // required PS = the gearless PS of a player of the boss level x this (so a little gear is needed)
 	riftMaxLobby = 5
 )
+
+// psStatBoost (v5_718): PS now counts every stat (web-src/client/07_hud.js psVal), so raid requirements are raised to match. Tune here.
+const psStatBoost = 1.3
 
 // riftGearlessPS is the PS (see psVal in 07_hud.js: ATK*6 + DEF*4 + max HP*0.25) of a gearless player of level lvl, without class and pet bonuses.
 func riftGearlessPS(lvl int) float64 {
@@ -922,6 +925,9 @@ func (h *Hub) riftFinish(r *Realm, killed bool) {
 			}
 		} else {
 			rw.N = run.def.kind() + ": time ran out, thanks for fighting"
+		}
+		if killed {
+			rw.GM = rollGem(run.def) // v5_710
 		}
 		q.send(wbRewMsg(rw))
 		got[x.id] = true

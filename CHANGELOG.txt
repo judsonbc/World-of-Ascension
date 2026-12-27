@@ -1,3 +1,68 @@
+v5_730  BAG GEM SOCKETS moved a little away from the gear icons (web/index.html; client only)
+
+v5_729  BAG: "drag to rotate" hint removed, gear panel trimmed under the last gear, taller item description (web/index.html; client only)
+
+v5_728  LV / EQUIPPED GEAR LABEL MOVED TO THE TOP of the bag gear panel; gem buttons show icon + % only so the row fits (web-src/client 03_items_forge_bag, web/index.html; client only)
+
+v5_727  WORN ITEM BUTTONS IN ONE LINE, gem sockets shown as icons (web-src/client 03_items_forge_bag, web/index.html; client only)
+
+v5_726  BAG GEM SOCKETS STACK VERTICALLY beside each worn item (web/index.html; client only)
+
+v5_725  SMALLER SOCKET WINDOW ON PHONES: no card zoom, compact text and buttons, gem rows no longer overlap (web/index.html; client only)
+
+v5_724  GEM SOCKETS IN ONE ROW in the bag (web/index.html; client only)
+
+v5_723  THIRD GEM SOCKET (web-src/client 03_gems, 03_items_forge_bag, web/index.html; client only)
+  - Opens at forge +90 and level 900. Run build.bat and restart.
+
+v5_722  SECOND GEM SOCKET (web-src/client 03_gems, 03_items_forge_bag, web/index.html; client only)
+  - Opens at forge +50 and level 300. Slots sit closer to the gear. Run build.bat and restart.
+
+v5_721  EVASION GEM IS ORANGE (web-src/client 03_gems; client only)
+  - Run build.bat and restart.
+
+v5_720  GEM COLOURS BY STAT, BACKGROUND BY RARITY (web-src/client 03_gems, web/index.html; client only)
+  - Run build.bat and restart.
+
+v5_719  GEM SLOTS BESIDE WORN GEAR IN THE BAG (web-src/client 03_gems, 03_items_forge_bag, web/index.html; client only)
+  - Tap a slot to socket. Run build.bat and restart.
+
+v5_718  PS REQUIREMENTS UP 30% (rift.go; SERVER)
+  - Rift, Dungeon and Endless Tower. Clan minimums are set by leaders and are unchanged. Run build.bat and restart. Not compiled with Go.
+
+v5_717  PS COUNTS EVERY STAT (web-src/client 07_hud; client only)
+  - All stats now move PS. PS numbers go up, so check clan and rift PS requirements. Run build.bat and restart.
+
+v5_716  PS CHANGE POP-UP (web-src/client 07_hud, web/index.html; client only)
+  - Shows PS gained or lost whenever it changes. Run build.bat and restart.
+
+v5_715  GEM SOCKETS (web-src/client 01, 03, 07, 09, web/index.html; client only)
+  - One socket per gear slot at forge +10. Lower rolls, gem Evasion capped at 15%. Run build.bat and restart.
+
+v5_714  BAG STACKS ONLY IDENTICAL GEMS (web-src/client 03_gems; client only)
+  - Same type, rarity and stat stack; different stats get their own slot. Run build.bat and restart.
+
+v5_713  MIXED GEM COMBINE (web-src/client 03_gems, web/index.html; client only)
+  - Any 4 gems of the same rarity; result type is picked from the 4 used. Run build.bat and restart.
+
+v5_712  GEM ADMIN COMMANDS (web-src/client 09_chat_ui; client only)
+  - /gem [type] [rarity] [count], /gem list, /gemreset. Run build.bat.
+
+v5_711  GEM COMBINE AND STAT ROLLS (web-src/client 03_gems, 03_pets, 03_pets_nest, web/index.html; client only)
+  - 4 alike gems -> next rarity (20% / 16% / 12%); fail loses all 4. Each gem has a rolled stat %. Run build.bat.
+
+v5_710  GEMS ARE BAG ITEMS WITH RARITY (gems.go, rift.go, web-src/client, web/index.html; SERVER and client)
+  - No stats until socketing is added. Rift: Common / Rare. Dungeon and Endless Tower: up to Epic. World Boss chests: up to Legendary (1%). Run build.bat and restart. Not compiled with Go.
+
+v5_709  RAID GEMS (gems.go, rift.go, worldboss.go, web-src/client, web/index.html; SERVER and client)
+  - Attack, Defense, Accuracy, Evasion, Crit Damage gems from Rift (5%) and Dungeon (10%) bosses. Run build.bat and restart. Not compiled with Go.
+
+v5_708  WHISPERS SURVIVE A RE-DEPLOY (whisperhistory.go, game.go, offline.go, main.go, datadir.go, ghbackup.go, web-src/client 08, 09; SERVER and client)
+  - Newest 200 per account kept on the server and backed up. Shutdown now saves pending whispers, friends and clans. Run build.bat and restart. Not compiled or tested with Go.
+
+v5_707  GAME KEEPS RUNNING WHEN THE PHONE IS LOCKED (web-src/client 11_keepalive.js, web/game.js, VERSION; client only)
+  - Keep-alive audio is now 10 s long and not treated as silent. Run build.bat. Not tested on a real phone.
+
 v5_706  TOP BUTTONS WORK WITH THE PET NEST OPEN (web-src/client 03_pets_nest.js, web/index.html, web/game.js, VERSION; client only)
   - Nest closes the window; other top buttons close it and open theirs. The X no longer covers Close on the Hatch tab. Run build.bat.
 

@@ -18,6 +18,7 @@ var (
 	friendsFile = "data/friends.json"
 	clansFile   = "data/clans.json" // v5_493 clans.go
 	offlineFile = "data/whispers.json"
+	historyFile = "data/whisper_history.json" // v5_708 whisperhistory.go
 	marketFile  = "data/market.json" // v5_364 market listings + delivery boxes (trade.go)
 )
 
@@ -41,6 +42,7 @@ func initDataDir(dir string) {
 	clansFile = filepath.Join(dir, "clans.json")
 	offlineFile = filepath.Join(dir, "whispers.json")
 	marketFile = filepath.Join(dir, "market.json")
+	historyFile = filepath.Join(dir, "whisper_history.json")
 	lbInitPath(dir) // v5_570
 	wbInitPath(dir) // v5_571
 	riftInitPath(dir) // v5_573

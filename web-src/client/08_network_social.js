@@ -626,6 +626,7 @@ function netMsg(m){
       if(P.target&&P.target.isPl)P.target=null;break}
     case 'pkf':say(String(m.k)+' defeated '+String(m.v)+' in PvP'+(m.n>1?' (kill #'+m.n+')':'')+'.','#ff8a7a',8000);break;
     case 'sys':say(String(m.m),'#ffc43d',12000);if(RF_UI&&!RF_UI.hidden)rfToast(String(m.m));break; /* v5_574 the Rift window covers the chat: show the message in it too */
+    case 'pmh':pmMerge(m.l);break; /* v5_708 */
     case 'pm':{const out=m.d==='to',nm=String(m.n);
       if(!out)PM_LAST=nm;
       {const Q=out?P:NET.peers.get(m.id);if(Q)setBubble(Q,String(m.m),out?'#d9b8ff':'#ff9ee8',true)}

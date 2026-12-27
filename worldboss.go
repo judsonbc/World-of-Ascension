@@ -67,6 +67,7 @@ type wbRew struct {
 	TP int    `json:"tp"`
 	E  int    `json:"e"`
 	G  int    `json:"g"`
+	GM string `json:"gm,omitempty"` // v5_710 raid gem code (gems.go)
 	N  string `json:"n"`
 	RT int    `json:"rt,omitempty"` // v5_589 Rift Tickets (paid by the server in give; the client only shows them)
 	DT int    `json:"dt,omitempty"` // v5_589 Dungeon Tickets (same)
@@ -261,6 +262,9 @@ func wbRewMsg(r *wbRew) []byte {
 	m := map[string]interface{}{"t": "wbrw", "c": r.C, "o": r.O, "p": r.P, "tp": r.TP, "e": r.E, "g": r.G, "n": r.N}
 	if len(r.GL) > 0 {
 		m["gl"] = r.GL // v5_580
+	}
+	if r.GM != "" {
+		m["gm"] = r.GM // v5_709
 	}
 	if r.RT > 0 {
 		m["rt"] = r.RT // v5_589

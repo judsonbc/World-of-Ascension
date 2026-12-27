@@ -1517,6 +1517,7 @@ func (h *Hub) onMsg(p *Player, raw []byte) {
 		h.broadcastOnline()
 		if offl != nil {
 			offl.claim(p.name, p.email)
+			whist.send(p) // v5_708 before deliverOffline, which adds the queued ones to the history
 			h.deliverOffline(p)
 		}
 		h.friendOnline(p)
@@ -1565,6 +1566,8 @@ func (h *Hub) onMsg(p *Player, raw []byte) {
 			}
 		}
 		h.duelBounds(p)
+	case "pmdel": // v5_708 the player closed a whisper tab (name) or cleared all whispers (on = 1)
+		whist.remove(p.email, in.Name, in.On == 1)
 	case "who": // v5_251 a client that notices a player it does not know asks for the list of everybody in its world again
 		if p.tokens < 1 {
 			return
@@ -1925,6 +1928,8 @@ func (h *Hub) whisper(p *Player, line string) bool {
 	p.lastChat = now
 	q.send(jsonBytes(map[string]interface{}{"t": "pm", "d": "from", "id": p.id, "n": p.name, "m": txt}))
 	p.send(jsonBytes(map[string]interface{}{"t": "pm", "d": "to", "n": q.name, "m": txt}))
+	whist.add(p.email, q.name, txt, 1, now.Unix())
+	whist.add(q.email, p.name, txt, 0, now.Unix())
 	return true
 }
 

@@ -11,10 +11,12 @@
 const KA={on:true,aud:null,lock:false,seq:0,tryAt:0};
 try{KA.on=!/[?&]ka=0(&|$)/.test(location.search)&&localStorage.getItem('woa_ka')!=='0'}catch(e){}
 function kaWavUrl(){
-  const n=8000,b=new Uint8Array(44+n*2),dv=new DataView(b.buffer),w=(o,t)=>{for(let i=0;i<t.length;i++)b[o+i]=t.charCodeAt(i)};
+  const n=80000,b=new Uint8Array(44+n*2),dv=new DataView(b.buffer),w=(o,t)=>{for(let i=0;i<t.length;i++)b[o+i]=t.charCodeAt(i)};
   w(0,'RIFF');dv.setUint32(4,36+n*2,true);w(8,'WAVEfmt ');dv.setUint32(16,16,true);dv.setUint16(20,1,true);dv.setUint16(22,1,true);
   dv.setUint32(24,8000,true);dv.setUint32(28,16000,true);dv.setUint16(32,2,true);dv.setUint16(34,16,true);w(36,'data');dv.setUint32(40,n*2,true);
-  for(let i=0;i<n;i++)dv.setInt16(44+i*2,(i&1)?2:-2,true); /* about -84 dBFS: inaudible, but not digital silence (some systems stop a silent stream) */
+  /* v5_707 10 s long (phones ignore media under 5 s for background / lock screen playback) and a 20 Hz tone near -53 dBFS: too low and quiet to hear,
+     but above the level the browser counts as silence (the old +-2 samples were treated as silent, so the locked page was still frozen) */
+  for(let i=0;i<n;i++)dv.setInt16(44+i*2,Math.round(100*Math.sin(2*Math.PI*20*i/8000)),true);
   return URL.createObjectURL(new Blob([b],{type:'audio/wav'}));
 }
 function kaPlay(){

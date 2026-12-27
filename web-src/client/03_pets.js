@@ -138,7 +138,8 @@ function fryChicken(n){
 function petBagActions(sel,info){
   const w=document.createElement('div');w.className='bagact';
   const mk=(t,c,f,dis)=>{const b=document.createElement('button');b.type='button';b.className='btn'+(c?' '+c:'');b.textContent=t;b.disabled=!!dis;b.addEventListener('click',f);w.appendChild(b)};
-  if(sel.egg){mk('Pet Nest','pri',()=>nestOpen('hatch'))}
+  if(sel.gem){if(gemCanCombine(sel.gem))mk('Combine','pri',()=>{nestOpen('gems');gemPick(sel.gem)})}
+  else if(sel.egg){mk('Pet Nest','pri',()=>nestOpen('hatch'))}
   else if(sel.pet){
     const on=P.pet===sel.pet.key;
     mk(on?'Dismiss':'Summon',on?'':'pri',()=>on?petDismiss():petSummon(sel.pet.key));

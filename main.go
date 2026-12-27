@@ -121,6 +121,7 @@ func main() {
 		fmt.Printf("  %d account(s) loaded\n", len(accts.users))
 	}
 	offl = loadOffline()
+	whist = loadWhisperHist() // v5_708
 	frs = loadFriends()
 	cls = loadClans() // v5_493
 	mkt = loadMarket() // v5_364
@@ -206,6 +207,16 @@ func main() {
 			wbs.flush() // v5_608
 		}
 		duels.flush() // v5_647
+		if offl != nil {
+			offl.flush() // v5_708 pending whispers, history, friends and clans too
+		}
+		whist.flush()
+		if frs != nil {
+			frs.flush()
+		}
+		if cls != nil {
+			cls.flush()
+		}
 		if ghConfigured() { // v5_274 a deploy / restart sends this signal: push the newest data to GitHub before the disk is lost (the host waits ~30 s)
 			done := make(chan struct{})
 			go func() {

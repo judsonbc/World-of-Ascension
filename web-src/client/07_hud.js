@@ -2,7 +2,28 @@
 const el={hp:$('hp'),qi:$('qi'),xp:$('xp'),tg:$('tg'),tgHp:$('tgHp')};
 const power=()=>Math.round(atkVal()*6+defVal()*4+maxHp()*.25);
 /* v5_510 PS for the clan requirement = the HUD Power without the temporary ATK buff (the same number other players see when they inspect you). The server stores what the client reports, like max HP / DEF. */
-const psVal=()=>Math.round(Math.round(atkVal()/(1+(P.bfT>0?P.bf:0)))*6+defVal()*4+maxHp()*.25);
+/* v5_717 PS counts every stat: ATK is raised by the offence stats, DEF + HP by the survival stats.
+   The number is the % of PS one point of that stat is worth (tune freely). Base values and temporary buffs are left out. */
+const psOff=()=>.8*(gearStat('crit')+(CLB[P.cls].crit||0)*100)+.2*cdbVal()+.8*gearStat('aspd')+.5*(accVal()-ACC_BASE)+.2*babVal()+.3*pabVal()+.5*mabVal()+.4*bsaVal()+2*qrgVal();
+const psDef=()=>.8*(evaVal()-EVA_BASE)+.2*cevVal()+.2*cdrVal()+.2*bdrVal()+.3*pdrVal()+.5*mdrVal()+.4*bsdVal()+.3*Math.min(25,gearStat('spd'));
+const psVal=()=>Math.round(Math.round(atkVal()/(1+(P.bfT>0?P.bf:0)))*6*(1+psOff()/100)+(defVal()*4+maxHp()*.25)*(1+psDef()/100));
+/* v5_716 PS change pop-up: looks at PS a few times a second, so every cause is caught (gear, gems, forge, pet, level ...) */
+let psLast=null,psWait=0,psSum=0,psHide=0,psBuff=false;
+setInterval(()=>{
+  if(!started){psLast=null;return}
+  const v=psVal(),buff=P.bfT>0,flip=buff!==psBuff;psBuff=buff;
+  if(psLast===null){psLast=v;psWait=Date.now()+2000;return}
+  const d=v-psLast;psLast=v;
+  if(!d||Date.now()<psWait||(flip&&Math.abs(d)<=20))return; /* first seconds: still loading. A buff starting or ending only moves PS by rounding */
+  let e=$('psPop');
+  if(!e){e=document.createElement('div');e.id='psPop';e.hidden=true;document.body.appendChild(e)}
+  psSum=e.hidden?d:psSum+d;clearTimeout(psHide);
+  if(!psSum){e.hidden=true;return}
+  e.hidden=true;void e.offsetWidth; /* restart the animation */
+  e.className=psSum>0?'up':'down';
+  e.textContent='PS '+(psSum>0?'\u25b2 +':'\u25bc \u2212')+Math.abs(psSum).toLocaleString();
+  e.hidden=false;psHide=setTimeout(()=>{e.hidden=true},2200);
+},300);
 const kfmt=n=>n>=1e6?(n/1e6).toFixed(1)+'M':n>=1e4?(n/1e3).toFixed(1)+'K':String(n);
 const pad2=n=>(n<10?'0':'')+n;
 /* v5_143 buff tooltip: hover (PC) or tap (phone) a buff icon to see its name, description and time left. The panel follows the live buff data, so the numbers
@@ -306,6 +327,7 @@ function statsUpdate(){
   st($('swHp'),maxHp().toLocaleString());st($('swQi'),maxQi().toLocaleString());st($('swQrg'),'+'+(Math.round(qrgVal()*100)/100)+'%/s');
   st($('swAtk'),atkVal().toLocaleString());st($('swDef'),defVal().toLocaleString());
   st($('swRed'),Math.round(defRedAt(defVal(),P.lvl)*100)+'%');
+  {let x=$('swGem');if(!x){x=document.createElement('div');x.id='swGem';w.appendChild(x)}st(x,'Gems: '+gemTotals())}
   st($('swCrit'),Math.round(critChance()*100)+'%');st($('swCd'),Math.round(critMul()*100)+'%');st($('swCdb'),Math.round(cdbVal()*10)/10+'%');st($('swCev'),Math.round(cevVal()*10)/10+'%');st($('swCdr'),Math.round(cdrVal()*10)/10+'%');
   st($('swBab'),Math.round(babVal()*10)/10+'%');st($('swBdr'),Math.round(bdrVal()*10)/10+'%');st($('swPab'),Math.round(pabVal()*10)/10+'%');st($('swPdr'),Math.round(pdrVal()*10)/10+'%');
   st($('swMab'),Math.round(mabVal()*10)/10+'%');st($('swMdr'),Math.round(mdrVal()*10)/10+'%');st($('swBsa'),Math.round(bsaVal()*10)/10+'%');st($('swBsd'),Math.round(bsdVal()*10)/10+'%');

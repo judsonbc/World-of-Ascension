@@ -8,6 +8,7 @@ const CMDHELP=[
  'Pets:  /pet [species] [class] [count] (species: chicken dragon fairy phoenix tiger wolf random \u00b7 class: F E D C B A S)  \u00b7 /egg [count]  \u00b7 /petreset (remove every pet and egg)',
  'Pet equipment:  /petgear (show)  \u00b7 /petgear [collar|armor|charm|all] 0-10|max [every]  \u00b7 /petgear reset [every]',
  'Pet gear drops:  /petgear give [collar|armor|charm|all] [rarity|random] [grade] [count]  \u00b7 /petgear bag  \u00b7 /petgear clear',
+ 'Gems:  /gem [attack|defense|accuracy|evasion|crit|all|random] [common|rare|epic|legendary] [count]  \u00b7 /gem list  \u00b7 /gemreset (remove every gem)',
  'Forge:  /forge (show levels)  \u00b7 /forge [slot|all] 0-'+FORGE_MAX+' (set forge level)  \u00b7 /forgereset [slot|all] (back to 0)  \u00b7 slots: wpn wpn2 robe ear neck ring brace glove belt legs boot',
  'View:  /minimap 500-'+3080*MAP_K+' | max | min (radar range, default 2000; max = full map radius)',
  'Party:  /invite name [rift|dungeon]  \u00b7 /accept  \u00b7 /decline  \u00b7 /leave  \u00b7 /p message or the Party chat tab  \u00b7 leader: /ptype rift|dungeon  \u00b7 /kick name  \u00b7 /leader name  \u00b7 /disband  (Rift party = 5 players, Dungeon party = 15)',
@@ -116,6 +117,25 @@ const CMDS={
     if(!L.length){say('No bosses alive. Try /boss','#8d9aa2');return}
     const dirs=['E','SE','S','SW','W','NW','N','NE'];
     for(const m of L)say(m.name+' Lv '+m.lvl+' \u00b7 '+Math.round(dist(m.x,m.y,P.x,P.y))+' away to the '+dirs[Math.round(((Math.atan2(m.y-P.y,m.x-P.x)+6.2832)%6.2832)/.7854)%8],'#ff9a6a',12000)},
+  /* v5_712 admin: /gem [type|all|random] [rarity] [count], any order. Defaults: random type, common, 1 */
+  gem(a){
+    const T={attack:'atk',atk:'atk',defense:'def',def:'def',accuracy:'acc',acc:'acc',evasion:'eva',eva:'eva',crit:'cdb',cdb:'cdb',all:'all',random:''};
+    let t='',r=0,n=1;
+    if(String(a[0]||'').toLowerCase()==='list'){
+      const L=Object.keys(P.gems||{}).sort();
+      if(!L.length)say('No gems.','#8d9aa2');
+      for(const c of L)say(gemName(c)+' \u00d7 '+gemList(c).length,'#ffc43d',9000);
+      return}
+    for(const x of a){
+      const w=x.toLowerCase();
+      if(Object.prototype.hasOwnProperty.call(T,w))t=T[w];else if(Object.prototype.hasOwnProperty.call(RARNAME,w))r=RARNAME[w];else if(/^\d+$/.test(w))n=clamp(+w,1,100);
+      else{say('Usage: /gem [attack|defense|accuracy|evasion|crit|all|random] [common|rare|epic|legendary] [count]','#ff4b38');return}}
+    const K=Object.keys(GEMS);
+    if(t==='all')for(const k of K)for(let i=0;i<n;i++)gemAdd(k+r);
+    else for(let i=0;i<n;i++)gemAdd((t||K[Math.floor(rnd()*K.length)])+r);
+    save();if(!$('bag').hidden)renderBag();nestRender();
+    say('Added '+n*(t==='all'?K.length:1)+' '+RAR[r].n+' gem(s)'+(t==='all'?' ('+n+' of each type)':'')+'.',RAR[r].c)},
+  gemreset(){P.gems={};P.gemS={};gemReset();save();if(!$('bag').hidden)renderBag();nestRender();say('All gems removed.','#ffc43d')},
   dq(a){dqAdmin(a)}, /* v5_568 admin: dq status|done|reset|streak N|day N|login */
   chest(a){treAdmin(a)},cache(a){treAdmin(a)},treasure(a){treAdmin(a)},tre(a){treAdmin(a)}, /* v5_568 admin: chest list|goto|open|openall|reset|fast */
   gotoboss(){
@@ -345,11 +365,27 @@ function pmLoad(){
   }catch(e){}
   PM_LOADED=true;cpSched();
 }
+/* v5_708 the server's whisper history: add what this browser does not have (re-deploy, new address, other device). Local-only older lines stay first. */
+function pmMerge(list){
+  const local=CP.log.filter(m=>m.k==='pm'),used=new Set(),out=[];let added=0;
+  for(let i=(list||[]).length-1;i>=0;i--){
+    const x=list[i],k=pcKey(x.n),me=!!x.me,text=String(x.m);
+    let j=local.length-1;while(j>=0&&(used.has(j)||local[j].th!==k||local[j].me!==me||local[j].m!==text))j--;
+    if(j>=0){used.add(j);out.push(local[j]);continue}
+    if(!CP.th.has(k))CP.th.set(k,{name:String(x.n),un:0});
+    out.push({k:'pm',th:k,n:me?'You':String(x.n),m:text,me:me,sk:0,lv:0,off:false,ts:cpFmt(+x.t||0)});added++;
+  }
+  if(!added)return;
+  out.reverse();
+  CP.log=local.filter((m,j)=>!used.has(j)).concat(out,CP.log.filter(m=>m.k!=='pm'));
+  pmSaveSoon();cpSched();
+}
 window.addEventListener('pagehide',pmSaveNow);
 window.addEventListener('beforeunload',pmSaveNow);
 /* ----- whisper threads (messages live in CP.log; a thread is just a tab + unread count) ----- */
 function pcThread(name,mk){const k=pcKey(name);let t=CP.th.get(k);if(!t&&mk){t={name:String(name),un:0};CP.th.set(k,t);pmSaveSoon()}return t}
 function cpCloseThread(k){
+  const t=CP.th.get(k);if(t)netSend({t:'pmdel',name:t.name});
   CP.th.delete(k);CP.log=CP.log.filter(m=>!(m.k==='pm'&&m.th===k));
   if(CP.cur==='pm:'+k)CP.cur='all';CP.stick=true;cpRender();pmSaveSoon();
 }
@@ -460,7 +496,7 @@ function cpSettings(){
     c.addEventListener('change',()=>{CPREF[k]=c.checked;cpSavePref();CP.stick=true;cpRender()});
     l.appendChild(c);l.appendChild(cpEl('span','',lb));p.appendChild(l);
   }
-  cpItem(p,'Clear this tab',undefined,()=>{CP.log=CP.log.filter(m=>!cpMatch(m));CP.stick=true;cpPopHide();cpRender();pmSaveSoon()});
+  cpItem(p,'Clear this tab',undefined,()=>{const th=CP.cur.startsWith('pm:')&&CP.th.get(CP.cur.slice(3));if(th)netSend({t:'pmdel',name:th.name});else if(CP.cur==='all'&&CPREF.pm)netSend({t:'pmdel',on:1});CP.log=CP.log.filter(m=>!cpMatch(m));CP.stick=true;cpPopHide();cpRender();pmSaveSoon()});
 }
 function cpNewChat(){
   const p=cpPopOpen('new',true);if(!p)return;

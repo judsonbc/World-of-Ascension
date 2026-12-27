@@ -201,10 +201,13 @@ func (h *Hub) whisperOffline(p *Player, name, txt string, now time.Time) bool {
 		if q != p && q.joined && !q.gone && strings.EqualFold(q.email, rec.Email) {
 			q.send(jsonBytes(map[string]interface{}{"t": "pm", "d": "from", "id": p.id, "n": p.name, "m": txt}))
 			p.send(jsonBytes(map[string]interface{}{"t": "pm", "d": "to", "n": q.name, "m": txt}))
+			whist.add(p.email, q.name, txt, 1, now.Unix())
+			whist.add(q.email, p.name, txt, 0, now.Unix())
 			return true
 		}
 	}
 	offl.queue(rec.Email, p.name, txt)
+	whist.add(p.email, rec.Name, txt, 1, now.Unix()) // the receiver's copy is added on delivery
 	p.send(jsonBytes(map[string]interface{}{"t": "pm", "d": "to", "n": rec.Name, "m": txt, "off": 1}))
 	return true
 }
@@ -220,6 +223,7 @@ func (h *Hub) deliverOffline(p *Player) {
 	}
 	for _, m := range list {
 		p.send(jsonBytes(map[string]interface{}{"t": "pm", "d": "from", "id": 0, "n": m.From, "m": m.M, "off": 1, "ts": m.T}))
+		whist.add(p.email, m.From, m.M, 0, m.T)
 	}
 	p.sysMsg("You have " + itoa(len(list)) + " whisper(s) that arrived while you were offline. Open the Chat window.")
 }
