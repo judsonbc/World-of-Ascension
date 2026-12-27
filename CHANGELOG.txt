@@ -1,3 +1,5 @@
+v5_731  GEMS IN TRADE AND MARKET: bag gems can be traded, listed, searched and collected from the delivery box (web-src/client 09_trade_market; client only, every player needs this build)
+
 v5_730  BAG GEM SOCKETS moved a little away from the gear icons (web/index.html; client only)
 
 v5_729  BAG: "drag to rotate" hint removed, gear panel trimmed under the last gear, taller item description (web/index.html; client only)

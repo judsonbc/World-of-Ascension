@@ -211,7 +211,7 @@ function stripIn(x,y,m){m=m||0;const dx=Math.abs(x-C);return y<=C-STRIP.y0+m&&y>
 function stripClamp(x,y){let yy=clamp(y,C-STRIP.y2,C-STRIP.y0);const gy=stripGateY();if(gy!==null&&yy<gy)yy=gy; /* v5_577 the gate of the first group that is not cleared (stripGateY in 04_rift.js) */
   const w=yy<C-STRIP.y1?STRIP.w2:STRIP.w1;return{x:clamp(x,C-w,C+w),y:yy}} /* keep equal to riftPlayerClamp in riftstrip.go */
 function stripPts(){const s=STRIP;return[[C-s.w1,C-s.y0],[C-s.w1,C-s.y1],[C-s.w2,C-s.y1],[C-s.w2,C-s.y2],[C+s.w2,C-s.y2],[C+s.w2,C-s.y1],[C+s.w1,C-s.y1],[C+s.w1,C-s.y0]]}
-const GAME_VERSION='v5_730'; /* v5_444 filled in by tools/build_client.js from the file VERSION (the same number as in the zip name) */
+const GAME_VERSION='v5_731'; /* v5_444 filled in by tools/build_client.js from the file VERSION (the same number as in the zip name) */
 (function(){try{const mk=()=>{const e=document.createElement('div');e.id='verTag';e.textContent=GAME_VERSION;e.style.cssText='position:fixed;right:8px;bottom:3px;z-index:101;font:600 10px/1 Figtree,Arial,sans-serif;letter-spacing:.04em;color:#ffc43d;opacity:.55;pointer-events:none;text-shadow:0 1px 2px #000;user-select:none';document.body.appendChild(e)};if(document.body)mk();else document.addEventListener('DOMContentLoaded',mk)}catch(e){}})();
 const NW=16,ARENA=0,ARENA_R=2250; /* World 0 (Arena) is the PvP arena, worlds 1-15 are the hunting worlds; keep equal to arenaWi / arenaR in game.go */
 const WORLDS=[
@@ -14242,34 +14242,41 @@ function cwTick(){
 }
 setInterval(()=>{if(!CU.box.hidden)cwTick()},1000);
 /* v5_364 TRADING (server: trade.go).
-   Tradable: spare gear in the bag, coins, ore, pet eggs, pets. Not tradable: equipped gear, potions, the warehouse, premium gold, anything flagged bound (it.bd).
+   Tradable: spare gear in the bag, bag gems, coins, ore, pet eggs, pets. Not tradable: equipped gear, potions, the warehouse, premium gold, anything flagged bound (it.bd).
    The server never opens the character save, so the things that are "in flight" sit in the server's escrow and arrive through the DELIVERY BOX:
    boxApply() adds what the box holds to the character, saves, and only then tells the server what it took ("ack"), so nothing is lost if the page closes in between. */
 const TRS={tk:[0,0],tl:[0,0],peer:'',a:null,b:null,ra:false,rb:false,ph:0,stage:0,pick:false,inv:'',invTimer:0};
 const TRR={x0:0,y0:0,sk0:0,abort:false}; /* v5_368 where you stood when the trade opened */
 const trOpen=()=>!!TRS.a;
-const trNew=()=>({u:[],c:0,o:0,e:0,pt:{},rt:0,dt:0}); /* v5_594 rt / dt = Rift / Dungeon Tickets (held by the server, not in the bag) */
+const trNew=()=>({u:[],c:0,o:0,e:0,pt:{},gm:{},rt:0,dt:0}); /* v5_594 rt / dt = Rift / Dungeon Tickets (held by the server, not in the bag) */
 const MK={lastAck:null,ackN:0,ackWait:false,ackT:0,seen:new Set(),tab:'b',list:[],t0:0,q:'',rar:'',sort:'new',pend:null,sellU:null,price:'',hrs:24,box:null,claiming:false,warned:0};
 const trFmt=n=>(+n||0).toLocaleString();
 /* v5_701 PET GEAR IN TRADE AND MARKET: spare, unlocked Pet Gear Bag pieces are offered like gear. They travel as {pg:1,s,g,r,st}. Upgrade levels belong to your pet's slot and stay. */
 const petTr=()=>(P.petBag||[]).map(it=>{if(!it.u)it.u=bagUid++;it.pg=1;it.slot='pg'+it.s;it.col=RAR[it.r].c;return it});
 const trAll=()=>bagArr().concat(petTr());
-function trDrop(it){const A=it.pg?P.petBag:bagArr(),i=A.indexOf(it);if(i>=0)A.splice(i,1)}
-const trStat=it=>it.pg?petGrTxt(it):statTxt(it.st,0,null);
-const trQ=(u)=>trAll().find(x=>x.u===u);
-const trOut=it=>{if(it.pg)return{pg:1,slot:it.slot,s:it.s,g:it.g,r:it.r,st:it.st};const o={slot:it.slot,g:it.g,r:it.r,st:it.st};if(it.set>0)o.set=it.set;return o}; /* v5_487 the set tag travels with the piece */
+/* v5_731 GEMS IN TRADE AND MARKET: a bag gem (never a socketed one) travels as {gem:code,v:roll}, one gem per piece. Identical gems (same code and roll) show as one stack, key "code:roll". */
+function gemTr(c,v){const t=c.slice(0,-1),r=+c.slice(-1);return{gem:c,v:v,r:r,g:0,slot:'gem_'+t,col:RAR[r].c,st:{},u:'m:'+c+':'+v}}
+const trGemN=k=>{const p=k.split(':');return gemList(p[0]).filter(x=>x===+p[1]).length};
+function trGems(){const out=[];for(const c in P.gems||{})for(const v of new Set(P.gems[c]))out.push(gemTr(c,v));return out.sort((a,b)=>b.r-a.r||a.gem.localeCompare(b.gem)||b.v-a.v)}
+const trGr=it=>it.gem?'':' (G'+it.g+')';
+const trPieces=m=>m.u.length+Object.values(m.gm).reduce((a,b)=>a+b,0);
+function trDrop(it){if(it.gem){const a=P.gems&&P.gems[it.gem],i=a?a.indexOf(it.v):-1;if(i>=0){a.splice(i,1);if(!a.length)delete P.gems[it.gem]}return}const A=it.pg?P.petBag:bagArr(),i=A.indexOf(it);if(i>=0)A.splice(i,1)}
+const trStat=it=>it.gem?GEMS[it.gem.slice(0,-1)]+' +'+it.v+'%':it.pg?petGrTxt(it):statTxt(it.st,0,null);
+const trQ=(u)=>trAll().concat(trGems()).find(x=>x.u===u);
+const trOut=it=>{if(it.gem)return{gem:it.gem,v:it.v};if(it.pg)return{pg:1,slot:it.slot,s:it.s,g:it.g,r:it.r,st:it.st};const o={slot:it.slot,g:it.g,r:it.r,st:it.st};if(it.set>0)o.set=it.set;return o}; /* v5_487 the set tag travels with the piece */
 function trSan(o){ /* an item that came from another player / the server: rebuilt field by field, exactly like a save is loaded */
   if(!o||typeof o!=='object')return null;
+  if(o.gem){const c=String(o.gem);return gemOk(c)?gemTr(c,gemFix(+c.slice(-1),o.v,false)):null}
   if(o.pg){const p=parsePetGrItem(o);if(!p)return null;delete p.lk;p.pg=1;p.slot='pg'+p.s;p.col=RAR[p.r].c;return p}
   const q=GEAR.find(z=>z.k===o.slot);if(!q)return null;
   const it={slot:q.k,g:clamp(o.g|0,1,NW),r:clamp(o.r|0,0,RAR.length-1),st:{}};
   if(o.st&&typeof o.st==='object')for(const k in o.st)if(k in STATBASE||k in SPECIAL){const v=+o.st[k];if(v>=0&&v<1e6)it.st[k]=r2(v)}
   if(setOk(o.set|0)&&it.r>=2)it.set=o.set|0;
   addQrg(it,q);it.col=RAR[it.r].c;return it}
-const trName=it=>{if(it.pg)return RAR[it.r].n+' Pet '+PET_EQ[it.s].n;const q=GEAR.find(z=>z.k===it.slot);return gearName(q,it)};
+const trName=it=>{if(it.gem)return gemName(it.gem)+' +'+it.v+'%';if(it.pg)return RAR[it.r].n+' Pet '+PET_EQ[it.s].n;const q=GEAR.find(z=>z.k===it.slot);return gearName(q,it)};
 function trItemRow(it,right){
   const d=document.createElement('div');d.className='trit';
-  const a=document.createElement('div');a.className='trin';const b=document.createElement('b');b.textContent=trName(it)+' (G'+it.g+')';b.style.color=it.set>0&&setOk(it.set)?SETS[it.set-1].c:it.col;
+  const a=document.createElement('div');a.className='trin';const b=document.createElement('b');b.textContent=trName(it)+trGr(it);b.style.color=it.set>0&&setOk(it.set)?SETS[it.set-1].c:it.col;
   const s=document.createElement('small');s.textContent=trStat(it);a.appendChild(b);a.appendChild(s);const lf=document.createElement('div');lf.className='trlf';lf.appendChild(mkIcon(it));lf.appendChild(a);d.appendChild(lf);if(right)d.appendChild(right);return d} /* v5_565 every item row shows the item's real icon (same SVG as the bag) */
 function trBtn(txt,fn,cls){const b=document.createElement('button');b.type='button';b.className='btn'+(cls?' '+cls:'');b.textContent=txt;b.addEventListener('click',e=>{e.stopPropagation();fn()});return b}
 const trOnline=()=>NET.on&&NET.joined;
@@ -14277,6 +14284,7 @@ const trOnline=()=>NET.on&&NET.joined;
 function trMine(){ /* the offer as it would be sent now; null when the character no longer owns something in it */
   const m=TRS.a,out={it:[],c:m.c|0,o:m.o|0,e:m.e|0,pt:{},rt:m.rt|0,dt:m.dt|0};
   for(const u of m.u){const it=trQ(u);if(!it||it.bd||it.lk)return null;out.it.push(trOut(it))}
+  for(const k in m.gm){const n=m.gm[k]|0;if(n<=0)continue;if(n>trGemN(k))return null;const q=k.split(':');for(let i=0;i<n;i++)out.it.push({gem:q[0],v:+q[1]})}
   if(out.c>P.coins||out.o>P.ore||out.e>(P.eggs|0)||out.c<0||out.o<0||out.e<0)return null;
   if(out.rt<0||out.dt<0||out.rt>TRS.tk[0]||out.dt>TRS.tk[1])return null; /* v5_594 */
   for(const k in m.pt){const n=m.pt[k]|0;if(n<=0)continue;if(n>(petsObj()[k]||0))return null;out.pt[k]=n}
@@ -14285,6 +14293,7 @@ function trSend(m,tr){netSend(tr===undefined?{t:'trade',m:m}:{t:'trade',m:m,tr:t
 function trSendOffer(){const o=trMine();if(!o){say('Something in your offer is no longer yours. Offer cleared.','#ff4b38');TRS.a=trNew();TRS.ra=false;trSend('off',{o:{}});return}trSend('off',{o:o})}
 function trTakeOut(o){ /* the offer leaves the character (it is now held by the server) */
   for(const u of TRS.a.u){const it=trQ(u);if(it)trDrop(it)}
+  for(const k in TRS.a.gm){const q=k.split(':');for(let i=0;i<TRS.a.gm[k];i++)trDrop(gemTr(q[0],+q[1]))}
   P.coins-=o.c;P.ore-=o.o;P.eggs=(P.eggs|0)-o.e;
   for(const k in o.pt){const p=petParse(k);petTake(p.s,p.c,o.pt[k])}
   if(typeof nestRender==='function')try{nestRender()}catch(e){}
@@ -14340,19 +14349,22 @@ function trInvHide(){clearTimeout(TRS.invTimer);TRS.inv='';const e=$('trInv');if
    Tile ids: 'g:<uid>' gear, 'c' coins, 'o' ore, 'e' pet eggs, 'p:<s:c>' a pet stack, 'rt' / 'dt' tickets. Potions and equipped gear are not tradable (as before). */
 const TRD={endT:0,ghost:null},TRSEL={side:'',id:''};
 const trJustDragged=()=>Date.now()-TRD.endT<350;
-const trIsGear=id=>id.slice(0,2)==='g:',trIsPet=id=>id.slice(0,2)==='p:';
+const trIsGem=id=>id.slice(0,2)==='m:',trIsGear=id=>id.slice(0,2)==='g:',trIsPet=id=>id.slice(0,2)==='p:';
 const trTkIc=col=>svgW('<path d="M7 19h50v10a4 4 0 0 0 0 8v10H7V37a4 4 0 0 0 0-8z" fill="'+col+'" stroke="#fff" stroke-width="2.5" stroke-linejoin="round"/><path d="M23 19v28" stroke="#fff" stroke-width="2.5" stroke-dasharray="3 3"/><path d="M38 27l3 6 6 1-4.5 4 1.5 6-6-3.5L32 44l1.5-6-4.5-4 6-1z" fill="#fff" opacity=".9"/>');
 function trTotal(id){ /* how many of this you own in all (what is in the offer is still counted: it only leaves the character when the trade is handed over) */
   if(id==='c')return P.coins|0;if(id==='o')return P.ore|0;if(id==='e')return P.eggs|0;
   if(id==='rt')return TRS.tk[0]|0;if(id==='dt')return TRS.tk[1]|0;
   if(trIsPet(id))return petsObj()[id.slice(2)]|0;
+  if(trIsGem(id))return trGemN(id.slice(2));
   return trIsGear(id)&&trGearByid(id)?1:0}
 function trGearByid(id){return trAll().find(x=>'g:'+x.u===id)||null}
 function trOffered(id,m){m=m||TRS.a;
   if(id==='c'||id==='o'||id==='e'||id==='rt'||id==='dt')return m[id]|0;
   if(trIsPet(id))return m.pt[id.slice(2)]|0;
+  if(trIsGem(id))return m.gm[id.slice(2)]|0;
   return trIsGear(id)&&m.u.some(u=>'g:'+u===id)?1:0}
 function trInfo(id,it){ /* what a tile shows: icon, rarity class, little corner text, name, description, name colour */
+  if(trIsGem(id)){const q=id.slice(2).split(':'),g=gemTr(q[0],+q[1]);return{ic:gemIcon(g.gem),cls:gemCls(g.gem),n:gemName(g.gem)+' +'+g.v+'%',d:trStat(g),col:g.col,t:'+'+g.v}}
   if(trIsGear(id)){const q=GEAR.find(z=>z.k===it.slot),rc=RAR[it.r]||RAR[0],set=it.set>0&&setOk(it.set)?it.set:0;
     return{ic:it.pg?petGrIcon(it):ICONS[q.k](rc.c),cls:rc.cls||'rare',n:trName(it)+' (G'+it.g+')',d:trStat(it),col:set?SETS[set-1].c:rc.c,set:set,t:'G'+it.g}}
   if(id==='c')return{ic:ICONS.coin(),cls:'leg',n:'Coins',d:'Spend them at the Potion Merchant.',col:'#ffd27a'};
@@ -14366,7 +14378,7 @@ function trInfo(id,it){ /* what a tile shows: icon, rarity class, little corner 
 function trGearU(id){const x=trGearByid(id);return x?x.u:null}
 function trAddGear(u){
   if(!TRS.a||TRS.stage>0||TRS.ra||TRS.a.u.includes(u)||!trQ(u))return;
-  if(TRS.a.u.length>=12){say('You can offer 12 gear pieces at most.','#8d9aa2',2500);return}
+  if(trPieces(TRS.a)>=12){say('You can offer 12 gear pieces and gems at most.','#8d9aa2',2500);return}
   TRS.a.u.push(u);TRSEL.side='me';TRSEL.id='g:'+u;trSendOffer();trRender()}
 function trDelGear(u){if(!TRS.a||TRS.stage>0||TRS.ra||!TRS.a.u.includes(u))return;TRS.a.u=TRS.a.u.filter(x=>x!==u);TRSEL.side='bag';TRSEL.id='g:'+u;trSendOffer();trRender()}
 const trLocked=()=>!TRS.a||TRS.stage>0||TRS.ra;
@@ -14374,6 +14386,7 @@ function trPut(id){ /* bag -> offer. Gear: the piece. Coins / ore: the whole sta
   if(trLocked())return;const A=TRS.a;
   if(trIsGear(id)){const u=trGearU(id);if(u!==null)trAddGear(u);return}
   const tot=trTotal(id),cur=trOffered(id);if(cur>=tot)return;
+  if(trIsGem(id)){trSetAmt(id,cur+1);return}
   if(id==='c'||id==='o')A[id]=tot;
   else if(id==='e')A.e=cur+1;
   else if(id==='rt'||id==='dt')A[id]=cur+1;
@@ -14383,7 +14396,10 @@ function trPut(id){ /* bag -> offer. Gear: the piece. Coins / ore: the whole sta
   TRSEL.side='me';TRSEL.id=id;trSendOffer();trRender()}
 function trSetAmt(id,n){ /* the amount editor of a stack in your offer */
   if(trLocked()||trIsGear(id))return;const A=TRS.a;n=clamp(Math.floor(+n||0),0,trTotal(id));
-  if(trIsPet(id)){const k=id.slice(2);
+  if(trIsGem(id)){const k=id.slice(2),room=12-trPieces(A)+(A.gm[k]|0);
+    if(n>room){say('You can offer 12 gear pieces and gems at most.','#8d9aa2',2500);n=room}
+    if(n>0)A.gm[k]=n;else delete A.gm[k]}
+  else if(trIsPet(id)){const k=id.slice(2);
     if(n>0&&!(A.pt[k]>0)&&Object.keys(A.pt).filter(x=>A.pt[x]>0).length>=8){say('You can offer 8 kinds of pet at most.','#8d9aa2',2500);return}
     if(n>0)A.pt[k]=n;else delete A.pt[k]}
   else A[id]=n;
@@ -14438,13 +14454,15 @@ function trBagList(){
   const A=TRS.a,out=[],add=(id,it)=>{const n=trTotal(id)-trOffered(id);if(n>0)out.push({id:id,it:it||null,qty:n})};
   add('c');add('o');add('rt');add('dt');
   for(const it of trAll())if(!it.bd&&!it.lk&&!A.u.includes(it.u))out.push({id:'g:'+it.u,it:it,qty:1});
+  for(const g of trGems())add(g.u);
   add('e');
   const po=petsObj();for(const k of Object.keys(po).filter(k=>po[k]>0).sort((x,y)=>{const a=petParse(x),b=petParse(y);return b.c-a.c||a.s-b.s}))add('p:'+k);
   return out}
 function trOfferList(off,mine){
   const out=[];
   if(mine){for(const u of off.u){const it=trQ(u);if(it)out.push({id:'g:'+u,it:it,qty:1})}}
-  else off.it.forEach((it,i)=>out.push({id:'g:x'+i,it:it,qty:1}));
+  else off.it.forEach((it,i)=>{if(!it.gem){out.push({id:'g:x'+i,it:it,qty:1});return}const e=out.find(x=>x.id===it.u);if(e)e.qty++;else out.push({id:it.u,qty:1})});
+  if(mine)for(const k in off.gm)if(off.gm[k]>0)out.push({id:'m:'+k,qty:off.gm[k]});
   if(off.c>0)out.push({id:'c',qty:off.c});if(off.o>0)out.push({id:'o',qty:off.o});if(off.e>0)out.push({id:'e',qty:off.e});
   for(const k in off.pt){const n=Math.min(99999,off.pt[k]|0);if(n>0&&petKeyClean(k))out.push({id:'p:'+k,qty:n})}
   if(off.rt>0)out.push({id:'rt',qty:off.rt});if(off.dt>0)out.push({id:'dt',qty:off.dt});
@@ -14452,7 +14470,7 @@ function trOfferList(off,mine){
 function trTile(e,side){ /* one icon tile (the same look as a bag slot) */
   const inf=trInfo(e.id,e.it);if(!inf)return null;
   const d=document.createElement('div');d.className='bslot mkbs trtile '+inf.cls+(TRSEL.side===side&&TRSEL.id===e.id?' sel':'');d.setAttribute('data-tid',e.id);d.innerHTML=inf.ic;
-  const q=document.createElement('span');q.className='q';q.textContent=trIsGear(e.id)?inf.t:fmtQ(e.qty);d.appendChild(q);
+  const q=document.createElement('span');q.className='q';q.textContent=trIsGear(e.id)?inf.t:trIsGem(e.id)?inf.t+(e.qty>1?' \u00d7'+fmtQ(e.qty):''):fmtQ(e.qty);d.appendChild(q);
   if(inf.set){const sg=document.createElement('span');sg.className='stg';sg.textContent='SET';sg.style.background=SETS[inf.set-1].c;d.appendChild(sg)}
   d.addEventListener('click',()=>{if(trJustDragged())return;TRSEL.side=side;TRSEL.id=e.id;trRender()});
   return d}
@@ -14535,6 +14553,8 @@ function boxApply(b){
       if(MK.seen.has(bi.id)){ids.push(bi.id);continue} /* v5_365 already collected (an older box reply arrived late): never add it twice, just tell the server again */
       const it=trSan(bi.it);
       if(!it){ids.push(bi.id);continue} /* not a valid item for this game: drop it from the box */
+      if(it.gem){const a=(P.gems||(P.gems={}))[it.gem]||(P.gems[it.gem]=[]);if(a.length>=GEM_MAX){full=true;continue}
+        a.push(it.v);a.sort((x,y)=>y-x);ids.push(bi.id);MK.seen.add(bi.id);nItems++;continue}
       if(it.pg?(P.petBag||(P.petBag=[])).length>=PET_BAG_CAP:bagCount()>=BAG_CAP){full=true;continue}
       it.u=bagUid++;(it.pg?P.petBag:bagArr()).push(it);ids.push(bi.id);MK.seen.add(bi.id);nItems++}
     if(MK.seen.size>2000)MK.seen=new Set([...MK.seen].slice(-500));
@@ -14594,21 +14614,22 @@ function mkOpen(tab){if(!trOnline()){say('The market needs the multiplayer serve
 function mkClose(){$('mkt').hidden=true}
 function mkBuy(l,it){
   if(MK.pend)return;if(P.coins<l.p){say('Not enough coins.','#ff4b38');return}
-  P.coins-=l.p;MK.pend={k:'buy',price:l.p,n:it?trName(it)+' (G'+it.g+')':'Item',it:it?trOut(it):null};save();netSend({t:'mkt',m:'buy',tr:{id:l.id,p:l.p}});mkRender()}
+  P.coins-=l.p;MK.pend={k:'buy',price:l.p,n:it?trName(it)+trGr(it):'Item',it:it?trOut(it):null};save();netSend({t:'mkt',m:'buy',tr:{id:l.id,p:l.p}});mkRender()}
 function mkSell(){
   const it=trQ(MK.sellU);if(!it||it.lk||MK.pend)return;const p=Math.floor(+MK.price||0);
   if(p<1||p>1000000000){say('Enter a price from 1 to 1,000,000,000 coins.','#ff4b38');return}
   trDrop(it);MK.pend={k:'sell'};save();
   netSend({t:'mkt',m:'sell',tr:{it:trOut(it),p:p,h:MK.hrs}});if(!$('bag').hidden)try{renderBag()}catch(e){}mkRender()}
 /* v5_563 market polish: Search / Register / My listings / Settlement tabs, category sidebar, filter bar, grouped rows (lowest price + sale count) */
-const MK_CATS=[['Weapon',['wpn','wpn2']],['Armor',['robe','legs','boot','glove','belt']],['Accessory',['ear','ring','neck','brace']],['Pet gear',['pg0','pg1','pg2']]];
+const MK_CATS=[['Weapon',['wpn','wpn2']],['Armor',['robe','legs','boot','glove','belt']],['Accessory',['ear','ring','neck','brace']],['Pet gear',['pg0','pg1','pg2']],['Gems',Object.keys(GEMS).map(t=>'gem_'+t)]];
 const mkLoad=k=>{try{return JSON.parse(localStorage.getItem(k)||'null')}catch(e){return null}},mkSave=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}};
 MK.sold=mkLoad('woa_mksold')||[];MK.mine=mkLoad('woa_mkmine')||{};MK.canc={};MK.cat='';MK.open={};MK.gmin='';MK.gmax='';MK.fav=mkLoad('woa_mkfav')||{};MK.favOnly=false;MK.hist=mkLoad('woa_mkhist')||[];MK.col='new';MK.dir=1;
 const mkEl=(t,c,x)=>{const e=document.createElement(t);if(c)e.className=c;if(x!=null)e.textContent=x;return e};
-const mkSlotName=k=>{if(/^pg\d$/.test(k))return 'Pet '+PET_EQ[+k[2]].n;const q=GEAR.find(z=>z.k===k);return q?q.n:k};
-const mkKey=it=>it.slot+'|'+it.g+'|'+it.r+'|'+(it.set|0);
+const mkSlotName=k=>{if(k.slice(0,4)==='gem_')return GEMS[k.slice(4)];if(/^pg\d$/.test(k))return 'Pet '+PET_EQ[+k[2]].n;const q=GEAR.find(z=>z.k===k);return q?q.n:k};
+const mkKey=it=>it.slot+'|'+it.g+'|'+it.r+'|'+(it.set|0)+(it.gem?'|'+it.v:'');
 function mkIcon(it){ /* v5_565 the same item icon as the bag slot (rarity background + gear SVG + grade + SET tag) instead of a plain box with a letter */
   const q=GEAR.find(z=>z.k===it.slot),rc=RAR[it.r]||RAR[0],d=mkEl('div','bslot mkbs '+(rc.cls||'rare'));
+  if(it.gem){d.className='bslot mkbs '+gemCls(it.gem);d.innerHTML=gemIcon(it.gem);d.appendChild(mkEl('span','q','+'+it.v));return d}
   if(it.pg)d.innerHTML=petGrIcon(it);else if(q&&ICONS[q.k])d.innerHTML=ICONS[q.k](rc.c);
   d.appendChild(mkEl('span','q','G'+it.g));
   if(it.set>0&&setOk(it.set)){const sg=mkEl('span','stg','SET');sg.style.background=SETS[it.set-1].c;d.appendChild(sg)}
@@ -14657,7 +14678,7 @@ function mkSearch(body){
     const star=mkEl('button','mkstar'+(MK.fav[g.k]?' on':''),MK.fav[g.k]?'★':'☆');star.type='button';
     star.addEventListener('click',e=>{e.stopPropagation();if(MK.fav[g.k])delete MK.fav[g.k];else MK.fav[g.k]=1;mkSave('woa_mkfav',MK.fav);mkRender()});
     row.appendChild(star);row.appendChild(mkIcon(g.it));
-    const nm=mkEl('div','mknm'),b=mkEl('b','',trName(g.it));b.style.color=g.it.set>0&&setOk(g.it.set)?SETS[g.it.set-1].c:g.it.col;nm.appendChild(b);nm.appendChild(mkEl('small','',RAR[g.it.r].n+' · Grade '+g.it.g));row.appendChild(nm);
+    const nm=mkEl('div','mknm'),b=mkEl('b','',trName(g.it));b.style.color=g.it.set>0&&setOk(g.it.set)?SETS[g.it.set-1].c:g.it.col;nm.appendChild(b);nm.appendChild(mkEl('small','',RAR[g.it.r].n+(g.it.gem?' gem':' · Grade '+g.it.g)));row.appendChild(nm);
     row.appendChild(mkCoin(g.lo));row.appendChild(mkEl('span','mkcnt',g.ls.length));
     row.addEventListener('click',()=>{MK.open[g.k]=!MK.open[g.k];mkRender()});list.appendChild(row);
     if(MK.open[g.k]){
@@ -14679,10 +14700,10 @@ function mkRender(){
   queueMicrotask(back); /* runs once this redraw has filled the list, whichever tab */
   if(MK.tab==='b'){mkSearch(body);return}
   else if(MK.tab==='s'){
-    const spare=trAll().filter(it=>!it.bd&&!it.lk);
+    const spare=trAll().filter(it=>!it.bd&&!it.lk).concat(trGems());
     list.className='mklist mkbig';
-    if(!spare.length)list.appendChild(mkEl('div','trempty','No spare gear or pet gear to sell.'));
-    for(const it of spare){const r=trItemRow(it,null);r.classList.add('click');if(MK.sellU===it.u)r.classList.add('sel');r.addEventListener('click',()=>{MK.sellU=it.u;mkRender()});list.appendChild(r)}
+    if(!spare.length)list.appendChild(mkEl('div','trempty','No spare gear, pet gear or gems to sell.'));
+    for(const it of spare){const r=trItemRow(it,null);r.classList.add('click');if(it.gem&&trGemN(it.u.slice(2))>1)r.querySelector('b').textContent+=' \u00d7'+trGemN(it.u.slice(2));if(MK.sellU===it.u)r.classList.add('sel');r.addEventListener('click',()=>{MK.sellU=it.u;mkRender()});list.appendChild(r)}
     const f=mkEl('div','mkfilter');
     const p=mkEl('input');p.type='number';p.min=1;p.placeholder='Price in coins';p.value=MK.price;p.addEventListener('input',()=>{MK.price=p.value});f.appendChild(p);
     const h=mkEl('select');for(const v of [6,24,72,168,360]){const o=mkEl('option','',v<24?v+' hours':v===24?'1 day':v/24+' days');o.value=v;h.appendChild(o)}h.value=MK.hrs;h.addEventListener('change',()=>{MK.hrs=+h.value});f.appendChild(h);
@@ -14709,7 +14730,7 @@ function mkRender(){
     if(!MK.sold.length)list.appendChild(mkEl('div','trempty','No sales logged on this device yet. Items you sell on the market appear here with their icon and price.'));
     for(const sd of MK.sold){const it=sd.it?trSan(sd.it):null;const d=mkEl('div','trit');const lf=mkEl('div','trlf');
       if(it)lf.appendChild(mkIcon(it));else lf.appendChild(mkEl('div','mkbs bslot cm'));
-      const a=mkEl('div','trin'),nb=mkEl('b','',it?trName(it)+' (G'+it.g+')':'Sold item');if(it)nb.style.color=it.set>0&&setOk(it.set)?SETS[it.set-1].c:it.col;a.appendChild(nb);
+      const a=mkEl('div','trin'),nb=mkEl('b','',it?trName(it)+trGr(it):'Sold item');if(it)nb.style.color=it.set>0&&setOk(it.set)?SETS[it.set-1].c:it.col;a.appendChild(nb);
       a.appendChild(mkEl('small','',(sd.n?'Sold to '+sd.n+' · ':'Sold · ')+new Date(sd.t).toLocaleString()));
       lf.appendChild(a);d.appendChild(lf);d.appendChild(mkCoin(sd.p));list.appendChild(d)}
     body.appendChild(list);if(boxHas(b)){const bt=mkEl('div','bagbtns');bt.appendChild(trBtn('Collect now',()=>boxApply(MK.box),'pri'));body.appendChild(bt)}return
