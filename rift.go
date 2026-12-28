@@ -345,26 +345,39 @@ const (
 	riftMaxLobby = 5
 )
 
-// psStatBoost (v5_718): PS now counts every stat (web-src/client/07_hud.js psVal), so raid requirements are raised to match. Tune here.
-const psStatBoost = 1.3
+// psStatBoost: extra factor on every raid requirement. It was 1.3 for the old added-up PS (v5_718); 1.0 with the v5_775 formula. Tune here.
+const psStatBoost = 1.0
 
-// riftGearlessPS is the PS (see psVal in 07_hud.js: ATK*6 + DEF*4 + max HP*0.25) of a gearless player of level lvl, without class and pet bonuses.
+// riftGearlessPS is the PS of a gearless player of level lvl, without class and pet bonuses. KEEP EQUAL TO psCalc in web-src/client/07_hud.js
+// (v5_775: 1.5 x sqrt(DPS x effective HP) x a level factor).
 func riftGearlessPS(lvl int) float64 {
 	ri := float64((lvl - 1) / 10)
 	l := float64(lvl)
 	atk := math.Round((10 + l*3.5) * (1 + ri*0.12))
 	def := math.Round(l * 3 * (1 + ri*0.04))
 	hp := math.Round((100 + l*32) * (1 + ri*0.1))
-	return atk*6 + def*4 + hp*0.25
+	crit := math.Min(.75, .15+l*.0001)
+	dps := atk * (1 + crit*(1.8+l*.05/100-1)) * (1 + l*.03/100) / .55
+	const rc, rm, cm = .5, 2.5, 1.8
+	cev, cdr, pdr := math.Min(75, l*.03)/100, math.Min(90, l*.03)/100, math.Min(75, l*.03)/100
+	eva := math.Min(50, 5+l*.02) / 100
+	hit := cev*rm/cm + (1-cev)*rm*(1-(1-1/cm)*cdr)
+	red := math.Min(pDefCap, def/(def+pDefK+l*pDefKLv))
+	taken := (1 - red) * (1 - eva) * (1 - pdr) * (1 - rc + rc*hit) / (1 - rc + rc*rm)
+	return 1.5 * math.Sqrt(dps*hp/taken) * math.Exp(.0018*(l-1000))
 }
 
-// riftPSFor: the PS a member needs for a rift whose boss has level lvl, rounded to 100 (to 1,000 from 100,000 up).
-func riftPSFor(lvl int) int {
-	v := riftGearlessPS(lvl) * riftPSMul
+// riftPSFor: the PS a member needs for a rift whose boss has level lvl, rounded to 10 (to 100 from 10,000, to 1,000 from 100,000 up).
+func riftPSFor(lvl int) int { return roundPS(riftGearlessPS(lvl) * riftPSMul) }
+
+func roundPS(v float64) int {
+	step := 10.0
 	if v >= 100000 {
-		return int(math.Round(v/1000)) * 1000
+		step = 1000
+	} else if v >= 10000 {
+		step = 100
 	}
-	return int(math.Round(v/100)) * 100
+	return int(math.Round(v/step) * step)
 }
 
 // riftWorldFor: the monster world whose level range holds lvl, -1 when none does (901-1000 is the Arena band).
@@ -423,10 +436,7 @@ func buildDungeonDefs() []riftDef {
 		if k < len(dgNames) {
 			name = dgNames[k]
 		}
-		ps := int(math.Round(riftGearlessPS(lvl)*dgPSMul/100)) * 100
-		if float64(ps) >= 100000 {
-			ps = int(math.Round(riftGearlessPS(lvl)*dgPSMul/1000)) * 1000
-		}
+		ps := roundPS(riftGearlessPS(lvl) * dgPSMul)
 		out = append(out, riftDef{name: name, desc: dgDescs[k%len(dgDescs)], wi: wi, lvl: lvl, bi: k % 4, ps: ps, dg: true})
 	}
 	return out

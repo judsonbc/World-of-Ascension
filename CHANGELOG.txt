@@ -1,3 +1,33 @@
+v5_780  PVP: hit cap 10% -> 20% of max HP, applied after the class multiplier; crit hits get a 1.8x higher cap; class multipliers narrowed to 0.85-1.15; spirit hits 20% -> 30% (game.go, balance_test.go, web-src/client 01_core, 02_combat, 04_dummy, VERSION; SERVER + client)
+  - Run go test, then build.bat and restart the server. Every player needs this build.
+
+v5_779  GEAR POWER: ATK / HP / DEF on gear now count x1 (grade 1) up to x6 (grade 11+), including gear already owned. Monsters of level 51+ have about 25% more HP and 18% more attack (game.go, web-src/client 01_core, 02_combat, 03_items_forge_bag, 08_network_social, 09_trade_market, VERSION; SERVER + client)
+  - Run build.bat and restart the server. Every player needs this build.
+
+v5_778  LEVELLING back to 5x EXP per level (was 7x) (web-src/client 01_core, VERSION; client only)
+  - Run build.bat and restart.
+
+v5_777  HARDER LEVELLING: EXP needed per level is now up to 7x (was 5x) (web-src/client 01_core, VERSION; client only)
+  - Run build.bat and restart.
+
+v5_776  HARDER LEVELLING: EXP needed per level is up to 5x (ramps over levels 1-20); quest EXP is now 1% / 5% / 10% of a level (was 5% / 20% / 50%); pet levelling speed unchanged; large saved EXP no longer overflows on load (web-src/client 01_core, 03_pets, 03_quests, VERSION; client only)
+  - Run build.bat and restart.
+
+v5_775  NEW POWER (PS): damage x toughness with a level factor, replaces the added-up stats. Raid / dungeon PS requirements use the same formula (web-src/client 07_hud, 08_network_social, rift.go, tools/ps_sim.py, VERSION; SERVER + client)
+  - Run build.bat and restart the server. Clan PS requirements saved earlier are on the old scale: leaders should set them again.
+
+v5_774  PVP: removed the level-gap damage bonus (lower level) and penalty (higher level) (game.go, web-src/client 04_dummy, VERSION; SERVER + client)
+  - Run build.bat and restart the server.
+
+v5_773  PVP: the player action bar is hidden while fighting, like in a duel; it returns 5 s after the last hit (web-src/client 02_combat, 08_network_social, VERSION; client only)
+  - Run build.bat and restart.
+
+v5_772  VIEW PET: the 3D pet panel is removed, the window shows details only (web-src/client 08_network_social, web/index.html, VERSION; client only)
+  - Run build.bat and restart.
+
+v5_771  VIEW PET: see another player's summoned pet (3D, level, bond, gear, stats, skills) from the target bar, party menu or Inspect window (web-src/client 08_network_social, web/index.html, VERSION; client only)
+  - Run build.bat and restart. Players need this version for level and stats to show.
+
 v5_770  FLY / LAND button for Dragon and Phoenix in Bag, Pet Gear Bag and Pet Nest (web-src/client 03_pets, 03_pets_nest, 04_input_wardrobe, web/index.html, VERSION; client only)
   - Run build.bat and restart.
 

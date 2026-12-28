@@ -46,7 +46,7 @@ const (
 	// PvP: right-clicking another player flags you for pvpFlagSecs; every PvP hit (given or taken) refreshes it.
 	pvpFlagSecs = 30.0
 	pvpMult     = 0.5  // player-vs-player damage multiplier (keep equal to PVP_MULT in web/game.js). v5_71: 0.4 -> 0.5 (gear was halved)
-	pvpHitCap   = 0.10 // one hit can never take more than this fraction of the victim's max HP
+	pvpHitCap   = 0.20 // one hit can never take more than this fraction of the victim's max HP
 	pvpBurstWin = 3.0  // anti burst: inside any window of this many seconds ...
 	pvpBurstCap = 0.30 // ... a player cannot lose more than this fraction of max HP to PvP hits (extra hits do 1 dmg)
 
@@ -62,7 +62,7 @@ const (
 	pvpHitCapMax   = 1.00 // per-hit cap at full gap (v5_70: 0.40 -> 1.00, the cap no longer blocks a one-hit kill)
 	pvpBurstCapMax = 1.00 // 3s burst cap at full gap (v5_70: 0.90 -> 1.00)
 	// v5_70: gap dominance D = clamp((attackerLv - victimLv) / pvpCapGap, 0, 1). It also fades out the victim's dodge, PvP DMG reduction,
-	// shield and damage-reduction buff on the client (they count x(1-D)), and removes the level-gap damage penalty of pvpGap.
+	// shield and damage-reduction buff on the client (they count x(1-D)). v5_774: level alone no longer raises or lowers PvP damage.
 	// At a lead of pvpLethalGap levels or more, any hit that lands is lethal (damage is at least the victim's max HP): Lv1000 one-shots Lv1.
 	pvpLethalGap = 500
 	// v5_159 PvP LEVEL COMPRESSION: a level lead counts for at most pvpMaxGap levels in every PvP formula (damage penalty, defence curve, per-hit cap, lethal check).
@@ -174,16 +174,6 @@ func monGap(monLv, plLv int) float64 {
 	return math.Max(.4, 1+g*.01)
 }
 
-// pvpGap: level-gap scaling of a PvP hit. High level players hit low levels for less (down to 50%),
-// low level players get a small bonus against higher levels (up to +25%).
-func pvpGap(atkLv, vicLv int) float64 {
-	g := float64(atkLv - vicLv)
-	if g > 0 {
-		return math.Max(.5, 1/(1+g*.01))
-	}
-	return math.Min(1.25, 1-g*.005)
-}
-
 // pvpHitRange: the farthest a class can hit a player from (its longest skill / normal attack reach, v5_80-v5_82 ranges).
 var pvpHitRange = [5]float64{420, 440, 260, 560, 480}
 
@@ -243,10 +233,15 @@ func pvpMatchMul(lv, a, v int) float64 {
 		i++
 	}
 	f := clampF(float64(lv-pvpMatchLv[i])/float64(pvpMatchLv[i+1]-pvpMatchLv[i]), 0, 1)
-	return pvpMatch[i][a][v]*(1-f) + pvpMatch[i+1][a][v]*f
+	return math.Pow(pvpMatch[i][a][v]*(1-f)+pvpMatch[i+1][a][v]*f, pvpMatchSoft)
 }
 
-const pvpSpiritMul = 0.2
+const pvpSpiritMul = 0.3
+
+const (
+	pvpMatchSoft  = 0.21 // v5_780: the class table is raised to this power, which keeps every multiplier between 0.85 and 1.15 and keeps its order
+	pvpCritCapMul = 1.8  // v5_780: a crit's cap is this much higher (= CRIT_MUL on the client), so a capped crit is never weaker than a capped normal hit
+)
 
 func itoa(i int) string { return strconv.Itoa(i) }
 
@@ -298,6 +293,26 @@ type Mon struct {
 	phase     int         // v5_592 boss phase 0-3 (HP below 70% / 40% / 15%)
 }
 
+// v5_779 monsters are tougher to match the stronger gear. Keep equal to MON_GEAR_LV / MON_GEAR_HP / MON_GEAR_ATK in web-src/client/01_core.js.
+var (
+	monGearLv  = [5]float64{50, 75, 300, 600, 900}
+	monGearHp  = [5]float64{1, 1.25, 1.23, 1.27, 1.31}
+	monGearAtk = [5]float64{1, 1.18, 1.16, 1.19, 1.22}
+)
+
+func monGearK(t [5]float64, lvl int) float64 {
+	l := float64(lvl)
+	if l <= monGearLv[0] {
+		return t[0]
+	}
+	for i := 1; i < len(monGearLv); i++ {
+		if l <= monGearLv[i] {
+			return t[i-1] + (t[i]-t[i-1])*(l-monGearLv[i-1])/(monGearLv[i]-monGearLv[i-1])
+		}
+	}
+	return t[len(t)-1]
+}
+
 func newMon(wi int, id int, x, y float64, bi int, blvl int) *Mon {
 	return newMonLv(wi, id, x, y, bi, blvl, 0)
 }
@@ -343,7 +358,7 @@ func newMonLv(wi int, id int, x, y float64, bi int, blvl int, fl int) *Mon {
 		scale = 1 + float64(lvl-300)*.02
 	}
 	k *= scale
-	hp := math.Round(float64(28+lvl*24) * k * (1 + float64(lvl)*monHpPerLv))
+	hp := math.Round(float64(28+lvl*24) * k * (1 + float64(lvl)*monHpPerLv) * monGearK(monGearHp, lvl))
 	defMul, atkMul := 1.0, 1.0
 	if boss {
 		defMul, atkMul = 1.5, 1.6
@@ -355,7 +370,7 @@ func newMonLv(wi int, id int, x, y float64, bi int, blvl int, fl int) *Mon {
 		id: id, x: x, y: y, hx: x, hy: y, lvl: lvl, boss: boss, bi: bi,
 		hp: hp, maxhp: hp,
 		def:   int(math.Round((6 + float64(lvl)*2.6) * defMul)),
-		atk:   (3 + float64(lvl)*2.1) * atkMul * scale,
+		atk:   (3 + float64(lvl)*2.1) * atkMul * scale * monGearK(monGearAtk, lvl),
 		aggro: 190,
 		wt:    rand.Float64() * 3,
 		life:  bossLife,
@@ -1667,9 +1682,7 @@ func (h *Hub) onMsg(p *Player, raw []byte) {
 			gap, effLv = pvpMaxGap, q.lv+pvpMaxGap
 		}
 		cs := clampF(float64(gap)/pvpCapGap, 0, 1) // gap dominance D (0 at equal level, 1 at a lead of pvpCapGap)
-		pg := pvpGap(effLv, q.lv)
-		gapF := pg + (1-pg)*cs // the high-level damage penalty fades out with the gap
-		fd := math.Round(d * pvpMult * (1 - defRed(df, effLv)) * gapF)
+		fd := math.Round(d * pvpMult * (1 - defRed(df, effLv)))
 		hitCap := pvpHitCap + (pvpHitCapMax-pvpHitCap)*cs
 		lethal := gap >= pvpLethalGap
 		if lethal {
@@ -1679,16 +1692,20 @@ func (h *Hub) onMsg(p *Player, raw []byte) {
 			}
 			hitCap = 1e9
 		}
-		if cp := math.Round(float64(q.mh) * hitCap); fd > cp && !lethal {
-			fd = cp
-		}
-		// v5_75: the 3 s anti-burst cap (extra hits dealt 1 damage) is removed; only the per-hit cap above still applies.
-		if !lethal { // v5_646 class balance (a lethal level lead stays lethal)
+		// v5_780: class balance first, then the cap, so every class has the same ceiling (spirits: a lower one; crits: a higher one)
+		if !lethal { // a lethal level lead stays lethal
 			k := pvpMatchMul(p.lv, clampI(p.cls, 0, 4), clampI(q.cls, 0, 4))
 			if in.Orb == 1 {
 				k *= pvpSpiritMul
+				hitCap *= pvpSpiritMul
+			}
+			if in.Cr == 1 {
+				hitCap *= pvpCritCapMul
 			}
 			fd = math.Round(fd * k)
+			if cp := math.Round(float64(q.mh) * hitCap); fd > cp {
+				fd = cp
+			}
 		}
 		if fd < 1 {
 			fd = 1

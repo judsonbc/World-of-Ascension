@@ -11,12 +11,14 @@ function fxs(o){if(MP){o.t='fx';netSend(o)}}
 function eqPack(){const o={};for(const q of GEAR){const g=P.gear[q.k];if(g&&g.g>0){const st={};for(const k in g.st){const v=+g.st[k];if(isFinite(v))st[k]=Math.round(v*100)/100}o[q.k]=g.set>0?[g.g|0,g.r|0,g.lv|0,st,g.set|0]:[g.g|0,g.r|0,g.lv|0,st]}}
   /* v5_733 working socketed gems, so Inspect can show them: gm = {slot: "atk2:2.5,cdb3:4.1"} (older clients ignore it) */
   const gm={};for(const q of GEAR){const a=gemKeysOf(q.k).filter(k=>P.gemS&&P.gemS[k]&&gemOpen(k)).map(k=>P.gemS[k].join(':'));if(a.length)gm[q.k]=a.join()}
-  o.gm=gm;return o} /* v5_487 5th number = set id (older clients ignore it) */
+  o.gm=gm;o.ps=psVal();const pi=petShare();if(pi){o.pet=pi;if(JSON.stringify(o).length>4000)delete o.pet} /* v5_771 the summoned pet, for View pet (game.go drops eq over 4096 bytes: gear comes first) */
+  return o} /* v5_487 5th number = set id (older clients ignore it) */
 function eqClean(raw){const o={};if(!raw||typeof raw!=='object')return o;
   for(const q of GEAR){const a=raw[q.k];if(!Array.isArray(a))continue;
     const g=clamp(a[0]|0,1,TIER.length),r=clamp(a[1]|0,0,RAR.length-1),lv=clamp(a[2]|0,0,500),st={};
     if(a[3]&&typeof a[3]==='object')for(const k in a[3]){if(Object.prototype.hasOwnProperty.call(STAT_LBL,k)){const v=+a[3][k];if(isFinite(v))st[k]=v}}
     o[q.k]={g,r,lv,st};if(setOk(a[4]|0)&&r>=2)o[q.k].set=a[4]|0}
+  o.pet=petShareClean(raw.pet);o.ps=clamp(Math.floor(+raw.ps)||0,0,999999999);
   o.gm={};for(const q of GEAR){const s=raw.gm&&raw.gm[q.k];if(typeof s!=='string')continue;
     const a=s.split(',').slice(0,3).map(x=>x.split(':')).filter(x=>gemOk(x[0])&&gemFits(q.k,x[0])).map(x=>[x[0],gemFix(+x[0].slice(-1),x[1],false)]);if(a.length)o.gm[q.k]=a}
   return o}
@@ -235,6 +237,7 @@ function pmOpen(r,x){
   mk('\u{1F4AC} Whisper',()=>whisperTo(x.n));
   mk('\u{1F3C3} Move',()=>{if(P.dead>0)return;const q=pmPeer(x,'move to');if(!q)return;P.sel=null;P.target=null;P.task=null;stopMine('Auto-mine off.');P.mv={x:q.x,y:q.y};ring(q.x,q.y,46,'#8ff0c4')});
   mk('\u{1F50D} Inspect',()=>{const q=pmPeer(x,'inspect');if(q)pgOpen(q)});
+  mk('\u{1F43E} Pet',()=>{const q=pmPeer(x,'view the pet of');if(q)ppOpen(q)});
   /* v5_338 only the party LEADER's row offers Follow, and only to the other members */
   if(x.id===PARTY.lead&&!isLeader()){
     if(P.fol&&P.fol.id===x.id)mk('\u23F9 Stop following',()=>{P.fol=null;say('You stopped following '+x.n+'.','#8d9aa2')});
@@ -334,15 +337,8 @@ makeDrag($('frwin'),'h4');
 const PG={id:-1};
 const PG_ORDER=['wpn','wpn2','robe','ear','neck','ring','brace','glove','belt','legs','boot'];
 const pgStats=statArr;
-/* another player's POWER: same formula as the Power on your own HUD (ATK*6 + DEF*4 + max HP*0.25), worked out from the gear and levels they share.
-   Max HP is the value their own client reports. Temporary buffs are not counted. */
-function peerStat(q,key){let v=0;for(const s of GEAR){const o=q.eq&&q.eq[s.k];if(s.core)v+=forgeBase(s,key,s.core==='wlv'?q.wlv:q.alv);else if(o&&o.g>0)v+=forgeBase(s,key,o.lv);if(o&&o.g>0){v+=o.st[key]||0;const a=s.st[key];if(a&&!FLAT_STATS[key])v+=forgeEff(o.lv)*a[1]}}return v}
-const peerForgePct=(q,k)=>flatForgePct(k,s=>{const o=q.eq&&q.eq[s.k];return s.core?{g:o&&o.g>0?o.g:0,lv:s.core==='wlv'?q.wlv:q.alv}:(o||{g:0,lv:0})});
-function peerPower(q){
-  const ri=Math.floor((q.lvl-1)/10),cb=CLB[(q.sk>>>21)&7]||{};
-  const atk=Math.round((10+q.lvl*3.5+peerStat(q,'atk'))*(1+peerForgePct(q,'atk'))*(1+ri*.12));
-  const def=Math.round((q.lvl*3+peerStat(q,'def'))*(1+peerForgePct(q,'def'))*(1+ri*.04)*(cb.def||1));
-  return Math.round(atk*6+def*4+q.mh*.25)}
+/* v5_775 another player's POWER is the number their own client works out (psVal), shared in eq.ps. 0 = not received / older version. */
+const peerPower=q=>(q.eq&&q.eq.ps)||0;
 /* v5_663 bonus list of each set another player is wearing, counted from the gear they share (not from your own world unlocks) */
 function pgSetBoxes(q){const r={},out=[];
   for(const g of GEAR){const o=q.eq&&q.eq[g.k];if(o&&setOk(o.set|0)){const e=r[o.set]||(r[o.set]={n:0,lv:1e9});e.n++;e.lv=Math.min(e.lv,o.lv|0)}}
@@ -353,6 +349,54 @@ function pgSetBoxes(q){const r={},out=[];
   return out}
 function pgSetLine(q){const r={};for(const g of GEAR){const o=q.eq&&q.eq[g.k];if(o&&setOk(o.set|0))r[o.set]=(r[o.set]||0)+1}
   const a=Object.keys(r).sort((x,y)=>r[y]-r[x]||y-x).map(id=>SETS[id-1].n+' \u00d7'+r[id]);return a.length?' \u00b7 Sets: '+a.join(', '):''}
+/* v5_771 VIEW PET: look at another player's summoned pet, like Inspect. The model key comes with every player; level, bond, gear and stats come in eq.pet (older clients send none). */
+function petShare(){
+  const k=P.pet;if(!k)return null;
+  const p=petParse(k),F=PET_FIGHT[p.s],L=petLvOf(k),r=v=>Math.round((+v||0)*100)/100,up=i=>petEqOn(k,i)*PET_EQ[i].k*100;
+  const g=PET_GF[p.c]*(p.s===0?PET_CHICKEN_K:1)*petStatMul(L)*petGrowMul(k)*petEqMul(k,1);
+  const hit=PET_ATK_PCT[p.s===0?0:p.c]*F.f*(P.cls===4?PET_SUMMONER_K:1)*PET_DMG_K*petAtkMul(L)*petGrowMul(k)*petEqMul(k,0);
+  return {k,lv:L,bd:petHearts(k),ev:petEvolved(k)?1:0,hit:r(hit),iv:r(F.iv/(1+petGrStat(k,'aspd')/100)),
+    st:(PET_PAIR[p.s]||[]).map(st=>r(PET_STAT_S[st]*g)),
+    tb:[petGrStat(k,'atk'),up(0),(petEqMul(k,0)-1)*100,petGrStat(k,'sta'),up(1),(petEqMul(k,1)-1)*100,Math.min(PET_GR_CD_CAP,petGrStat(k,'cd')),up(2),(1-petCdMul(k))*100,petGrStat(k,'aspd'),0,petGrStat(k,'aspd'),petGrStat(k,'xp'),0,petGrStat(k,'xp')].map(r),
+    gr:PET_EQ.map((e,i)=>{const it=P.petGr&&P.petGr[k]&&P.petGr[k][i];return it?[it.r|0,it.g|0,it.up|0]:0})};
+}
+function petShareClean(a){
+  if(!a||typeof a!=='object'||!petKeyClean(a.k))return null;
+  const n=v=>{v=+v;return isFinite(v)?clamp(v,0,1e6):0},list=(v,len)=>Array.from({length:len},(_,i)=>n(Array.isArray(v)?v[i]:0));
+  return {k:a.k,lv:clamp(a.lv|0,1,999),bd:clamp(a.bd|0,0,Math.floor(PET_BD_MAX/PET_BD_STEP)),ev:a.ev?1:0,hit:n(a.hit),iv:n(a.iv),st:list(a.st,(PET_PAIR[petParse(a.k).s]||[]).length),tb:list(a.tb,15),
+    gr:PET_EQ.map((e,i)=>{const x=Array.isArray(a.gr)&&a.gr[i];return Array.isArray(x)?[clamp(x[0]|0,0,RAR.length-1),clamp(x[1]|0,0,999),clamp(x[2]|0,0,PET_EQ_MAX)]:0})};
+}
+const PPW={id:-1,key:''};
+function ppClose(){PPW.id=-1;ppRender()}
+function ppOpen(t){if(!t||!t.isPl||!NET.peers.has(t.id))return;if(!t.pet){say(t.name+' has no pet summoned.','#8d9aa2');return}PPW.id=t.id;PPW.key='';ppRender()}
+function ppRender(){
+  const box=$('ppet'),q=PPW.id<0?null:NET.peers.get(PPW.id);
+  if(!q){box.hidden=true;box.innerHTML='';PPW.id=-1;PPW.key='';return}
+  const k=q.pet,i=k&&q.eq&&q.eq.pet&&q.eq.pet.k===k?q.eq.pet:null,key=q.id+'|'+k+'|'+JSON.stringify(i);
+  if(key===PPW.key&&!box.hidden)return;PPW.key=key;
+  const scroll=box.scrollTop;box.hidden=false;box.innerHTML='';
+  const h=frEl('h4'),x=frBtn('\u2715','','Close',ppClose);x.className='';h.appendChild(frEl('span','',q.name+'\u2019s pet'));h.appendChild(x);box.appendChild(h);
+  if(!k){box.appendChild(frEl('div','ppn','No pet is summoned right now.'));return}
+  const p=petParse(k);
+  const nm=frEl('div','ppname',petName(p.s,p.c)+(i&&i.ev?' \u2605 Evolved':''));nm.style.color=petCol(p.s,p.c);box.appendChild(nm);
+  if(!i){box.appendChild(frEl('div','ppn','Level, gear and stats are not available. This player may be on an older version.'));return}
+  box.appendChild(frEl('div','ppn','Level '+i.lv+' / '+PET_LV_CAP[p.c]));
+  const ch=frEl('div','ppch'),lbl={atk:'ATK',hp:'HP',def:'DEF',acc:'accuracy',eva:'evasion'},d=v=>Math.round(v*10)/10,max=Math.floor(PET_BD_MAX/PET_BD_STEP);box.appendChild(ch);
+  ch.appendChild(frEl('span','','Bond '+'\u2665'.repeat(i.bd)+'\u2661'.repeat(max-i.bd)));
+  (PET_PAIR[p.s]||[]).forEach((st,n)=>ch.appendChild(frEl('span','','+'+d(i.st[n])+(PET_FLAT[st]&&st!=='eva'?'':'%')+' '+lbl[st])));
+  ch.appendChild(frEl('span','','Hits '+d(i.hit)+'% ATK / '+i.iv+' s'));
+  if(petMountable(p.s,p.c))ch.appendChild(frEl('span','','Ride +'+Math.round((mountSpdFor(p.s,p.c)-1)*100)+'% speed'));
+  const tb=frEl('div','pptb');box.appendChild(tb);
+  for(const c of ['','Gear','Upg.','All'])tb.appendChild(frEl('b','',c));
+  ['Attack','Stats','Cooldown','Speed','Pet EXP'].forEach((n,r)=>{tb.appendChild(frEl('span','',n));for(let c=0;c<3;c++){const v=i.tb[r*3+c];tb.appendChild(frEl('span',c===2?'all':'',v?(r===2?'-':'+')+d(v)+'%':'\u2013'))}});
+  box.appendChild(frEl('div','pph','Pet gear'));
+  PET_EQ.forEach((e,n)=>{const g=i.gr[n],row=frEl('div','ppk',g?RAR[g[0]].n+' Pet '+e.n+' (G'+g[1]+')'+(g[2]?' +'+g[2]:''):e.n+': empty');if(g)row.style.color=RAR[g[0]].c;box.appendChild(row)});
+  const sks=PET_SK[p.s]||[];
+  if(sks.length){box.appendChild(frEl('div','pph','Skills'));
+    for(const sk of sks){const got=i.lv>=sk.lv,row=frEl('div','ppk'+(got?'':' lock')),b=frEl('b','',sk.n+' ');b.style.color=sk.col;row.append(b,frEl('span','',petSkDesc(sk,p.c)));box.appendChild(row)}}
+  box.scrollTop=scroll;
+}
+makeDrag($('ppet'),'h4');
 function pgRender(){
   const box=$('pgear'),q=NET.peers.get(PG.id);
   if(PG.id<0||!q){box.hidden=true;box.innerHTML='';PG.id=-1;return}
@@ -375,13 +419,14 @@ function pgRender(){
     d.appendChild(t);body.appendChild(d)};
   for(const k of PG_ORDER){
     const g=GEAR.find(z=>z.k===k),o=q.eq&&q.eq[k],gems=q.eq&&q.eq.gm&&q.eq.gm[k];
-    if(o){n++;add({ic:ICONS[k](RAR[o.r].c),cls:RAR[o.r].cls||'rare',name:gearName(g,o),lv:o.lv,col:RAR[o.r].c,sub:RAR[o.r].n+' \u00b7 Grade '+o.g+' \u00b7 '+g.n,set:o.set|0,stats:pgStats(o.st,o.lv,g),gems})}
+    if(o){n++;add({ic:ICONS[k](RAR[o.r].c),cls:RAR[o.r].cls||'rare',name:gearName(g,o),lv:o.lv,col:RAR[o.r].c,sub:RAR[o.r].n+' \u00b7 Grade '+o.g+' \u00b7 '+g.n,set:o.set|0,stats:pgStats(o.st,o.lv,g,o.g),gems})}
     else if(k==='wpn'&&q.wlv>0){n++;add({ic:ICONS.blade('#ffc43d'),cls:'epic',name:'Primary Weapon (Blade)',gems,lv:q.wlv,col:'#ffc43d',sub:'Starting blade \u00b7 forge level +'+q.wlv,stats:corePctArr(GQ.wpn,forgeFrac(q.wlv),q.wlv)})}
     else if(k==='robe'&&q.alv>0){n++;add({ic:ICONS.robe('#ffc43d'),cls:'epic',name:'Robe',gems,lv:q.alv,col:'#ffc43d',sub:'Starting robe \u00b7 forge level +'+q.alv,stats:corePctArr(GQ.robe,forgeFrac(q.alv),q.alv)})}
     else add({slotLetter:g.ic,name:g.n,sub:'Empty',gems});
   }
   body.append(...pgSetBoxes(q));
-  pw.textContent='\u26A1 Power '+peerPower(q).toLocaleString();
+  if(q.pet){const b=frBtn('\u{1F43E} View pet','','See the summoned pet',()=>ppOpen(q));b.className='btn ppbtn';box.insertBefore(b,body)}
+  pw.textContent='\u26A1 Power '+(peerPower(q)?peerPower(q).toLocaleString():'?');
   sub.textContent='Lv. '+q.lvl+(cls?' \u00b7 '+cls.n:'')+' \u00b7 HP '+q.mh.toLocaleString()+' \u00b7 '+n+'/'+PG_ORDER.length+' equipped'+pgSetLine(q);
   body.scrollTop=scr;
 }
@@ -412,14 +457,15 @@ makeDrag($('mgear'),'h4');
 let tgActKey='';
 function tgActRender(t){
   const box=$('tgAct');
-  if(!t||DUEL){if(tgActKey){tgActKey='';box.classList.remove('on');box.innerHTML=''}return}
+  if(!t||DUEL||pvpFight()){if(tgActKey){tgActKey='';box.classList.remove('on');box.innerHTML=''}return}
   const inP=PARTY.ids.has(t.id),isF=frIs(t.name),sent=FR.out.some(n=>n.toLowerCase()===t.name.toLowerCase());
   const canCl=!!CL.c&&!clIs(t.name)&&!CL.out.some(n=>n.toLowerCase()===t.name.toLowerCase());
-  const key=[t.id,inP,isF,sent,canCl,PARTY.m.length,PVPLVL,inTown()].join('|');
+  const key=[t.id,inP,isF,sent,canCl,PARTY.m.length,PVPLVL,inTown(),!!t.pet].join('|');
   if(key===tgActKey)return;
   tgActKey=key;box.innerHTML='';box.classList.add('on');
   const mk=(txt,cls,fn)=>{const b=document.createElement('button');b.type='button';b.className=cls;b.textContent=txt;b.addEventListener('click',e=>{e.stopPropagation();fn()});b.addEventListener('pointerdown',e=>e.stopPropagation());box.appendChild(b)};
   mk('\u{1F50D} Inspect','',()=>pgOpen(t));
+  if(t.pet)mk('\u{1F43E} Pet','',()=>ppOpen(t));
   if(!inP)mk('\u2694 Attack','atk',()=>startPvp(t));
   if(MP)mk('\u{1F93A} Duel','',()=>netSend({t:'chat',m:'/duel '+t.name})); /* challenges, or accepts their challenge (duel.go) */
   if(MP)mk('\u{1F4CB} Record','',()=>netSend({t:'chat',m:'/duel record '+t.name})); /* v5_647 */
@@ -599,8 +645,8 @@ function netMsg(m){
       if(t){say(t,'#9fdbe8',6500);if(o&&!o.dead){pop(o.x,o.y-o.r-56,t,'#8fb4ee',17);ring(o.x,o.y,200,'#9fdbe8','whirl');spark(o.x,o.y,'#9fdbe8',34,260,.8,3.2)}shake=Math.max(shake,.5);SFX('levelup')}}break;
     case 'o':if(ores[m.i])ores[m.i].cd=+m.cd||30;break;
     case 'pj':{const i=m.p;if(i&&i.id!==NET.id&&MP){NET.peers.set(i.id,mkPeer(i));say(String(i.n)+' entered the world.','#34e6a4')}break}
-    case 'pl':{const q=NET.peers.get(m.id);if(q){NET.peers.delete(m.id);say(q.name+' left.','#8d9aa2');if(PG.id===m.id)pgClose()}break}
-    case 'pi':{const i=m.p,q=i&&NET.peers.get(i.id);if(q){q.sk=i.sk|0;q.lvl=clamp(i.lv|0,1,MAXLV);q.wlv=i.wl|0;q.alv=i.al|0;q.mh=Math.max(1,i.mh|0);{const pk=petKeyClean(i.pt);if(pk!==q.pet){q.pet=pk;q.pf=null}}if(i.eq!==undefined){q.eq=eqClean(i.eq);if(PG.id===q.id)pgRender()}}break}
+    case 'pl':{const q=NET.peers.get(m.id);if(q){NET.peers.delete(m.id);say(q.name+' left.','#8d9aa2');if(PG.id===m.id)pgClose();if(PPW.id===m.id)ppClose()}break}
+    case 'pi':{const i=m.p,q=i&&NET.peers.get(i.id);if(q){q.sk=i.sk|0;q.lvl=clamp(i.lv|0,1,MAXLV);q.wlv=i.wl|0;q.alv=i.al|0;q.mh=Math.max(1,i.mh|0);{const pk=petKeyClean(i.pt);if(pk!==q.pet){q.pet=pk;q.pf=null}}if(i.eq!==undefined){q.eq=eqClean(i.eq);if(PG.id===q.id)pgRender()}if(PPW.id===q.id)ppRender()}break}
     case 'fx':if(MP)playFx(m);break;
     case 'pvp':break; /* v5_158 the 30 s flag is gone (PvP modes) */
     case 'pvpno':say(String(m.r||'PvP not allowed here.'),'#8d9aa2');break;
@@ -618,6 +664,7 @@ function netMsg(m){
       const a=NET.peers.get(m.i|0);if(a){a.swing=.2}
       let pd=Math.max(1,m.d|0);
       if(P.cls===2&&a&&dist(a.x,a.y,P.x,P.y)<=IG_GUARD_R)pd=Math.max(1,Math.round(pd*(1-IG_GUARD*(1-pvpDom(a.lv))))); /* v5_87 Iron Guardian: melee-range guard */
+      if(a)PVP_AT=performance.now();
       DUEL_HIT=DUEL!==0&&(m.i|0)===DUEL&&Date.now()<DUEL_END;
       hurtPlayer(pd,true,(a&&a.lv)||P.lvl,null,!!m.c);
       DUEL_HIT=false;

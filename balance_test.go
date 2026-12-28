@@ -17,13 +17,12 @@ func TestPvpClassBalance(t *testing.T) {
 	}
 	re := regexp.MustCompile(`"t":"phurt","d":(\d+)`)
 	for cls := 0; cls < 5; cls++ {
-		k := pvpMatchMul(100, cls, b.cls)
 		for orb, o := range []float64{1, pvpSpiritMul} {
 			a.cls, a.tokens = cls, 60
 			drain(b)
 			h.onMsg(a, []byte(`{"t":"phit","i":2,"d":1000000,"orb":`+strconv.Itoa(orb)+`}`))
 			m := re.FindStringSubmatch(drain(b))
-			want := int(1000*pvpHitCap*k*o + .5)
+			want := int(1000*pvpHitCap*o + .5) // v5_780: the cap comes after the class multiplier
 			if m == nil || m[1] != strconv.Itoa(want) {
 				t.Fatalf("class %d orb %d: got %v, want %d", cls, orb, m, want)
 			}

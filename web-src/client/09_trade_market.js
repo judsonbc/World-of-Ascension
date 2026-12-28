@@ -18,7 +18,7 @@ function trGems(){const out=[];for(const c in P.gems||{})for(const v of new Set(
 const trGr=it=>it.gem?'':' (G'+it.g+')';
 const trPieces=m=>m.u.length+Object.values(m.gm).reduce((a,b)=>a+b,0);
 function trDrop(it){if(it.gem){const a=P.gems&&P.gems[it.gem],i=a?a.indexOf(it.v):-1;if(i>=0){a.splice(i,1);if(!a.length)delete P.gems[it.gem]}return}const A=it.pg?P.petBag:bagArr(),i=A.indexOf(it);if(i>=0)A.splice(i,1)}
-const trStat=it=>it.gem?GEMS[it.gem.slice(0,-1)]+' +'+it.v+'%':it.pg?petGrTxt(it):statTxt(it.st,0,null);
+const trStat=it=>it.gem?GEMS[it.gem.slice(0,-1)]+' +'+it.v+'%':it.pg?petGrTxt(it):statTxt(it.st,0,null,it.g);
 const trQ=(u)=>trAll().concat(trGems()).find(x=>x.u===u);
 const trOut=it=>{if(it.gem)return{gem:it.gem,v:it.v};if(it.pg)return{pg:1,slot:it.slot,s:it.s,g:it.g,r:it.r,st:it.st,up:it.up|0};const o={slot:it.slot,g:it.g,r:it.r,st:it.st};if(it.set>0)o.set=it.set;return o}; /* v5_487 the set tag travels with the piece */
 function trSan(o){ /* an item that came from another player / the server: rebuilt field by field, exactly like a save is loaded */

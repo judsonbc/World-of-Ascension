@@ -2,11 +2,18 @@
 const el={hp:$('hp'),qi:$('qi'),xp:$('xp'),tg:$('tg'),tgHp:$('tgHp')};
 /* v5_736 the HUD and stats window show psVal(), the same PS the change pop-up, inspect, raids and clans use */
 /* v5_510 PS for the clan requirement = the HUD Power without the temporary ATK buff (the same number other players see when they inspect you). The server stores what the client reports, like max HP / DEF. */
-/* v5_717 PS counts every stat: ATK is raised by the offence stats, DEF + HP by the survival stats.
-   The number is the % of PS one point of that stat is worth (tune freely). Base values and temporary buffs are left out. */
-const psOff=()=>.8*(gearStat('crit')+(CLB[P.cls].crit||0)*100)+.2*cdbVal()+.8*gearStat('aspd')+.5*(accVal()-ACC_BASE)+.2*babVal()+.3*pabVal()+.5*mabVal()+.4*bsaVal()+2*qrgVal();
-const psDef=()=>.8*(evaVal()-EVA_BASE)+.2*cevVal()+.2*cdrVal()+.2*bdrVal()+.3*pdrVal()+.5*mdrVal()+.4*bsdVal()+.3*Math.min(25,gearStat('spd'));
-const psVal=()=>Math.round(Math.round(atkVal()/(1+(P.bfT>0?P.bf:0)))*6*(1+psOff()/100)+(defVal()*4+maxHp()*.25)*(1+psDef()/100));
+/* v5_775 PS = damage x toughness, the way combat works (tested with tools/ps_sim.py): 1.5 x sqrt(DPS x effective HP) x a level factor.
+   DPS = ATK x average crit x PvP damage bonus x attacks per second. Effective HP = max HP / share of a hit you really take (DEF, evasion, PvP reduction, crit EVA / crit reduction,
+   against a standard attacker with 50% crit at 250%). Monster-only stats and temporary buffs are not counted. KEEP EQUAL TO riftGearlessPS in rift.go. */
+const PS_K=1.5,PS_LV=.0018;
+function psCalc(o){
+  const dps=o.atk*(1+o.crit*(o.cm-1))*(1+o.pab/100)*(1+Math.min(60,o.aspd)/100)/.55;
+  const rc=.5,rm=2.5,t=o.cev/100,hit=t*rm/CRIT_MUL+(1-t)*rm*(1-(1-1/CRIT_MUL)*o.cdr/100);
+  const taken=(1-defRedAt(o.def,o.lv))*(1-o.eva/100)*(1-o.pdr/100)*(1-rc+rc*hit)/(1-rc+rc*rm);
+  return Math.round(PS_K*Math.sqrt(dps*o.hp/taken)*Math.exp(PS_LV*(o.lv-1000)));
+}
+const psVal=()=>psCalc({lv:P.lvl,atk:atkVal()/(1+(P.bfT>0?P.bf:0)),crit:Math.min(.75,critChance()-(P.ceT>0?.25:0)),cm:critMul(),pab:pabVal(),aspd:gearStat('aspd'),
+  def:defVal(),hp:maxHp(),eva:evaVal(),cev:cevVal(),cdr:cdrVal(),pdr:pdrVal()});
 /* v5_716 PS change pop-up: looks at PS a few times a second, so every cause is caught (gear, gems, forge, pet, level ...) */
 let psLast=null,psWait=0,psSum=0,psHide=0,psBuff=false;
 setInterval(()=>{

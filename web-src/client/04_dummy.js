@@ -26,27 +26,27 @@ function dummyStats(m){ /* follows your level, so DEF and hit chance stay those 
 const dummyRegen=lv=>1+lv*.15;
 function dummyRefill(){const m=DUMMY;if(m){m.hp=m.maxhp;m.ko0=0;m.koT=0;m.rt=0}}
 function dummyReset(){dummyRefill();dpsReset()}
-/* v5_660 DUEL SIMULATION: a hit on a copied player goes through the same steps as a real PvP hit. KEEP EQUAL TO the "phit" case, defRed, pvpGap and pvpMatch in game.go,
+/* v5_660 DUEL SIMULATION: a hit on a copied player goes through the same steps as a real PvP hit. KEEP EQUAL TO the "phit" case, defRed and pvpMatch in game.go,
    and to the 'phurt' message (08_network_social.js) and hurtPlayer (02_combat.js) on the victim's side. Not simulated: their skills, shields, heals and attacks. */
 const DUEL_MATCH_LV=[30,100,200,300,600,1000];
 const DUEL_MATCH=[[[1,1.231,1.742,1.434,0.939],[0.812,1,1.609,1.166,0.881],[0.574,0.621,1,0.934,0.628],[0.697,0.858,1.07,1,0.782],[1.065,1.135,1.592,1.28,1]],[[1,0.945,1.435,1.407,0.892],[1.058,1,1.553,1.392,0.968],[0.697,0.644,1,0.848,0.941],[0.711,0.718,1.179,1,0.871],[1.121,1.033,1.063,1.148,1]],[[1,1.443,1.223,1.058,0.709],[0.693,1,1.29,0.764,0.543],[0.818,0.775,1,0.894,0.89],[0.945,1.309,1.119,1,0.78],[1.41,1.842,1.124,1.282,1]],[[1,1.653,1.316,0.888,0.764],[0.605,1,1.104,0.663,0.526],[0.76,0.906,1,0.923,0.973],[1.126,1.508,1.084,1,0.782],[1.309,1.902,1.028,1.279,1]],[[1,1.158,1.279,1,0.915],[0.864,1,1.235,0.829,0.758],[0.782,0.81,1,1.007,1],[1,1.206,0.993,1,1.059],[1.093,1.32,1,0.944,1]],[[1,1.314,1.477,0.971,1.511],[0.761,1,1.194,0.552,0.739],[0.677,0.837,1,0.82,1],[1.03,1.812,1.22,1,1.494],[0.662,1.353,1,0.669,1]]];
 function dummyMatchMul(lv,a,v){
   let i=0;while(i<DUEL_MATCH_LV.length-2&&lv>DUEL_MATCH_LV[i+1])i++;
   const f=clamp((lv-DUEL_MATCH_LV[i])/(DUEL_MATCH_LV[i+1]-DUEL_MATCH_LV[i]),0,1);
-  return DUEL_MATCH[i][a][v]*(1-f)+DUEL_MATCH[i+1][a][v]*f;
+  return Math.pow(DUEL_MATCH[i][a][v]*(1-f)+DUEL_MATCH[i+1][a][v]*f,.21); /* = pvpMatchSoft in game.go */
 }
 function dummyDuelStats(c){ /* everything that depends on who attacks (you) and who is hit (them) */
   let gap=P.lvl-c.lv,eff=P.lvl;if(gap>PVP_MAX_GAP){gap=PVP_MAX_GAP;eff=c.lv+PVP_MAX_GAP}
-  const cs=clamp(gap/PVP_CAP_GAP,0,1),g=eff-c.lv,pg=g>0?Math.max(.5,1/(1+g*.01)):Math.min(1.25,1-g*.005);
+  const cs=clamp(gap/PVP_CAP_GAP,0,1);
   const D=clamp(Math.min(P.lvl-c.lv,PVP_MAX_GAP)/PVP_CAP_GAP,0,1),a=clamp(P.cls,0,4),v=clamp(c.cls,0,4);
-  return{D,lethal:gap>=500,gapF:pg+(1-pg)*cs,defRed:Math.min(.75,c.df/(c.df+10+eff*3)),cap:.1+.9*cs,match:dummyMatchMul(P.lvl,a,v),
+  return{D,lethal:gap>=500,defRed:Math.min(.75,c.df/(c.df+10+eff*3)),cap:.2+.8*cs,match:dummyMatchMul(P.lvl,a,v),
     dodge:Math.max(0,c.eva-Math.max(0,P.lvl-c.lv)*EVA_LV_PEN)/100*(1-D),cev:c.cev/100*(1-D),cdr:c.cdr/100*(1-D),pdr:c.pdr/100*(1-D)};
 }
 function dummyRoll(c,dmg,crit,orb,near){ /* one hit: the damage they would take, 0 = dodged */
   const s=dummyDuelStats(c);
   let d=clamp(Math.max(1,Math.round(dmg*(1+pabVal()/100))),1,1e12);
-  d=Math.round(d*PVP_MULT*(1-s.defRed)*s.gapF);
-  if(s.lethal)d=Math.max(d,c.mh);else{d=Math.min(d,Math.round(c.mh*s.cap));d=Math.round(d*s.match*(orb?.2:1))}
+  d=Math.round(d*PVP_MULT*(1-s.defRed));
+  if(s.lethal)d=Math.max(d,c.mh);else{d=Math.round(d*s.match*(orb?.3:1));d=Math.min(d,Math.round(c.mh*s.cap*(orb?.3:1)*(crit?CRIT_MUL:1)))}
   d=Math.max(1,d);
   if(c.cls===2&&near)d=Math.max(1,Math.round(d*(1-IG_GUARD*(1-s.D))));
   if(rnd()<s.dodge)return 0;

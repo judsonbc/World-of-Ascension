@@ -431,7 +431,10 @@ function rollGear(q,g,f,r,sid){ /* v5_487 sid = set id (1-15) for a set piece */
   for(let i=0;i<A.ex&&pool.length;i++){const k=pool.splice(Math.floor(rnd()*pool.length),1)[0];st[k]=rd1(g*STATBASE[k]*.7*roll())}
   const it={slot:q.k,g,r,st,col:A.c};if(sid>0&&setOk(sid))it.set=sid|0;return it;
 }
-const gearScore=o=>{let v=0;for(const k in o.st)v+=o.st[k]/(STATBASE[k]||SPECIAL[k]||1);return v};
+/* v5_779 late-game gear: ATK / HP / DEF rolled on a piece count x GEAR_GRADE_K[grade]. Applied when the stat is read, so items players already own (worn, bag, warehouse, market) are covered without converting saves. */
+const GEAR_GRADE_K=[1,1,3.6,3.6,3.7,3.8,4.25,4.7,5,5.35,5.7,6,6,6,6,6];
+const gFlat=(k,v,g)=>FLAT_STATS[k]?v*GEAR_GRADE_K[clamp(g|0,0,GEAR_GRADE_K.length-1)]:v;
+const gearScore=o=>{let v=0;for(const k in o.st)v+=gFlat(k,o.st[k],o.g)/(STATBASE[k]||SPECIAL[k]||1);return v};
 /* old saves have no rolled stats: they become Common items with the old fixed stats */
 function fixGear(o,q){if(o.g>0&&(!o.st||typeof o.st!=='object')){o.r=0;o.st={};for(const k of Object.keys(q.st))o.st[k]=o.g*q.st[k][0]}if(!(o.r>=0&&o.r<RAR.length))o.r=0;if(!o.st)o.st={};addQrg(o,q)}
 /* v5_143 old rings / necklaces have no Qi regen: give them the mid roll of their rarity for their grade (forge level adds on top by itself) */
@@ -469,7 +472,7 @@ const forgeP=k=>flatForgePct(k,q=>P.gear[q.k]);
 const GQ={};for(const q of GEAR)GQ[q.k]=q;
 /* forge % text of the Blade / Robe (core slots) for a curve fraction */
 const corePctArr=(q,fr,lv)=>{const b=k=>lv==null?'':'+'+fg2(forgeBase(q,k,lv))+' '+k.toUpperCase()+', ';return q.k==='wpn'?[b('atk')+'+'+fg2(slotFlatPctF(q,'atk',fr)*100)+'% ATK']:[b('def')+'+'+fg2(slotFlatPctF(q,'def',fr)*100)+'% DEF',b('hp')+'+'+fg2(slotFlatPctF(q,'hp',fr)*100)+'% HP']}; /* lv given: also the flat forge baseline */
-function gearStat(key){let v=0;for(const q of GEAR){const o=P.gear[q.k],a=q.st[key];if(q.core||o.g>0)v+=forgeBase(q,key,o.lv);if(o.g>0){v+=o.st[key]||0;if(a&&!FLAT_STATS[key])v+=forgeEff(o.lv)*a[1]}}return v+setStat(key)} /* v5_487 + set bonuses */ /* v5_148 ATK / HP / DEF forge is a % (forgeP), the other stats keep a per-level add */
+function gearStat(key){let v=0;for(const q of GEAR){const o=P.gear[q.k],a=q.st[key];if(q.core||o.g>0)v+=forgeBase(q,key,o.lv);if(o.g>0){v+=gFlat(key,o.st[key]||0,o.g);if(a&&!FLAT_STATS[key])v+=forgeEff(o.lv)*a[1]}}return v+setStat(key)} /* v5_487 + set bonuses */ /* v5_148 ATK / HP / DEF forge is a % (forgeP), the other stats keep a per-level add */
 const gearName=(q,o)=>RAR[o.r|0].n+' '+TIER[o.g-1]+' '+q.n+(o.set>0&&setOk(o.set|0)?' ('+SETS[o.set-1].n+')':''); /* v5_487 set pieces carry their set name */
 const critChance=()=>Math.min(.75,.15+P.lvl*.0001+gearStat('crit')/100+(CLB[P.cls].crit||0)+(P.ceT>0?.25:0));
 const atkCd=()=>.55/(1+Math.min(60,gearStat('aspd'))/100);
@@ -523,7 +526,7 @@ const critMul=()=>CRIT_MUL+cdbVal()/100;
    Bash ATK DMG boost  +% damage on basic attacks (+0.05% per level).
    Bash DMG reduction  -% damage from monster hits - monsters strike with basic attacks (+0.03% per level, cap BDR_CAP).
    PvP ATK DMG boost   +% damage you deal to players, basic attacks and skills (+0.03% per level).
-   PvP DMG reduction   -% damage you take from players (+0.03% per level, cap PDR_CAP). The server still caps a single PvP hit at 10% of max HP. */
+   PvP DMG reduction   -% damage you take from players (+0.03% per level, cap PDR_CAP). The server still caps a single PvP hit at 20% of max HP (more for crits). */
 const BAB_PER_LV=.05,BDR_PER_LV=.03,PAB_PER_LV=.03,PDR_PER_LV=.03,BDR_CAP=75,PDR_CAP=75; /* v5_96 BDR_CAP 75 */
 const babVal=()=>P.lvl*BAB_PER_LV+gearStat('bab');
 const bdrVal=()=>Math.min(BDR_CAP,P.lvl*BDR_PER_LV+gearStat('bdr'));
@@ -546,7 +549,10 @@ const monEva=m=>(m.boss?8:4)+Math.min(30,Math.max(0,m.lvl-P.lvl)*1.5);
 const hitChance=m=>clamp((accVal()-monEva(m))/100,ACC_MIN_HIT,1);
 const EXP_LV_MULT=2; /* base EXP is multiplied by level x this value (set to 0 for the original curve) */
 const EXP_NEED_K=.5; /* EXP needed per level is multiplied by this (1 = previous curve, .5 = half) */
-const expNext=()=>Math.max(1,Math.round(EXP_NEED_K*(EXP_LV_MULT?P.lvl*EXP_LV_MULT:1)*40*Math.pow(P.lvl,1.45)*(1+Math.max(0,P.lvl-100)/150)));
+const expBase=()=>Math.max(1,Math.round(EXP_NEED_K*(EXP_LV_MULT?P.lvl*EXP_LV_MULT:1)*40*Math.pow(P.lvl,1.45)*(1+Math.max(0,P.lvl-100)/150)));
+/* v5_776 harder levelling: the level bar is expBase() x EXP_HARD. The multiplier rises from 1 at level 1 to the full value at level EXP_HARD_LV, so new players are not stuck. Pet EXP still uses expBase(). */
+const EXP_HARD=5,EXP_HARD_LV=20;
+const expNext=()=>Math.round(expBase()*(1+(EXP_HARD-1)*Math.min(1,(P.lvl-1)/(EXP_HARD_LV-1))));
 P.hp=maxHp();
 
 let auto=false,started=false,time=0;
@@ -781,6 +787,9 @@ for(let i=0;i<64;i++)motes.push({x:Math.random(),y:Math.random(),ph:Math.random(
    HP  : old base (28+24*lvl) is multiplied by (1 + lvl*MON_HP_PER_LV)  -> +0.5% per level
    DEF : (MON_DEF_BASE + lvl*MON_DEF_PER_LV), bosses x BOSS_DEF_MUL. Damage taken = dmg * (1 - def/(def + MON_DEF_K + YOUR level*MON_DEF_K_PER_LV)) * level-gap factor */
 const MON_ATK_BIG_LV=100,MON_ATK_BIG_MUL=1.5; /* v5_390 monsters / bosses of level 100+ hit 50% harder (keep equal to monAtkBigLv / monAtkBigMul in game.go) */
+/* v5_779 monsters are tougher to match the stronger gear (keep equal to monGearLv / monGearHp / monGearAtk in game.go) */
+const MON_GEAR_LV=[50,75,300,600,900],MON_GEAR_HP=[1,1.25,1.23,1.27,1.31],MON_GEAR_ATK=[1,1.18,1.16,1.19,1.22];
+function monGearK(t,l){const L=MON_GEAR_LV,n=L.length;if(l<=L[0])return t[0];for(let i=1;i<n;i++)if(l<=L[i])return t[i-1]+(t[i]-t[i-1])*(l-L[i-1])/(L[i]-L[i-1]);return t[n-1]}
 const MON_HP_PER_LV=.005,MON_DEF_BASE=6,MON_DEF_PER_LV=2.6,BOSS_DEF_MUL=1.5,MON_DEF_K=150,MON_DEF_K_PER_LV=3;
 /* monster DEF vs YOUR level (stronger monsters resist more, weaker players pierce less) x level-gap penalty when the monster is above you */
 /* LEVEL GAP DEFENSE: a monster above your level gets +5% DEF per level of gap (up to x4); one below you loses 1% per level (down to x0.6).
@@ -796,8 +805,8 @@ function monsterAt(x,y,boss,blv){
   const k=(boss?12:1)*(lvl>300?1+(lvl-300)*.02:1);
   return {x,y,hx:x,hy:y,t,lvl,boss:!!boss,name:boss?boss.n:t.n,col:boss?boss.c:t.c,
     r:boss?30:t.r,spd:boss?t.s*.8:t.s,
-    hp:Math.round((28+lvl*24)*k*(1+lvl*MON_HP_PER_LV)),maxhp:Math.round((28+lvl*24)*k*(1+lvl*MON_HP_PER_LV)),def:Math.round((MON_DEF_BASE+lvl*MON_DEF_PER_LV)*(boss?BOSS_DEF_MUL:1)),
-    atk:(3+lvl*2.1)*(boss?1.6:1)*(lvl>300?1+(lvl-300)*.02:1)*(lvl>=MON_ATK_BIG_LV?MON_ATK_BIG_MUL:1),exp:Math.round((8+lvl*5)*(1+Math.max(0,lvl-30)*.08)*(boss?12:1)),
+    hp:Math.round((28+lvl*24)*k*(1+lvl*MON_HP_PER_LV)*monGearK(MON_GEAR_HP,lvl)),maxhp:Math.round((28+lvl*24)*k*(1+lvl*MON_HP_PER_LV)*monGearK(MON_GEAR_HP,lvl)),def:Math.round((MON_DEF_BASE+lvl*MON_DEF_PER_LV)*(boss?BOSS_DEF_MUL:1)),
+    atk:(3+lvl*2.1)*(boss?1.6:1)*(lvl>300?1+(lvl-300)*.02:1)*(lvl>=MON_ATK_BIG_LV?MON_ATK_BIG_MUL:1)*monGearK(MON_GEAR_ATK,lvl),exp:Math.round((8+lvl*5)*(1+Math.max(0,lvl-30)*.08)*(boss?12:1)),
     aggro:boss?300:190,dead:false,respawn:0,cd:0,state:'idle',wt:rnd()*3,wx:0,wy:0,flash:0};
 }
 function levelAt(d){const w=W[curWorld],f=clamp((d-300)/(RIM-340),0,1);return w.lo+Math.round(f*(w.hi-w.lo))}
@@ -1019,7 +1028,7 @@ function load(){
   try{
     const s=JSON.parse(localStorage.getItem(saveKey())||'null');
     if(!s)return false;
-    P.lvl=Math.min(MAXLV,Math.max(1,s.lvl|0));P.exp=s.exp|0;P.coins=s.coins|0;P.ore=s.ore|0;P.wlv=s.wlv|0;P.alv=s.alv|0;applyLook(s.sk===undefined?(parseInt(localStorage.getItem(lookKey())||'0',10)||0):s.sk);
+    P.lvl=Math.min(MAXLV,Math.max(1,s.lvl|0));P.exp=Math.max(0,Math.floor(+s.exp||0));P.coins=s.coins|0;P.ore=s.ore|0;P.wlv=s.wlv|0;P.alv=s.alv|0;applyLook(s.sk===undefined?(parseInt(localStorage.getItem(lookKey())||'0',10)||0):s.sk);
     const gm=s.gv===GEAR_VER?()=>1:GEAR_OLD[s.gv]?gearMulFrom(s.gv):gearMul; /* older saves: rolled stats were on the old scale, bring them to the new one (v3 saves are already scaled, so only the ratio is applied) */
     if(s.gear&&typeof s.gear==='object')for(const q of GEAR){const o=s.gear[q.k];if(o){const t=P.gear[q.k];t.g=clamp(o.g|0,0,NW);t.lv=clamp(o.lv|0,0,FORGE_MAX);t.r=clamp(o.r|0,0,RAR.length-1);t.st={};delete t.set;if(setOk(o.set|0)&&t.r>=2)t.set=o.set|0;delete t.lk;if(o.lk&&t.g>0)t.lk=1;if(o.st&&typeof o.st==='object')for(const k in o.st)if(k in STATBASE||k in SPECIAL){const v=+o.st[k];if(v>=0&&v<1e6)t.st[k]=r2(v*gm(k))}fixGear(t,q)}}
     const parseGear=(arr,cap)=>{const out=[];if(Array.isArray(arr))for(const o of arr.slice(0,cap)){const q=o&&GEAR.find(z=>z.k===o.slot);if(!q)continue;const it={slot:q.k,g:clamp(o.g|0,1,NW),r:clamp(o.r|0,0,RAR.length-1),st:{}};if(o.st&&typeof o.st==='object')for(const k in o.st)if(k in STATBASE||k in SPECIAL){const v=+o.st[k];if(v>=0&&v<1e6)it.st[k]=r2(v*gm(k))}if(setOk(o.set|0)&&it.r>=2)it.set=o.set|0;if(o.lk)it.lk=1;addQrg(it,q);it.col=RAR[it.r].c;it.u=bagUid++;out.push(it)}return out};

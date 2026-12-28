@@ -232,7 +232,7 @@ function petAddBond(k,v){
 function petGainXp(n){
   const k=P.pet;if(!k||!(n>0)||!(petsObj()[k]>0))return;
   petAddBond(k,1);
-  const r=petAddUnits(k,n/Math.max(1,expNext())*PET_XP_SHARE*(1+petGrStat(k,'xp')/100));
+  const r=petAddUnits(k,n/expBase()*PET_XP_SHARE*(1+petGrStat(k,'xp')/100));
   if(r.to>r.from)petLvUp(k,r.from,r.to);
 }
 /* v5_602 PET FOOD (potion key 'pf' in P.pots, stock / shop / drops in 03_items_forge_bag.js + 02_combat.js): each one is PET_FOOD_U EXP units, the same units as petLvNeed(L) (4.5 at level 1, 53.5 at level 99),

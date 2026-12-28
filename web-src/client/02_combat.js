@@ -103,8 +103,8 @@ function dropGear(m){
   }
 }
 const fmtSt=(k,v)=>SPECIAL[k]?Math.round(v*100)/100:Math.round(v*10)/10;
-function statArr(st,lv,q){const a=[];for(const k of Object.keys(st)){const f=q&&q.st[k];if(f&&FLAT_STATS[k]){a.push('+'+fmtSt(k,st[k])+STAT_LBL[k]);const p=slotFlatPct(q,k,lv)*100;if(p>0)a.push('+'+fg2(p)+'% '+STAT_LBL[k].trim()+' (forge)');const fb=forgeBase(q,k,lv);if(fb>0)a.push('+'+fg2(fb)+STAT_LBL[k]+' (forge base)')}else a.push('+'+fmtSt(k,st[k]+(f?forgeEff(lv)*f[1]:0))+STAT_LBL[k])}return a}
-function statTxt(st,lv,q){return statArr(st,lv,q).join(', ')}
+function statArr(st,lv,q,g){const a=[];for(const k of Object.keys(st)){const f=q&&q.st[k];if(f&&FLAT_STATS[k]){a.push('+'+fmtSt(k,gFlat(k,st[k],g))+STAT_LBL[k]);const p=slotFlatPct(q,k,lv)*100;if(p>0)a.push('+'+fg2(p)+'% '+STAT_LBL[k].trim()+' (forge)');const fb=forgeBase(q,k,lv);if(fb>0)a.push('+'+fg2(fb)+STAT_LBL[k]+' (forge base)')}else a.push('+'+fmtSt(k,gFlat(k,st[k],g)+(f?forgeEff(lv)*f[1]:0))+STAT_LBL[k])}return a}
+function statTxt(st,lv,q,g){return statArr(st,lv,q,g).join(', ')}
 const BAG_CAP=300,WH_CAP=200;let bagUid=1; /* v5_759 bag holds 300 slots (was 100); the hub Warehouse holds 200 spare gear pieces */
 const bagArr=()=>P.bag||(P.bag=[]);
 const whArr=()=>P.wh||(P.wh=[]);
@@ -116,7 +116,7 @@ function takeGear(it){
   const q=GEAR.find(z=>z.k===it.slot),o=P.gear[q.k],nm=gearName(q,it),A=RAR[it.r];
   if(bagCount()<BAG_CAP){
     it.u=bagUid++;bagArr().push(it);lootIcon('g'+q.k+it.r,'&#10022;',1,it.col);
-    say('Stored '+nm+' in your bag ('+statTxt(it.st,0,null)+'). Open the bag to equip it.',it.col);bagLog('Stored '+nm,it.col);pop(P.x,P.y-36,nm,it.col,15);
+    say('Stored '+nm+' in your bag ('+statTxt(it.st,0,null,it.g)+'). Open the bag to equip it.',it.col);bagLog('Stored '+nm,it.col);pop(P.x,P.y-36,nm,it.col,15);
   }else{
     const ore=oreOf(it);P.ore+=ore;lootIcon('o','&#9670;',ore,'#7fe0ee');
     say('Bag full. Sold '+nm+' for '+ore+' ore.','#7fe0ee');bagLog('Bag full: sold '+nm+' \u2192 '+ore+' ore','#7fe0ee');
@@ -968,14 +968,17 @@ function foes(){ /* players I may hit right now: needs ATK Players Only, the Are
   const a=[];if(!MP||P.dead>0||inTown()||(PVPLVL<=0&&!CW.en.size&&!DUEL))return a;
   if(!(PVPMODE||curWorld===ARENA||(P.target&&P.target.isPl)))return a;
   for(const q of NET.peers.values())if(pvpOk(q))a.push(q);return a}
+/* v5_773 IN A PVP FIGHT the player action bar is hidden, like in a duel: while you attack a player, and until PVP_BAR_MS after the last hit given or taken */
+let PVP_AT=-1e9;const PVP_BAR_MS=5000,pvpFight=()=>!!(P.target&&P.target.isPl&&!P.target.dead)||performance.now()-PVP_AT<PVP_BAR_MS;
 let SPIRIT_HIT=false; /* true while a spirit's hit is applied */
 function hitPeer(q,dmg,crit){
   if(P.teleOn&&!teleCovers(q))return 0; /* v5_349 see hitMonster */
   if(!pvpOk(q))return 0;
   dmg=Math.max(1,Math.round(dmg*(1+pabVal()/100)));
+  PVP_AT=performance.now();
   netSend({t:'phit',i:q.id,d:dmg,cr:crit?1:0,orb:SPIRIT_HIT?1:0}); /* v5_645 orb = a spirit's hit (the server reduces it, see pvpSpiritMul) */
   spark(q.x,q.y,crit?'#ffd36b':'#ffb0a0',crit?10:5,160,.3,2.4);if(crit)shake=Math.max(shake,.4);SFX(crit?'crit':'hit');combatPing();
-  const est=Math.max(1,Math.round(dmg*PVP_MULT*(SPIRIT_HIT?.2:1)));if(P.lsT>0&&!sigBusy)sigLeech(est);
+  const est=Math.max(1,Math.round(dmg*PVP_MULT*(SPIRIT_HIT?.3:1)));if(P.lsT>0&&!sigBusy)sigLeech(est);
   return est; /* estimate (drain heal); the real number comes back from the server */
 }
 function sdp(q,x,fr){

@@ -674,10 +674,10 @@ function qCompleteStory(){ /* v5_392 a story quest is finished: coins, ore, the 
   if(d.last){
     ring(P.x,P.y,120,'#ffc43d');spark(P.x,P.y,'#ffffff',40,260,1,3.4,110);
     say(sd.chapter+' is finished. You earned the title '+sd.title+(QDEF[d.w]?'. Speak to '+d.giver+' about the seal.':'. Your story is complete.'),'#ffc43d',10000);
-    gainExp(Math.round(expNext()*.2));
+    gainExp(Math.round(expNext()*.05));
   }else{
     say(d.name+' is complete. Story item: '+d.item+'.','#9fe8c8',7000);
-    gainExp(Math.round(expNext()*.05));
+    gainExp(Math.round(expNext()*.01));
   }
   save();qHud();qRender();
 }
@@ -691,7 +691,7 @@ function qComplete(){
   giveEgg(null,qEggN(d.w));qGivePots(d);
   ring(P.x,P.y,120,'#ffffff');ring(P.x,P.y,80,nx.acc);spark(P.x,P.y,'#ffffff',40,260,1,3.4,110);
   say(d.name+' is complete! '+nx.n+' is open. You earned the title '+d.title+'.','#ffc43d',10000);
-  gainExp(Math.round(expNext()*.5));
+  gainExp(Math.round(expNext()*.1));
   save();qHud();qRender();
 }
 /* ---- admin / testing helpers (chat commands /questskip, /questdone in 09_chat_ui.js): ignore level, distance, costs and drops ---- */
