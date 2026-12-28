@@ -1242,6 +1242,9 @@ html.phone #forgeRes{padding:10px 24px}html.phone #forgeRes b{font-size:24px}htm
 .whgrid .bslot{width:46px;height:46px;aspect-ratio:auto;border-radius:6px}
 #whInfo{min-height:48px;padding:8px 10px;border:1px solid #2a4a7a;border-radius:8px;background:rgba(10,24,48,.7);display:flex;gap:12px;align-items:center;justify-content:space-between;flex-wrap:wrap}#whInfo small{display:block;color:var(--mist);margin-top:2px}
 #wh .bagbtns .btn{flex:1}
+#nest.gemonly .nesttabs{display:none}
+#bagTabs{display:flex;gap:6px;flex:0 0 auto}#bagTabs .btn,html.phone #bagTabs .btn{flex:1;min-height:30px;padding:3px 10px;font-size:13px}#bagTabs .btn.on{background:#ffc43d;color:#0d1114}
+.whtabs{display:flex;gap:6px;flex:0 0 auto}.whtabs .btn{flex:1}#wh .whtabs .btn.on{background:#ffc43d;color:#0d1114}#wh .whgrid .bslot svg{width:82%;height:82%}
 @media (max-width:640px){.whcols{flex-direction:column;overflow-y:auto}.whgrid{max-height:150px}}
 @media (orientation:landscape) and (max-height:520px){#wh .whwin{padding:8px;gap:5px}.whgrid{max-height:calc(100vh - 170px)}.whgrid .bslot{width:38px;height:38px}.whgrid{grid-template-columns:repeat(auto-fill,38px);grid-auto-rows:38px}.whnote{display:none}.whcols{flex-direction:row;overflow:hidden}}
 html.phone #wh.modal{padding:6px}
@@ -1335,6 +1338,10 @@ html.phone #shop .bagcard>.bagbtns{position:sticky;bottom:-10px;margin:0 -12px -
  html.phone #shop .bagcard>.bagbtns{grid-column:1/-1;grid-row:5}
 }
 :is(#bagInfo,#pgwInfo) small{display:block;color:var(--mist);margin-top:2px}
+/* v5_737 item descriptions: one fact per line */
+:is(#bagInfo,#pgwInfo,#whInfo) small{white-space:pre-line;line-height:1.45}
+#pgwInfo .pgcmp{display:flex;align-items:flex-start;gap:16px}#pgwInfo .pgcmp small,#pgwInfo .pgcmp .cmp{font-size:13px;line-height:1.45;margin-top:2px;gap:0}
+:is(#bagInfo,#pgwInfo,#whInfo) .cmp{flex-direction:column;flex-wrap:nowrap}:is(#bagInfo,#pgwInfo,#whInfo) .cmp div{flex-basis:auto}
 :is(#bag,#pgw) details summary{cursor:pointer;font-size:12px;color:var(--mist)}
 #bagRecent{display:flex;flex-direction:column;gap:2px;font-size:12px;max-height:72px;overflow:auto}
 
@@ -1588,6 +1595,22 @@ html:not(.phone) #bag.dleft .bwstage{height:clamp(360px,44vh,420px)}
 #gemSock .gswin>*{flex:none}#gemSock .gswin>.gslist{flex:1 1 auto}#gemSock .gslist>*{flex:none}
 #gemSock .gslist .btn{display:flex;align-items:center;justify-content:flex-start;text-align:left}
 html.phone #gemSock.modal{padding:8px}
+/* v5_734 warehouse on phones: compact buttons; a long item description scrolls so the buttons stay on screen */
+html.phone #wh .btn{min-height:30px;padding:4px 10px;font-size:12px;line-height:1.2}
+html.phone #wh #whInfo{gap:6px}
+html.phone #wh #whInfo>div{flex:1 1 100%;max-height:22vh;max-height:22dvh;overflow-y:auto}
+html.phone #wh #whInfo>.btn{flex:1}
+/* v5_735 landscape phones: item buttons sit to the RIGHT of the details, so they never cover Store all / Close; grids and details scroll */
+@media (orientation:landscape){
+ html.phone #wh .whwin{height:100%;overflow:hidden}
+ html.phone #wh .whcols{flex:1 1 0;min-height:0}
+ html.phone #wh .whgrid{flex:1 1 0;min-height:0;max-height:none}
+ html.phone #wh #whInfo{flex:0 0 auto;display:grid;grid-template-columns:minmax(0,1fr) 130px;align-items:center;gap:6px 10px;padding:6px 8px;min-height:0}
+ html.phone #wh #whInfo>span{grid-column:1/-1}
+ html.phone #wh #whInfo>div{grid-column:1;grid-row:1/span 2;max-height:30vh;max-height:30dvh;overflow-y:auto;-webkit-overflow-scrolling:touch;overscroll-behavior:contain}
+ html.phone #wh #whInfo>.btn{grid-column:2;width:100%}html.phone #wh #whInfo>.btn~.btn{grid-row:2}
+ html.phone #wh .bagbtns{flex:0 0 auto}
+}
 html.phone #gemSock .gswin{zoom:1;width:min(340px,100%);padding:8px;gap:4px;font-size:10.5px;overflow:hidden}
 html.phone #gemSock h2{margin:0;font-size:12.5px;line-height:1.25;letter-spacing:0}
 html.phone #gemSock .btn{min-height:28px;margin:0;padding:3px 8px;border-radius:7px;font-size:10.5px;font-weight:600;line-height:1.25;letter-spacing:0}
@@ -2014,7 +2037,7 @@ html.phone #bag .bwlv{left:66px}
       <button class="ic" id="bForge" type="button" title="Lotus Forge (O)">&#9874;<span class="lb">Forge</span></button>
       <button class="ic" id="bWorld" type="button" title="World Gate (G)">&#127760;<span class="lb">World</span></button>
       <button class="ic" id="bBook" type="button" title="Skill book (K)">&#128214;<span class="lb">Skills</span></button>
-      <button class="ic" id="bWare" type="button" title="Warehouse (H, in a hub)">&#128230;<span class="lb">Store</span></button>
+      <button class="ic" id="bWare" type="button" title="Warehouse (H, in a hub)">&#128230;<span class="lb">Warehouse</span></button>
       <button class="ic" id="bBag" type="button" title="Bag (B)">&#127890;<span class="lb">Bag</span></button>
       <button class="ic" id="bMap" type="button" title="Minimap (M)">&#9906;<span class="lb">Map</span></button>
       <button class="ic" id="bSkin" type="button" title="Wardrobe: skin, hair, outfit, headwear, aura (L)"><span>&#9786;</span><span class="lb">Look</span></button>
@@ -2032,11 +2055,13 @@ html.phone #bag .bwlv{left:66px}
         <button class="mn-it" type="button" data-p="bForge"><i class="mn-ic">&#9874;</i><span>Forge</span></button>
         <button class="mn-it" type="button" data-p="bWorld"><i class="mn-ic">&#127760;</i><span>World</span></button>
         <button class="mn-it" type="button" data-p="bBook"><i class="mn-ic">&#128214;</i><span>Skills</span></button>
-        <button class="mn-it" type="button" data-p="bWare"><i class="mn-ic">&#128230;</i><span>Store</span></button>
+        <button class="mn-it" type="button" data-p="bWare"><i class="mn-ic">&#128230;</i><span>Warehouse</span></button>
         <button class="mn-it" type="button" data-p="bBag"><i class="mn-ic">&#127890;</i><span>Bag</span></button>
         <button class="mn-it" type="button" data-p="bMap"><i class="mn-ic">&#9906;</i><span>Map</span></button>
         <button class="mn-it" type="button" data-p="bSkin"><i class="mn-ic">&#9786;</i><span>Look</span></button>
         <button class="mn-it" type="button" data-p="bNest"><i class="mn-ic">&#129370;</i><span>Nest</span></button>
+        <button class="mn-it" type="button" id="mnPetGear" title="Pet Gear Bag"><i class="mn-ic">&#128062;</i><span>Pet Gear</span></button>
+        <button class="mn-it" type="button" id="mnGem" title="Gem Combine"><i class="mn-ic">&#128142;</i><span>Gem Combine</span></button>
         <button class="mn-it" type="button" data-p="bTrade"><i class="mn-ic">&#8644;</i><span>Trade</span></button>
         <button class="mn-it" type="button" data-p="bMkt"><i class="mn-ic">&#9878;</i><span>Market</span></button>
         <button class="mn-it" type="button" data-p="bFr" data-b="frN"><i class="mn-ic">&#10084;</i><span>Friends</span><em class="mn-bd" hidden>0</em></button>
@@ -2244,6 +2269,7 @@ html.phone #bag .bwlv{left:66px}
             <div class="chip gold" title="Gold: premium currency. Exchange it for coins and ore at the Potion Merchant."><u></u><span class="cl">Gold</span><span id="gold">0</span></div>
             <div class="chip ore"><u></u><span class="cl">Ore</span><span id="ore">0</span></div>
           </div>
+          <div id="bagTabs"><button class="btn" id="bagTabI" type="button">Items</button><button class="btn" id="bagTabP" type="button">Pets</button><button class="btn" id="bagTabG" type="button">Gems</button></div>
           <div id="bagItems"></div>
           <div id="bagInfo"></div>
         </div>
@@ -2254,14 +2280,15 @@ html.phone #bag .bwlv{left:66px}
 
   <div class="modal" id="pgw" hidden>
     <div class="card panel bagwin">
-      <div id="pgwPets"></div>
       <div class="bwbody">
         <div class="bwhero">
           <div class="bwstage"><div id="pgwHead"><b id="pgwName"></b><span id="pgwDesc"></span></div><button id="pgwPet" type="button" aria-label="Selected pet"></button><div class="bwcol bwl" id="pgwEq"></div></div>
         </div>
         <div class="bwside">
           <div class="bagtop"><h2>Pet Gear Bag</h2><span id="pgwCnt"></span></div>
-          <div id="pgwCur"><div class="chip ore"><u></u><span class="cl">Ore</span><span id="pgwOre">0</span></div></div>
+          <div id="pgwCur"><div class="chip"><u></u><span class="cl">Coins</span><span id="pgwCoins">0</span></div><div class="chip ore"><u></u><span class="cl">Ore</span><span id="pgwOre">0</span></div></div>
+          <div id="pgwTabs"></div>
+          <div id="pgwPets"></div>
           <div id="pgwItems"></div>
           <div id="pgwInfo"></div>
         </div>
@@ -2272,10 +2299,11 @@ html.phone #bag .bwlv{left:66px}
 
   <div class="modal" id="wh" hidden>
     <div class="card panel whwin">
-      <div class="whhead"><h2>Warehouse</h2><span class="whnote">Private storage in your hub &middot; spare gear only</span></div>
+      <div class="whhead"><h2>Warehouse</h2><span class="whnote">Private storage in your hub &middot; gear, pet gear and gems</span></div>
+      <div class="whtabs"><button class="btn" id="whTabG" type="button">Gear</button><button class="btn" id="whTabP" type="button">Pet Gear</button><button class="btn" id="whTabM" type="button">Gems</button></div>
       <div class="whcols">
         <div class="whcol"><div class="bagtop"><h3>Warehouse</h3><span id="whCnt"></span></div><div class="whgrid" id="whGrid"></div></div>
-        <div class="whcol"><div class="bagtop"><h3>Bag (spare gear)</h3><span id="whBagCnt"></span></div><div class="whgrid" id="whBag"></div></div>
+        <div class="whcol"><div class="bagtop"><h3 id="whBagT">Bag (spare gear)</h3><span id="whBagCnt"></span></div><div class="whgrid" id="whBag"></div></div>
       </div>
       <div id="whInfo"></div>
       <div class="bagbtns"><button class="btn pri" id="whAll" type="button" title="Move every spare gear piece from the bag to the warehouse">Store all spare gear</button><button class="btn" id="whClose" type="button">Close</button></div>
@@ -2302,7 +2330,7 @@ html.phone #bag .bwlv{left:66px}
   <div class="modal" id="nest" hidden>
     <div class="card panel nestwin">
       <div class="bagtop"><h2>Pet Nest</h2><span id="nestCnt"></span></div>
-      <div class="nesttabs"><button class="btn" id="nTabG" type="button" style="order:9">Gems</button><button class="btn" id="nTabP" type="button">My Pets</button><button class="btn" id="nTabH" type="button">Hatch</button><button class="btn" id="nTabC" type="button">Combine</button><button class="btn" id="nTabA" type="button">Adventures</button></div>
+      <div class="nesttabs"><button class="btn" id="nTabP" type="button">My Pets</button><button class="btn" id="nTabH" type="button">Hatch</button><button class="btn" id="nTabC" type="button">Combine</button><button class="btn" id="nTabA" type="button">Adventures</button></div>
       <div id="nestBody"></div>
       <div class="bagbtns"><button class="btn" id="nestClose" type="button">Close</button></div>
     </div>
@@ -2371,12 +2399,13 @@ html.phone #bag .bwlv{left:66px}
 <style>#netWall{position:fixed;left:0;top:0;right:0;bottom:0;z-index:2147482000;display:flex;align-items:center;justify-content:center;background:rgba(6,8,11,.82);color:#e8e0ca;font-family:'Marcellus SC',Georgia,serif;opacity:0;transition:opacity .25s;pointer-events:none;text-align:center}#netWall[hidden]{display:none}#netWall.on{opacity:1;pointer-events:auto}#netWall .nb{width:min(80vw,340px)}#netWall .ng{width:54px;height:54px;margin:0 auto 18px;border-radius:50%;border:3px solid rgba(232,224,202,.18);border-top-color:#ff4b38;animation:nwspin 1s linear infinite}#netWall .nt{font-size:22px;letter-spacing:.04em;margin-bottom:8px}#netWall .ns{font-family:Figtree,system-ui,sans-serif;font-size:14px;color:#a9b4bb;line-height:1.4}@keyframes nwspin{to{transform:rotate(360deg)}}#pgw{z-index:30}#pgwPet{position:absolute;left:0;top:0;width:100%;height:100%;box-sizing:border-box;padding:0 0 0 46px;background:none;border:0;cursor:pointer}
 #pgwPet canvas{display:block;width:100%;height:100%}#pgwPet>svg{width:84%;height:84%}#pgw .bwcol{z-index:2}
 #pgw .bslot svg{width:82%;height:82%}
+#pgwTabs{display:flex;gap:4px;flex:0 0 auto}#pgw #pgwTabs .btn,html.phone #pgw #pgwTabs .btn{flex:1 1 0;min-width:0;min-height:28px;padding:2px 4px;font-size:12px;line-height:1.2}
+#pgw #pgwTabs .btn:first-child{flex:0 0 auto;white-space:nowrap;padding-left:6px;padding-right:6px}#pgw #pgwTabs .btn.on{background:#ffc43d;color:#0d1114}#pgw #pgwTabs .btn.none{opacity:.45}#pgw #pgwTabs .btn.none.on{opacity:1}
+#pgwPets>span{align-self:center;font-size:12px;color:#9fb0c8;min-height:38px;display:flex;align-items:center}
 #pgwPets{display:flex;gap:6px;overflow-x:auto;flex:0 0 auto;padding:2px 2px 6px;-webkit-overflow-scrolling:touch}
-#pgwPets button{position:relative;flex:none;width:52px;height:52px;padding:4px;border-radius:8px;border:1px solid #2a4a7a;background:rgba(10,24,48,.7);cursor:pointer}
-#pgwPets button.sel{border:2px solid #ffc43d;background:rgba(255,196,61,.16)}
-#pgwPets svg{width:100%;height:100%}
-#pgwPets b,#pgwPets i{position:absolute;font:700 9px var(--body);font-style:normal;line-height:1;text-shadow:0 1px 2px #000}
-#pgwPets b{left:3px;top:3px;color:#34e6a4}#pgwPets i{right:3px;bottom:3px;color:#fff}
+#pgwPets button{flex:none;width:52px;height:52px;aspect-ratio:auto}
+#pgwPets .q{font-size:9px}#pgwPets i{position:absolute;right:2px;top:2px;font:700 8px/1 var(--body);font-style:normal;color:#fff;text-shadow:0 1px 2px #000,0 0 2px #000;pointer-events:none}
+#pgwPets .pout{font-size:7px;padding:1px 3px}
 @media (orientation:landscape) and (max-height:520px){#pgwPets button{width:38px;height:38px;padding:2px}}
 #pgwHead{flex:0 0 auto;text-align:center;padding:2px 8px 6px}#pgwHead b{display:block;font-size:17px;color:#ffd36b}#pgwHead span{display:block;font-size:12px;line-height:1.35;color:#9fb0c8}
 html.phone #pgwHead{padding:0 4px 2px}html.phone #pgwHead b{font-size:12px}html.phone #pgwHead span{font-size:9.5px;line-height:1.2}
@@ -2401,6 +2430,19 @@ html.phone #pgw #pgwPet{padding-top:34px}html.phone #pgw #pgwHead{padding:3px 4p
 #pgw .bwcol .bslot{flex:0 1 auto;height:30%!important;max-height:56px;min-height:0;width:auto!important;aspect-ratio:1!important;margin:0 auto}
 #pgw.dleft .bwstage{min-height:200px!important}#pgw.dleft #pgwInfo{max-height:calc(100% - 208px)}
 html.phone #pgw .bwcol{top:42px!important}
+/* v5_749 pet gear slots stay round (same width and height); compact buttons in the Pet Nest and Pet Gear Bag on phones */
+#pgw #pgwEq .bslot{flex:0 0 auto;width:clamp(30px,11vmin,48px)!important;height:clamp(30px,11vmin,48px)!important;max-width:none!important;max-height:none!important;min-height:0!important;aspect-ratio:1!important;padding:0;border-radius:50%}
+html.phone #nest .btn,html.phone #pgw .btn{min-height:30px;padding:4px 10px;font-size:12px;line-height:1.2}
+html.phone #pgw #pgwInfo .bagact{gap:6px}
+/* v5_751 pet gear bag: the action buttons are pinned under the details; only the text above them scrolls */
+#pgw #pgwInfo{display:flex;flex-direction:column;flex-wrap:nowrap;justify-content:flex-start;align-items:stretch;gap:6px;overflow:hidden;flex:0 1 auto!important;min-height:96px}
+#pgw #pgwInfo>div:first-child{flex:0 1 auto;min-height:0;overflow-y:auto;-webkit-overflow-scrolling:touch;overscroll-behavior:contain}
+#pgw #pgwInfo>.bagact{flex:0 0 auto;flex-wrap:wrap;justify-content:flex-end}
+@media (max-width:640px){html:not(.phone) #pgw #pgwInfo{position:sticky;bottom:0;z-index:2;max-height:60vh;background:#0a1830}}
+/* v5_752 portrait phones: a taller pet box shows the whole pet and all three gear slots; the tile grid takes only the room the details leave */
+@media (orientation:portrait){html.phone #pgw .bwstage{flex:0 0 auto!important;height:clamp(210px,32vh,320px)!important;height:clamp(210px,32dvh,320px)!important;min-height:0!important}
+html.phone #pgw #pgwItems{flex:1 1 0;min-height:72px}
+html.phone #pgw #pgwInfo{max-height:44%!important}}
 /* v5_679 merged pet gear tiles */
 #nest .pgr{flex-wrap:wrap;align-items:stretch}
 #nest .pgr .pg{width:58px;height:62px;box-sizing:border-box;justify-content:space-between;cursor:pointer}
@@ -2422,6 +2464,27 @@ html.phone #nest .pwst{font-size:10px;gap:2px 3px}
 @media (min-width:600px){#nest .pwb{flex-wrap:nowrap}#nest .pwb .btn,html.phone #nest .pwb .btn{flex:0 0 auto;width:auto;white-space:nowrap}#nest .pwb .btn.ev,html.phone #nest .pwb .btn.ev{flex:0 1 auto;min-width:0;white-space:normal}#nest .pwb small{display:none}} /* Pet Food is already in the title bar */
 @media (min-width:600px) and (max-width:999px){#nest .pwb{gap:4px}#nest .pwb .btn,html.phone #nest .pwb .btn{padding:3px 7px;font-size:11px;letter-spacing:0}}
 #nest .pgr>.btn,html.phone #nest .pgr>.btn{flex:0 0 auto;width:auto;align-self:center;min-height:0;padding:6px 14px;font-size:12px;line-height:1.5;border-radius:6px}
+/* v5_760 short screens: the title row gives its space to the pet tabs and strip */
+@media (orientation:landscape) and (max-height:520px){#pgw .bwside .bagtop{display:none}#pgw .bwside{gap:3px!important}
+#pgw #pgwTabs .btn,html.phone #pgw #pgwTabs .btn{min-height:22px;padding:0 3px;font-size:11px;white-space:nowrap}#pgw #pgwPets{padding:0}#pgw #pgwPets button{width:32px;height:32px}#pgwPets>span{min-height:32px}
+#pgw #pgwCur{margin:0}#pgw #pgwCur .chip{padding:1px 8px}html.phone #pgw .bwside #pgwItems{min-height:40px}}
+@media (orientation:portrait) and (max-height:620px){html.phone #pgw .bwstage{height:180px!important}html.phone #pgw .bwside .bagtop{display:none}html.phone #pgw #pgwItems{min-height:40px}html.phone #pgw #pgwPets button{width:38px;height:38px;padding:2px}}
+/* v5_763 My Pets card: big 3D pet top left, bonus chips and stats side by side under it, everything else on the right */
+#nest .pwsd,html.phone #nest .pwsd{flex:0 0 46%;align-items:stretch;gap:8px}
+#nest .pwi{width:100%;height:clamp(150px,32vh,270px);height:clamp(150px,32dvh,270px);padding:0;overflow:hidden;display:flex;align-items:center;justify-content:center;background:radial-gradient(ellipse at 50% 85%,#2a4a86 0%,#14264a 45%,#0a1426 100%)}
+#nest .pwi canvas{display:block;width:100%;height:100%;touch-action:none;cursor:grab;user-select:none;-webkit-user-select:none}#nest .pwi canvas:active{cursor:grabbing}
+#pgwPet canvas,#bagStage.rot3{touch-action:none;cursor:grab;user-select:none;-webkit-user-select:none}#pgwPet canvas:active,#bagStage.rot3:active{cursor:grabbing}
+#pgwPet canvas{pointer-events:auto}
+#pgwRs,#bagRs,html.phone #pgw #pgwRs,html.phone #bag #bagRs{position:absolute;left:50%;transform:translateX(-50%);z-index:4;width:auto;min-height:0;padding:2px 8px;font-size:11px;line-height:1.5;border-radius:6px}
+#nest .pwi .pwfly,html.phone #nest .pwi .pwfly,#pgwFly,#bagFly,html.phone #pgw #pgwFly,html.phone #bag #bagFly{position:absolute;z-index:4;width:auto;min-height:0;padding:2px 12px;font-size:11px;line-height:1.5;border-radius:6px}
+#nest .pwi .pwfly,html.phone #nest .pwi .pwfly{left:6px;bottom:6px}#pgwFly{right:6px;bottom:6px}#bagFly{left:50%;transform:translateX(-50%);top:32px}#pgwFly[hidden],#bagFly[hidden]{display:none}
+#pgwRs{bottom:6px}#bagRs{top:6px}#pgwRs[hidden],#bagRs[hidden]{display:none}
+#nest .pwi{position:relative}#nest .pwi .pwrs,html.phone #nest .pwi .pwrs{position:absolute;right:6px;bottom:6px;width:auto;min-height:0;padding:2px 8px;font-size:11px;line-height:1.5;border-radius:6px}#nest .pwi svg{width:70%;height:70%}
+#nest .pwinfo{display:flex;flex-wrap:wrap;align-items:flex-start;gap:8px}
+#nest .pwinfo .pwch{flex:1 1 150px;min-width:0}
+#nest .pwinfo .pwst{flex:1 1 190px;width:auto}
+@media (min-width:600px){#nest .pwb{flex-wrap:wrap}}
+@media (max-width:599px){#nest .pwc{flex-direction:column;align-items:stretch}#nest .pwsd,html.phone #nest .pwsd{flex:none}}
 </style>
 <div id="netWall" hidden><div class="nb"><div class="ng"></div><div class="nt" id="nwT">Reconnecting…</div><div class="ns" id="nwS"></div></div></div>
   <div class="modal" id="title"><canvas id="wSky" aria-hidden="true"></canvas>
