@@ -7,7 +7,7 @@ const EGG_SPECIAL_CHANCE=20;                                    /* % chance a ha
 const PET_CLS=['F','E','D','C','B','A','S'],PET_CLS_COL=['#c4cdd2','#5aa9ff','#c07bff','#ff6a4a','#ffb02e','#4de3b0','#ff7ae0'],PET_CLS_SLOT=['cm','','pu','epic','leg','pa','ps'];
 const PET_UP=[20,16,12,8,4,2];                                    /* % chance to combine class i + class i into class i+1 (v5_482 x4: F>E 20, E>D 16, D>C 12, C>B 8, B>A 4, A>S 2; original 5 / 4 / 3 / 2 / 1 / .5) */
 const PET_SP=[{n:'Chicken',col:'#f3e6c4'},{n:'Dragon',col:'#f4b6cc'},{n:'Fairy',col:'#ff9ad5'},{n:'Phoenix',col:'#ff7a2a'},{n:'Tiger',col:'#ffb347'},{n:'Wolf',col:'#b9a38a'}];
-P.eggs=0;P.pets={};P.petLv={};P.petEv={};P.petBd={};P.petEq={};P.petBag=[];P.petGr={};P.petEx=[];P.petRc={};P.petAr={};P.pet=null;P.pf=null;P.mnt=false; /* P.pet = key of the summoned pet ('s:c') or null; P.pf = where it is (follows you) */
+P.eggs=0;P.pets={};P.petLv={};P.petEv={};P.petBd={};P.petEq={};P.petBag=[];P.petWh=[];P.gemW={};P.petGr={};P.petEx=[];P.petRc={};P.petAr={};P.pet=null;P.pf=null;P.mnt=false; /* P.pet = key of the summoned pet ('s:c') or null; P.pf = where it is (follows you) */
 let petComb=null; /* combine mode: {a:'s:c' first pet, b:'s:c' second pet or null} */
 const petKey=(s,c)=>s+':'+c,petParse=k=>{const a=k.split(':');return{s:a[0]|0,c:a[1]|0}};
 const petsObj=()=>P.pets||(P.pets={});
@@ -96,11 +96,11 @@ function doCombine(){
 }
 /* bag integration: items, tap handling, info panel */
 function petBagItems(a){
-  if(P.eggs>0)a.push({id:'egg',n:'Pet Egg',v:P.eggs,t:fmtQ(P.eggs),r:'pu',ic:ICONS.egg(),d:'Dropped by world bosses. Open the Pet Nest to hatch it: '+EGG_SPECIAL_CHANCE+'% a special pet (Dragon, Fairy, Phoenix, Tiger or Wolf, Class F), '+(100-EGG_SPECIAL_CHANCE)+'% a Chicken.',egg:1});
+  if(P.eggs>0)a.push({id:'egg',n:'Pet Egg',v:P.eggs,t:fmtQ(P.eggs),r:'pu',ic:ICONS.egg(),d:'Dropped by world bosses.\nHatch it in the Pet Nest.\n\nChances:\n'+EGG_SPECIAL_CHANCE+'% special pet, Class F (Dragon, Fairy, Phoenix, Tiger or Wolf)\n'+(100-EGG_SPECIAL_CHANCE)+'% Chicken',egg:1});
   const o=petsObj(),ks=Object.keys(o).filter(k=>o[k]>0).sort((x,y)=>{const a=petParse(x),b=petParse(y);return b.c-a.c||a.s-b.s});
   for(const k of ks){const p=petParse(k),n=o[k];
     a.push({id:'pet_'+k,n:p.s===0?'Chicken':PET_SP[p.s].n+' (Class '+PET_CLS[p.c]+')',v:n,t:p.s===0?'\u00d7'+fmtQ(n):PET_CLS[p.c]+(n>1?' \u00d7'+n:''),r:p.s===0?'cm':PET_CLS_SLOT[p.c],ic:petIcon(p.s,p.c),
-      d:(P.pet===k?'SUMMONED: this pet is out and fighting beside you. ':'')+(p.s===0?'A common pet. It cannot be combined.':'Class '+PET_CLS[p.c]+' pet.')+petInfoText(p.s,p.c)+(p.s===0?'':(petCanCombine(p)?' In the Pet Nest, combine two Class '+PET_CLS[p.c]+' '+PET_SP[p.s].n+'s (same pet only) for a '+PET_UP[p.c]+'% chance of a Class '+PET_CLS[p.c+1]+' pet; on failure 1 of the 2 is destroyed.':' The highest class.')),pet:{key:k,s:p.s,c:p.c,n:n}})}
+      d:(P.pet===k?'SUMMONED: fighting beside you\n':'')+(p.s===0?'Common pet. Cannot be combined.':'Class '+PET_CLS[p.c]+' pet')+'\n'+petInfoText(p.s,p.c)+(p.s===0?'':(petCanCombine(p)?'\n\nCombine (in the Pet Nest):\n2 Class '+PET_CLS[p.c]+' '+PET_SP[p.s].n+'s (same pet only)\n'+PET_UP[p.c]+'% chance of Class '+PET_CLS[p.c+1]+'\nOn failure 1 of the 2 is destroyed':'\n\nThis is the highest class.')),pet:{key:k,s:p.s,c:p.c,n:n}})}
   return a;
 }
 /* returns true when the tap was a combine-mode tap (and was handled) */
@@ -138,13 +138,17 @@ function fryChicken(n){
 function petBagActions(sel,info){
   const w=document.createElement('div');w.className='bagact';
   const mk=(t,c,f,dis)=>{const b=document.createElement('button');b.type='button';b.className='btn'+(c?' '+c:'');b.textContent=t;b.disabled=!!dis;b.addEventListener('click',f);w.appendChild(b)};
-  if(sel.gem){if(gemCanCombine(sel.gem))mk('Combine','pri',()=>{nestOpen('gems');gemPick(sel.gem)})}
+  if(sel.gem){mk('Gem Combine','pri',()=>{nestOpen('gems');gemPick(sel.gem)})} /* v5_756 every gem shows it; gemPick ignores Legendary */
   else if(sel.egg){mk('Pet Nest','pri',()=>nestOpen('hatch'))}
   else if(sel.pet){
     const on=P.pet===sel.pet.key;
     mk(on?'Dismiss':'Summon',on?'':'pri',()=>on?petDismiss():petSummon(sel.pet.key));
     if(petMountable(sel.pet.s,sel.pet.c)&&on)mk(P.mnt?'Dismount':'Mount','pri',petMountToggle);
-    if(sel.pet.s===0){mk('Fry (\u2192 Fried Chicken)','pri',()=>fryChicken(1));if(sel.pet.n>1)mk('Fry all ('+sel.pet.n+')','',()=>fryChicken(sel.pet.n))}
+    if(sel.pet.s===0){ /* v5_744 frying asks first; Cancel sits after Confirm */
+      const c=bagConfirm==='fry1'?1:bagConfirm==='fryall'?sel.pet.n:0;
+      if(c){mk('Confirm fry '+c,'pri',()=>{bagConfirm=null;fryChicken(c);renderBag()});mk('Cancel','',()=>{bagConfirm=null;renderBag()})}
+      else{mk('Fry (\u2192 Fried Chicken)','pri',()=>{bagConfirm='fry1';renderBag()});if(sel.pet.n>1)mk('Fry all ('+sel.pet.n+')','',()=>{bagConfirm='fryall';renderBag()})}
+    }
     mk('Pet Menu','',()=>nestOpen('pets')) /* v5_603 one button for pets (v5_605: the separate Pet Nest button was the same window); Combine is inside it */
   }
   if(w.children.length){info.appendChild(w);
@@ -267,7 +271,10 @@ function petEvolve(k){
   SFX('levelup');spark(P.x,P.y,'#ffd36b',40,220,.9,3.2);ring(P.x,P.y,90,'#ffd36b');save();if(!$('bag').hidden)renderBag();
 }
 function parsePetEq(o,pets){const out={};if(o&&typeof o==='object')for(const k in o)if(Array.isArray(o[k])&&pets&&pets[k]>0)out[k]=PET_EQ.map((e,i)=>clamp(o[k][i]|0,0,PET_EQ_MAX));return out}
-const petEqCost=(k,i)=>{const l=petEqLv(k,i);return{ore:PET_EQ_ORE[l],coins:PET_EQ_COIN[l]*potPrice()}};
+const PET_EQ_RAR=[.25,.5,1,2]; /* v5_740 price x by rarity of the worn piece: Common, Rare, Epic, Legendary */
+const petGrCost=it=>{const l=it?it.up|0:0,x=it?PET_EQ_RAR[it.r]*it.g/8:1;return{ore:Math.round(PET_EQ_ORE[l]*x),coins:Math.round(PET_EQ_COIN[l]*2000*x)}}; /* v5_742 rarity x grade (G8 = x1), not tied to character level */
+const petEqCost=(k,i)=>petGrCost(P.petGr&&P.petGr[k]&&P.petGr[k][i]);
+
 let petUpT=0;
 function petUpPop(ok,nm,lv){ /* v5_684 small SUCCESS / FAILED popup over the Pet Nest; does not block taps and hides after ~1.7 s */
   const e=$('petUpRes');if(!e)return;
@@ -276,21 +283,26 @@ function petUpPop(ok,nm,lv){ /* v5_684 small SUCCESS / FAILED popup over the Pet
   e.hidden=false;e.style.animation='none';void e.offsetWidth;e.style.animation='frPop .25s ease-out';
   clearTimeout(petUpT);petUpT=setTimeout(()=>{e.hidden=true},1700);
 }
-function petEqUp(k,i){
-  if(!(petsObj()[k]>0)||petEqLv(k,i)>=PET_EQ_MAX)return;
-  if(!(P.petGr&&P.petGr[k]&&P.petGr[k][i])){say('Equip a '+PET_EQ[i].n+' before upgrading that slot.','#8d9aa2',4000);return}
-  const q=petEqCost(k,i);
+function petGrUpgrade(it){ /* v5_745 works on any piece, worn or spare (Pet Gear Bag) */
+  if(!it||(it.up|0)>=PET_EQ_MAX)return;
+  const q=petGrCost(it),nm=PET_EQ[it.s].n,l=it.up|0;
   if(P.ore<q.ore||P.coins<q.coins){say('This upgrade needs '+q.ore+' Darksteel Ore and '+q.coins.toLocaleString()+' coins.','#8d9aa2',5000);return}
   P.ore-=q.ore;P.coins-=q.coins;
-  if(Math.random()*100>=PET_EQ_CHANCE[petEqLv(k,i)]){ /* v5_683 a failed upgrade burns the materials and keeps the level */
-    say('Pet '+PET_EQ[i].n+' upgrade failed. Materials lost, level '+petEqLv(k,i)+' kept.','#ff4b38',4000);SFX('fail');petUpPop(false,PET_EQ[i].n,petEqLv(k,i));save();if(!$('bag').hidden)renderBag();return}
-  const a=(P.petEq||(P.petEq={}))[k]||(P.petEq[k]=[0,0,0]);a[i]++;P.hp=Math.min(P.hp,maxHp());
-  say('Pet '+PET_EQ[i].n+' is now level '+a[i]+'.','#ffd36b',4000);SFX('levelup');petUpPop(true,PET_EQ[i].n,a[i]);save();if(!$('bag').hidden)renderBag();
+  if(Math.random()*100>=PET_EQ_CHANCE[l]){ /* v5_683 a failed upgrade burns the materials and keeps the level */
+    say('Pet '+nm+' upgrade failed. Materials lost, level '+l+' kept.','#ff4b38',4000);SFX('fail');petUpPop(false,nm,l)}
+  else{it.up=l+1;P.hp=Math.min(P.hp,maxHp());say('Pet '+nm+' is now level '+it.up+'.','#ffd36b',4000);SFX('levelup');petUpPop(true,nm,it.up)}
+  save();if(!$('bag').hidden)renderBag();
 }
-function petLvLine(s,c){
+function petEqUp(k,i){
+  if(!(petsObj()[k]>0))return;
+  const it=P.petGr&&P.petGr[k]&&P.petGr[k][i];
+  if(!it){say('Equip a '+PET_EQ[i].n+' before upgrading that slot.','#8d9aa2',4000);return}
+  petGrUpgrade(it);
+}
+function petLvLine(s,c){ /* v5_737 returns lines: level, then skills */
   const k=petKey(s,c),L=petLvOf(k),cap=PET_LV_CAP[c],o=P.petLv&&P.petLv[k],pc=o&&L<cap?Math.min(99,Math.floor(o.xp/petLvNeed(L)*100)):0,sks=PET_SK[s]||[];
-  return ' Level '+L+'/'+cap+(L<cap?' (EXP '+pc+'%)':' (the most this class can reach)')+'. While summoned it earns '+Math.round(PET_XP_SHARE*100)+'% of your EXP progress, and Pet Food gives it EXP at once; each level adds stats and damage.'+
-    (sks.length?' Skills: '+sks.map(sk=>sk.n+' (Lv '+sk.lv+(L>=sk.lv?', learned':sk.lv>cap?', needs a higher class':'')+') '+petSkDesc(sk,c)).join('; ')+'.':'');
+  return {lv:'Level '+L+'/'+cap+(L<cap?' (EXP '+pc+'%)':' (max for this class)'),
+    sk:sks.map(sk=>sk.n+' (Lv '+sk.lv+(L>=sk.lv?', learned':sk.lv>cap?', needs a higher class':'')+')\n\u2022 '+petSkDesc(sk,c))};
 }
 /* ---------- PET SKILLS (v5_601) ----------
    Each species has up to 3 skills that the pet casts BY ITSELF, each with its own cooldown, once the pet's level reaches the skill's level (Lv 10 / 25 / 50; a class only reaches the later ones if its cap allows it).
@@ -397,11 +409,16 @@ function petFight(dt){
 /* text for the bag panel: what this pet gives YOU (fixed by its species) and how it attacks */
 function petInfoText(s,c){
   const g=PET_GF[c]*(s===0?PET_CHICKEN_K:1)*petStatMul(petLvOf(petKey(s,c)))*petGrowMul(petKey(s,c))*petEqMul(petKey(s,c),1),st=PET_PAIR[s]||[],lbl={atk:'ATK',hp:'HP',def:'DEF',acc:'accuracy',eva:'evasion'};
-  const gives=st.map(k=>'+'+(Math.round(PET_STAT_S[k]*g*10)/10)+(PET_FLAT[k]?(k==='eva'?'% ':' '):'% ')+lbl[k]).join(', ');
+  const gives=st.map(k=>'+'+(Math.round(PET_STAT_S[k]*g*10)/10)+(PET_FLAT[k]?(k==='eva'?'% ':' '):'% ')+lbl[k]).join('\n');
   const F=PET_FIGHT[s],pc=PET_ATK_PCT[s===0?0:c]*F.f*(P.cls===4?PET_SUMMONER_K:1)*PET_DMG_K*petAtkMul(petLvOf(petKey(s,c)))*petGrowMul(petKey(s,c))*petEqMul(petKey(s,c),0);
-  const how=F.kind==='spark'?'weak sparks and heals you '+F.heal[c]+'% HP every '+F.hiv+' s when hurt':{peck:'weak pecks',fire:'fire breath that also scorches 2 nearby enemies',burn:'hits that also burn',claw:'fast claw strikes: it runs up to the enemy',bite:'fast bites: it runs up to the enemy'}[F.kind];
-  const ride=petMountable(s,c)?' You can ride it (Mount button): +'+Math.round((mountSpdFor(s,c)-1)*100)+'% move speed, nothing else.':(' From Class '+PET_CLS[MOUNT_MIN_CLS]+' it can be ridden (+'+Math.round((mountSpdFor(s,c)-1)*100)+'% move speed).');
-  return petLvLine(s,c)+' Gives you '+gives+'. It attacks for about '+(Math.round(pc*10)/10)+'% of your ATK every '+F.iv+' s ('+how+').'+(petMountable(s,c)?' You can ride it (Mount button): +'+Math.round((mountSpdFor(s,c)-1)*100)+'% move speed, nothing else.':((s===4||s===5)?' From Class D it can be ridden (+'+Math.round((mountSpdFor(s,c)-1)*100)+'% move speed).':''));
+  const how=F.kind==='spark'?'Weak sparks. Heals you '+F.heal[c]+'% HP every '+F.hiv+' s when hurt':{peck:'Weak pecks',fire:'Fire breath, also scorches 2 nearby enemies',burn:'Hits that also burn',claw:'Fast claw strikes (runs up to the enemy)',bite:'Fast bites (runs up to the enemy)'}[F.kind];
+  const spd=Math.round((mountSpdFor(s,c)-1)*100),lv=petLvLine(s,c);
+  const out=[lv.lv,'','Gives you:',gives,'','Attack:',(Math.round(pc*10)/10)+'% of your ATK every '+F.iv+' s',how];
+  if(lv.sk.length)out.push('','Skills:',...lv.sk);
+  if(petMountable(s,c))out.push('','Mount:','+'+spd+'% move speed (no other bonus)');
+  else out.push('','Mount:','Rideable from Class '+PET_CLS[MOUNT_MIN_CLS]+' (+'+spd+'% move speed)');
+  out.push('','Pet EXP:','Earns '+Math.round(PET_XP_SHARE*100)+'% of your EXP while summoned','Pet Food gives EXP at once','Each level adds stats and damage');
+  return out.join('\n');
 }
 
 /* ---------- summon: ONE pet follows beside you (any pet, common or special). Summoning another replaces it. Summoning does not use the pet up. ---------- */
@@ -551,12 +568,18 @@ function petRigFor(h,sc,key){
   return h.pr||null;
 }
 /* the summoned pet standing beside the avatar in the Bag / Forge preview (the avatar moves a little to the left to make room). Returns true if shown. */
+/* v5_770 Fly / Land in the Bag, Pet Gear Bag and Pet Nest (Dragon and Phoenix). V.fly = the button, V.ak eases 0..1 as the pet takes off. The Dragon flies while its anim() gets fight=1, the Phoenix through setFly. */
+function pvFlies(k){if(!k)return false;const s=petParse(k).s;return s===1||s===3}
+function pvAir(V,rig,t){
+  const on=V.fly&&pvFlies(V.pk)?1:0,dt=Math.min(.1,Math.max(0,t-(V.at===undefined?t:V.at)));V.at=t;V.ak=(V.ak||0)+(on-(V.ak||0))*Math.min(1,dt*3);
+  if(rig.setFly)rig.setFly(on);rig.anim(t,0,on);return V.ak;
+}
 function petPreview(V,t){
   petValidate();
-  const rig=petRigFor(V,V.sc,P.pet);
+  const rig=petRigFor(V,V.g||V.sc,P.pet); /* V.g: a turntable shared with the avatar */
   if(!rig)return false;
-  rig.root.position.set(26,0,12);rig.root.rotation.y=-.6+Math.sin(t*.5)*.08;rig.root.scale.setScalar(1.25*Math.min(1,90/rig.h));   /* v5_223 big classes shrink to fit the preview */
-  rig.anim(t,0);return true;
+  const ak=V.ak||0;rig.root.position.set(26+10*ak,0,12); /* a flying pet moves out and shrinks a little to make room for its wings */rig.root.rotation.y=-.6+(V.g?0:Math.sin(t*.5)*.08);rig.root.scale.setScalar(1.25*Math.min(1,90/rig.h)*(1-.2*ak));   /* v5_223 big classes shrink to fit the preview */
+  pvAir(V,rig,t);return true;
 }
 /* v5_555 SMOOTH TURNING OF EVERY PET (own and other players'): the pet's heading no longer snaps exponentially toward where it wants to face; its turn SPEED is eased in and out (f.yv, rad/s) and capped (MAX), so it starts a turn gently, swings round and settles without a jerk, also when the walking direction flips or its enemy changes. While ridden it follows the rider's own turn (the same rate as smoothYaw in 06_render3d.js) so the pet and the rider stay aligned.
    Tune GAIN (turn speed per radian left), ACC (how fast the turn speed builds up, lower = smoother) and MAX (rad/s) below. */

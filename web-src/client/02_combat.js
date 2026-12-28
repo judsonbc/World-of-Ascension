@@ -105,12 +105,12 @@ function dropGear(m){
 const fmtSt=(k,v)=>SPECIAL[k]?Math.round(v*100)/100:Math.round(v*10)/10;
 function statArr(st,lv,q){const a=[];for(const k of Object.keys(st)){const f=q&&q.st[k];if(f&&FLAT_STATS[k]){a.push('+'+fmtSt(k,st[k])+STAT_LBL[k]);const p=slotFlatPct(q,k,lv)*100;if(p>0)a.push('+'+fg2(p)+'% '+STAT_LBL[k].trim()+' (forge)');const fb=forgeBase(q,k,lv);if(fb>0)a.push('+'+fg2(fb)+STAT_LBL[k]+' (forge base)')}else a.push('+'+fmtSt(k,st[k]+(f?forgeEff(lv)*f[1]:0))+STAT_LBL[k])}return a}
 function statTxt(st,lv,q){return statArr(st,lv,q).join(', ')}
-const BAG_CAP=100,WH_CAP=100;let bagUid=1; /* v5_232 bag holds 100 slots (was 50); the hub Warehouse holds 100 spare gear pieces */
+const BAG_CAP=300,WH_CAP=200;let bagUid=1; /* v5_759 bag holds 300 slots (was 100); the hub Warehouse holds 200 spare gear pieces */
 const bagArr=()=>P.bag||(P.bag=[]);
 const whArr=()=>P.wh||(P.wh=[]);
 const oreOf=it=>(2+it.g*2)*(1+it.r);
 function bagCount(){let n=(P.coins>0)+(P.ore>0)+(P.wlv>0&&P.gear.wpn.g===0)+(P.alv>0&&P.gear.robe.g===0)+(P.eggs>0)+petStacks()+bagArr().length;for(const k of ['hp','ck','qi','tp','pf'])if(P.pots[k]>0)n++;for(const q of GEAR)if(P.gear[q.k].g>0)n++;return n}
-/* the bag used to hold 100: anything over the cap moves to the warehouse (up to its 100 slots) */
+/* anything over the cap moves to the warehouse (up to its 200 slots) */
 function fixBagOverflow(){const A=bagArr(),W=whArr();let n=0;while(bagCount()>BAG_CAP&&A.length&&W.length<WH_CAP){W.push(A.pop());n++}if(n){bagLog(n+' spare piece'+(n>1?'s':'')+' moved to the Warehouse (bag is now '+BAG_CAP+' slots)','#8d9aa2');save()}}
 function takeGear(it){
   const q=GEAR.find(z=>z.k===it.slot),o=P.gear[q.k],nm=gearName(q,it),A=RAR[it.r];

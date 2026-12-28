@@ -435,7 +435,7 @@ function paintAvatar(cv){
 }
 /* bag avatar: in 3D mode a second small WebGL view shows the same Three.js character rig the game uses (all gear, look, aura),
    and you can drag it left/right to spin it (double-click resets to the front). In 2D mode, or if WebGL is unavailable, the 2D avatar is painted as before. */
-const BAGV={raf:0,r:null,fail:0,yaw:0,vel:0,drag:0,lx:0,mode:-1};
+const BAGV={raf:0,r:null,fail:0,mode:-1,u:null,home:{yaw:0,tilt:.084},span:116.6};pvReset(BAGV); /* v5_766 turned, moved and zoomed like the pets */
 function bagInit3(){
   if(BAGV.r)return true;if(BAGV.fail)return false;
   try{
@@ -448,7 +448,8 @@ function bagInit3(){
     const rig=AL3D.makePlayer(SKW());sc.add(rig.root);
     const sh=new THREE.Mesh(new THREE.CircleGeometry(15,28).rotateX(-Math.PI/2),new THREE.MeshBasicMaterial({color:0x000000,transparent:true,opacity:.3,depthWrite:false}));sh.position.y=.3;sc.add(sh);
     cam.position.set(0,48,190);cam.lookAt(0,32,0);
-    Object.assign(BAGV,{r,sc,cam,rig,sh});
+    const g=new THREE.Group();g.add(rig.root,sh);sc.add(g); /* v5_767 the character and the pet stand on one turntable; the lights stay put */
+    Object.assign(BAGV,{r,sc,cam,rig,sh,g});
   }catch(e){console.error(e);BAGV.fail=1;BAGV.r=null;return false}
   return true;
 }
@@ -456,28 +457,27 @@ function paintBag3(){
   if(!bagInit3())return false;
   const {r,sc,cam,rig}=BAGV,t=performance.now()/1000;
   if(rig.skin!==SKW())AL3D.setSkin(rig,SKW());
-  if(BAGV.drag)BAGV.vel*=.7;else{BAGV.yaw+=BAGV.vel;BAGV.vel*=.94;if(Math.abs(BAGV.vel)<.0004)BAGV.vel=0}
-  rig.root.rotation.y=BAGV.yaw;{const hp=petPreview(BAGV,t);rig.root.position.x=hp?-16:0;BAGV.sh.position.x=rig.root.position.x}
+  const u=BAGV.u;cam.position.set(0,32+Math.sin(u.tilt)*190.7,Math.cos(u.tilt)*190.7);cam.lookAt(0,32,0);cam.translateX(-u.x);cam.translateY(u.y);
+  if(cam.zoom!==u.zoom){cam.zoom=u.zoom;cam.updateProjectionMatrix()}
+  BAGV.g.rotation.y=u.yaw;{const hp=petPreview(BAGV,t);rig.root.position.x=hp?-16:0;BAGV.sh.position.x=rig.root.position.x}
   AL3D.animPlayer(rig,{mvAmt:0,anim:0,swing:0,wlv:P.wlv,alv:P.alv,ft:armorFireTier(P),hurt:0,bfT:0,sh:0,dead:0},t,realmIdx());
+  $('bagFly').hidden=!(BAGV.pr&&pvFlies(P.pet)); /* v5_770 only while a Dragon or Phoenix is shown */
   r.render(sc,cam);return true;
 }
 function bagPreview(){
   BAGV.raf=0;const B=$('bag');if(!B||B.hidden)return;
   if(!document.hidden){
     const ok=!!(MODE3D&&window.THREE&&window.AL3D&&paintBag3());
-    if(BAGV.mode!==(ok?1:0)){BAGV.mode=ok?1:0;$('bagCv3').hidden=!ok;$('bagCv').hidden=ok;$('bagHint').hidden=!ok;$('bagStage').classList.toggle('rot3',ok);if(!ok){BAGV.drag=0;$('bagStage').classList.remove('drag')}}
+    if(BAGV.mode!==(ok?1:0)){BAGV.mode=ok?1:0;$('bagCv3').hidden=!ok;$('bagCv').hidden=ok;$('bagHint').hidden=!ok;$('bagStage').classList.toggle('rot3',ok);$('bagRs').hidden=!ok;if(!ok)$('bagFly').hidden=true}
     if(!ok)paintAvatar($('bagCv'));
   }
   BAGV.raf=requestAnimationFrame(bagPreview);
 }
 (function(){
-  const st=$('bagStage');
-  st.addEventListener('pointerdown',e=>{if(!st.classList.contains('rot3')||e.target.closest('.bslot')||(e.pointerType==='mouse'&&e.button!==0))return;
-    BAGV.drag=1;BAGV.lx=e.clientX;BAGV.vel=0;st.classList.add('drag');try{st.setPointerCapture(e.pointerId)}catch(_){}});
-  st.addEventListener('pointermove',e=>{if(!BAGV.drag)return;const dx=e.clientX-BAGV.lx;BAGV.lx=e.clientX;BAGV.yaw+=dx*.012;BAGV.vel=dx*.012});
-  const end=()=>{BAGV.drag=0;st.classList.remove('drag')};
-  st.addEventListener('pointerup',end);st.addEventListener('pointercancel',end);
-  st.addEventListener('dblclick',e=>{if(e.target.closest('.bslot'))return;BAGV.yaw=0;BAGV.vel=0});
+  const st=$('bagStage'),rs=nestBtn('Reset view','pwrs',()=>pvReset(BAGV));rs.id='bagRs';rs.hidden=true;st.appendChild(rs);
+  const fly=pvFlyBtn(BAGV);fly.id='bagFly';fly.hidden=true;st.appendChild(fly);
+  /* the 2D avatar has nothing to turn: the controls only act in 3D mode */
+  pvControls({get u(){return st.classList.contains('rot3')?BAGV.u:null},home:BAGV.home,span:BAGV.span,set u(v){BAGV.u=v}},st,$('bagCv3'));
 })();
 /* v5_131 Forge window avatar: same 3D / 2D preview as the bag, with its own canvases and renderer */
 const FGV={raf:0,r:null,fail:0,yaw:0,vel:0,drag:0,lx:0,mode:-1};

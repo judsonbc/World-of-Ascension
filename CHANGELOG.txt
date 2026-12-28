@@ -1,3 +1,114 @@
+v5_770  FLY / LAND button for Dragon and Phoenix in Bag, Pet Gear Bag and Pet Nest (web-src/client 03_pets, 03_pets_nest, 04_input_wardrobe, web/index.html, VERSION; client only)
+  - Run build.bat and restart.
+
+v5_769  PHOENIX LEGS JOINED: the lower leg is solid from the body to the foot (web/pets3d.js, VERSION; client only)
+  - Run build.bat and restart.
+
+v5_768  PHOENIX FEET FIXED: on the ground the claws point down, soles flat, back toe behind (web/pets3d.js, VERSION; client only)
+  - Run build.bat and restart.
+
+v5_767  BAG: character and pet turn together as one (web-src/client 03_pets, 04_input_wardrobe, VERSION; client only)
+  - Run build.bat and restart.
+
+v5_766  BAG AND PET GEAR BAG: rotate, zoom toward the pointer, move and Reset view, like the Pet Nest pet (web-src/client 03_pets_nest, 04_input_wardrobe, web/index.html, VERSION; client only)
+  - Run build.bat and restart.
+
+v5_765  PET NEST PET: zoom goes toward the mouse pointer (or between two fingers) (web-src/client 03_pets_nest, VERSION; client only)
+  - Run build.bat and restart.
+
+v5_764  PET NEST PET: drag to rotate, wheel / pinch to zoom, right-drag / two fingers to move, Reset view button (web-src/client 03_pets_nest, web/index.html, VERSION; client only)
+  - Run build.bat and restart.
+
+v5_763  PET NEST MY PETS REARRANGED: big animated 3D pet top left, bonuses and stats side by side under it (web-src/client 03_pets_nest, web/index.html, VERSION; client only)
+  - Run build.bat and restart.
+
+v5_762  PET GEAR BAG: pets use the Bag tiles (class colour and letter); egg removed from the Common tab (web-src/client 03_pets_nest, web/index.html, VERSION; client only)
+  - Run build.bat and restart.
+
+v5_761  PET GEAR BAG: the "Egg & Chicken" tab is now "Common" (web-src/client 03_pets_nest, VERSION; client only)
+  - Run build.bat and restart.
+
+v5_760  PET GEAR BAG: pet list moved above the gear tiles, with tabs for Egg & Chicken and Class F to S (web-src/client 03_pets_nest, web/index.html, VERSION; client only)
+  - Run build.bat and restart.
+
+v5_759  BAG HOLDS 300 (was 100) (web-src/client 01_core, 02_combat, VERSION; client only, every player needs this build)
+  - Run build.bat and restart.
+
+v5_758  BAG: pets and Pet Eggs are on their own "Pets" tab (web-src/client 03_items_forge_bag, web/index.html, VERSION; client only)
+  - Run build.bat and restart.
+
+v5_757  BAG: gems are on their own "Gems" tab, everything else on "Items" (web-src/client 03_items_forge_bag, web/index.html, VERSION; client only)
+  - Run build.bat and restart.
+
+v5_756  BAG: tapping a gem shows a "Gem Combine" button (web-src/client 03_items_forge_bag, 03_pets, VERSION; client only)
+  - Run build.bat and restart.
+
+v5_755  GEM COMBINE HAS ITS OWN WINDOW (no longer a Pet Nest tab); Menu gets "Gem Combine" and "Pet Gear" buttons (web-src/client 03_gems, 03_pets_nest, web/index.html, VERSION; client only)
+  - Run build.bat and restart.
+
+v5_754  WAREHOUSE HOLDS 200 (gear and pet gear) AND GETS A GEMS TAB, 200 stacks (web-src/client 01_core, 02_combat, 03_gems, 03_pets, 03_items_forge_bag, 09_chat_ui, web/index.html, VERSION; client only, every player needs this build)
+  - Run build.bat and restart.
+
+v5_753  WAREHOUSE PET GEAR TAB (100 slots); "Store" button renamed "Warehouse" (web-src/client 01_core, 03_pets, 03_items_forge_bag, web/index.html, VERSION; client only, every player needs this build)
+  - Run build.bat and restart.
+
+v5_752  PET GEAR BAG, PORTRAIT PHONES: taller pet box shows the full pet and all gear slots (web/index.html; client only)
+  - Run build.bat and restart.
+
+v5_751  PET GEAR BAG: the Upgrade / Equip / Lock / Salvage buttons stay pinned at the bottom of the details (web/index.html; client only)
+  - Run build.bat and restart.
+
+v5_750  PET NEST OPENS ON MY PETS (web-src/client 03_pets_nest; client only)
+  - Run build.bat and restart.
+
+v5_749  PHONES: smaller buttons in Pet Nest and Pet Gear Bag, round pet gear slots (web/index.html; client only)
+  - Run build.bat and restart.
+
+v5_748  PET GEAR BAG: "You have" line removed (web-src/client 03_pets_nest; client only)
+  - Run build.bat and restart.
+
+v5_747  PET GEAR BAG SHOWS YOUR COINS (web-src/client 03_pets_nest, web/index.html; client only)
+  - Run build.bat and restart.
+
+v5_746  PET GEAR BAG: stat changes sit to the RIGHT of the stats (web-src/client 03_pets_nest, web/index.html; client only)
+  - Run build.bat and restart.
+
+v5_745  UPGRADE PET GEAR FROM THE PET GEAR BAG, worn or spare pieces (web-src/client 03_pets, 03_pets_nest; client only)
+  - Run build.bat and restart.
+
+v5_744  CONFIRM BEFORE FRYING CHICKENS IN THE BAG (web-src/client 03_pets; client only)
+  - Run build.bat and restart.
+
+v5_743  CONFIRM BEFORE SALVAGING PET GEAR, one piece or many (web-src/client 03_pets_nest; client only)
+  - Run build.bat and restart.
+
+v5_742  PET GEAR UPGRADE COST ALSO DEPENDS ON GRADE (web-src/client 03_pets; client only)
+  - Coins and ore scale with grade / 8 (G8 = x1, G16 = x2), times the rarity factor. Run build.bat and restart.
+
+v5_741  PET GEAR UPGRADE LEVELS ARE STORED ON EACH PIECE (web-src/client 01_core, 03_pets, 03_pets_nest, 09_chat_ui, 09_trade_market; client only, every player needs this build)
+  - Old slot levels move to the worn piece; levels on empty slots move to the next piece equipped. Levels travel with traded pieces. Run build.bat and restart.
+
+v5_740  PET GEAR UPGRADE COST DEPENDS ON RARITY (web-src/client 03_pets; client only)
+  - Coins and ore: Common x0.25, Rare x0.5, Epic x1, Legendary x2. Run build.bat and restart.
+
+v5_739  PET GEAR UPGRADE COINS SET TO THE LEVEL 500 PRICE (web-src/client 03_pets; client only)
+  - Fixed for every level: 320,000 to 3,200,000 in steps of 320,000. Run build.bat and restart.
+
+v5_738  PET GEAR UPGRADE COIN COST IS FIXED, NOT LEVEL BASED (web-src/client 03_pets; client only)
+  - 64,000 to 640,000 coins in steps of 64,000. Ore and success rates unchanged. Run build.bat and restart.
+
+v5_737  EASY-TO-READ ITEM DESCRIPTIONS: one stat per line in the bag, pet gear bag and warehouse (web-src/client 03_items_forge_bag, 03_pets, 03_pets_nest, 03_gems, web/index.html; client only)
+  - Run build.bat and restart.
+
+v5_736  PS SHOWN AT THE TOP NOW MATCHES THE CHANGE POP-UP (web-src/client 07_hud; client only)
+  - The HUD and stats window use the full PS (every stat), so the shown number goes up. Run build.bat and restart.
+
+v5_735  WAREHOUSE BUTTONS NO LONGER OVERLAP ON LANDSCAPE PHONES (web/index.html; client only)
+  - Run build.bat and restart.
+
+v5_734  SMALLER WAREHOUSE BUTTONS ON PHONES (web/index.html; client only)
+  - Run build.bat and restart.
+
 v5_733  INSPECT SHOWS SOCKETED GEMS (web-src/client 08_network_social, web/index.html, game.go: gear share limit 3000 -> 4096; client and server. Run build.bat and restart)
 
 v5_732  DUEL: the target action buttons are hidden while the duel is running and come back when it ends (web-src/client 08_network_social; client only)

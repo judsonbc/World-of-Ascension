@@ -8,7 +8,7 @@ const trOpen=()=>!!TRS.a;
 const trNew=()=>({u:[],c:0,o:0,e:0,pt:{},gm:{},rt:0,dt:0}); /* v5_594 rt / dt = Rift / Dungeon Tickets (held by the server, not in the bag) */
 const MK={lastAck:null,ackN:0,ackWait:false,ackT:0,seen:new Set(),tab:'b',list:[],t0:0,q:'',rar:'',sort:'new',pend:null,sellU:null,price:'',hrs:24,box:null,claiming:false,warned:0};
 const trFmt=n=>(+n||0).toLocaleString();
-/* v5_701 PET GEAR IN TRADE AND MARKET: spare, unlocked Pet Gear Bag pieces are offered like gear. They travel as {pg:1,s,g,r,st}. Upgrade levels belong to your pet's slot and stay. */
+/* v5_701 PET GEAR IN TRADE AND MARKET: spare, unlocked Pet Gear Bag pieces are offered like gear. They travel as {pg:1,s,g,r,st}. The upgrade level (up) travels with the piece. */
 const petTr=()=>(P.petBag||[]).map(it=>{if(!it.u)it.u=bagUid++;it.pg=1;it.slot='pg'+it.s;it.col=RAR[it.r].c;return it});
 const trAll=()=>bagArr().concat(petTr());
 /* v5_731 GEMS IN TRADE AND MARKET: a bag gem (never a socketed one) travels as {gem:code,v:roll}, one gem per piece. Identical gems (same code and roll) show as one stack, key "code:roll". */
@@ -20,7 +20,7 @@ const trPieces=m=>m.u.length+Object.values(m.gm).reduce((a,b)=>a+b,0);
 function trDrop(it){if(it.gem){const a=P.gems&&P.gems[it.gem],i=a?a.indexOf(it.v):-1;if(i>=0){a.splice(i,1);if(!a.length)delete P.gems[it.gem]}return}const A=it.pg?P.petBag:bagArr(),i=A.indexOf(it);if(i>=0)A.splice(i,1)}
 const trStat=it=>it.gem?GEMS[it.gem.slice(0,-1)]+' +'+it.v+'%':it.pg?petGrTxt(it):statTxt(it.st,0,null);
 const trQ=(u)=>trAll().concat(trGems()).find(x=>x.u===u);
-const trOut=it=>{if(it.gem)return{gem:it.gem,v:it.v};if(it.pg)return{pg:1,slot:it.slot,s:it.s,g:it.g,r:it.r,st:it.st};const o={slot:it.slot,g:it.g,r:it.r,st:it.st};if(it.set>0)o.set=it.set;return o}; /* v5_487 the set tag travels with the piece */
+const trOut=it=>{if(it.gem)return{gem:it.gem,v:it.v};if(it.pg)return{pg:1,slot:it.slot,s:it.s,g:it.g,r:it.r,st:it.st,up:it.up|0};const o={slot:it.slot,g:it.g,r:it.r,st:it.st};if(it.set>0)o.set=it.set;return o}; /* v5_487 the set tag travels with the piece */
 function trSan(o){ /* an item that came from another player / the server: rebuilt field by field, exactly like a save is loaded */
   if(!o||typeof o!=='object')return null;
   if(o.gem){const c=String(o.gem);return gemOk(c)?gemTr(c,gemFix(+c.slice(-1),o.v,false)):null}
@@ -30,7 +30,7 @@ function trSan(o){ /* an item that came from another player / the server: rebuil
   if(o.st&&typeof o.st==='object')for(const k in o.st)if(k in STATBASE||k in SPECIAL){const v=+o.st[k];if(v>=0&&v<1e6)it.st[k]=r2(v)}
   if(setOk(o.set|0)&&it.r>=2)it.set=o.set|0;
   addQrg(it,q);it.col=RAR[it.r].c;return it}
-const trName=it=>{if(it.gem)return gemName(it.gem)+' +'+it.v+'%';if(it.pg)return RAR[it.r].n+' Pet '+PET_EQ[it.s].n;const q=GEAR.find(z=>z.k===it.slot);return gearName(q,it)};
+const trName=it=>{if(it.gem)return gemName(it.gem)+' +'+it.v+'%';if(it.pg)return RAR[it.r].n+' Pet '+PET_EQ[it.s].n+(it.up?' +'+it.up:'');const q=GEAR.find(z=>z.k===it.slot);return gearName(q,it)};
 function trItemRow(it,right){
   const d=document.createElement('div');d.className='trit';
   const a=document.createElement('div');a.className='trin';const b=document.createElement('b');b.textContent=trName(it)+trGr(it);b.style.color=it.set>0&&setOk(it.set)?SETS[it.set-1].c:it.col;

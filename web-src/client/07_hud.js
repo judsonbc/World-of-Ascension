@@ -1,6 +1,6 @@
 /* ---------- HUD ---------- */
 const el={hp:$('hp'),qi:$('qi'),xp:$('xp'),tg:$('tg'),tgHp:$('tgHp')};
-const power=()=>Math.round(atkVal()*6+defVal()*4+maxHp()*.25);
+/* v5_736 the HUD and stats window show psVal(), the same PS the change pop-up, inspect, raids and clans use */
 /* v5_510 PS for the clan requirement = the HUD Power without the temporary ATK buff (the same number other players see when they inspect you). The server stores what the client reports, like max HP / DEF. */
 /* v5_717 PS counts every stat: ATK is raised by the offence stats, DEF + HP by the survival stats.
    The number is the % of PS one point of that stat is worth (tune freely). Base values and temporary buffs are left out. */
@@ -56,7 +56,7 @@ function hud(){
   const xpp=P.lvl>=MAXLV?100:P.exp/expNext()*100;
   sw(el.xp.firstElementChild,xpp+'%');
   st($('xpt'),'EXP '+(P.lvl>=MAXLV?'MAX':xpp.toFixed(4)+'%'));
-  st($('lv'),'Lv. '+P.lvl);st($('realm'),realmName(realmIdx()));st($('pw'),power().toLocaleString());
+  st($('lv'),'Lv. '+P.lvl);st($('realm'),realmName(realmIdx()));st($('pw'),psVal().toLocaleString());
   st($('sAtk'),atkVal());st($('sDef'),defVal());st($('sCrit'),Math.round(critChance()*100)+'%');
   statsUpdate();
   st($('coins'),P.coins.toLocaleString());st($('gold'),P.gold.toLocaleString());st($('ore'),P.ore);st($('oreN'),P.ore);
@@ -323,7 +323,7 @@ $('swTabStats').addEventListener('click',()=>swSetTab('stats'));$('swTabSets').a
 function statsUpdate(){
   const w=$('statsWin');if(w.hidden)return;
   swSetsRender();if(swTab==='sets')return;swMarkSets();
-  st($('swCls'),CLASSES[P.cls].n);st($('swLv'),P.lvl);st($('swRealm'),realmName(realmIdx()));st($('swPw'),power().toLocaleString());
+  st($('swCls'),CLASSES[P.cls].n);st($('swLv'),P.lvl);st($('swRealm'),realmName(realmIdx()));st($('swPw'),psVal().toLocaleString());
   st($('swHp'),maxHp().toLocaleString());st($('swQi'),maxQi().toLocaleString());st($('swQrg'),'+'+(Math.round(qrgVal()*100)/100)+'%/s');
   st($('swAtk'),atkVal().toLocaleString());st($('swDef'),defVal().toLocaleString());
   st($('swRed'),Math.round(defRedAt(defVal(),P.lvl)*100)+'%');

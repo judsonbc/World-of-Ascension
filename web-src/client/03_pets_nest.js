@@ -10,12 +10,12 @@ nestInit();
 function nestOpen(tab,key){
   if(!started)return;
   clearTimeout(nestT);nestBusy=false;nestRes=null;nestInit();gemReset();
-  if(tab)nestTab=tab;
+  nestTab=tab||'pets'; /* v5_750 the Pet Nest opens on My Pets unless a button asks for another tab */
   $('nest').hidden=false;
   if(key&&nestTab==='combine'&&petsObj()[key]>0&&petCanCombine(petParse(key)))nestPick(key);
   nestRender();
 }
-function nestClose(){nestGearSel=-1;clearTimeout(nestT);nestBusy=false;nestRes=null;nestInit();gemReset();const n=$('nest');if(n)n.hidden=true;if(!$('bag').hidden)renderBag()} /* v5_604 the bag shows what the Nest changed (summoned pet, levels, Pet Food) */
+function nestClose(){nestGearSel=-1;clearTimeout(nestT);nestBusy=false;nestRes=null;nestInit();gemReset();const n=$('nest');if(n)n.hidden=true;if(!$('bag').hidden)renderBag();if(!$('pgw').hidden)petBagRender()} /* v5_604 the bag shows what the Nest changed (summoned pet, levels, Pet Food) */
 /* v5_616: details open below the icon; above only if there is no room below. Keeps them out from under the tabs. */
 function nestTipPlace(g){
   const b=$('nestBody'),t=g.querySelector('.pgt');g.classList.remove('up');
@@ -28,7 +28,7 @@ function nestRender(){
   const w=$('nest');if(!w||w.hidden)return;
   if(nestTab==='combine')nestValidate();
   if(nestTab==='gems')gemValidate();
-  w.querySelector('h2').textContent=nestTab==='gems'?'Gem Combine':'Pet Nest';$('nTabG').classList.toggle('on',nestTab==='gems');
+  w.querySelector('h2').textContent=nestTab==='gems'?'Gem Combine':'Pet Nest';w.classList.toggle('gemonly',nestTab==='gems');
   w.classList.toggle('wide',nestTab==='combine'||nestTab==='gems');w.classList.toggle('petstab',nestTab==='pets'||nestTab==='adv');$('nTabA').classList.toggle('on',nestTab==='adv');
   w.classList.toggle('hatchtab',nestTab==='hatch');   /* v5_272: hook for the compact landscape-phone hatch layout */
   $('nTabH').classList.toggle('on',nestTab==='hatch');$('nTabC').classList.toggle('on',nestTab==='combine');$('nTabP').classList.toggle('on',nestTab==='pets');
@@ -56,7 +56,9 @@ function nestPetsUi(b){
     const p=petParse(k),F=PET_FIGHT[p.s],L=petLvOf(k),cap=PET_LV_CAP[p.c],o=P.petLv&&P.petLv[k],col=petCol(p.s,p.c);
     card.style.setProperty('--pc',col);
     const side=nestEl('div','pwsd');card.appendChild(side); /* v5_690 icon top left, stats below it */
-    const ic=nestEl('div','pwi');ic.innerHTML=petIcon(p.s,p.c);side.appendChild(ic);
+    const ic=nestEl('div','pwi');side.appendChild(ic);pvShow(NPV,ic,k);
+    if(ic.querySelector('canvas')){ic.title='Drag to rotate. Scroll or pinch to zoom. Right-drag or two fingers to move.';const rs=nestBtn('Reset view','pwrs',()=>pvReset(NPV));ic.appendChild(rs);if(pvFlies(k))ic.appendChild(pvFlyBtn(NPV))}if(!NPV.raf)NPV.raf=requestAnimationFrame(nestPvFrame); /* v5_763 the live 3D pet, like the Pet Gear Bag */
+    const info=nestEl('div','pwinfo');side.appendChild(info);
     const m=nestEl('div','pwm');card.appendChild(m);
     m.appendChild(nestEl('div','pwn',petName(p.s,p.c)+(petEvolved(k)?' \u2605 Evolved':'')));
     const lr=nestEl('div','pwl'),lv=nestEl('span','','Level '+L+' / '+cap),ex=nestEl('span','');lv.id='pwLv';ex.id='pwEx';lr.append(lv,ex);m.appendChild(lr);
@@ -68,9 +70,9 @@ function nestPetsUi(b){
     const pc=PET_ATK_PCT[p.s===0?0:p.c]*F.f*(P.cls===4?PET_SUMMONER_K:1)*PET_DMG_K*petAtkMul(L)*petGrowMul(k)*petEqMul(k,0);
     ch.appendChild(nestEl('span','','Hits '+(Math.round(pc*10)/10)+'% ATK / '+Math.round(F.iv/(1+petGrStat(k,'aspd')/100)*100)/100+' s'));
     if(petMountable(p.s,p.c))ch.appendChild(nestEl('span','','Ride +'+Math.round((mountSpdFor(p.s,p.c)-1)*100)+'% speed'));
-    side.appendChild(ch);
+    info.appendChild(ch);
     /* v5_691 worn gear, upgrade and overall bonuses in percent. Overall multiplies gear by upgrade, as the game does. */
-    const tb=nestEl('div','pwst');side.appendChild(tb);
+    const tb=nestEl('div','pwst');info.appendChild(tb);
     const num=(v,sg)=>v?sg+Math.round(v*10)/10+'%':'\u2013',up=i=>petEqOn(k,i)*PET_EQ[i].k*100;
     for(const c of ['','Gear','Upg.','All'])tb.appendChild(nestEl('b','',c));
     for(const [n,gv,uv,all,sg] of [['Attack',petGrStat(k,'atk'),up(0),(petEqMul(k,0)-1)*100,'+'],['Stats',petGrStat(k,'sta'),up(1),(petEqMul(k,1)-1)*100,'+'],
@@ -83,13 +85,13 @@ function nestPetsUi(b){
       const it=P.petGr&&P.petGr[k]&&P.petGr[k][i];
       const g2=nestEl('div','pg'+(it?' on worn':' none')+(it&&!full&&petEqAfford(k,i)?' can':'')+(nestGearSel===i?' show':''));g2.tabIndex=0;g2.setAttribute('role','button');
       if(it){g2.innerHTML=petGrIcon(it);g2.style.borderColor=RAR[it.r].c}else g2.appendChild(nestEl('em','','Empty'));
-      g2.appendChild(nestEl('b','',l+'/'+PET_EQ_MAX));
+      g2.appendChild(nestEl('b','',(it?l:petEqKept(k,i))+'/'+PET_EQ_MAX));
       const t=nestEl('span','pgt');
-      const hd=t.appendChild(nestEl('span','pghd'));hd.appendChild(nestEl('strong','',e.n+' \u00b7 Upgrade '+l+'/'+PET_EQ_MAX));
+      const hd=t.appendChild(nestEl('span','pghd'));hd.appendChild(nestEl('strong','',e.n+' \u00b7 Upgrade '+(it?l:petEqKept(k,i))+'/'+PET_EQ_MAX));
       const have=hd.appendChild(nestEl('span','pghv')); /* v5_686 your coins and ore, top right */
       for(const [ic,v,n] of [[ICONS.coin,P.coins,'Coins'],[ICONS.ore,P.ore,'Darksteel Ore']]){const c=have.appendChild(nestEl('span'));c.title=n;c.innerHTML=ic();c.appendChild(nestEl('i','',v.toLocaleString()))}
       if(it){const n=nestEl('span','',petGrName(it)+': '+petGrTxt(it));n.style.color=RAR[it.r].c;t.appendChild(n)}else t.appendChild(nestEl('span','','No gear equipped'));
-      if(!it)t.appendChild(nestEl('span','no',l?'Your +'+l+' upgrade is kept. It works again when you equip gear.':'Equip gear to upgrade this slot.'));
+      if(!it)t.appendChild(nestEl('span','no',petEqKept(k,i)?'Your saved +'+petEqKept(k,i)+' upgrade goes to the next piece you equip here.':'Equip gear to upgrade it. Levels stay on that piece.'));
       else{
         t.appendChild(nestEl('span','','Upgrade bonus: '+sg+Math.round(l*e.k*100)+'% '+PET_EQ_TXT[i]+(full?' (max)':', next '+sg+Math.round((l+1)*e.k*100)+'%')));
         if(!full){
@@ -345,7 +347,7 @@ $('bNest').addEventListener('click',()=>{if(started){$('menu').hidden=true;nestO
 $('nest').addEventListener('click',e=>{
   if(e.target!==$('nest')||e.clientY>100)return;
   const b=document.elementsFromPoint(e.clientX,e.clientY).map(x=>x.closest('button')).find(x=>x&&!$('nest').contains(x));
-  if(!b)return;e.stopPropagation();nestClose();if(b.id!=='bNest')b.click()});
+  if(!b)return;e.stopPropagation();const gems=nestTab==='gems';nestClose();if(gems||b.id!=='bNest')b.click()});
 
 /* v5_671 pet gear icons: one drawing per slot, the metal takes the rarity colour; Epic adds a gem glow, Legendary a star */
 function petGrIcon(it){
@@ -359,7 +361,6 @@ function petGrIcon(it){
 /* v5_675 compare a spare piece with the worn one of the same slot, drawn like the Bag's cmpBox */
 function petCmpBox(it,o){
   const a=it.st,b=o?o.st:{},box=nestEl('div','cmp');
-  box.appendChild(nestEl('div','',o?'Compared with worn (G'+o.g+', '+RAR[o.r].n+'):':'No dropped piece worn in this slot:'));
   let n=0;
   for(const x of new Set([...Object.keys(a),...Object.keys(b)])){
     const d=Math.round(((a[x]||0)-(b[x]||0))*10)/10;if(!d)continue;n++;
@@ -369,19 +370,32 @@ function petCmpBox(it,o){
   return box;
 }
 /* v5_671 PET GEAR BAG: same window layout as the Bag (worn slots at the pet, tile grid, details below) */
-let pgwPet=null,pgwSel=null,pgwMulti=false;const pgwPick=new Set();
-const pgwScore=it=>Object.keys(it.st).reduce((v,x)=>v+it.st[x]/PET_GR_STAT[x][0],0);
-function petBagOpen(k){pgwPet=k||P.pet;pgwSel=null;pgwMulti=false;pgwPick.clear();$('pgw').hidden=false;petBagRender();if(!PGV.raf)PGV.raf=requestAnimationFrame(pgwFrame)}
+let pgwPet=null,pgwSel=null,pgwMulti=false,pgwConfirm=null; /* v5_743 pgwConfirm = the piece (or 'multi') waiting for a second tap */const pgwPick=new Set();
+/* v5_760 the pet strip sits above the gear tiles, split into tabs: Egg & Chicken, (shown as Common), then one tab per class F to S */
+let pgwTab='egg';
+const pgwTabOf=k=>{const x=petParse(k);return x.s===0?'egg':PET_CLS[x.c]};
+const pgwScore=it=>Object.keys(it.st).reduce((v,x)=>v+it.st[x]/PET_GR_STAT[x][0],(it.up|0)*PET_EQ[it.s].k*100/PET_GR_STAT[PET_GR_MAIN[it.s]][0]); /* v5_741 upgrades count, so Auto-equip keeps an upgraded piece */
+function petBagOpen(k){pgwPet=k||P.pet;pgwSel=null;pgwMulti=false;pgwConfirm=null;pgwPick.clear();{const q=petsObj()[pgwPet]>0?pgwPet:P.pet;pgwTab=q?pgwTabOf(q):'egg'}$('pgw').hidden=false;petBagRender();if(!PGV.raf)PGV.raf=requestAnimationFrame(pgwFrame)}
 function petBagRender(){
   const own=Object.keys(petsObj()).filter(k=>petsObj()[k]>0);if(!own.includes(pgwPet))pgwPet=own.includes(P.pet)?P.pet:own[0]||null;
   const strip=$('pgwPets'),sx=strip.scrollLeft;strip.innerHTML='';
   /* v5_674 every pet you own: summoned first, then by class; the number is how many gear pieces it wears */
-  own.slice().sort((a,b)=>(b===P.pet)-(a===P.pet)||petParse(b).c-petParse(a).c||petParse(a).s-petParse(b).s).forEach(q=>{
-    const x=petParse(q),n=((P.petGr&&P.petGr[q])||[]).filter(Boolean).length,b=nestEl('button',q===pgwPet?'sel':'');b.type='button';
+  const tabs=$('pgwTabs');tabs.innerHTML='';
+  for(const t of ['egg',...PET_CLS]){
+    const has=own.filter(q=>pgwTabOf(q)===t),b=nestEl('button','btn'+(t===pgwTab?' on':'')+(has.length?'':' none'),t==='egg'?'Common':t);b.type='button';
+    if(t!=='egg')b.title='Class '+t;
+    b.addEventListener('click',()=>{pgwTab=t;pgwSel=null;pgwConfirm=null;if(has.length&&!has.includes(pgwPet))pgwPet=has.includes(P.pet)?P.pet:has[0];strip.scrollLeft=0;petBagRender()});tabs.appendChild(b);
+  }
+  own.filter(q=>pgwTabOf(q)===pgwTab).sort((a,b)=>(b===P.pet)-(a===P.pet)||petParse(a).s-petParse(b).s).forEach(q=>{
+    /* v5_762 the same tile as the Bag's pets: the colour and letter show the class */
+    const x=petParse(q),have=petsObj()[q],n=((P.petGr&&P.petGr[q])||[]).filter(Boolean).length,b=nestEl('button','bslot '+(x.s===0?'cm':PET_CLS_SLOT[x.c])+(q===pgwPet?' sel':''));b.type='button';
     b.innerHTML=petIcon(x.s,x.c);b.title=petName(x.s,x.c)+' \u00b7 Lv '+petLvOf(q)+(q===P.pet?' (summoned)':'')+' \u00b7 gear '+n+'/3';b.setAttribute('aria-label',b.title);
-    if(q===P.pet)b.appendChild(nestEl('b','','OUT'));if(n)b.appendChild(nestEl('i','',n+'/3'));
-    b.addEventListener('click',()=>{pgwPet=q;pgwSel=null;petBagRender()});strip.appendChild(b);
+    if(q===P.pet){b.appendChild(nestEl('span','pout','OUT'));b.classList.add('pout-on')}
+    if(n)b.appendChild(nestEl('i','',n+'/3'));
+    b.appendChild(nestEl('span','q',x.s===0?'\u00d7'+have.toLocaleString():PET_CLS[x.c]+(have>1?' \u00d7'+have:'')));
+    b.addEventListener('click',()=>{pgwPet=q;pgwSel=null;pgwConfirm=null;petBagRender()});strip.appendChild(b);
   });
+  if(!strip.firstChild)strip.appendChild(nestEl('span','',pgwTab==='egg'?'No common pets.':'No Class '+pgwTab+' pets.'));
   strip.scrollLeft=sx;
   const k=pgwPet,p=k&&petParse(k),bag=P.petBag||[],worn=(k&&P.petGr&&P.petGr[k])||[null,null,null];
   if(pgwSel&&!bag.includes(pgwSel)&&!worn.includes(pgwSel))pgwSel=null;
@@ -389,10 +403,10 @@ function petBagRender(){
   const tile=(it,i)=>{
     const b=nestEl('button','bslot '+(it?RAR[it.r].cls+((pgwMulti?pgwPick.has(it):pgwSel===it)?(pgwMulti?' msel':' sel'):''):'empty'));b.type='button';
     if(!it){if(i===undefined)b.disabled=true;else{b.title=PET_EQ[i].n+' (empty)';b.appendChild(nestEl('span','sl',PET_EQ[i].n[0]))}return b}
-    b.innerHTML=petGrIcon(it);b.title=petGrName(it);b.appendChild(nestEl('span','q','G'+it.g));if(it.lk)lockBadge(b);
-    b.addEventListener('click',()=>{if(pgwMulti){if(bag.includes(it)&&!it.lk)pgwPick.has(it)?pgwPick.delete(it):pgwPick.add(it)}else pgwSel=it;petBagRender()});return b};
+    b.innerHTML=petGrIcon(it);b.title=petGrName(it);b.appendChild(nestEl('span','q','G'+it.g+(it.up?' +'+it.up:'')));if(it.lk)lockBadge(b);
+    b.addEventListener('click',()=>{pgwConfirm=null;if(pgwMulti){if(bag.includes(it)&&!it.lk&&!it.up)pgwPick.has(it)?pgwPick.delete(it):pgwPick.add(it)}else pgwSel=it;petBagRender()});return b};
   pgwShow(k);pgwHead(k);
-  $('pgwCnt').textContent=bag.length+' / '+PET_BAG_CAP;$('pgwOre').textContent=P.ore.toLocaleString();
+  $('pgwCnt').textContent=bag.length+' / '+PET_BAG_CAP;$('pgwOre').textContent=P.ore.toLocaleString();$('pgwCoins').textContent=P.coins.toLocaleString();
   const eq=$('pgwEq');eq.innerHTML='';worn.forEach((it,i)=>eq.appendChild(tile(it,i)));
   const g=$('pgwItems');g.innerHTML='';
   const list=bag.slice().sort((a,b)=>a.s-b.s||b.r-a.r||b.g-a.g);
@@ -405,16 +419,32 @@ function petBagRender(){
   const it=pgwSel;
   if(pgwMulti){
     const sel=[...pgwPick],ore=sel.reduce((v,x)=>v+petGrOre(x),0);
-    text(sel.length+' selected','Tap spare pieces to tick them. Locked pieces cannot be picked.');
-    const b=nestBtn('Salvage +'+ore,'pri',()=>{P.petBag=bag.filter(x=>!pgwPick.has(x));P.ore+=ore;pgwPick.clear();save();done()});b.disabled=!sel.length;acts.appendChild(b);
+    text(sel.length+' selected','Tap spare pieces to tick them. Locked and upgraded pieces cannot be picked.');
+    if(pgwConfirm==='multi'&&sel.length){
+      info.lastChild.lastChild.textContent='Salvage '+sel.length+' piece'+(sel.length>1?'s':'')+' for '+ore+' ore? This cannot be undone.';
+      acts.appendChild(nestBtn('Confirm salvage','pri',()=>{pgwConfirm=null;P.petBag=bag.filter(x=>!pgwPick.has(x));P.ore+=ore;pgwPick.clear();save();done()}));
+      acts.appendChild(nestBtn('Cancel','',()=>{pgwConfirm=null;petBagRender()}));
+    }else{const b=nestBtn('Salvage +'+ore,'pri',()=>{pgwConfirm='multi';petBagRender()});b.disabled=!sel.length;acts.appendChild(b)}
   }else if(it){
     const isWorn=worn.includes(it),cur=worn[it.s];
-    text(petGrName(it),petGrTxt(it),RAR[it.r].c);
-    if(!isWorn)info.lastChild.appendChild(petCmpBox(it,cur)); /* v5_675 same compare as the Bag */
+    text(petGrName(it),petGrTxt(it).split(', ').join('\n'),RAR[it.r].c);
+    if(!isWorn){ /* v5_746 the piece's stats on the left, the change against the worn piece on the right */
+      const d=info.lastChild,row=nestEl('div','pgcmp');row.appendChild(d.children[1]);row.appendChild(petCmpBox(it,cur));d.appendChild(row)}
+    if(pgwConfirm===it&&!isWorn&&!it.lk){
+      info.lastChild.appendChild(nestEl('small','','Salvage '+petGrName(it)+' for '+petGrOre(it)+' ore? This cannot be undone.'));
+      acts.appendChild(nestBtn('Confirm salvage','pri',()=>{pgwConfirm=null;petGrSalvage(bag.indexOf(it));done()}));
+      acts.appendChild(nestBtn('Cancel','',()=>{pgwConfirm=null;petBagRender()}));
+    }else{
+    { /* v5_745 upgrade the selected piece right here */
+      const l=it.up|0,e=PET_EQ[it.s],sg=it.s===2?'-':'+',full=l>=PET_EQ_MAX,q=petGrCost(it),can=!full&&P.ore>=q.ore&&P.coins>=q.coins;
+      info.lastChild.appendChild(nestEl('small','','Upgrade '+l+'/'+PET_EQ_MAX+': '+sg+Math.round(l*e.k*100)+'% '+PET_EQ_TXT[it.s]+(full?' (max)':', next '+sg+Math.round((l+1)*e.k*100)+'%')+(full?'':'\nCost: '+q.ore.toLocaleString()+' ore + '+q.coins.toLocaleString()+' coins\n'+PET_EQ_CHANCE[l]+'% success. Failure loses the materials.')));
+      if(!full){const u=nestBtn('Upgrade','pri',()=>{petGrUpgrade(it);done()});u.disabled=!can;acts.appendChild(u)}
+    }
     if(isWorn)acts.appendChild(nestBtn('Unequip','',()=>{petGrOff(k,it.s);done()}));
     else if(k)acts.appendChild(nestBtn('Equip','',()=>{petGrEquip(k,bag.indexOf(it));done()}));
     acts.appendChild(nestBtn(it.lk?'Unlock':'Lock','',()=>{if(it.lk)delete it.lk;else it.lk=1;save();done()}));
-    if(!isWorn){const b=nestBtn('Salvage +'+petGrOre(it),'pri',()=>{petGrSalvage(bag.indexOf(it));done()});b.disabled=!!it.lk;acts.appendChild(b)}
+    if(!isWorn){const b=nestBtn('Salvage +'+petGrOre(it),'pri',()=>{pgwConfirm=it;petBagRender()});b.disabled=!!it.lk;acts.appendChild(b)}
+    }
   }else text('Pet gear','Tap a piece to see its stats. Bosses drop pet gear.');
   info.appendChild(acts);
 }
@@ -428,40 +458,89 @@ function pgwAutoEquip(){
   petBagRender();if(!$('nest').hidden)nestRender();
 }
 $('bagPetGear').addEventListener('click',()=>petBagOpen());
+$('mnPetGear').addEventListener('click',e=>{e.stopPropagation();if(!started)return;$('menu').hidden=true;petBagOpen()});
 $('pgwClose').addEventListener('click',()=>{$('pgw').hidden=true});
 $('pgwAuto').addEventListener('click',pgwAutoEquip);
-$('pgwMulti').addEventListener('click',()=>{pgwMulti=!pgwMulti;pgwPick.clear();petBagRender()});
+$('pgwMulti').addEventListener('click',()=>{pgwMulti=!pgwMulti;pgwConfirm=null;pgwPick.clear();petBagRender()});
 
 /* v5_672 the pet's live 3D model in the Pet Gear Bag; the flat icon is used only when 3D is not available */
-const PGV={raf:0,rd:null,sc:null,cam:null,pk:null,pr:null,fit:null,fail:false};
-function pgwShow(k){
-  const el=$('pgwPet'),T=window.THREE;
-  if(k&&!PGV.fail&&T&&window.PET3D){try{
-    if(!PGV.rd){
-      PGV.rd=new T.WebGLRenderer({antialias:true,alpha:true});PGV.rd.setPixelRatio(Math.min(2,window.devicePixelRatio||1));
-      PGV.sc=new T.Scene();PGV.cam=new T.PerspectiveCamera(35,1,1,2000);PGV.cam.position.set(0,45,190);PGV.cam.lookAt(0,0,0);
-      PGV.sc.add(new T.AmbientLight(0xffffff,.8*LK));const sun=new T.DirectionalLight(0xfff1d8,.85*LK);sun.position.set(120,220,200);PGV.sc.add(sun);
+/* v5_763 one viewer per window (Pet Gear Bag, Pet Nest): size = how big the pet is, dy = how far below the middle it sits */
+const pvNew=(size,dy)=>({raf:0,rd:null,sc:null,cam:null,pk:null,pr:null,fit:null,fail:false,size,dy});
+const PGV=pvNew(102,-9),NPV=pvNew(100,0);NPV.ctl=PGV.ctl=true;
+/* v5_764 the Pet Nest pet can be turned (drag), moved (right-drag, Shift-drag or two fingers) and zoomed (wheel or pinch) */
+const pvClamp=(v,a,b)=>Math.max(a,Math.min(b,v));
+const pvReset=V=>{const h=V.home||{yaw:-.5,tilt:.2325};V.u={yaw:h.yaw,tilt:h.tilt,zoom:1,x:0,y:0,held:false}}; /* V.home / V.span: the Bag avatar has its own front view and camera */
+const pvPan=(V,x,y)=>{V.u.x=pvClamp(x,-150,150);V.u.y=pvClamp(y,-100,100);V.u.held=true};
+const pvZoom=(V,c,k,px,py)=>{ /* v5_765 the spot under the pointer (px, py on screen) stays under it */
+  const r=c.getBoundingClientRect(),z=V.u.zoom,nz=pvClamp(z*k,.5,3),f=(V.span||123)/Math.max(1,r.height)*(1/nz-1/z);
+  V.u.zoom=nz;pvPan(V,V.u.x+(px-r.left-r.width/2)*f,V.u.y+(py-r.top-r.height/2)*f);
+};
+const pvMove=(V,c,dx,dy)=>{const k=(V.span||123)/(Math.max(1,c.clientHeight)*V.u.zoom);pvPan(V,V.u.x+dx*k,V.u.y+dy*k)};
+const pvFlyText=(b,V)=>{const x=V.fly?'Land':'Fly';if(b.textContent!==x)b.textContent=x};
+const pvFlyBtn=V=>{const b=nestBtn('Fly','pwfly',()=>{V.fly=!V.fly;pvFlyText(b,V)});pvFlyText(b,V);return b};
+function pvControls(V,c,view=c){ /* c takes the pointer, view is the canvas being drawn */
+  const pts=new Map();
+  c.addEventListener('pointerdown',ev=>{if(!V.u||ev.target.closest('.bslot,button.btn'))return;ev.preventDefault();try{c.setPointerCapture(ev.pointerId)}catch(e){}pts.set(ev.pointerId,{x:ev.clientX,y:ev.clientY,pan:ev.button>0||ev.shiftKey})});
+  c.addEventListener('pointermove',ev=>{
+    const p=pts.get(ev.pointerId);if(!p)return;
+    const dx=ev.clientX-p.x,dy=ev.clientY-p.y,o=[...pts].find(q=>q[0]!==ev.pointerId);
+    if(o){ /* two fingers: pinch zooms, moving them together moves the pet */
+      const q=o[1],was=Math.hypot(p.x-q.x,p.y-q.y),now=Math.hypot(ev.clientX-q.x,ev.clientY-q.y);
+      if(was>0&&now>0)pvZoom(V,view,now/was,(ev.clientX+q.x)/2,(ev.clientY+q.y)/2);pvMove(V,view,dx/2,dy/2);
+    }else if(p.pan)pvMove(V,view,dx,dy);
+    else{V.u.yaw+=dx*.012;V.u.tilt=pvClamp(V.u.tilt+dy*.006,-.2,1.2);V.u.held=true}
+    p.x=ev.clientX;p.y=ev.clientY;
+  });
+  for(const n of ['pointerup','pointercancel','lostpointercapture'])c.addEventListener(n,ev=>pts.delete(ev.pointerId));
+  c.addEventListener('wheel',ev=>{if(!V.u||ev.target.closest('.bslot'))return;ev.preventDefault();ev.stopPropagation();pvZoom(V,view,Math.exp(-pvClamp(ev.deltaY*(ev.deltaMode?32:1),-200,200)*.0015),ev.clientX,ev.clientY)},{passive:false});
+  c.addEventListener('contextmenu',ev=>{if(!V.u||ev.target.closest('.bslot'))return;ev.preventDefault();ev.stopPropagation()});
+  c.addEventListener('dblclick',ev=>{if(V.u&&!ev.target.closest('.bslot,button.btn'))pvReset(V)});
+}
+function pvShow(V,el,k){
+  const T=window.THREE;
+  if(k&&!V.fail&&T&&window.PET3D){try{
+    if(!V.rd){
+      V.rd=new T.WebGLRenderer({antialias:true,alpha:true});V.rd.setPixelRatio(Math.min(2,window.devicePixelRatio||1));
+      V.sc=new T.Scene();V.cam=new T.PerspectiveCamera(35,1,1,2000);V.cam.position.set(0,45,190);V.cam.lookAt(0,0,0);
+      if(V.ctl)pvControls(V,V.rd.domElement);
+      V.sc.add(new T.AmbientLight(0xffffff,.8*LK));const sun=new T.DirectionalLight(0xfff1d8,.85*LK);sun.position.set(120,220,200);V.sc.add(sun);
     }
-    const old=PGV.pr,pr=petRigFor(PGV,PGV.sc,k);
+    const old=V.pr,pr=petRigFor(V,V.sc,k);
     if(pr){
+      if(V.ctl&&(pr!==old||!V.u))pvReset(V); /* another pet starts from the front again */
       if(pr!==old){ /* size and centre every species and class the same way */
         pr.root.scale.setScalar(1);pr.root.position.set(0,0,0);if(pr.nearGround)pr.nearGround();pr.anim(0,0);pr.root.updateMatrixWorld(true);
-        const box=new T.Box3().setFromObject(pr.root),size=box.getSize(new T.Vector3()),m=box.getCenter(new T.Vector3()),s=102/Math.max(1,size.x,size.y,size.z);
-        PGV.fit={s,y:-m.y*s-9}; /* v5_675 sits a little lower */pr.root.scale.setScalar(s);
+        const box=new T.Box3().setFromObject(pr.root),size=box.getSize(new T.Vector3()),m=box.getCenter(new T.Vector3()),s=V.size/Math.max(1,size.x,size.y,size.z);
+        V.fit={s,y:-m.y*s+V.dy}; /* v5_675 the Pet Gear Bag pet sits a little lower */pr.root.scale.setScalar(s);
       }
-      if(el.firstChild!==PGV.rd.domElement){el.innerHTML='';el.appendChild(PGV.rd.domElement)}
+      if(el.firstChild!==V.rd.domElement){el.innerHTML='';el.appendChild(V.rd.domElement)}
       return;
     }
-  }catch(e){console.error('pet gear preview',e);PGV.fail=true}}
+  }catch(e){console.error('pet preview',e);V.fail=true}}
   if(k){const p=petParse(k);el.innerHTML=petIcon(p.s,p.c)}else el.innerHTML='';
 }
+function pvDraw(V,ms){
+  const c=V.rd&&V.rd.domElement;if(!c||!c.isConnected||!V.pr)return;
+  const w=c.clientWidth,h=c.clientHeight;if(!w||!h)return;
+  if(V.w!==w||V.h!==h){V.w=w;V.h=h;V.rd.setSize(w,h,false);V.cam.aspect=w/h;V.cam.updateProjectionMatrix()}
+  const t=ms/1000,o=V.pr.root;o.rotation.y=-.5+Math.sin(t*.5)*.35;
+  const u=V.u;if(u){if(u.held)o.rotation.y=u.yaw;else u.yaw=o.rotation.y; /* the idle sway stops once you take hold */
+    V.cam.position.set(0,Math.sin(u.tilt)*195,Math.cos(u.tilt)*195);V.cam.lookAt(0,0,0);V.cam.translateX(-u.x);V.cam.translateY(u.y);
+    if(V.cam.zoom!==u.zoom){V.cam.zoom=u.zoom;V.cam.updateProjectionMatrix()}}
+  const ak=pvAir(V,V.pr,t),sc=V.fit.s*(1-.25*ak); /* v5_770 flying: smaller for the spread wings, and the lift is taken out so it stays in the middle */
+  o.scale.setScalar(sc);o.position.y=V.fit.y*(1-.25*ak)-(V.pr.lift?V.pr.lift():0)*sc;
+  V.rd.render(V.sc,V.cam);
+}
+const pgwRs=nestBtn('Reset view','pwrs',()=>pvReset(PGV));pgwRs.id='pgwRs';$('pgwPet').parentNode.appendChild(pgwRs);
+const pgwFly=pvFlyBtn(PGV);pgwFly.id='pgwFly';$('pgwPet').parentNode.appendChild(pgwFly);
+const pgwShow=k=>{const el=$('pgwPet');pvShow(PGV,el,k);pgwRs.hidden=!el.querySelector('canvas');pgwFly.hidden=pgwRs.hidden||!pvFlies(k)};
 function pgwFrame(ms){
   if($('pgw').hidden){PGV.raf=0;return}
-  PGV.raf=requestAnimationFrame(pgwFrame);
-  const c=PGV.rd&&PGV.rd.domElement;if(!c||!c.isConnected||!PGV.pr)return;
-  const w=c.clientWidth,h=c.clientHeight;if(!w||!h)return;
-  if(PGV.w!==w||PGV.h!==h){PGV.w=w;PGV.h=h;PGV.rd.setSize(w,h,false);PGV.cam.aspect=w/h;PGV.cam.updateProjectionMatrix()}
-  const t=ms/1000,o=PGV.pr.root;o.position.y=PGV.fit.y;o.rotation.y=-.5+Math.sin(t*.5)*.35;PGV.pr.anim(t,0);PGV.rd.render(PGV.sc,PGV.cam);
+  PGV.raf=requestAnimationFrame(pgwFrame);pvDraw(PGV,ms);
+}
+function nestPvFrame(ms){
+  if($('nest').hidden||nestTab!=='pets'){NPV.raf=0;return}
+  NPV.raf=requestAnimationFrame(nestPvFrame);pvDraw(NPV,ms);
 }
 
 /* v5_676 title and description above the pet: the same stat lines as the Pet Nest card */

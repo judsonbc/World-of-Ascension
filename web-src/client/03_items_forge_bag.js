@@ -10,9 +10,12 @@ function forgeCost(lv,armor){
   /* v5_599: forge cost x5 (ore and coins) */
   return {ore:FORGE_COST_MULT*(2+lv*2+(armor?1:0)),coins:FORGE_COST_MULT*Math.round(40*Math.pow(lv+1,1.4)*(armor?1.2:1)),chance:forgeChance(lv)};
 }
-function gearDesc(q,o){
-  const ks=Object.keys(q.st);
-  return RAR[o.r].n+' \u00b7 Grade '+o.g+' \u00b7 now '+statTxt(o.st,o.lv,q)+' \u00b7 forge at +'+FORGE_MAX+': '+ks.map(k=>FLAT_STATS[k]?(forgeBase(q,k,1)?'+'+fg2(forgeBase(q,k,FORGE_MAX))+' '+STAT_LBL[k].trim()+', ':'')+'+'+fg2(slotFlatPctF(q,k,1)*100)+'% '+STAT_LBL[k].trim():'+'+fg2(q.st[k][1]*FORGE_PCT_REF)+STAT_LBL[k]).join(', ');
+function gearDesc(q,o){ /* v5_737 one stat per line */
+  const max=[];
+  for(const k of Object.keys(q.st)){const nm=STAT_LBL[k].trim();
+    if(FLAT_STATS[k]){if(forgeBase(q,k,1))max.push('+'+fg2(forgeBase(q,k,FORGE_MAX))+' '+nm);max.push('+'+fg2(slotFlatPctF(q,k,1)*100)+'% '+nm)}
+    else max.push('+'+fg2(q.st[k][1]*FORGE_PCT_REF)+STAT_LBL[k])}
+  return [RAR[o.r].n+' \u00b7 Grade '+o.g,'','Stats now:',...statArr(o.st,o.lv,q),'','Forge bonus at +'+FORGE_MAX+':',...max].join('\n');
 }
 let frT=0;
 function forgePop(ok,nm,lv){ /* big SUCCESS / FAILED popup over the forge window; does not block clicks and fades after ~1.7 s */
@@ -189,6 +192,7 @@ $('worlds').addEventListener('click',e=>{if(e.target===$('worlds'))$('worlds').h
 
 /* ---------- bag, potions and the Potion Merchant ---------- */
 const POTS={hp:{n:'Health Potion',c:'#ff8a80',d:'Restores 5% of your max HP (5 s cooldown)'},qi:{n:'Mana Potion',c:'#8fd0ff',d:'Restores 10% of your max mana'},tp:{n:'Home Scroll',c:'#d2b4ff',d:'Teleports you to your hub after a 3s channel (moving or taking damage cancels it)'},pf:{n:'Pet Food',c:'#9ee08a',d:'Feeds your summoned pet for instant pet EXP (the pet must be below the highest level its class can reach). Use it in the bag, or Feed 10 at once'},ck:{n:'Fried Chicken',c:'#f0b25a',d:'Instantly restores 50% of your max HP (60 s cooldown). Made by frying a Chicken pet in the bag'}};
+const POT_LINES={hp:'Restores 5% of your max HP\nCooldown: 5 s',qi:'Restores 10% of your max mana',tp:'Teleports you to your hub\nChannel: 3 s\nMoving or taking damage cancels it',pf:'Gives your summoned pet instant EXP\nPet must be below its class level cap\nUse one, or Feed 10 at once',ck:'Restores 50% of your max HP instantly\nCooldown: 60 s\nMade by frying a Chicken pet'}; /* v5_737 bag descriptions */
 const POT_SH={hp:'HP potion',qi:'MP potion',tp:'Home Scroll',ck:'Fried Chicken',pf:'Pet Food'};
 const TP_DROP=.03,TP_CHANNEL=3,TP_CD=10,tpPrice=()=>Math.max(50,Math.round(P.lvl*8)),priceOf=k=>k==='tp'?tpPrice():k==='pf'?pfPrice():potPrice();
 const MP_POT_PCT=.1; /* v5_139 Mana Potion restores 10% of max Qi (v5_138: 5%, originally 40%) */
@@ -326,6 +330,8 @@ function autoPot(){if(!P.autoPot||!started||P.dead>0)return;if(P.hp<maxHp()*(P.a
 function bagRow(label,val,col){const d=document.createElement('div');d.className='row';const b=document.createElement('b');b.textContent=label;if(col)b.style.color=col;const v=document.createElement('span');v.textContent=val;d.appendChild(b);d.appendChild(v);return d}
 /* bag: Mir4-style slot grid. Slot colour = rarity, bottom-right = amount, orange ribbon = gained since you last closed the bag */
 let bagSel=null,bagSeen=null,bagConfirm=null,bagMulti=false,bagPick=new Set();
+let bagTab='items'; /* v5_757 gems have their own Bag tab; v5_758 pets and eggs too */
+const bagCat=i=>i.gem?'gems':i.pet||i.egg?'pets':'items';
 const fmtQ=n=>n>=1e7?(n/1e6).toFixed(1).replace(/\.0$/,'')+'M':n.toLocaleString();
 const svgW=(inner,c)=>'<svg viewBox="0 0 64 64">'+inner.replace(/\{c\}/g,c||'#fff')+'</svg>';
 function flaskSvg(a,b){const id='fg'+a.slice(1);return '<svg viewBox="0 0 64 64"><defs><radialGradient id="'+id+'" cx=".4" cy=".35" r=".8"><stop offset="0" stop-color="'+a+'"/><stop offset="1" stop-color="'+b+'"/></radialGradient></defs><rect x="28" y="5" width="8" height="8" rx="2" fill="#8a5a2b"/><rect x="25" y="12" width="14" height="5" rx="2" fill="#d9a441"/><rect x="26" y="16" width="12" height="12" fill="#cfe3f0" fill-opacity=".55"/><ellipse cx="32" cy="43" rx="21" ry="17" fill="url(#'+id+')" stroke="#d9a441" stroke-width="2"/><ellipse cx="24" cy="36" rx="6" ry="3.5" fill="#fff" fill-opacity=".4" transform="rotate(-25 24 36)"/></svg>'}
@@ -350,13 +356,13 @@ const ICONS={
 };
 function bagItems(){
   const a=[];
-  if(P.coins>0)a.push({id:'coins',n:'Coins',v:P.coins,t:fmtQ(P.coins),r:'leg',ic:ICONS.coin(),d:'Spend them at the Potion Merchant.'});
-  if(P.ore>0)a.push({id:'ore',n:'Darksteel Ore',v:P.ore,t:fmtQ(P.ore),r:'leg',ic:ICONS.ore(),d:'Temper your gear at the Lotus Forge (O in a hub).'});
-  for(const k of ['hp','ck','qi','tp','pf'])if(P.pots[k]>0)a.push({id:k,n:POTS[k].n,v:P.pots[k],t:fmtQ(P.pots[k]),r:k==='hp'||k==='ck'||k==='pf'?'epic':(k==='tp'?'leg':''),ic:ICONS[k](),d:POTS[k].d+'.',pot:k});
-  if(P.wlv>0&&P.gear.wpn.g===0)a.push({id:'blade',n:'Primary Weapon (Blade)',v:P.wlv,t:'+'+P.wlv,r:'epic',eq:1,ic:ICONS.blade('#ffc43d'),d:'Your starting Blade, forge level +'+P.wlv+'. A boss-dropped Primary Weapon can replace it. Temper it at the Lotus Forge.'});
-  if(P.alv>0&&P.gear.robe.g===0)a.push({id:'robe',n:'Robe',v:P.alv,t:'+'+P.alv,r:'epic',eq:1,ic:ICONS.robe(skinOf(SKIN).robe),d:'Your starting Robe, forge level +'+P.alv+'. A boss-dropped Robe can replace it. Temper it at the Lotus Forge.'});
+  if(P.coins>0)a.push({id:'coins',n:'Coins',v:P.coins,t:fmtQ(P.coins),r:'leg',ic:ICONS.coin(),d:'Spend at the Potion Merchant.'});
+  if(P.ore>0)a.push({id:'ore',n:'Darksteel Ore',v:P.ore,t:fmtQ(P.ore),r:'leg',ic:ICONS.ore(),d:'Used to temper gear.\nLotus Forge (O in a hub).'});
+  for(const k of ['hp','ck','qi','tp','pf'])if(P.pots[k]>0)a.push({id:k,n:POTS[k].n,v:P.pots[k],t:fmtQ(P.pots[k]),r:k==='hp'||k==='ck'||k==='pf'?'epic':(k==='tp'?'leg':''),ic:ICONS[k](),d:POT_LINES[k],pot:k});
+  if(P.wlv>0&&P.gear.wpn.g===0)a.push({id:'blade',n:'Primary Weapon (Blade)',v:P.wlv,t:'+'+P.wlv,r:'epic',eq:1,ic:ICONS.blade('#ffc43d'),d:'Starting weapon\nForge level: +'+P.wlv+'\n\nReplaced by a boss-dropped Primary Weapon.\nTemper it at the Lotus Forge.'});
+  if(P.alv>0&&P.gear.robe.g===0)a.push({id:'robe',n:'Robe',v:P.alv,t:'+'+P.alv,r:'epic',eq:1,ic:ICONS.robe(skinOf(SKIN).robe),d:'Starting robe\nForge level: +'+P.alv+'\n\nReplaced by a boss-dropped Robe.\nTemper it at the Lotus Forge.'});
   for(const q of GEAR){const o=P.gear[q.k];if(o.g>0)a.push({id:'g_'+q.k,n:gearName(q,o),v:o.r*1e6+Math.round(gearScore(o)*100)+o.lv,t:'+'+o.lv,r:RAR[o.r].cls||'rare',eq:1,ic:ICONS[q.k](RAR[o.r].c),d:gearDesc(q,o),set:o.set|0})}
-  for(const it of bagArr()){const q=GEAR.find(z=>z.k===it.slot);a.push({id:'s_'+it.u,n:gearName(q,it),v:1,t:'G'+it.g,r:RAR[it.r].cls||'rare',ic:ICONS[q.k](RAR[it.r].c),d:statTxt(it.st,0,null)+'. Sells for '+oreOf(it)+' ore.'+(it.set>0?' Set piece: sell it only if you do not need it.':''),stored:it,set:it.set|0})}
+  for(const it of bagArr()){const q=GEAR.find(z=>z.k===it.slot);a.push({id:'s_'+it.u,n:gearName(q,it),v:1,t:'G'+it.g,r:RAR[it.r].cls||'rare',ic:ICONS[q.k](RAR[it.r].c),d:statArr(it.st,0,null).join('\n')+'\n\nSells for '+oreOf(it)+' ore'+(it.set>0?'\nSet piece: sell only if you do not need it':''),stored:it,set:it.set|0})}
   return gemBagItems(petBagItems(a)); /* v5_710 */
 }
 /* item lock: a locked piece (it.lk) cannot be sold, traded or listed on the market */
@@ -418,6 +424,10 @@ function autoEquipBest(){
   else say('You are already wearing your best gear.','#8d9aa2',4000);
   renderBag();if(!$('forge').hidden)renderForge();
 }
+function bagSetTab(t){
+  if(bagTab===t)return;bagTab=t;bagSel=null;bagConfirm=null;bagMulti=false;bagPick.clear();petComb=null;$('bagItems').scrollTop=0;renderBag();
+}
+$('bagTabI').addEventListener('click',()=>bagSetTab('items'));$('bagTabP').addEventListener('click',()=>bagSetTab('pets'));$('bagTabG').addEventListener('click',()=>bagSetTab('gems'));
 function snapSeen(){bagSeen={};for(const it of bagItems())bagSeen[it.id]=it.v}
 function renderBag(){
   placeBagInfo();
@@ -460,7 +470,11 @@ function renderBag(){
   fillSide($('bagEqL'),SIDE_L);fillSide($('bagEqR'),SIDE_R);
   /* spare items (not equipped) on the right */
   const g=$('bagItems');g.innerHTML='';
-  const spare=items.filter(i=>!i.eq),eqN=items.length-spare.length,slots=Math.max(spare.length,BAG_CAP-eqN);
+  if(bagMulti)bagTab='items';else if(petComb)bagTab='pets';
+  const spare=items.filter(i=>!i.eq&&bagCat(i)===bagTab),slots=spare.length+Math.max(0,BAG_CAP-items.length); /* free slots are shared by all tabs */
+  $('bagTabI').classList.toggle('on',bagTab==='items');$('bagTabP').classList.toggle('on',bagTab==='pets');$('bagTabG').classList.toggle('on',bagTab==='gems');
+  $('bagTabP').textContent='Pets ('+Object.values(petsObj()).reduce((n,v)=>n+(v>0?v:0),0).toLocaleString()+')';
+  $('bagTabG').textContent='Gems ('+Object.values(P.gems||{}).reduce((n,a)=>n+a.length,0)+')';
   for(let i=0;i<slots;i++){
     const it=spare[i];
     if(!it){const b=document.createElement('button');b.type='button';b.className='bslot empty';b.disabled=true;g.appendChild(b);continue}
@@ -469,7 +483,7 @@ function renderBag(){
   if(!BAGV.raf)BAGV.raf=requestAnimationFrame(bagPreview);
   const info=$('bagInfo');info.innerHTML='';
   const sel=items.find(i=>i.id===bagSel);
-  info.classList.toggle('pinf',!!(sel&&(sel.egg||sel.pet||sel.stored||(sel.eq&&sel.id.slice(0,2)==='g_'))&&!petComb&&!bagMulti)); /* v5_241: egg / pet selected = description scrolls on the left, buttons fixed on the right */
+  info.classList.toggle('pinf',!!(sel&&(sel.egg||sel.pet||sel.gem||sel.stored||(sel.eq&&sel.id.slice(0,2)==='g_'))&&!petComb&&!bagMulti)); /* v5_241: egg / pet selected = description scrolls on the left, buttons fixed on the right */
   $('bagMulti').classList.toggle('on',bagMulti);$('bagMulti').textContent=bagMulti?'Done selecting':'Sell multiple';
   if(petComb&&!bagMulti)petCombPanel(info);else
   if(bagMulti){
@@ -510,13 +524,13 @@ function renderBag(){
       }
       info.appendChild(w)}
     if(sel.eq&&sel.id.slice(0,2)==='g_'){const k=sel.id.slice(2),w=document.createElement('div'),b=document.createElement('button');w.className='bagact onerow';b.type='button';b.className='btn';b.textContent='Unequip';b.addEventListener('click',()=>unequipGear(k));w.appendChild(b);w.appendChild(lockBtn(P.gear[k],renderBag));for(const s of gemKeysOf(k)){const gs=document.createElement('button'),e=(P.gemS||{})[s];gs.type='button';gs.className='btn';const ic=document.createElement('span');ic.className='bgic'+(e?' bslot '+gemCls(e[0]):'');if(e)ic.innerHTML=gemIcon(e[0]);else ic.textContent=gemOpen(s)?'+':'\uD83D\uDD12';gs.appendChild(ic);if(e)gs.appendChild(document.createTextNode('+'+e[1]+'%'));gs.title=e?gemName(e[0])+' +'+e[1]+'%'+(gemOpen(s)?'':' (inactive until '+gemNeed(s)+')'):gemOpen(s)?'Empty gem socket':'Gem socket opens at '+gemNeed(s);gs.setAttribute('aria-label','Socket '+gemNo(s)+': '+gs.title);gs.addEventListener('click',()=>gemSockOpen(s));w.appendChild(gs)}info.appendChild(w)}
-    if(sel.egg||sel.pet)petBagActions(sel,info);
+    if(sel.egg||sel.pet||sel.gem)petBagActions(sel,info);
     {const ba=info.querySelector('.bagact'),cb=$('bagClose'),wd=cb&&cb.offsetWidth;if(ba&&wd)ba.style.flexBasis='min('+wd+'px,55%)'} /* v5_243: buttons right of the description, as wide as Close */
     if(sel.pot){const k=sel.pot,b=document.createElement('button');b.type='button';b.className='btn pri';b.textContent=pot[k]>0?Math.ceil(pot[k])+'s':(k==='tp'&&P.tp>0?'...':'Use');b.disabled=pot[k]>0;b.addEventListener('click',()=>{usePot(k);renderBag()});info.appendChild(b);
       if(k==='pf'){const b2=document.createElement('button');b2.type='button';b2.className='btn';b2.textContent='Feed 10';b2.disabled=P.pots.pf<2;b2.addEventListener('click',()=>{petFeed(10);renderBag()});info.appendChild(b2)}}
   }
 }
-/* ---------- Warehouse: private storage in the hub (100 slots, spare gear only; saved with your character) ---------- */
+/* ---------- Warehouse: private storage in the hub (200 slots each for gear, pet gear and gems; saved with your character) ---------- */
 let whSel=null;
 function openWh(){
   if(!started)return;
@@ -537,7 +551,91 @@ function whStoreAll(){
   else say(A.length?'The Warehouse is full.':'No spare gear in your bag.','#8d9aa2',3000);
   whSel=null;save();renderWh();if(!$('bag').hidden)renderBag();
 }
+/* v5_753 Warehouse tabs: spare gear, and pet gear (P.petWh, PET_WH_CAP slots) */
+let whTab='gear',whPetSel=null,whGemSel=null; /* whGemSel = {c,v,w: in the warehouse} */
+function whSetTab(t){whTab=t;whSel=null;whPetSel=null;whGemSel=null;renderWh()}
+function whGemDone(){save();renderWh();if(!$('bag').hidden)renderBag()}
+function whGemMove(c,v,toWh,max){
+  if(!gemWhShift(c,v,toWh,max))say(toWh?'No room for that gem in the Warehouse.':'No room for that gem in your bag.','#8d9aa2');
+  whGemDone();
+}
+function whGemStoreAll(){
+  let n=0;for(const s of gemStacks(P.gems))n+=gemWhShift(s.c,s.v,true,s.n);
+  if(n)say('Stored '+n+' gem'+(n>1?'s':'')+' in the Warehouse.','#ffc43d',4000);
+  else say(gemStacks(P.gems).length?'The gem Warehouse is full.':'No spare gems.','#8d9aa2',3000);
+  whGemDone();
+}
+function renderWhGem(){
+  const W=gemStacks(P.gemW),A=gemStacks(P.gems),find=()=>whGemSel&&(whGemSel.w?W:A).find(s=>s.c===whGemSel.c&&s.v===whGemSel.v);
+  if(!find())whGemSel=null;
+  $('whCnt').textContent=W.length+' / '+GEM_WH_CAP;$('whBagCnt').textContent=A.reduce((t,s)=>t+s.n,0)+(A.length===1&&A[0].n===1?' gem':' gems');
+  const fill=(el,list,inW,min)=>{
+    el.innerHTML='';
+    for(let i=0;i<Math.max(min,list.length);i++){
+      const s=list[i],b=document.createElement('button');b.type='button';
+      if(!s){b.className='bslot empty';b.disabled=true;el.appendChild(b);continue}
+      const on=whGemSel&&whGemSel.w===inW&&whGemSel.c===s.c&&whGemSel.v===s.v;
+      b.className='bslot '+gemCls(s.c)+(on?' sel':'');b.title=gemName(s.c)+' +'+s.v+'% \u00d7 '+s.n;b.innerHTML=gemIcon(s.c);
+      const t=document.createElement('span');t.className='q';t.textContent='\u00d7'+s.n;b.appendChild(t);
+      b.addEventListener('click',()=>{whGemSel={c:s.c,v:s.v,w:inW};renderWh()});el.appendChild(b);
+    }
+  };
+  fill($('whGrid'),W,true,GEM_WH_CAP);fill($('whBag'),A,false,12);
+  const info=$('whInfo');info.innerHTML='';
+  const s=find();
+  if(!s){const e=document.createElement('span');e.style.color='#8d9aa2';e.textContent='Tap a gem to move it between your bag and the Warehouse.';info.appendChild(e);return}
+  const inW=whGemSel.w,d=document.createElement('div'),nm=document.createElement('b'),sm=document.createElement('small');
+  nm.textContent=gemName(s.c);nm.style.color=RAR[+s.c.slice(-1)].c;sm.textContent=GEMS[s.c.slice(0,-1)]+' +'+s.v+'%  \u00d7 '+s.n;d.appendChild(nm);d.appendChild(sm);info.appendChild(d);
+  const btn=(label,max)=>{const b=document.createElement('button');b.type='button';b.className='btn pri';b.textContent=label;b.addEventListener('click',()=>whGemMove(s.c,s.v,!inW,max));info.appendChild(b)};
+  const verb=inW?'Withdraw':'Store';
+  btn(verb+' 1',1);if(s.n>1)btn(verb+' all \u00d7'+s.n,s.n);
+}
+function whPetMove(it,toWh){
+  const A=P.petBag||(P.petBag=[]),W=P.petWh||(P.petWh=[]),src=toWh?A:W,dst=toWh?W:A,i=src.indexOf(it);if(i<0)return;
+  if(toWh&&W.length>=PET_WH_CAP){say('The pet gear Warehouse is full ('+PET_WH_CAP+').','#8d9aa2');return}
+  if(!toWh&&A.length>=PET_BAG_CAP){say('Your pet gear bag is full.','#8d9aa2');return}
+  dst.push(src.splice(i,1)[0]);whPetSel=null;save();renderWh();if(!$('bag').hidden)renderBag();
+}
+function whPetStoreAll(){
+  const A=P.petBag||(P.petBag=[]),W=P.petWh||(P.petWh=[]);let n=0;
+  while(A.length&&W.length<PET_WH_CAP){W.push(A.shift());n++}
+  if(n)say('Stored '+n+' pet gear piece'+(n>1?'s':'')+' in the Warehouse.','#ffc43d',4000);
+  else say(A.length?'The pet gear Warehouse is full.':'No spare pet gear.','#8d9aa2',3000);
+  whPetSel=null;save();renderWh();if(!$('bag').hidden)renderBag();
+}
+function renderWhPet(){
+  const W=P.petWh||(P.petWh=[]),A=P.petBag||(P.petBag=[]);
+  if(whPetSel&&!W.includes(whPetSel)&&!A.includes(whPetSel))whPetSel=null;
+  $('whCnt').textContent=W.length+' / '+PET_WH_CAP;$('whBagCnt').textContent=A.length+' / '+PET_BAG_CAP;
+  const fill=(el,arr,min)=>{
+    el.innerHTML='';
+    const list=arr.slice().sort((a,b)=>a.s-b.s||b.r-a.r||b.g-a.g);
+    for(let i=0;i<Math.max(min,list.length);i++){
+      const it=list[i],b=document.createElement('button');b.type='button';
+      if(!it){b.className='bslot empty';b.disabled=true;el.appendChild(b);continue}
+      b.className='bslot '+RAR[it.r].cls+(whPetSel===it?' sel':'');b.title=petGrName(it);b.innerHTML=petGrIcon(it);
+      const t=document.createElement('span');t.className='q';t.textContent='G'+it.g+(it.up?' +'+it.up:'');b.appendChild(t);
+      if(it.lk)lockBadge(b);
+      b.addEventListener('click',()=>{whPetSel=it;renderWh()});el.appendChild(b);
+    }
+  };
+  fill($('whGrid'),W,PET_WH_CAP);fill($('whBag'),A,PET_BAG_CAP);
+  const info=$('whInfo');info.innerHTML='';
+  const it=whPetSel;
+  if(!it){const e=document.createElement('span');e.style.color='#8d9aa2';e.textContent='Tap a piece to move it between the Pet Gear Bag and the Warehouse.';info.appendChild(e);return}
+  const inW=W.includes(it),d=document.createElement('div'),nm=document.createElement('b'),sm=document.createElement('small');
+  nm.textContent=petGrName(it);nm.style.color=RAR[it.r].c;sm.textContent=petGrTxt(it).split(', ').join('\n');d.appendChild(nm);d.appendChild(sm);info.appendChild(d);
+  const b=document.createElement('button');b.type='button';b.className='btn pri';b.textContent=inW?'Withdraw to bag':'Store in Warehouse';
+  b.addEventListener('click',()=>whPetMove(it,!inW));info.appendChild(b);
+}
 function renderWh(){
+  const pet=whTab==='pet',gem=whTab==='gem';
+  $('whTabG').classList.toggle('on',whTab==='gear');$('whTabP').classList.toggle('on',pet);$('whTabM').classList.toggle('on',gem);
+  $('whBagT').textContent=pet?'Pet Gear Bag':gem?'Bag (gems)':'Bag (spare gear)';
+  $('whAll').textContent=pet?'Store all pet gear':gem?'Store all gems':'Store all spare gear';
+  $('whAll').title=pet?'Move every spare pet gear piece to the warehouse':gem?'Move every spare gem to the warehouse':'Move every spare gear piece from the bag to the warehouse';
+  if(pet){renderWhPet();return}
+  if(gem){renderWhGem();return}
   const W=whArr(),A=bagArr();
   if(whSel&&!W.some(x=>x.u===whSel)&&!A.some(x=>x.u===whSel))whSel=null;
   $('whCnt').textContent=W.length+' / '+WH_CAP;$('whBagCnt').textContent=bagCount()+' / '+BAG_CAP+' slots';
@@ -560,13 +658,14 @@ function renderWh(){
   if(!it){const e=document.createElement('span');e.style.color='#8d9aa2';e.textContent='Tap a piece to move it between the bag and the Warehouse.';info.appendChild(e);return}
   const q=GEAR.find(z=>z.k===it.slot),d=document.createElement('div'),nm=document.createElement('b');
   nm.textContent=gearName(q,it);nm.style.color=RAR[it.r].c;d.appendChild(nm);
-  const sm=document.createElement('small');sm.textContent=statTxt(it.st,0,null);d.appendChild(sm);d.appendChild(cmpBox(it));
+  const sm=document.createElement('small');sm.textContent=statArr(it.st,0,null).join('\n');d.appendChild(sm);d.appendChild(cmpBox(it));
   if(it.set>0&&setOk(it.set)){const bx=document.createElement('div');bx.innerHTML=setTipHTML(it.set);d.appendChild(bx.firstChild)}
   info.appendChild(d);
   const b=document.createElement('button');b.type='button';b.className='btn pri';b.textContent=inW?'Withdraw to bag':'Store in Warehouse';
   b.addEventListener('click',()=>whMove(it.u,!inW));info.appendChild(lockBtn(it,()=>{renderWh();if(!$('bag').hidden)renderBag()}));info.appendChild(b);
 }
-$('bWare').addEventListener('click',openWh);$('whClose').addEventListener('click',closeWh);$('whAll').addEventListener('click',whStoreAll);
+$('bWare').addEventListener('click',openWh);$('whClose').addEventListener('click',closeWh);$('whAll').addEventListener('click',()=>whTab==='pet'?whPetStoreAll():whTab==='gem'?whGemStoreAll():whStoreAll());
+$('whTabG').addEventListener('click',()=>whSetTab('gear'));$('whTabP').addEventListener('click',()=>whSetTab('pet'));$('whTabM').addEventListener('click',()=>whSetTab('gem'));
 $('wh').addEventListener('pointerdown',e=>{if(e.target===$('wh'))closeWh()});
 /* v5_662 larger screens: the item details sit under the avatar (left), where there is room; small screens keep them under the grid */
 const bagWide=window.matchMedia('(min-width:641px) and (min-height:521px)');

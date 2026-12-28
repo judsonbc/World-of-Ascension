@@ -26,6 +26,21 @@ function gemLoad(o,s,ver){
   }
   for(const q of GEAR)for(const k of gemKeysOf(q.k)){const e=s&&s[k];if(e&&gemOk(e[0])&&gemFits(k,e[0]))P.gemS[k]=[e[0],gemFix(+e[0].slice(-1),e[1],false)]}
 }
+/* v5_754 gems kept in the Warehouse: P.gemW has the same shape as P.gems. One slot = one stack of identical gems (kind, rarity, roll). */
+const GEM_WH_CAP=200;
+function gemWhLoad(o){
+  P.gemW={};
+  for(const c in o||{})if(gemOk(c)&&Array.isArray(o[c])){const a=o[c].slice(0,GEM_MAX).map(v=>gemFix(+c.slice(-1),v,false));if(a.length)P.gemW[c]=a.sort((x,y)=>y-x)}
+}
+const gemStacks=m=>{const out=[];for(const c in m||{}){const n={};for(const v of m[c])n[v]=(n[v]||0)+1;for(const v in n)out.push({c,v:+v,n:n[v]})}return out.sort((a,b)=>b.c.slice(-1)-a.c.slice(-1)||a.c.localeCompare(b.c)||b.v-a.v)};
+/* move up to max gems of one stack; returns how many moved */
+function gemWhShift(c,v,toWh,max){
+  const src=(toWh?P.gems:P.gemW)||{},dst=toWh?(P.gemW||(P.gemW={})):(P.gems||(P.gems={})),a=src[c];if(!a||!a.includes(v))return 0;
+  if(toWh&&!(dst[c]||[]).includes(v)&&gemStacks(dst).length>=GEM_WH_CAP)return 0;
+  const d=dst[c]||(dst[c]=[]);let n=0;
+  while(n<max&&d.length<GEM_MAX){const i=a.indexOf(v);if(i<0)break;a.splice(i,1);d.push(v);n++}
+  d.sort((x,y)=>y-x);if(!a.length)delete src[c];return n;
+}
 /* ---- v5_715 SOCKETS: one per gear SLOT (stays when you swap gear), open at forge +10. P.gemS = {slot: [code, roll]} ---- */
 const gemBase=k=>k.split('_')[0]; /* sockets of a gear slot: slot, slot+'_2', slot+'_3' */
 const gemKeysOf=k=>[k,k+'_2',k+'_3'];
@@ -108,12 +123,12 @@ function gemBagItems(a){ /* one stack per type + rarity + roll: only identical g
     for(const v of Object.keys(count).map(Number).sort((x,y)=>y-x)){
       const n=count[v];
       a.push({id:'gem_'+c+'_'+v,gem:c,n:gemName(c)+' +'+v+'%'+(n>1?' \u00d7 '+n:''),v:n,t:'+'+v+(n>1?' \u00d7'+fmtQ(n):''),r:gemCls(c),ic:gemIcon(c),
-        d:GEMS[c.slice(0,-1)]+' +'+v+'%. Combine any 4 gems of this rarity for a higher one (lowest rolls are used first). Socket it from an equipped gear piece in your bag.'});
+        d:GEMS[c.slice(0,-1)]+' +'+v+'%\n\nCombine any 4 gems of this rarity for a higher one\n(lowest rolls are used first)\n\nSocket it from an equipped gear piece'});
     }
   }
   return a;
 }
-/* ---- Gems tab of the Pet Nest window, laid out like the pet combine tab ---- */
+/* ---- Gem Combine window (shares the Nest window frame, without the pet tabs), laid out like the pet combine tab ---- */
 let gemRows=Array.from({length:10},()=>[]),gemOut=[],gemSnap=null;
 const gemUsed=c=>gemRows.reduce((n,r)=>n+r.filter(x=>x===c).length,0);
 const gemRar=c=>+c.slice(-1),gemShort=c=>({atk:'Atk',def:'Def',acc:'Acc',eva:'Eva',cdb:'Crit'})[c.slice(0,-1)];
@@ -213,4 +228,5 @@ function gemCombUi(b){
   bt.appendChild(nestBtn('Clear all','',()=>{gemReset();nestRender()},nestBusy||(!gemRows.some(r=>r.length)&&!gemOut.length)));
   b.appendChild(bt);
 }
-$('nTabG').addEventListener('click',()=>{if(nestBusy)return;nestTab='gems';nestRes=null;gemOut=[];nestRender()});
+/* v5_755 Gem Combine is its own window (opened from the Menu or a bag gem), not a Pet Nest tab */
+$('mnGem').addEventListener('click',e=>{e.stopPropagation();if(!started)return;$('menu').hidden=true;nestOpen('gems')});

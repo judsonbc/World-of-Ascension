@@ -104,9 +104,9 @@ const CMDS={
     const nm=k=>{const p=petParse(k);return petName(p.s,p.c)},line=k=>nm(k)+': '+PET_EQ.map((e,i)=>e.n+' '+petEqLv(k,i)+'/'+PET_EQ_MAX).join(', ');
     if(lv===null){if(a.some(w=>!/^every$/i.test(w))){usage();return}for(const k of keys)say(line(k),'#ffc43d',9000);return}
     if(!P.petEq)P.petEq={};
-    for(const k of keys){const q=P.petEq[k]||(P.petEq[k]=[0,0,0]);PET_EQ.forEach((e,i)=>{if(slot<0||slot===i)q[i]=lv})}
+    for(const k of keys){PET_EQ.forEach((e,i)=>{const g=P.petGr&&P.petGr[k]&&P.petGr[k][i];if(g&&(slot<0||slot===i)){if(lv)g.up=lv;else delete g.up}});if(P.petEq[k])PET_EQ.forEach((e,i)=>{if(slot<0||slot===i)P.petEq[k][i]=0})}
     P.hp=Math.min(P.hp,maxHp());save();if(!$('bag').hidden)renderBag();
-    say((slot<0?'All pet equipment':'Pet '+PET_EQ[slot].n)+' set to '+lv+' on '+(every?keys.length+' pet type(s)':nm(keys[0]))+'.','#ffc43d')},
+    say((slot<0?'All pet equipment':'Pet '+PET_EQ[slot].n)+' (worn pieces) set to '+lv+' on '+(every?keys.length+' pet type(s)':nm(keys[0]))+'.','#ffc43d')},
   peteq(a){CMDS.petgear(a)},
   pots(a){const n=CMDNUM(a[0],10)|0;for(const k of ['hp','ck','qi','tp','pf'])P.pots[k]=clamp(P.pots[k]+n,0,POT_MAX);save();say('Potions and scrolls '+(n>=0?'+':'')+n+' each.','#ffc43d')},
   minimap(a){const w=String(a[0]||'').toLowerCase();MINI_MAX=w==='max';if(!MINI_MAX)MINI_R=w==='min'?500:clamp(CMDNUM(a[0],2000),500,3080*MAP_K);say('Minimap range: '+(MINI_MAX?RIM+' units (maximum radius = whole map)':MINI_R+' units.'),'#ffc43d')},
@@ -135,7 +135,7 @@ const CMDS={
     else for(let i=0;i<n;i++)gemAdd((t||K[Math.floor(rnd()*K.length)])+r);
     save();if(!$('bag').hidden)renderBag();nestRender();
     say('Added '+n*(t==='all'?K.length:1)+' '+RAR[r].n+' gem(s)'+(t==='all'?' ('+n+' of each type)':'')+'.',RAR[r].c)},
-  gemreset(){P.gems={};P.gemS={};gemReset();save();if(!$('bag').hidden)renderBag();nestRender();say('All gems removed.','#ffc43d')},
+  gemreset(){P.gems={};P.gemS={};P.gemW={};gemReset();save();if(!$('bag').hidden)renderBag();nestRender();say('All gems removed.','#ffc43d')},
   dq(a){dqAdmin(a)}, /* v5_568 admin: dq status|done|reset|streak N|day N|login */
   chest(a){treAdmin(a)},cache(a){treAdmin(a)},treasure(a){treAdmin(a)},tre(a){treAdmin(a)}, /* v5_568 admin: chest list|goto|open|openall|reset|fast */
   gotoboss(){
