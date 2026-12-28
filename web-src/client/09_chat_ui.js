@@ -3,7 +3,7 @@ const CMDHELP=[
  'World Boss:  /wb now [world]  \u00b7 /wb end  \u00b7 /wb status  \u00b7 /wb hp N (next boss)',
  'Spawn:  /boss [1-5] [level]  \u00b7 /bossclear  \u00b7 /bosses (list + distance)  \u00b7 /gotoboss',
  'Me:  /heal  \u00b7 /god (invincible on/off)  \u00b7 /speed 0.5-5  \u00b7 /home  \u00b7 /where',
- 'Stats:  /lvl N  \u00b7 /exp N  \u00b7 /coins N  \u00b7 /ore N  \u00b7 /pots N  \u00b7 /gear [grade] [common|rare|epic|legendary] [count] \u00b7 /set list|status|clear|wear|1-10 ...',
+ 'Stats:  /lvl N  \u00b7 /exp N  \u00b7 /coins N  \u00b7 /ore N  \u00b7 /pots N  \u00b7 /exppot 5|10|25|all [count]  \u00b7 /gear [grade] [common|rare|epic|legendary] [count] \u00b7 /set list|status|clear|wear|1-10 ...',
  'Reset:  /coinsreset (coins to 0)  \u00b7 /orereset (ore to 0)  \u00b7 /walletreset (both)   also /coins reset  \u00b7 /ore reset',
  'Pets:  /pet [species] [class] [count] (species: chicken dragon fairy phoenix tiger wolf random \u00b7 class: F E D C B A S)  \u00b7 /egg [count]  \u00b7 /petreset (remove every pet and egg)',
  'Pet equipment:  /petgear (show)  \u00b7 /petgear [collar|armor|charm|all] 0-10|max [every]  \u00b7 /petgear reset [every]',
@@ -79,6 +79,7 @@ const CMDS={
     save();if(!$('bag').hidden)renderBag();
     say('Added '+(n>1?n+' pets: ':'a pet: ')+given.map(k=>{const p=petParse(k);return petName(p.s,p.c)}).join(', ')+'.','#ffe14a',6000)},
   egg(a){const n=clamp(CMDNUM(a[0],1)|0,1,9999);P.eggs=clamp((P.eggs|0)+n,0,99999);save();if(!$('bag').hidden)renderBag();say('Pet Eggs: '+P.eggs.toLocaleString(),'#f4ecd8')},
+  exppot(a){xpbGive(a)}, /* v5_781 admin: exppot 5|10|25|all [count] */
   petreset(){P.pets={};P.petLv={};P.petEv={};P.petBd={};P.petEq={};P.eggs=0;P.pet=null;P.pf=null;petComb=null;if(typeof bagSel==='string'&&(bagSel==='egg'||bagSel.indexOf('pet_')===0))bagSel=null;save();if(!$('bag').hidden)renderBag();say('All pets and eggs removed.','#ffc43d')},
   /* v5_614 admin: /petgear (show) | /petgear [collar|armor|charm|all] 0-5|max [every] | /petgear reset [every].  Free (no Ore / coins).  Summoned pet unless "every". */
   petgear(a){

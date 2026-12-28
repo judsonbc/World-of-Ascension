@@ -363,7 +363,7 @@ function bagItems(){
   if(P.alv>0&&P.gear.robe.g===0)a.push({id:'robe',n:'Robe',v:P.alv,t:'+'+P.alv,r:'epic',eq:1,ic:ICONS.robe(skinOf(SKIN).robe),d:'Starting robe\nForge level: +'+P.alv+'\n\nReplaced by a boss-dropped Robe.\nTemper it at the Lotus Forge.'});
   for(const q of GEAR){const o=P.gear[q.k];if(o.g>0)a.push({id:'g_'+q.k,n:gearName(q,o),v:o.r*1e6+Math.round(gearScore(o)*100)+o.lv,t:'+'+o.lv,r:RAR[o.r].cls||'rare',eq:1,ic:ICONS[q.k](RAR[o.r].c),d:gearDesc(q,o),set:o.set|0})}
   for(const it of bagArr()){const q=GEAR.find(z=>z.k===it.slot);a.push({id:'s_'+it.u,n:gearName(q,it),v:1,t:'G'+it.g,r:RAR[it.r].cls||'rare',ic:ICONS[q.k](RAR[it.r].c),d:statArr(it.st,0,null,it.g).join('\n')+'\n\nSells for '+oreOf(it)+' ore'+(it.set>0?'\nSet piece: sell only if you do not need it':''),stored:it,set:it.set|0})}
-  return gemBagItems(petBagItems(a)); /* v5_710 */
+  return gemBagItems(petBagItems(xpbBagItems(a))); /* v5_710 */
 }
 /* item lock: a locked piece (it.lk) cannot be sold, traded or listed on the market */
 function lockBtn(o,redraw){const b=document.createElement('button');b.type='button';b.className='btn';b.textContent=o.lk?'Unlock':'Lock';
@@ -526,6 +526,7 @@ function renderBag(){
     if(sel.eq&&sel.id.slice(0,2)==='g_'){const k=sel.id.slice(2),w=document.createElement('div'),b=document.createElement('button');w.className='bagact onerow';b.type='button';b.className='btn';b.textContent='Unequip';b.addEventListener('click',()=>unequipGear(k));w.appendChild(b);w.appendChild(lockBtn(P.gear[k],renderBag));for(const s of gemKeysOf(k)){const gs=document.createElement('button'),e=(P.gemS||{})[s];gs.type='button';gs.className='btn';const ic=document.createElement('span');ic.className='bgic'+(e?' bslot '+gemCls(e[0]):'');if(e)ic.innerHTML=gemIcon(e[0]);else ic.textContent=gemOpen(s)?'+':'\uD83D\uDD12';gs.appendChild(ic);if(e)gs.appendChild(document.createTextNode('+'+e[1]+'%'));gs.title=e?gemName(e[0])+' +'+e[1]+'%'+(gemOpen(s)?'':' (inactive until '+gemNeed(s)+')'):gemOpen(s)?'Empty gem socket':'Gem socket opens at '+gemNeed(s);gs.setAttribute('aria-label','Socket '+gemNo(s)+': '+gs.title);gs.addEventListener('click',()=>gemSockOpen(s));w.appendChild(gs)}info.appendChild(w)}
     if(sel.egg||sel.pet||sel.gem)petBagActions(sel,info);
     {const ba=info.querySelector('.bagact'),cb=$('bagClose'),wd=cb&&cb.offsetWidth;if(ba&&wd)ba.style.flexBasis='min('+wd+'px,55%)'} /* v5_243: buttons right of the description, as wide as Close */
+    if(sel.xpm){const b=document.createElement('button');b.type='button';b.className='btn pri';b.textContent='Use';b.addEventListener('click',()=>{xpbUse(sel.xpm);renderBag()});info.appendChild(b)} /* v5_781 */
     if(sel.pot){const k=sel.pot,b=document.createElement('button');b.type='button';b.className='btn pri';b.textContent=pot[k]>0?Math.ceil(pot[k])+'s':(k==='tp'&&P.tp>0?'...':'Use');b.disabled=pot[k]>0;b.addEventListener('click',()=>{usePot(k);renderBag()});info.appendChild(b);
       if(k==='pf'){const b2=document.createElement('button');b2.type='button';b2.className='btn';b2.textContent='Feed 10';b2.disabled=P.pots.pf<2;b2.addEventListener('click',()=>{petFeed(10);renderBag()});info.appendChild(b2)}}
   }

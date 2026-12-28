@@ -8,9 +8,10 @@ function lvBanner(lv,gained,realm){
   b.hidden=false;b.style.animation='none';void b.offsetWidth;b.style.animation='';
   clearTimeout(lvUpT);clearTimeout(lvUpT2);lvUpT=setTimeout(()=>{b.className='fade'},1900);lvUpT2=setTimeout(()=>{b.hidden=true;b.className=''},2450);
 }
-function gainExp(n,party){ /* party = true: your share of a party member's kill (08_network_social.js 'kp') */
+function gainExp(n,party,boost){ /* boost (v5_781): EXP potion multiplier, not shared with the pet */ /* party = true: your share of a party member's kill (08_network_social.js 'kp') */
   petGainXp(n); /* v5_601 the summoned pet earns a share of every EXP you gain (also at max level) */
   if(P.lvl>=MAXLV)return;
+  n*=boost||1;
   /* v5_455 EXP chip next to the coin chip: the quest star, "+N". Your own EXP and the party share are two separate chips (gold / green), each adding up while kills keep coming. */
   if(n>=1)lootIcon(party?'xpp':'xp','&#9733;',Math.round(n),party?'#8ff0b0':'#f6d27a',party?'Party share EXP':'EXP',party?QIC_STAR_P:QIC_STAR,party?6:5);
   P.exp+=n;if(SV.on)SV.exp+=n;let gained=0,bt=null;
@@ -76,7 +77,7 @@ function killMonster(m,noReward){
 function rewardKill(m,noLoot,tower){
   achKill(m); /* v5_471 achievements */
   qKill(m); /* v5_384 quest drops go to everyone who hit it, also when someone else landed a boss's last hit */
-  gainExp(Math.max(1,Math.round(m.exp*Math.max(.1,Math.min(1,1-(P.lvl-m.lvl)*.04))*(1+setFx('lore')))));
+  gainExp(Math.max(1,Math.round(m.exp*Math.max(.1,Math.min(1,1-(P.lvl-m.lvl)*.04))*(1+setFx('lore')))),false,xpbMul());
   setOnKill(m); /* v5_487 set Qi surge / battle fury / shockwave */
   if(noLoot){if(!tower)say(m.name+' fell to another fighter\u2019s last hit. Its loot goes to them.','#8d9aa2');return}  /* boss loot: last hit only */
   /* every drop goes straight into the bag */

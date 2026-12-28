@@ -110,9 +110,10 @@ function hud(){
   if(P.sh>0&&P.shT>0){const sbW=SETBUF.ward&&SETBUF.ward.until>HBCLK&&P.sh<=SETBUF.ward.v&&P.shT<=SETBUF.ward.until-HBCLK+.05; /* v5_488 the shield is the set's Barrier */
     if(sbW)bs.push(['\u25c8',fmtT(P.shT),SET_GOLD,'Barrier (Gear Set)','Absorbs '+Math.round(P.sh).toLocaleString()+' damage (gear set).',fmtT(P.shT),1]);
     else bs.push(['\u25c8',fmtT(P.shT),'#a9b8ff','Shield','Absorbs '+Math.round(P.sh).toLocaleString()+' damage.',fmtT(P.shT)])}
+  xpbTick();if(P.xb)bs.unshift(['x'+P.xb.m,xpbTime(P.xb.t),XPB[P.xb.m].c,'EXP Boost x'+P.xb.m,'Monster EXP x'+P.xb.m+'. Time left: '+xpbTime(P.xb.t),0,0,1]); /* v5_781 */
   const bk=bs.map(x=>x[0]+x[3]).join('|'); /* v5_164 rebuilt only when the SET of buffs changes (a rebuild every second swallowed phone taps); the numbers update in place */
   if(bk===buffKey){const ch=$('buffs').children;for(let i=0;i<bs.length&&i<ch.length;i++){const em=ch[i].firstElementChild;if(em&&em.textContent!==String(bs[i][1]))em.textContent=bs[i][1]}}
-  if(bk!==buffKey){buffKey=bk;const bx=$('buffs');bx.innerHTML='';for(const x of bs){const e=document.createElement('div');e.className=x[6]?'bf set':'bf';e.dataset.n=x[3];e.style.color=x[2];e.textContent=x[0];const em=document.createElement('em');em.textContent=x[1];e.appendChild(em);bx.appendChild(e)}}
+  if(bk!==buffKey){buffKey=bk;const bx=$('buffs');bx.innerHTML='';for(const x of bs){const e=document.createElement('div');e.className=x[7]?'bf xpb':x[6]?'bf set':'bf';e.dataset.n=x[3];e.style.color=x[2];e.textContent=x[0];const em=document.createElement('em');em.textContent=x[1];e.appendChild(em);bx.appendChild(e)}}
   bfTipRefresh(bs);
   /* potions */
   st($('potN'),kfmt(P.pots.hp));st($('ckN'),kfmt(P.pots.ck));$('ckCd').hidden=pot.ck<=0;st($('ckCd'),fmtT(pot.ck)+'s');$('bCk').style.opacity=P.pots.ck>0?1:.5;st($('potQN'),kfmt(P.pots.qi));
