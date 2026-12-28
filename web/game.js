@@ -211,7 +211,7 @@ function stripIn(x,y,m){m=m||0;const dx=Math.abs(x-C);return y<=C-STRIP.y0+m&&y>
 function stripClamp(x,y){let yy=clamp(y,C-STRIP.y2,C-STRIP.y0);const gy=stripGateY();if(gy!==null&&yy<gy)yy=gy; /* v5_577 the gate of the first group that is not cleared (stripGateY in 04_rift.js) */
   const w=yy<C-STRIP.y1?STRIP.w2:STRIP.w1;return{x:clamp(x,C-w,C+w),y:yy}} /* keep equal to riftPlayerClamp in riftstrip.go */
 function stripPts(){const s=STRIP;return[[C-s.w1,C-s.y0],[C-s.w1,C-s.y1],[C-s.w2,C-s.y1],[C-s.w2,C-s.y2],[C+s.w2,C-s.y2],[C+s.w2,C-s.y1],[C+s.w1,C-s.y1],[C+s.w1,C-s.y0]]}
-const GAME_VERSION='v5_780'; /* v5_444 filled in by tools/build_client.js from the file VERSION (the same number as in the zip name) */
+const GAME_VERSION='v5_785'; /* v5_444 filled in by tools/build_client.js from the file VERSION (the same number as in the zip name) */
 (function(){try{const mk=()=>{const e=document.createElement('div');e.id='verTag';e.textContent=GAME_VERSION;e.style.cssText='position:fixed;right:8px;bottom:3px;z-index:101;font:600 10px/1 Figtree,Arial,sans-serif;letter-spacing:.04em;color:#ffc43d;opacity:.55;pointer-events:none;text-shadow:0 1px 2px #000;user-select:none';document.body.appendChild(e)};if(document.body)mk();else document.addEventListener('DOMContentLoaded',mk)}catch(e){}})();
 const NW=16,ARENA=0,ARENA_R=2250; /* World 0 (Arena) is the PvP arena, worlds 1-15 are the hunting worlds; keep equal to arenaWi / arenaR in game.go */
 const WORLDS=[
@@ -591,7 +591,7 @@ const P={x:C,y:C+110,r:14,lvl:1,exp:0,hp:100,qi:60,coins:0,gold:0,ore:0,wlv:0,al
   face:0,anim:0,mvAmt:0,dir:1,atkCd:0,bf:0,bfT:0,sh:0,shT:0,inv:0,hurt:0,dead:0,swing:0,target:null,mv:null,task:null,mine:0,qiT:0,pvpT:0,pvpKills:0};
 let PVPLVL=0,PVPMODE=false; /* v5_158 PvP mode 0 Peaceful / 1 Lawful / 2 Hostile / 3 Carnal (saved, sent to the server), and the 'ATK Players Only' toggle */
 P.gear={};for(const g of GEAR){P.gear[g.k]={g:0,lv:0,r:0,st:{}};if(g.core)Object.defineProperty(P.gear[g.k],'lv',{enumerable:true,get:()=>P[g.core],set:v=>{P[g.core]=v}})}
-P.cls=0;P.rsv=-1;P.rsvT=0;P.rsvA=-1;P.vlT=0;P.drT=0;P.dr=0;P.ceT=0;P.spirits=[];P.dcd=0;P.dashT=0;P.dvx=0;P.dvy=0;P.pots={hp:0,qi:0,tp:0,ck:0,pf:0};P.tp=0;P.tpx=0;P.tpy=0;P.autoPot=true;P.apHp=35;P.apQi=20;P.fightBack=true;P.tapMove=true;P.joySmall=false;P.recent=[];
+P.cls=0;P.rsv=-1;P.rsvT=0;P.rsvA=-1;P.vlT=0;P.drT=0;P.dr=0;P.ceT=0;P.spirits=[];P.dcd=0;P.dashT=0;P.dvx=0;P.dvy=0;P.pots={hp:0,qi:0,tp:0,ck:0,pf:0};P.xpp={};P.xb=null;P.tp=0;P.tpx=0;P.tpy=0;P.autoPot=true;P.apHp=35;P.apQi=20;P.fightBack=true;P.tapMove=true;P.joySmall=false;P.recent=[];
 /* the core slots (weapon / robe) already add their ATK / DEF / HP forge bonus in atkVal / defVal / maxHp; every other stat gets it here */
 const CORE_FORGED={atk:1,def:1,hp:1};
 /* v5_148 PERCENT FORGE (replaces the v5_143 exponential flat forge). The forge no longer adds a flat amount of ATK / HP / DEF: that was huge at level 1 (+100 gave x200 power)
@@ -1165,7 +1165,8 @@ document.addEventListener('visibilitychange',()=>{if(document.hidden)saveNow()})
 window.addEventListener('pagehide',saveNow);window.addEventListener('beforeunload',saveNow);
 function save(){
   if(!AUTH.ok)return;
-  const str=JSON.stringify({v:2,pm:PVPLVL,ts:Date.now(),gv:GEAR_VER,sv:AUTH.ver===null?undefined:AUTH.ver,lvl:P.lvl,exp:P.exp,coins:P.coins,ore:P.ore,wlv:P.wlv,alv:P.alv,wv:2,wi:curWorld===ARENA?1:curWorld,eq:EQ,as:AUTOSK.map(x=>x?1:0),sk:SKIN,lkv:2,lk:LOOKS.map((v,i)=>i===P.cls?SKIN:v),gear:P.gear,bag:bagArr(),pots:P.pots,wh:whArr(),eg:P.eggs|0,pt:P.pets,pl:P.petLv||{},pe:P.petEv||{},pb:P.petBd||{},pq:P.petEq||{},pgb:P.petBag||[],pgw:P.petWh||[],gmw:P.gemW||{},pgr:P.petGr||{},px:P.petEx||[],pr:P.petRc||{},pf2:P.petAr||{},sp:P.pet||'',fb:P.fightBack?1:0,tm:P.tapMove?1:0,js:P.joySmall?1:0,mk:1,sg:1,q:qSave(),wp:wpSave(),wx:wpxSave(),tr:treSave(),ac:achSave(),dq:dqSave(),gem:P.gems||{},gs:P.gemS||{},gmv:2,cl:P.cls,cs:CLS_STORE.map(x=>x?{e:x.e,a:x.a.map(y=>y?1:0)}:null),ap:P.autoPot?1:0,ah:P.apHp,aq:P.apQi});
+  xpbTick(); /* v5_781 save the true time left */
+  const str=JSON.stringify({v:2,pm:PVPLVL,ts:Date.now(),gv:GEAR_VER,sv:AUTH.ver===null?undefined:AUTH.ver,lvl:P.lvl,exp:P.exp,coins:P.coins,ore:P.ore,wlv:P.wlv,alv:P.alv,wv:2,wi:curWorld===ARENA?1:curWorld,eq:EQ,as:AUTOSK.map(x=>x?1:0),sk:SKIN,lkv:2,lk:LOOKS.map((v,i)=>i===P.cls?SKIN:v),gear:P.gear,bag:bagArr(),pots:P.pots,xpp:P.xpp,xb:P.xb,wh:whArr(),eg:P.eggs|0,pt:P.pets,pl:P.petLv||{},pe:P.petEv||{},pb:P.petBd||{},pq:P.petEq||{},pgb:P.petBag||[],pgw:P.petWh||[],gmw:P.gemW||{},pgr:P.petGr||{},px:P.petEx||[],pr:P.petRc||{},pf2:P.petAr||{},sp:P.pet||'',fb:P.fightBack?1:0,tm:P.tapMove?1:0,js:P.joySmall?1:0,mk:1,sg:1,q:qSave(),wp:wpSave(),wx:wpxSave(),tr:treSave(),ac:achSave(),dq:dqSave(),gem:P.gems||{},gs:P.gemS||{},gmv:2,cl:P.cls,cs:CLS_STORE.map(x=>x?{e:x.e,a:x.a.map(y=>y?1:0)}:null),ap:P.autoPot?1:0,ah:P.apHp,aq:P.apQi});
   try{localStorage.setItem(saveKey(),str)}catch(e){}
   cloudPush(str);
   netInfo();
@@ -1180,6 +1181,7 @@ function load(){
     const parseGear=(arr,cap)=>{const out=[];if(Array.isArray(arr))for(const o of arr.slice(0,cap)){const q=o&&GEAR.find(z=>z.k===o.slot);if(!q)continue;const it={slot:q.k,g:clamp(o.g|0,1,NW),r:clamp(o.r|0,0,RAR.length-1),st:{}};if(o.st&&typeof o.st==='object')for(const k in o.st)if(k in STATBASE||k in SPECIAL){const v=+o.st[k];if(v>=0&&v<1e6)it.st[k]=r2(v*gm(k))}if(setOk(o.set|0)&&it.r>=2)it.set=o.set|0;if(o.lk)it.lk=1;addQrg(it,q);it.col=RAR[it.r].c;it.u=bagUid++;out.push(it)}return out};
     P.bag=parseGear(s.bag,BAG_CAP+100);P.wh=parseGear(s.wh,WH_CAP);P.eggs=clamp(s.eg|0,0,99999);P.pets=parsePets(s.pt);P.petLv=parsePetLv(s.pl,P.pets);P.petEv=parsePetEv(s.pe,P.pets);P.petBd=parsePetBd(s.pb,P.pets);P.petEq=parsePetEq(s.pq,P.pets);parsePetGear(s.pgb,s.pgr,P.pets);P.petWh=(Array.isArray(s.pgw)?s.pgw:[]).slice(0,400).map(parsePetGrItem).filter(Boolean);P.petEx=parsePetEx(s.px);P.petRc=parsePetRc(s.pr);P.petAr=parsePetRc(s.pf2);P.pet=petLoad(s.sp);P.pf=null;
     PVPLVL=clamp(s.pm|0,0,3);
+    xpbLoad(s.xpp,s.xb); /* v5_781 EXP potions */
     if(s.pots)P.pots={hp:clamp(s.pots.hp|0,0,9999),qi:clamp(s.pots.qi|0,0,9999),tp:clamp(s.pots.tp|0,0,9999),ck:clamp(s.pots.ck|0,0,9999),pf:clamp(s.pots.pf|0,0,9999)};P.autoPot=s.ap!==0;P.apHp=clamp((s.ah|0)||35,5,95);P.apQi=clamp((s.aq|0)||20,5,95);P.fightBack=s.fb!==0;P.tapMove=s.tm!==0;P.joySmall=s.js===1;applyJoySize();
     wpLoad(s.wp);wpxLoad(s.wx);treLoad(s.tr);achLoad(s.ac);dqLoad(s.dq);gemLoad(s.gem,s.gs,s.gmv);gemWhLoad(s.gmw); /* v5_469 waypoints, v5_470 bought waypoints */
     qLoad(s); /* v5_384 quests: before the saved world is checked against the world locks */
@@ -1296,9 +1298,10 @@ function lvBanner(lv,gained,realm){
   b.hidden=false;b.style.animation='none';void b.offsetWidth;b.style.animation='';
   clearTimeout(lvUpT);clearTimeout(lvUpT2);lvUpT=setTimeout(()=>{b.className='fade'},1900);lvUpT2=setTimeout(()=>{b.hidden=true;b.className=''},2450);
 }
-function gainExp(n,party){ /* party = true: your share of a party member's kill (08_network_social.js 'kp') */
+function gainExp(n,party,boost){ /* boost (v5_781): EXP potion multiplier, not shared with the pet */ /* party = true: your share of a party member's kill (08_network_social.js 'kp') */
   petGainXp(n); /* v5_601 the summoned pet earns a share of every EXP you gain (also at max level) */
   if(P.lvl>=MAXLV)return;
+  n*=boost||1;
   /* v5_455 EXP chip next to the coin chip: the quest star, "+N". Your own EXP and the party share are two separate chips (gold / green), each adding up while kills keep coming. */
   if(n>=1)lootIcon(party?'xpp':'xp','&#9733;',Math.round(n),party?'#8ff0b0':'#f6d27a',party?'Party share EXP':'EXP',party?QIC_STAR_P:QIC_STAR,party?6:5);
   P.exp+=n;if(SV.on)SV.exp+=n;let gained=0,bt=null;
@@ -1364,7 +1367,7 @@ function killMonster(m,noReward){
 function rewardKill(m,noLoot,tower){
   achKill(m); /* v5_471 achievements */
   qKill(m); /* v5_384 quest drops go to everyone who hit it, also when someone else landed a boss's last hit */
-  gainExp(Math.max(1,Math.round(m.exp*Math.max(.1,Math.min(1,1-(P.lvl-m.lvl)*.04))*(1+setFx('lore')))));
+  gainExp(Math.max(1,Math.round(m.exp*Math.max(.1,Math.min(1,1-(P.lvl-m.lvl)*.04))*(1+setFx('lore')))),false,xpbMul());
   setOnKill(m); /* v5_487 set Qi surge / battle fury / shockwave */
   if(noLoot){if(!tower)say(m.name+' fell to another fighter\u2019s last hit. Its loot goes to them.','#8d9aa2');return}  /* boss loot: last hit only */
   /* every drop goes straight into the bag */
@@ -2311,6 +2314,67 @@ function respawn(){
   if(P.fol)P.arRun=null; /* v5_697 following: go back to the leader, not to the auto-hunt spot */
 }
 
+/* ---------- v5_781 EXP Boost Potions: x5 / x10 / x25 for 1 hour (v5_785; before that x10 / x25 / x100). For now they come from the admin command /exppot only. ----------
+   P.xpp = potions owned, by multiplier. P.xb = the running boost {m: multiplier, t: seconds left}.
+   The boost applies to monster-kill EXP (your own kills and your party share), not to quest rewards, /exp or pet EXP.
+   The timer runs only while the game is open: the seconds left are saved with the character. */
+const XPB={5:{c:'#58b4ff',d:'#0d3f8f'},10:{c:'#ff6257',d:'#8a0f10'},25:{c:'#ffc43d',d:'#8a5200'}},XPB_SEC=3600,XPB_MAX=9999;
+let xbLast=0,xpbUid=0;
+/* v5_783 the flask with its multiplier written on it; every copy gets its own gradient id, so a hidden copy cannot turn another one black
+   v5_784 a textured tile behind it in the potion's colour (x5 blue, x10 red, x25 gold): light rays, woven diagonal lines, grain and a rim */
+const XPB_TEX=(()=>{
+  let rays='',weave='',lite='',dark='',r=7;
+  const rnd=()=>(r=(r*75+74)%65537)/65537,dot=()=>'M'+(3+rnd()*57).toFixed(1)+' '+(3+rnd()*57).toFixed(1)+'h1.3v1.3h-1.3z';
+  for(let i=0;i<12;i++){const t=i*Math.PI/6,q=t+.22;rays+='M32 40L'+[t,q].map(v=>(32+60*Math.cos(v)).toFixed(1)+' '+(40+60*Math.sin(v)).toFixed(1)).join('L')+'z'}
+  for(let k=-56;k<=56;k+=7)weave+='M'+k+' 0l64 64M'+(k+64)+' 0l-64 64';
+  for(let i=0;i<45;i++){lite+=dot();dark+=dot()}
+  return '<path d="'+rays+'" fill="#fff" fill-opacity=".13"/><path d="'+weave+'" stroke="#000" stroke-opacity=".22" fill="none"/><path d="'+lite+'" fill="#fff" fill-opacity=".45"/><path d="'+dark+'" fill="#000" fill-opacity=".4"/>';
+})();
+const xpbBack=m=>{
+  const u=++xpbUid,g='xbg'+u,c='xbc'+u;
+  return '<defs><radialGradient id="'+g+'" cx=".5" cy=".55" r=".7"><stop offset="0" stop-color="'+XPB[m].c+'"/><stop offset="1" stop-color="'+XPB[m].d+'"/></radialGradient><clipPath id="'+c+'"><rect width="64" height="64" rx="9"/></clipPath></defs>'+
+    '<g clip-path="url(#'+c+')"><rect width="64" height="64" fill="url(#'+g+')"/>'+XPB_TEX+'<ellipse cx="32" cy="43" rx="25" ry="21" fill="#000" fill-opacity=".35"/></g>'+
+    '<rect x="1" y="1" width="62" height="62" rx="8" fill="none" stroke="'+XPB[m].c+'" stroke-width="2"/>';
+};
+const xpbIcon=m=>flaskSvg(XPB[m].c,XPB[m].d).replace(/fg[0-9a-f]{6}/g,'$&x'+(++xpbUid)).replace('<defs>',xpbBack(m)+'<defs>').replace('</svg>','<text x="32" y="47" text-anchor="middle" font-family="Arial,sans-serif" font-size="13" font-weight="700" fill="#000" stroke="#fff" stroke-width="2" paint-order="stroke">EXPx'+m+'</text></svg>');
+function xpbTick(){
+  const now=Date.now(),dt=xbLast?Math.max(0,(now-xbLast)/1000):0;xbLast=now;
+  if(!P.xb)return;
+  P.xb.t-=dt;
+  if(P.xb.t<=0){say('Your x'+P.xb.m+' EXP Boost has ended.','#8d9aa2');P.xb=null;save()}
+}
+const xpbMul=()=>{xpbTick();return P.xb?P.xb.m:1};
+const xpbTime=t=>{const s=Math.max(0,Math.ceil(t)),h=Math.floor(s/3600),m=Math.floor(s%3600/60);return (h?h+':'+String(m).padStart(2,'0'):m)+':'+String(s%60).padStart(2,'0')};
+/* v5_785 the x100 tier is gone: owned x100 potions, a running x100 boost and x100 potions on the market become x25, so nothing is lost */
+const xpbTier=m=>+m===100?25:+m;
+function xpbLoad(p,b){
+  P.xpp={};for(const m in XPB)P.xpp[m]=clamp((p&&p[m])|0,0,XPB_MAX);
+  if(p&&p[100]>0)P.xpp[25]=clamp(P.xpp[25]+(p[100]|0),0,XPB_MAX);
+  if(b)b={m:xpbTier(b.m),t:b.t};
+  P.xb=b&&XPB[b.m]&&+b.t>0?{m:+b.m,t:Math.min(+b.t,XPB_SEC*XPB_MAX)}:null;xbLast=0;
+}
+/* drinking the same multiplier again adds another hour; a different one is refused while a boost runs, so no potion is wasted */
+function xpbUse(m){
+  xpbTick();
+  if(!(P.xpp[m]>0))return;
+  if(P.lvl>=MAXLV){say('You are already at the maximum level.','#8d9aa2');return}
+  if(P.xb&&P.xb.m!==m){say('A x'+P.xb.m+' EXP Boost is still running ('+xpbTime(P.xb.t)+' left). Use this one after it ends.','#8d9aa2');return}
+  P.xpp[m]--;
+  if(P.xb)P.xb.t+=XPB_SEC;else P.xb={m,t:XPB_SEC};
+  say('x'+m+' EXP Boost active: '+xpbTime(P.xb.t)+' left.',XPB[m].c);SFX('levelup');save();
+}
+function xpbBagItems(a){
+  for(const k in XPB)if(P.xpp[k]>0)a.push({id:'xpp'+k,n:'EXP Potion x'+k,v:P.xpp[k],t:'x'+fmtQ(P.xpp[k]),r:'leg',ic:xpbIcon(k),xpm:+k,
+    d:'You have '+P.xpp[k]+'.\nMonster EXP x'+k+' for 1 hour.\nUsing another x'+k+' adds 1 hour.'});
+  return a;
+}
+function xpbGive(a){
+  const w=String(a[0]||'').toLowerCase().replace(/^x/,''),n=clamp(CMDNUM(a[1],1)|0,1,XPB_MAX),keys=w==='all'?Object.keys(XPB):XPB[w]?[w]:null;
+  if(!keys){say('Usage: /exppot 5|10|25|all [count]','#ff4b38');return}
+  for(const k of keys)P.xpp[k]=clamp((P.xpp[k]|0)+n,0,XPB_MAX);
+  save();if(!$('bag').hidden)renderBag();
+  say('Added '+n+' EXP Potion'+(n>1?'s':'')+' ('+keys.map(k=>'x'+k).join(', ')+') to your bag.','#ffc43d');
+}
 /* v5_710 GEMS: bag items with a rarity. A code is kind + rarity (0 Common .. 3 Legendary), P.gems = {code: count}. v5_711: every gem has its own rolled stat %, P.gems = {code: [roll,...] high to low}; any 4 of one rarity combine into the next (result type is picked from the 4 used). Sockets are below. */
 const GEMS={atk:'Attack',def:'Defense',acc:'Accuracy',eva:'Evasion',cdb:'Crit Damage'};
 const GEM_ODDS_BOX=[.15,.06,.025,.01]; /* World Boss chest: Common, Rare, Epic, Legendary */
@@ -2908,7 +2972,7 @@ function bagItems(){
   if(P.alv>0&&P.gear.robe.g===0)a.push({id:'robe',n:'Robe',v:P.alv,t:'+'+P.alv,r:'epic',eq:1,ic:ICONS.robe(skinOf(SKIN).robe),d:'Starting robe\nForge level: +'+P.alv+'\n\nReplaced by a boss-dropped Robe.\nTemper it at the Lotus Forge.'});
   for(const q of GEAR){const o=P.gear[q.k];if(o.g>0)a.push({id:'g_'+q.k,n:gearName(q,o),v:o.r*1e6+Math.round(gearScore(o)*100)+o.lv,t:'+'+o.lv,r:RAR[o.r].cls||'rare',eq:1,ic:ICONS[q.k](RAR[o.r].c),d:gearDesc(q,o),set:o.set|0})}
   for(const it of bagArr()){const q=GEAR.find(z=>z.k===it.slot);a.push({id:'s_'+it.u,n:gearName(q,it),v:1,t:'G'+it.g,r:RAR[it.r].cls||'rare',ic:ICONS[q.k](RAR[it.r].c),d:statArr(it.st,0,null,it.g).join('\n')+'\n\nSells for '+oreOf(it)+' ore'+(it.set>0?'\nSet piece: sell only if you do not need it':''),stored:it,set:it.set|0})}
-  return gemBagItems(petBagItems(a)); /* v5_710 */
+  return gemBagItems(petBagItems(xpbBagItems(a))); /* v5_710 */
 }
 /* item lock: a locked piece (it.lk) cannot be sold, traded or listed on the market */
 function lockBtn(o,redraw){const b=document.createElement('button');b.type='button';b.className='btn';b.textContent=o.lk?'Unlock':'Lock';
@@ -3071,6 +3135,7 @@ function renderBag(){
     if(sel.eq&&sel.id.slice(0,2)==='g_'){const k=sel.id.slice(2),w=document.createElement('div'),b=document.createElement('button');w.className='bagact onerow';b.type='button';b.className='btn';b.textContent='Unequip';b.addEventListener('click',()=>unequipGear(k));w.appendChild(b);w.appendChild(lockBtn(P.gear[k],renderBag));for(const s of gemKeysOf(k)){const gs=document.createElement('button'),e=(P.gemS||{})[s];gs.type='button';gs.className='btn';const ic=document.createElement('span');ic.className='bgic'+(e?' bslot '+gemCls(e[0]):'');if(e)ic.innerHTML=gemIcon(e[0]);else ic.textContent=gemOpen(s)?'+':'\uD83D\uDD12';gs.appendChild(ic);if(e)gs.appendChild(document.createTextNode('+'+e[1]+'%'));gs.title=e?gemName(e[0])+' +'+e[1]+'%'+(gemOpen(s)?'':' (inactive until '+gemNeed(s)+')'):gemOpen(s)?'Empty gem socket':'Gem socket opens at '+gemNeed(s);gs.setAttribute('aria-label','Socket '+gemNo(s)+': '+gs.title);gs.addEventListener('click',()=>gemSockOpen(s));w.appendChild(gs)}info.appendChild(w)}
     if(sel.egg||sel.pet||sel.gem)petBagActions(sel,info);
     {const ba=info.querySelector('.bagact'),cb=$('bagClose'),wd=cb&&cb.offsetWidth;if(ba&&wd)ba.style.flexBasis='min('+wd+'px,55%)'} /* v5_243: buttons right of the description, as wide as Close */
+    if(sel.xpm){const b=document.createElement('button');b.type='button';b.className='btn pri';b.textContent='Use';b.addEventListener('click',()=>{xpbUse(sel.xpm);renderBag()});info.appendChild(b)} /* v5_781 */
     if(sel.pot){const k=sel.pot,b=document.createElement('button');b.type='button';b.className='btn pri';b.textContent=pot[k]>0?Math.ceil(pot[k])+'s':(k==='tp'&&P.tp>0?'...':'Use');b.disabled=pot[k]>0;b.addEventListener('click',()=>{usePot(k);renderBag()});info.appendChild(b);
       if(k==='pf'){const b2=document.createElement('button');b2.type='button';b2.className='btn';b2.textContent='Feed 10';b2.disabled=P.pots.pf<2;b2.addEventListener('click',()=>{petFeed(10);renderBag()});info.appendChild(b2)}}
   }
@@ -12250,9 +12315,10 @@ function hud(){
   if(P.sh>0&&P.shT>0){const sbW=SETBUF.ward&&SETBUF.ward.until>HBCLK&&P.sh<=SETBUF.ward.v&&P.shT<=SETBUF.ward.until-HBCLK+.05; /* v5_488 the shield is the set's Barrier */
     if(sbW)bs.push(['\u25c8',fmtT(P.shT),SET_GOLD,'Barrier (Gear Set)','Absorbs '+Math.round(P.sh).toLocaleString()+' damage (gear set).',fmtT(P.shT),1]);
     else bs.push(['\u25c8',fmtT(P.shT),'#a9b8ff','Shield','Absorbs '+Math.round(P.sh).toLocaleString()+' damage.',fmtT(P.shT)])}
+  xpbTick();if(P.xb)bs.unshift(['x'+P.xb.m,xpbTime(P.xb.t),XPB[P.xb.m].c,'EXP Boost x'+P.xb.m,'Monster EXP x'+P.xb.m+'. Time left: '+xpbTime(P.xb.t),0,0,1]); /* v5_781 */
   const bk=bs.map(x=>x[0]+x[3]).join('|'); /* v5_164 rebuilt only when the SET of buffs changes (a rebuild every second swallowed phone taps); the numbers update in place */
   if(bk===buffKey){const ch=$('buffs').children;for(let i=0;i<bs.length&&i<ch.length;i++){const em=ch[i].firstElementChild;if(em&&em.textContent!==String(bs[i][1]))em.textContent=bs[i][1]}}
-  if(bk!==buffKey){buffKey=bk;const bx=$('buffs');bx.innerHTML='';for(const x of bs){const e=document.createElement('div');e.className=x[6]?'bf set':'bf';e.dataset.n=x[3];e.style.color=x[2];e.textContent=x[0];const em=document.createElement('em');em.textContent=x[1];e.appendChild(em);bx.appendChild(e)}}
+  if(bk!==buffKey){buffKey=bk;const bx=$('buffs');bx.innerHTML='';for(const x of bs){const e=document.createElement('div');e.className=x[7]?'bf xpb':x[6]?'bf set':'bf';e.dataset.n=x[3];e.style.color=x[2];e.textContent=x[0];const em=document.createElement('em');em.textContent=x[1];e.appendChild(em);bx.appendChild(e)}}
   bfTipRefresh(bs);
   /* potions */
   st($('potN'),kfmt(P.pots.hp));st($('ckN'),kfmt(P.pots.ck));$('ckCd').hidden=pot.ck<=0;st($('ckCd'),fmtT(pot.ck)+'s');$('bCk').style.opacity=P.pots.ck>0?1:.5;st($('potQN'),kfmt(P.pots.qi));
@@ -13237,7 +13303,7 @@ function netMsg(m){
       if(!out){const k=pcKey(nm),showing=cpOpen()&&CP.cur==='pm:'+k;if(!showing)feed('[Whisper] '+nm+': '+String(m.m),'#ff9ee8',12000)}
       pcAdd(nm,String(m.m),out,m.id,{off:!!m.off,ts:m.ts|0});break}
     case 'party':setParty(m.m||[],m.l,m.k|0);break;
-    case 'kp':{const o=monAt(m.i);if(o){const x=Math.max(1,Math.round(o.exp*Math.max(.1,Math.min(1,1-(P.lvl-o.lvl)*.04))*clamp(+m.f||0,0,1)));gainExp(x,true)}break}
+    case 'kp':{const o=monAt(m.i);if(o){const x=Math.max(1,Math.round(o.exp*Math.max(.1,Math.min(1,1-(P.lvl-o.lvl)*.04))*clamp(+m.f||0,0,1)));gainExp(x,true,xpbMul())}break}
     case 'pchat':{
       const mine=m.id===NET.id,nm=String(m.n),txt=String(m.m),q=mine?P:NET.peers.get(m.id),pm=PARTY.m.find(x=>x.id===m.id),wi=CP.who.get(nm.toLowerCase());
       const sk=mine?SKIN:q?q.sk:wi?wi.sk:0,lv=mine?P.lvl:pm?pm.lv:q?q.lvl:0;
@@ -13499,7 +13565,7 @@ const CMDHELP=[
  'World Boss:  /wb now [world]  \u00b7 /wb end  \u00b7 /wb status  \u00b7 /wb hp N (next boss)',
  'Spawn:  /boss [1-5] [level]  \u00b7 /bossclear  \u00b7 /bosses (list + distance)  \u00b7 /gotoboss',
  'Me:  /heal  \u00b7 /god (invincible on/off)  \u00b7 /speed 0.5-5  \u00b7 /home  \u00b7 /where',
- 'Stats:  /lvl N  \u00b7 /exp N  \u00b7 /coins N  \u00b7 /ore N  \u00b7 /pots N  \u00b7 /gear [grade] [common|rare|epic|legendary] [count] \u00b7 /set list|status|clear|wear|1-10 ...',
+ 'Stats:  /lvl N  \u00b7 /exp N  \u00b7 /coins N  \u00b7 /ore N  \u00b7 /pots N  \u00b7 /exppot 5|10|25|all [count]  \u00b7 /gear [grade] [common|rare|epic|legendary] [count] \u00b7 /set list|status|clear|wear|1-10 ...',
  'Reset:  /coinsreset (coins to 0)  \u00b7 /orereset (ore to 0)  \u00b7 /walletreset (both)   also /coins reset  \u00b7 /ore reset',
  'Pets:  /pet [species] [class] [count] (species: chicken dragon fairy phoenix tiger wolf random \u00b7 class: F E D C B A S)  \u00b7 /egg [count]  \u00b7 /petreset (remove every pet and egg)',
  'Pet equipment:  /petgear (show)  \u00b7 /petgear [collar|armor|charm|all] 0-10|max [every]  \u00b7 /petgear reset [every]',
@@ -13575,6 +13641,7 @@ const CMDS={
     save();if(!$('bag').hidden)renderBag();
     say('Added '+(n>1?n+' pets: ':'a pet: ')+given.map(k=>{const p=petParse(k);return petName(p.s,p.c)}).join(', ')+'.','#ffe14a',6000)},
   egg(a){const n=clamp(CMDNUM(a[0],1)|0,1,9999);P.eggs=clamp((P.eggs|0)+n,0,99999);save();if(!$('bag').hidden)renderBag();say('Pet Eggs: '+P.eggs.toLocaleString(),'#f4ecd8')},
+  exppot(a){xpbGive(a)}, /* v5_781 admin: exppot 5|10|25|all [count] */
   petreset(){P.pets={};P.petLv={};P.petEv={};P.petBd={};P.petEq={};P.eggs=0;P.pet=null;P.pf=null;petComb=null;if(typeof bagSel==='string'&&(bagSel==='egg'||bagSel.indexOf('pet_')===0))bagSel=null;save();if(!$('bag').hidden)renderBag();say('All pets and eggs removed.','#ffc43d')},
   /* v5_614 admin: /petgear (show) | /petgear [collar|armor|charm|all] 0-5|max [every] | /petgear reset [every].  Free (no Ore / coins).  Summoned pet unless "every". */
   petgear(a){
@@ -14534,13 +14601,13 @@ function cwTick(){
 }
 setInterval(()=>{if(!CU.box.hidden)cwTick()},1000);
 /* v5_364 TRADING (server: trade.go).
-   Tradable: spare gear in the bag, bag gems, coins, ore, pet eggs, pets. Not tradable: equipped gear, potions, the warehouse, premium gold, anything flagged bound (it.bd).
+   Tradable: spare gear in the bag, bag gems, coins, ore, pet eggs, pets, EXP Potions (v5_782). Not tradable: equipped gear, other potions, the warehouse, premium gold, anything flagged bound (it.bd).
    The server never opens the character save, so the things that are "in flight" sit in the server's escrow and arrive through the DELIVERY BOX:
    boxApply() adds what the box holds to the character, saves, and only then tells the server what it took ("ack"), so nothing is lost if the page closes in between. */
 const TRS={tk:[0,0],tl:[0,0],peer:'',a:null,b:null,ra:false,rb:false,ph:0,stage:0,pick:false,inv:'',invTimer:0};
 const TRR={x0:0,y0:0,sk0:0,abort:false}; /* v5_368 where you stood when the trade opened */
 const trOpen=()=>!!TRS.a;
-const trNew=()=>({u:[],c:0,o:0,e:0,pt:{},gm:{},rt:0,dt:0}); /* v5_594 rt / dt = Rift / Dungeon Tickets (held by the server, not in the bag) */
+const trNew=()=>({u:[],c:0,o:0,e:0,pt:{},gm:{},xp:{},rt:0,dt:0}); /* v5_594 rt / dt = Rift / Dungeon Tickets (held by the server, not in the bag) */
 const MK={lastAck:null,ackN:0,ackWait:false,ackT:0,seen:new Set(),tab:'b',list:[],t0:0,q:'',rar:'',sort:'new',pend:null,sellU:null,price:'',hrs:24,box:null,claiming:false,warned:0};
 const trFmt=n=>(+n||0).toLocaleString();
 /* v5_701 PET GEAR IN TRADE AND MARKET: spare, unlocked Pet Gear Bag pieces are offered like gear. They travel as {pg:1,s,g,r,st}. The upgrade level (up) travels with the piece. */
@@ -14550,14 +14617,19 @@ const trAll=()=>bagArr().concat(petTr());
 function gemTr(c,v){const t=c.slice(0,-1),r=+c.slice(-1);return{gem:c,v:v,r:r,g:0,slot:'gem_'+t,col:RAR[r].c,st:{},u:'m:'+c+':'+v}}
 const trGemN=k=>{const p=k.split(':');return gemList(p[0]).filter(x=>x===+p[1]).length};
 function trGems(){const out=[];for(const c in P.gems||{})for(const v of new Set(P.gems[c]))out.push(gemTr(c,v));return out.sort((a,b)=>b.r-a.r||a.gem.localeCompare(b.gem)||b.v-a.v)}
-const trGr=it=>it.gem?'':' (G'+it.g+')';
-const trPieces=m=>m.u.length+Object.values(m.gm).reduce((a,b)=>a+b,0);
-function trDrop(it){if(it.gem){const a=P.gems&&P.gems[it.gem],i=a?a.indexOf(it.v):-1;if(i>=0){a.splice(i,1);if(!a.length)delete P.gems[it.gem]}return}const A=it.pg?P.petBag:bagArr(),i=A.indexOf(it);if(i>=0)A.splice(i,1)}
-const trStat=it=>it.gem?GEMS[it.gem.slice(0,-1)]+' +'+it.v+'%':it.pg?petGrTxt(it):statTxt(it.st,0,null,it.g);
-const trQ=(u)=>trAll().concat(trGems()).find(x=>x.u===u);
-const trOut=it=>{if(it.gem)return{gem:it.gem,v:it.v};if(it.pg)return{pg:1,slot:it.slot,s:it.s,g:it.g,r:it.r,st:it.st,up:it.up|0};const o={slot:it.slot,g:it.g,r:it.r,st:it.st};if(it.set>0)o.set=it.set;return o}; /* v5_487 the set tag travels with the piece */
+/* v5_782 EXP POTIONS IN TRADE AND MARKET: a stack travels as one piece {xpp:multiplier,n:count}, key "x:multiplier" */
+const xpTr=(m,n)=>({xpp:+m,n:n,r:3,g:0,slot:'xpp'+m,col:XPB[m].c,st:{},u:'x:'+m});
+const trXps=()=>Object.keys(XPB).filter(m=>P.xpp[m]>0).map(m=>xpTr(m,P.xpp[m]));
+const trIsXp=id=>id.slice(0,2)==='x:';
+const trGr=it=>it.gem||it.xpp?'':' (G'+it.g+')';
+const trPieces=m=>m.u.length+Object.values(m.gm).reduce((a,b)=>a+b,0)+Object.values(m.xp).filter(n=>n>0).length;
+function trDrop(it){if(it.xpp){P.xpp[it.xpp]=Math.max(0,(P.xpp[it.xpp]|0)-it.n);return}if(it.gem){const a=P.gems&&P.gems[it.gem],i=a?a.indexOf(it.v):-1;if(i>=0){a.splice(i,1);if(!a.length)delete P.gems[it.gem]}return}const A=it.pg?P.petBag:bagArr(),i=A.indexOf(it);if(i>=0)A.splice(i,1)}
+const trStat=it=>it.xpp?'Monster EXP x'+it.xpp+' for 1 hour (each)':it.gem?GEMS[it.gem.slice(0,-1)]+' +'+it.v+'%':it.pg?petGrTxt(it):statTxt(it.st,0,null,it.g);
+const trQ=(u)=>trAll().concat(trGems(),trXps()).find(x=>x.u===u);
+const trOut=it=>{if(it.xpp)return{xpp:it.xpp,n:it.n};if(it.gem)return{gem:it.gem,v:it.v};if(it.pg)return{pg:1,slot:it.slot,s:it.s,g:it.g,r:it.r,st:it.st,up:it.up|0};const o={slot:it.slot,g:it.g,r:it.r,st:it.st};if(it.set>0)o.set=it.set;return o}; /* v5_487 the set tag travels with the piece */
 function trSan(o){ /* an item that came from another player / the server: rebuilt field by field, exactly like a save is loaded */
   if(!o||typeof o!=='object')return null;
+  if(o.xpp){const n=o.n|0;const m=xpbTier(o.xpp);return XPB[m]&&n>0?xpTr(m,Math.min(n,XPB_MAX)):null}
   if(o.gem){const c=String(o.gem);return gemOk(c)?gemTr(c,gemFix(+c.slice(-1),o.v,false)):null}
   if(o.pg){const p=parsePetGrItem(o);if(!p)return null;delete p.lk;p.pg=1;p.slot='pg'+p.s;p.col=RAR[p.r].c;return p}
   const q=GEAR.find(z=>z.k===o.slot);if(!q)return null;
@@ -14565,7 +14637,7 @@ function trSan(o){ /* an item that came from another player / the server: rebuil
   if(o.st&&typeof o.st==='object')for(const k in o.st)if(k in STATBASE||k in SPECIAL){const v=+o.st[k];if(v>=0&&v<1e6)it.st[k]=r2(v)}
   if(setOk(o.set|0)&&it.r>=2)it.set=o.set|0;
   addQrg(it,q);it.col=RAR[it.r].c;return it}
-const trName=it=>{if(it.gem)return gemName(it.gem)+' +'+it.v+'%';if(it.pg)return RAR[it.r].n+' Pet '+PET_EQ[it.s].n+(it.up?' +'+it.up:'');const q=GEAR.find(z=>z.k===it.slot);return gearName(q,it)};
+const trName=it=>{if(it.xpp)return 'EXP Potion x'+it.xpp+(it.n>1?' (\u00d7'+it.n+')':'');if(it.gem)return gemName(it.gem)+' +'+it.v+'%';if(it.pg)return RAR[it.r].n+' Pet '+PET_EQ[it.s].n+(it.up?' +'+it.up:'');const q=GEAR.find(z=>z.k===it.slot);return gearName(q,it)};
 function trItemRow(it,right){
   const d=document.createElement('div');d.className='trit';
   const a=document.createElement('div');a.className='trin';const b=document.createElement('b');b.textContent=trName(it)+trGr(it);b.style.color=it.set>0&&setOk(it.set)?SETS[it.set-1].c:it.col;
@@ -14577,6 +14649,7 @@ function trMine(){ /* the offer as it would be sent now; null when the character
   const m=TRS.a,out={it:[],c:m.c|0,o:m.o|0,e:m.e|0,pt:{},rt:m.rt|0,dt:m.dt|0};
   for(const u of m.u){const it=trQ(u);if(!it||it.bd||it.lk)return null;out.it.push(trOut(it))}
   for(const k in m.gm){const n=m.gm[k]|0;if(n<=0)continue;if(n>trGemN(k))return null;const q=k.split(':');for(let i=0;i<n;i++)out.it.push({gem:q[0],v:+q[1]})}
+  for(const k in m.xp){const n=m.xp[k]|0;if(n<=0)continue;if(n>(P.xpp[k]|0))return null;out.it.push({xpp:+k,n:n})}
   if(out.c>P.coins||out.o>P.ore||out.e>(P.eggs|0)||out.c<0||out.o<0||out.e<0)return null;
   if(out.rt<0||out.dt<0||out.rt>TRS.tk[0]||out.dt>TRS.tk[1])return null; /* v5_594 */
   for(const k in m.pt){const n=m.pt[k]|0;if(n<=0)continue;if(n>(petsObj()[k]||0))return null;out.pt[k]=n}
@@ -14586,6 +14659,7 @@ function trSendOffer(){const o=trMine();if(!o){say('Something in your offer is n
 function trTakeOut(o){ /* the offer leaves the character (it is now held by the server) */
   for(const u of TRS.a.u){const it=trQ(u);if(it)trDrop(it)}
   for(const k in TRS.a.gm){const q=k.split(':');for(let i=0;i<TRS.a.gm[k];i++)trDrop(gemTr(q[0],+q[1]))}
+  for(const k in TRS.a.xp)if(TRS.a.xp[k]>0)trDrop(xpTr(k,TRS.a.xp[k]));
   P.coins-=o.c;P.ore-=o.o;P.eggs=(P.eggs|0)-o.e;
   for(const k in o.pt){const p=petParse(k);petTake(p.s,p.c,o.pt[k])}
   if(typeof nestRender==='function')try{nestRender()}catch(e){}
@@ -14648,15 +14722,18 @@ function trTotal(id){ /* how many of this you own in all (what is in the offer i
   if(id==='rt')return TRS.tk[0]|0;if(id==='dt')return TRS.tk[1]|0;
   if(trIsPet(id))return petsObj()[id.slice(2)]|0;
   if(trIsGem(id))return trGemN(id.slice(2));
+  if(trIsXp(id))return P.xpp[id.slice(2)]|0;
   return trIsGear(id)&&trGearByid(id)?1:0}
 function trGearByid(id){return trAll().find(x=>'g:'+x.u===id)||null}
 function trOffered(id,m){m=m||TRS.a;
   if(id==='c'||id==='o'||id==='e'||id==='rt'||id==='dt')return m[id]|0;
   if(trIsPet(id))return m.pt[id.slice(2)]|0;
   if(trIsGem(id))return m.gm[id.slice(2)]|0;
+  if(trIsXp(id))return m.xp[id.slice(2)]|0;
   return trIsGear(id)&&m.u.some(u=>'g:'+u===id)?1:0}
 function trInfo(id,it){ /* what a tile shows: icon, rarity class, little corner text, name, description, name colour */
   if(trIsGem(id)){const q=id.slice(2).split(':'),g=gemTr(q[0],+q[1]);return{ic:gemIcon(g.gem),cls:gemCls(g.gem),n:gemName(g.gem)+' +'+g.v+'%',d:trStat(g),col:g.col,t:'+'+g.v}}
+  if(trIsXp(id)){const m=id.slice(2);return{ic:xpbIcon(m),cls:'leg',n:'EXP Potion x'+m,d:trStat(xpTr(m,1)),col:XPB[m].c}}
   if(trIsGear(id)){const q=GEAR.find(z=>z.k===it.slot),rc=RAR[it.r]||RAR[0],set=it.set>0&&setOk(it.set)?it.set:0;
     return{ic:it.pg?petGrIcon(it):ICONS[q.k](rc.c),cls:rc.cls||'rare',n:trName(it)+' (G'+it.g+')',d:trStat(it),col:set?SETS[set-1].c:rc.c,set:set,t:'G'+it.g}}
   if(id==='c')return{ic:ICONS.coin(),cls:'leg',n:'Coins',d:'Spend them at the Potion Merchant.',col:'#ffd27a'};
@@ -14679,6 +14756,7 @@ function trPut(id){ /* bag -> offer. Gear: the piece. Coins / ore: the whole sta
   if(trIsGear(id)){const u=trGearU(id);if(u!==null)trAddGear(u);return}
   const tot=trTotal(id),cur=trOffered(id);if(cur>=tot)return;
   if(trIsGem(id)){trSetAmt(id,cur+1);return}
+  if(trIsXp(id)){trSetAmt(id,cur+1);return}
   if(id==='c'||id==='o')A[id]=tot;
   else if(id==='e')A.e=cur+1;
   else if(id==='rt'||id==='dt')A[id]=cur+1;
@@ -14691,6 +14769,9 @@ function trSetAmt(id,n){ /* the amount editor of a stack in your offer */
   if(trIsGem(id)){const k=id.slice(2),room=12-trPieces(A)+(A.gm[k]|0);
     if(n>room){say('You can offer 12 gear pieces and gems at most.','#8d9aa2',2500);n=room}
     if(n>0)A.gm[k]=n;else delete A.gm[k]}
+  else if(trIsXp(id)){const k=id.slice(2);
+    if(n>0&&!(A.xp[k]>0)&&trPieces(A)>=12){say('You can offer 12 gear pieces, gems and potion stacks at most.','#8d9aa2',2500);return}
+    if(n>0)A.xp[k]=n;else delete A.xp[k]}
   else if(trIsPet(id)){const k=id.slice(2);
     if(n>0&&!(A.pt[k]>0)&&Object.keys(A.pt).filter(x=>A.pt[x]>0).length>=8){say('You can offer 8 kinds of pet at most.','#8d9aa2',2500);return}
     if(n>0)A.pt[k]=n;else delete A.pt[k]}
@@ -14747,13 +14828,15 @@ function trBagList(){
   add('c');add('o');add('rt');add('dt');
   for(const it of trAll())if(!it.bd&&!it.lk&&!A.u.includes(it.u))out.push({id:'g:'+it.u,it:it,qty:1});
   for(const g of trGems())add(g.u);
+  for(const x of trXps())add(x.u);
   add('e');
   const po=petsObj();for(const k of Object.keys(po).filter(k=>po[k]>0).sort((x,y)=>{const a=petParse(x),b=petParse(y);return b.c-a.c||a.s-b.s}))add('p:'+k);
   return out}
 function trOfferList(off,mine){
   const out=[];
   if(mine){for(const u of off.u){const it=trQ(u);if(it)out.push({id:'g:'+u,it:it,qty:1})}}
-  else off.it.forEach((it,i)=>{if(!it.gem){out.push({id:'g:x'+i,it:it,qty:1});return}const e=out.find(x=>x.id===it.u);if(e)e.qty++;else out.push({id:it.u,qty:1})});
+  else off.it.forEach((it,i)=>{if(it.xpp){const e=out.find(x=>x.id===it.u);if(e)e.qty+=it.n;else out.push({id:it.u,qty:it.n});return}if(!it.gem){out.push({id:'g:x'+i,it:it,qty:1});return}const e=out.find(x=>x.id===it.u);if(e)e.qty++;else out.push({id:it.u,qty:1})});
+  if(mine)for(const k in off.xp)if(off.xp[k]>0)out.push({id:'x:'+k,qty:off.xp[k]});
   if(mine)for(const k in off.gm)if(off.gm[k]>0)out.push({id:'m:'+k,qty:off.gm[k]});
   if(off.c>0)out.push({id:'c',qty:off.c});if(off.o>0)out.push({id:'o',qty:off.o});if(off.e>0)out.push({id:'e',qty:off.e});
   for(const k in off.pt){const n=Math.min(99999,off.pt[k]|0);if(n>0&&petKeyClean(k))out.push({id:'p:'+k,qty:n})}
@@ -14762,7 +14845,7 @@ function trOfferList(off,mine){
 function trTile(e,side){ /* one icon tile (the same look as a bag slot) */
   const inf=trInfo(e.id,e.it);if(!inf)return null;
   const d=document.createElement('div');d.className='bslot mkbs trtile '+inf.cls+(TRSEL.side===side&&TRSEL.id===e.id?' sel':'');d.setAttribute('data-tid',e.id);d.innerHTML=inf.ic;
-  const q=document.createElement('span');q.className='q';q.textContent=trIsGear(e.id)?inf.t:trIsGem(e.id)?inf.t+(e.qty>1?' \u00d7'+fmtQ(e.qty):''):fmtQ(e.qty);d.appendChild(q);
+  const q=document.createElement('span');q.className='q';q.textContent=trIsGear(e.id)?inf.t:trIsGem(e.id)?inf.t+(e.qty>1?' \u00d7'+fmtQ(e.qty):''):(trIsXp(e.id)?'x':'')+fmtQ(e.qty);d.appendChild(q);
   if(inf.set){const sg=document.createElement('span');sg.className='stg';sg.textContent='SET';sg.style.background=SETS[inf.set-1].c;d.appendChild(sg)}
   d.addEventListener('click',()=>{if(trJustDragged())return;TRSEL.side=side;TRSEL.id=e.id;trRender()});
   return d}
@@ -14845,6 +14928,8 @@ function boxApply(b){
       if(MK.seen.has(bi.id)){ids.push(bi.id);continue} /* v5_365 already collected (an older box reply arrived late): never add it twice, just tell the server again */
       const it=trSan(bi.it);
       if(!it){ids.push(bi.id);continue} /* not a valid item for this game: drop it from the box */
+      if(it.xpp){if((P.xpp[it.xpp]|0)+it.n>XPB_MAX){full=true;continue}
+        P.xpp[it.xpp]=(P.xpp[it.xpp]|0)+it.n;ids.push(bi.id);MK.seen.add(bi.id);nItems++;continue}
       if(it.gem){const a=(P.gems||(P.gems={}))[it.gem]||(P.gems[it.gem]=[]);if(a.length>=GEM_MAX){full=true;continue}
         a.push(it.v);a.sort((x,y)=>y-x);ids.push(bi.id);MK.seen.add(bi.id);nItems++;continue}
       if(it.pg?(P.petBag||(P.petBag=[])).length>=PET_BAG_CAP:bagCount()>=BAG_CAP){full=true;continue}
@@ -14908,19 +14993,21 @@ function mkBuy(l,it){
   if(MK.pend)return;if(P.coins<l.p){say('Not enough coins.','#ff4b38');return}
   P.coins-=l.p;MK.pend={k:'buy',price:l.p,n:it?trName(it)+trGr(it):'Item',it:it?trOut(it):null};save();netSend({t:'mkt',m:'buy',tr:{id:l.id,p:l.p}});mkRender()}
 function mkSell(){
-  const it=trQ(MK.sellU);if(!it||it.lk||MK.pend)return;const p=Math.floor(+MK.price||0);
+  let it=trQ(MK.sellU);if(!it||it.lk||MK.pend)return;const p=Math.floor(+MK.price||0);
+  if(it.xpp)it=xpTr(it.xpp,clamp(MK.qty|0,1,it.n));
   if(p<1||p>1000000000){say('Enter a price from 1 to 1,000,000,000 coins.','#ff4b38');return}
   trDrop(it);MK.pend={k:'sell'};save();
   netSend({t:'mkt',m:'sell',tr:{it:trOut(it),p:p,h:MK.hrs}});if(!$('bag').hidden)try{renderBag()}catch(e){}mkRender()}
 /* v5_563 market polish: Search / Register / My listings / Settlement tabs, category sidebar, filter bar, grouped rows (lowest price + sale count) */
-const MK_CATS=[['Weapon',['wpn','wpn2']],['Armor',['robe','legs','boot','glove','belt']],['Accessory',['ear','ring','neck','brace']],['Pet gear',['pg0','pg1','pg2']],['Gems',Object.keys(GEMS).map(t=>'gem_'+t)]];
+const MK_CATS=[['Weapon',['wpn','wpn2']],['Armor',['robe','legs','boot','glove','belt']],['Accessory',['ear','ring','neck','brace']],['Pet gear',['pg0','pg1','pg2']],['Gems',Object.keys(GEMS).map(t=>'gem_'+t)],['EXP Potions',['xpp5','xpp10','xpp25']]];
 const mkLoad=k=>{try{return JSON.parse(localStorage.getItem(k)||'null')}catch(e){return null}},mkSave=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}};
-MK.sold=mkLoad('woa_mksold')||[];MK.mine=mkLoad('woa_mkmine')||{};MK.canc={};MK.cat='';MK.open={};MK.gmin='';MK.gmax='';MK.fav=mkLoad('woa_mkfav')||{};MK.favOnly=false;MK.hist=mkLoad('woa_mkhist')||[];MK.col='new';MK.dir=1;
+MK.sold=mkLoad('woa_mksold')||[];MK.mine=mkLoad('woa_mkmine')||{};MK.canc={};MK.cat='';MK.open={};MK.gmin='';MK.gmax='';MK.fav=mkLoad('woa_mkfav')||{};MK.favOnly=false;MK.hist=mkLoad('woa_mkhist')||[];MK.qty=1;MK.col='new';MK.dir=1;
 const mkEl=(t,c,x)=>{const e=document.createElement(t);if(c)e.className=c;if(x!=null)e.textContent=x;return e};
-const mkSlotName=k=>{if(k.slice(0,4)==='gem_')return GEMS[k.slice(4)];if(/^pg\d$/.test(k))return 'Pet '+PET_EQ[+k[2]].n;const q=GEAR.find(z=>z.k===k);return q?q.n:k};
-const mkKey=it=>it.slot+'|'+it.g+'|'+it.r+'|'+(it.set|0)+(it.gem?'|'+it.v:'');
+const mkSlotName=k=>{if(k.slice(0,3)==='xpp')return 'x'+k.slice(3);if(k.slice(0,4)==='gem_')return GEMS[k.slice(4)];if(/^pg\d$/.test(k))return 'Pet '+PET_EQ[+k[2]].n;const q=GEAR.find(z=>z.k===k);return q?q.n:k};
+const mkKey=it=>it.slot+'|'+it.g+'|'+it.r+'|'+(it.set|0)+(it.gem?'|'+it.v:'')+(it.xpp?'|'+it.n:'');
 function mkIcon(it){ /* v5_565 the same item icon as the bag slot (rarity background + gear SVG + grade + SET tag) instead of a plain box with a letter */
   const q=GEAR.find(z=>z.k===it.slot),rc=RAR[it.r]||RAR[0],d=mkEl('div','bslot mkbs '+(rc.cls||'rare'));
+  if(it.xpp){d.className='bslot mkbs leg';d.innerHTML=xpbIcon(it.xpp);d.appendChild(mkEl('span','q','x'+fmtQ(it.n)));return d}
   if(it.gem){d.className='bslot mkbs '+gemCls(it.gem);d.innerHTML=gemIcon(it.gem);d.appendChild(mkEl('span','q','+'+it.v));return d}
   if(it.pg)d.innerHTML=petGrIcon(it);else if(q&&ICONS[q.k])d.innerHTML=ICONS[q.k](rc.c);
   d.appendChild(mkEl('span','q','G'+it.g));
@@ -14970,7 +15057,7 @@ function mkSearch(body){
     const star=mkEl('button','mkstar'+(MK.fav[g.k]?' on':''),MK.fav[g.k]?'★':'☆');star.type='button';
     star.addEventListener('click',e=>{e.stopPropagation();if(MK.fav[g.k])delete MK.fav[g.k];else MK.fav[g.k]=1;mkSave('woa_mkfav',MK.fav);mkRender()});
     row.appendChild(star);row.appendChild(mkIcon(g.it));
-    const nm=mkEl('div','mknm'),b=mkEl('b','',trName(g.it));b.style.color=g.it.set>0&&setOk(g.it.set)?SETS[g.it.set-1].c:g.it.col;nm.appendChild(b);nm.appendChild(mkEl('small','',RAR[g.it.r].n+(g.it.gem?' gem':' · Grade '+g.it.g)));row.appendChild(nm);
+    const nm=mkEl('div','mknm'),b=mkEl('b','',trName(g.it));b.style.color=g.it.set>0&&setOk(g.it.set)?SETS[g.it.set-1].c:g.it.col;nm.appendChild(b);nm.appendChild(mkEl('small','',g.it.xpp?'Potion':RAR[g.it.r].n+(g.it.gem?' gem':' · Grade '+g.it.g)));row.appendChild(nm);
     row.appendChild(mkCoin(g.lo));row.appendChild(mkEl('span','mkcnt',g.ls.length));
     row.addEventListener('click',()=>{MK.open[g.k]=!MK.open[g.k];mkRender()});list.appendChild(row);
     if(MK.open[g.k]){
@@ -14992,12 +15079,14 @@ function mkRender(){
   queueMicrotask(back); /* runs once this redraw has filled the list, whichever tab */
   if(MK.tab==='b'){mkSearch(body);return}
   else if(MK.tab==='s'){
-    const spare=trAll().filter(it=>!it.bd&&!it.lk).concat(trGems());
+    const spare=trAll().filter(it=>!it.bd&&!it.lk).concat(trGems(),trXps());
     list.className='mklist mkbig';
-    if(!spare.length)list.appendChild(mkEl('div','trempty','No spare gear, pet gear or gems to sell.'));
-    for(const it of spare){const r=trItemRow(it,null);r.classList.add('click');if(it.gem&&trGemN(it.u.slice(2))>1)r.querySelector('b').textContent+=' \u00d7'+trGemN(it.u.slice(2));if(MK.sellU===it.u)r.classList.add('sel');r.addEventListener('click',()=>{MK.sellU=it.u;mkRender()});list.appendChild(r)}
+    if(!spare.length)list.appendChild(mkEl('div','trempty','No spare gear, pet gear, gems or EXP potions to sell.'));
+    for(const it of spare){const r=trItemRow(it,null);r.classList.add('click');if(it.gem&&trGemN(it.u.slice(2))>1)r.querySelector('b').textContent+=' \u00d7'+trGemN(it.u.slice(2));if(MK.sellU===it.u)r.classList.add('sel');r.addEventListener('click',()=>{if(MK.sellU!==it.u)MK.qty=1;MK.sellU=it.u;mkRender()});list.appendChild(r)}
     const f=mkEl('div','mkfilter');
     const p=mkEl('input');p.type='number';p.min=1;p.placeholder='Price in coins';p.value=MK.price;p.addEventListener('input',()=>{MK.price=p.value});f.appendChild(p);
+    const sx=spare.find(x=>x.u===MK.sellU&&x.xpp);
+    if(sx){const n=mkEl('input','mknum');n.type='number';n.min=1;n.max=sx.n;MK.qty=clamp(MK.qty|0,1,sx.n);n.value=MK.qty;n.addEventListener('input',()=>{MK.qty=n.value});f.appendChild(mkEl('span','mklbl','Quantity (price is for all)'));f.appendChild(n)}
     const h=mkEl('select');for(const v of [6,24,72,168,360]){const o=mkEl('option','',v<24?v+' hours':v===24?'1 day':v/24+' days');o.value=v;h.appendChild(o)}h.value=MK.hrs;h.addEventListener('change',()=>{MK.hrs=+h.value});f.appendChild(h);
     const go=trBtn('List item',mkSell,'pri');go.disabled=!spare.some(x=>x.u===MK.sellU)||!!MK.pend;f.appendChild(go);body.appendChild(list);body.appendChild(f);return
   }else if(MK.tab==='m'){

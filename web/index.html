@@ -347,6 +347,9 @@ html.phone #statsWin h4{margin-bottom:1px}html.phone #statsWin hr{margin:1px 0}h
 #buffs{flex:1 1 0;min-width:0;flex-wrap:nowrap}
 .bf{flex:0 1 calc(22*var(--u));min-width:calc(13*var(--u))}
 html.phone .bf{flex:0 1 calc(26*var(--u));width:auto;height:calc(26*var(--u));min-width:calc(15*var(--u));min-height:24px;font-size:calc(14*var(--u))}
+#buffs .bf.xpb,html.phone #buffs .bf.xpb{flex:0 0 auto;width:auto;min-width:calc(44*var(--u));padding:0 calc(3*var(--u));font-weight:700} /* v5_781 EXP boost: wide enough for the h:mm:ss timer */
+#buffs .bf.xpb{display:flex;align-items:center;justify-content:center;gap:calc(3*var(--u))}
+#buffs .bf.xpb em{position:static}
 /* v5_143 buff tooltip: name + description, see-through panel */
 #bftip{position:fixed;z-index:40;pointer-events:none;max-width:calc(230*var(--u));padding:calc(6*var(--u)) calc(9*var(--u));border-radius:calc(7*var(--u));background:rgba(8,14,20,.5);-webkit-backdrop-filter:blur(3px);backdrop-filter:blur(3px);border:1px solid rgba(232,224,202,.28);box-shadow:0 2px 10px rgba(0,0,0,.35);color:var(--paper);font:500 calc(11*var(--u))/1.35 var(--body);text-shadow:0 1px 2px #000}
 #bftip b{display:block;font:700 calc(12*var(--u)) var(--body);margin-bottom:calc(2*var(--u))}
