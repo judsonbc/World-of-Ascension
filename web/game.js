@@ -211,7 +211,7 @@ function stripIn(x,y,m){m=m||0;const dx=Math.abs(x-C);return y<=C-STRIP.y0+m&&y>
 function stripClamp(x,y){let yy=clamp(y,C-STRIP.y2,C-STRIP.y0);const gy=stripGateY();if(gy!==null&&yy<gy)yy=gy; /* v5_577 the gate of the first group that is not cleared (stripGateY in 04_rift.js) */
   const w=yy<C-STRIP.y1?STRIP.w2:STRIP.w1;return{x:clamp(x,C-w,C+w),y:yy}} /* keep equal to riftPlayerClamp in riftstrip.go */
 function stripPts(){const s=STRIP;return[[C-s.w1,C-s.y0],[C-s.w1,C-s.y1],[C-s.w2,C-s.y1],[C-s.w2,C-s.y2],[C+s.w2,C-s.y2],[C+s.w2,C-s.y1],[C+s.w1,C-s.y1],[C+s.w1,C-s.y0]]}
-const GAME_VERSION='v5_770'; /* v5_444 filled in by tools/build_client.js from the file VERSION (the same number as in the zip name) */
+const GAME_VERSION='v5_780'; /* v5_444 filled in by tools/build_client.js from the file VERSION (the same number as in the zip name) */
 (function(){try{const mk=()=>{const e=document.createElement('div');e.id='verTag';e.textContent=GAME_VERSION;e.style.cssText='position:fixed;right:8px;bottom:3px;z-index:101;font:600 10px/1 Figtree,Arial,sans-serif;letter-spacing:.04em;color:#ffc43d;opacity:.55;pointer-events:none;text-shadow:0 1px 2px #000;user-select:none';document.body.appendChild(e)};if(document.body)mk();else document.addEventListener('DOMContentLoaded',mk)}catch(e){}})();
 const NW=16,ARENA=0,ARENA_R=2250; /* World 0 (Arena) is the PvP arena, worlds 1-15 are the hunting worlds; keep equal to arenaWi / arenaR in game.go */
 const WORLDS=[
@@ -577,7 +577,10 @@ function rollGear(q,g,f,r,sid){ /* v5_487 sid = set id (1-15) for a set piece */
   for(let i=0;i<A.ex&&pool.length;i++){const k=pool.splice(Math.floor(rnd()*pool.length),1)[0];st[k]=rd1(g*STATBASE[k]*.7*roll())}
   const it={slot:q.k,g,r,st,col:A.c};if(sid>0&&setOk(sid))it.set=sid|0;return it;
 }
-const gearScore=o=>{let v=0;for(const k in o.st)v+=o.st[k]/(STATBASE[k]||SPECIAL[k]||1);return v};
+/* v5_779 late-game gear: ATK / HP / DEF rolled on a piece count x GEAR_GRADE_K[grade]. Applied when the stat is read, so items players already own (worn, bag, warehouse, market) are covered without converting saves. */
+const GEAR_GRADE_K=[1,1,3.6,3.6,3.7,3.8,4.25,4.7,5,5.35,5.7,6,6,6,6,6];
+const gFlat=(k,v,g)=>FLAT_STATS[k]?v*GEAR_GRADE_K[clamp(g|0,0,GEAR_GRADE_K.length-1)]:v;
+const gearScore=o=>{let v=0;for(const k in o.st)v+=gFlat(k,o.st[k],o.g)/(STATBASE[k]||SPECIAL[k]||1);return v};
 /* old saves have no rolled stats: they become Common items with the old fixed stats */
 function fixGear(o,q){if(o.g>0&&(!o.st||typeof o.st!=='object')){o.r=0;o.st={};for(const k of Object.keys(q.st))o.st[k]=o.g*q.st[k][0]}if(!(o.r>=0&&o.r<RAR.length))o.r=0;if(!o.st)o.st={};addQrg(o,q)}
 /* v5_143 old rings / necklaces have no Qi regen: give them the mid roll of their rarity for their grade (forge level adds on top by itself) */
@@ -615,7 +618,7 @@ const forgeP=k=>flatForgePct(k,q=>P.gear[q.k]);
 const GQ={};for(const q of GEAR)GQ[q.k]=q;
 /* forge % text of the Blade / Robe (core slots) for a curve fraction */
 const corePctArr=(q,fr,lv)=>{const b=k=>lv==null?'':'+'+fg2(forgeBase(q,k,lv))+' '+k.toUpperCase()+', ';return q.k==='wpn'?[b('atk')+'+'+fg2(slotFlatPctF(q,'atk',fr)*100)+'% ATK']:[b('def')+'+'+fg2(slotFlatPctF(q,'def',fr)*100)+'% DEF',b('hp')+'+'+fg2(slotFlatPctF(q,'hp',fr)*100)+'% HP']}; /* lv given: also the flat forge baseline */
-function gearStat(key){let v=0;for(const q of GEAR){const o=P.gear[q.k],a=q.st[key];if(q.core||o.g>0)v+=forgeBase(q,key,o.lv);if(o.g>0){v+=o.st[key]||0;if(a&&!FLAT_STATS[key])v+=forgeEff(o.lv)*a[1]}}return v+setStat(key)} /* v5_487 + set bonuses */ /* v5_148 ATK / HP / DEF forge is a % (forgeP), the other stats keep a per-level add */
+function gearStat(key){let v=0;for(const q of GEAR){const o=P.gear[q.k],a=q.st[key];if(q.core||o.g>0)v+=forgeBase(q,key,o.lv);if(o.g>0){v+=gFlat(key,o.st[key]||0,o.g);if(a&&!FLAT_STATS[key])v+=forgeEff(o.lv)*a[1]}}return v+setStat(key)} /* v5_487 + set bonuses */ /* v5_148 ATK / HP / DEF forge is a % (forgeP), the other stats keep a per-level add */
 const gearName=(q,o)=>RAR[o.r|0].n+' '+TIER[o.g-1]+' '+q.n+(o.set>0&&setOk(o.set|0)?' ('+SETS[o.set-1].n+')':''); /* v5_487 set pieces carry their set name */
 const critChance=()=>Math.min(.75,.15+P.lvl*.0001+gearStat('crit')/100+(CLB[P.cls].crit||0)+(P.ceT>0?.25:0));
 const atkCd=()=>.55/(1+Math.min(60,gearStat('aspd'))/100);
@@ -669,7 +672,7 @@ const critMul=()=>CRIT_MUL+cdbVal()/100;
    Bash ATK DMG boost  +% damage on basic attacks (+0.05% per level).
    Bash DMG reduction  -% damage from monster hits - monsters strike with basic attacks (+0.03% per level, cap BDR_CAP).
    PvP ATK DMG boost   +% damage you deal to players, basic attacks and skills (+0.03% per level).
-   PvP DMG reduction   -% damage you take from players (+0.03% per level, cap PDR_CAP). The server still caps a single PvP hit at 10% of max HP. */
+   PvP DMG reduction   -% damage you take from players (+0.03% per level, cap PDR_CAP). The server still caps a single PvP hit at 20% of max HP (more for crits). */
 const BAB_PER_LV=.05,BDR_PER_LV=.03,PAB_PER_LV=.03,PDR_PER_LV=.03,BDR_CAP=75,PDR_CAP=75; /* v5_96 BDR_CAP 75 */
 const babVal=()=>P.lvl*BAB_PER_LV+gearStat('bab');
 const bdrVal=()=>Math.min(BDR_CAP,P.lvl*BDR_PER_LV+gearStat('bdr'));
@@ -692,7 +695,10 @@ const monEva=m=>(m.boss?8:4)+Math.min(30,Math.max(0,m.lvl-P.lvl)*1.5);
 const hitChance=m=>clamp((accVal()-monEva(m))/100,ACC_MIN_HIT,1);
 const EXP_LV_MULT=2; /* base EXP is multiplied by level x this value (set to 0 for the original curve) */
 const EXP_NEED_K=.5; /* EXP needed per level is multiplied by this (1 = previous curve, .5 = half) */
-const expNext=()=>Math.max(1,Math.round(EXP_NEED_K*(EXP_LV_MULT?P.lvl*EXP_LV_MULT:1)*40*Math.pow(P.lvl,1.45)*(1+Math.max(0,P.lvl-100)/150)));
+const expBase=()=>Math.max(1,Math.round(EXP_NEED_K*(EXP_LV_MULT?P.lvl*EXP_LV_MULT:1)*40*Math.pow(P.lvl,1.45)*(1+Math.max(0,P.lvl-100)/150)));
+/* v5_776 harder levelling: the level bar is expBase() x EXP_HARD. The multiplier rises from 1 at level 1 to the full value at level EXP_HARD_LV, so new players are not stuck. Pet EXP still uses expBase(). */
+const EXP_HARD=5,EXP_HARD_LV=20;
+const expNext=()=>Math.round(expBase()*(1+(EXP_HARD-1)*Math.min(1,(P.lvl-1)/(EXP_HARD_LV-1))));
 P.hp=maxHp();
 
 let auto=false,started=false,time=0;
@@ -927,6 +933,9 @@ for(let i=0;i<64;i++)motes.push({x:Math.random(),y:Math.random(),ph:Math.random(
    HP  : old base (28+24*lvl) is multiplied by (1 + lvl*MON_HP_PER_LV)  -> +0.5% per level
    DEF : (MON_DEF_BASE + lvl*MON_DEF_PER_LV), bosses x BOSS_DEF_MUL. Damage taken = dmg * (1 - def/(def + MON_DEF_K + YOUR level*MON_DEF_K_PER_LV)) * level-gap factor */
 const MON_ATK_BIG_LV=100,MON_ATK_BIG_MUL=1.5; /* v5_390 monsters / bosses of level 100+ hit 50% harder (keep equal to monAtkBigLv / monAtkBigMul in game.go) */
+/* v5_779 monsters are tougher to match the stronger gear (keep equal to monGearLv / monGearHp / monGearAtk in game.go) */
+const MON_GEAR_LV=[50,75,300,600,900],MON_GEAR_HP=[1,1.25,1.23,1.27,1.31],MON_GEAR_ATK=[1,1.18,1.16,1.19,1.22];
+function monGearK(t,l){const L=MON_GEAR_LV,n=L.length;if(l<=L[0])return t[0];for(let i=1;i<n;i++)if(l<=L[i])return t[i-1]+(t[i]-t[i-1])*(l-L[i-1])/(L[i]-L[i-1]);return t[n-1]}
 const MON_HP_PER_LV=.005,MON_DEF_BASE=6,MON_DEF_PER_LV=2.6,BOSS_DEF_MUL=1.5,MON_DEF_K=150,MON_DEF_K_PER_LV=3;
 /* monster DEF vs YOUR level (stronger monsters resist more, weaker players pierce less) x level-gap penalty when the monster is above you */
 /* LEVEL GAP DEFENSE: a monster above your level gets +5% DEF per level of gap (up to x4); one below you loses 1% per level (down to x0.6).
@@ -942,8 +951,8 @@ function monsterAt(x,y,boss,blv){
   const k=(boss?12:1)*(lvl>300?1+(lvl-300)*.02:1);
   return {x,y,hx:x,hy:y,t,lvl,boss:!!boss,name:boss?boss.n:t.n,col:boss?boss.c:t.c,
     r:boss?30:t.r,spd:boss?t.s*.8:t.s,
-    hp:Math.round((28+lvl*24)*k*(1+lvl*MON_HP_PER_LV)),maxhp:Math.round((28+lvl*24)*k*(1+lvl*MON_HP_PER_LV)),def:Math.round((MON_DEF_BASE+lvl*MON_DEF_PER_LV)*(boss?BOSS_DEF_MUL:1)),
-    atk:(3+lvl*2.1)*(boss?1.6:1)*(lvl>300?1+(lvl-300)*.02:1)*(lvl>=MON_ATK_BIG_LV?MON_ATK_BIG_MUL:1),exp:Math.round((8+lvl*5)*(1+Math.max(0,lvl-30)*.08)*(boss?12:1)),
+    hp:Math.round((28+lvl*24)*k*(1+lvl*MON_HP_PER_LV)*monGearK(MON_GEAR_HP,lvl)),maxhp:Math.round((28+lvl*24)*k*(1+lvl*MON_HP_PER_LV)*monGearK(MON_GEAR_HP,lvl)),def:Math.round((MON_DEF_BASE+lvl*MON_DEF_PER_LV)*(boss?BOSS_DEF_MUL:1)),
+    atk:(3+lvl*2.1)*(boss?1.6:1)*(lvl>300?1+(lvl-300)*.02:1)*(lvl>=MON_ATK_BIG_LV?MON_ATK_BIG_MUL:1)*monGearK(MON_GEAR_ATK,lvl),exp:Math.round((8+lvl*5)*(1+Math.max(0,lvl-30)*.08)*(boss?12:1)),
     aggro:boss?300:190,dead:false,respawn:0,cd:0,state:'idle',wt:rnd()*3,wx:0,wy:0,flash:0};
 }
 function levelAt(d){const w=W[curWorld],f=clamp((d-300)/(RIM-340),0,1);return w.lo+Math.round(f*(w.hi-w.lo))}
@@ -1165,7 +1174,7 @@ function load(){
   try{
     const s=JSON.parse(localStorage.getItem(saveKey())||'null');
     if(!s)return false;
-    P.lvl=Math.min(MAXLV,Math.max(1,s.lvl|0));P.exp=s.exp|0;P.coins=s.coins|0;P.ore=s.ore|0;P.wlv=s.wlv|0;P.alv=s.alv|0;applyLook(s.sk===undefined?(parseInt(localStorage.getItem(lookKey())||'0',10)||0):s.sk);
+    P.lvl=Math.min(MAXLV,Math.max(1,s.lvl|0));P.exp=Math.max(0,Math.floor(+s.exp||0));P.coins=s.coins|0;P.ore=s.ore|0;P.wlv=s.wlv|0;P.alv=s.alv|0;applyLook(s.sk===undefined?(parseInt(localStorage.getItem(lookKey())||'0',10)||0):s.sk);
     const gm=s.gv===GEAR_VER?()=>1:GEAR_OLD[s.gv]?gearMulFrom(s.gv):gearMul; /* older saves: rolled stats were on the old scale, bring them to the new one (v3 saves are already scaled, so only the ratio is applied) */
     if(s.gear&&typeof s.gear==='object')for(const q of GEAR){const o=s.gear[q.k];if(o){const t=P.gear[q.k];t.g=clamp(o.g|0,0,NW);t.lv=clamp(o.lv|0,0,FORGE_MAX);t.r=clamp(o.r|0,0,RAR.length-1);t.st={};delete t.set;if(setOk(o.set|0)&&t.r>=2)t.set=o.set|0;delete t.lk;if(o.lk&&t.g>0)t.lk=1;if(o.st&&typeof o.st==='object')for(const k in o.st)if(k in STATBASE||k in SPECIAL){const v=+o.st[k];if(v>=0&&v<1e6)t.st[k]=r2(v*gm(k))}fixGear(t,q)}}
     const parseGear=(arr,cap)=>{const out=[];if(Array.isArray(arr))for(const o of arr.slice(0,cap)){const q=o&&GEAR.find(z=>z.k===o.slot);if(!q)continue;const it={slot:q.k,g:clamp(o.g|0,1,NW),r:clamp(o.r|0,0,RAR.length-1),st:{}};if(o.st&&typeof o.st==='object')for(const k in o.st)if(k in STATBASE||k in SPECIAL){const v=+o.st[k];if(v>=0&&v<1e6)it.st[k]=r2(v*gm(k))}if(setOk(o.set|0)&&it.r>=2)it.set=o.set|0;if(o.lk)it.lk=1;addQrg(it,q);it.col=RAR[it.r].c;it.u=bagUid++;out.push(it)}return out};
@@ -1382,8 +1391,8 @@ function dropGear(m){
   }
 }
 const fmtSt=(k,v)=>SPECIAL[k]?Math.round(v*100)/100:Math.round(v*10)/10;
-function statArr(st,lv,q){const a=[];for(const k of Object.keys(st)){const f=q&&q.st[k];if(f&&FLAT_STATS[k]){a.push('+'+fmtSt(k,st[k])+STAT_LBL[k]);const p=slotFlatPct(q,k,lv)*100;if(p>0)a.push('+'+fg2(p)+'% '+STAT_LBL[k].trim()+' (forge)');const fb=forgeBase(q,k,lv);if(fb>0)a.push('+'+fg2(fb)+STAT_LBL[k]+' (forge base)')}else a.push('+'+fmtSt(k,st[k]+(f?forgeEff(lv)*f[1]:0))+STAT_LBL[k])}return a}
-function statTxt(st,lv,q){return statArr(st,lv,q).join(', ')}
+function statArr(st,lv,q,g){const a=[];for(const k of Object.keys(st)){const f=q&&q.st[k];if(f&&FLAT_STATS[k]){a.push('+'+fmtSt(k,gFlat(k,st[k],g))+STAT_LBL[k]);const p=slotFlatPct(q,k,lv)*100;if(p>0)a.push('+'+fg2(p)+'% '+STAT_LBL[k].trim()+' (forge)');const fb=forgeBase(q,k,lv);if(fb>0)a.push('+'+fg2(fb)+STAT_LBL[k]+' (forge base)')}else a.push('+'+fmtSt(k,gFlat(k,st[k],g)+(f?forgeEff(lv)*f[1]:0))+STAT_LBL[k])}return a}
+function statTxt(st,lv,q,g){return statArr(st,lv,q,g).join(', ')}
 const BAG_CAP=300,WH_CAP=200;let bagUid=1; /* v5_759 bag holds 300 slots (was 100); the hub Warehouse holds 200 spare gear pieces */
 const bagArr=()=>P.bag||(P.bag=[]);
 const whArr=()=>P.wh||(P.wh=[]);
@@ -1395,7 +1404,7 @@ function takeGear(it){
   const q=GEAR.find(z=>z.k===it.slot),o=P.gear[q.k],nm=gearName(q,it),A=RAR[it.r];
   if(bagCount()<BAG_CAP){
     it.u=bagUid++;bagArr().push(it);lootIcon('g'+q.k+it.r,'&#10022;',1,it.col);
-    say('Stored '+nm+' in your bag ('+statTxt(it.st,0,null)+'). Open the bag to equip it.',it.col);bagLog('Stored '+nm,it.col);pop(P.x,P.y-36,nm,it.col,15);
+    say('Stored '+nm+' in your bag ('+statTxt(it.st,0,null,it.g)+'). Open the bag to equip it.',it.col);bagLog('Stored '+nm,it.col);pop(P.x,P.y-36,nm,it.col,15);
   }else{
     const ore=oreOf(it);P.ore+=ore;lootIcon('o','&#9670;',ore,'#7fe0ee');
     say('Bag full. Sold '+nm+' for '+ore+' ore.','#7fe0ee');bagLog('Bag full: sold '+nm+' \u2192 '+ore+' ore','#7fe0ee');
@@ -2247,14 +2256,17 @@ function foes(){ /* players I may hit right now: needs ATK Players Only, the Are
   const a=[];if(!MP||P.dead>0||inTown()||(PVPLVL<=0&&!CW.en.size&&!DUEL))return a;
   if(!(PVPMODE||curWorld===ARENA||(P.target&&P.target.isPl)))return a;
   for(const q of NET.peers.values())if(pvpOk(q))a.push(q);return a}
+/* v5_773 IN A PVP FIGHT the player action bar is hidden, like in a duel: while you attack a player, and until PVP_BAR_MS after the last hit given or taken */
+let PVP_AT=-1e9;const PVP_BAR_MS=5000,pvpFight=()=>!!(P.target&&P.target.isPl&&!P.target.dead)||performance.now()-PVP_AT<PVP_BAR_MS;
 let SPIRIT_HIT=false; /* true while a spirit's hit is applied */
 function hitPeer(q,dmg,crit){
   if(P.teleOn&&!teleCovers(q))return 0; /* v5_349 see hitMonster */
   if(!pvpOk(q))return 0;
   dmg=Math.max(1,Math.round(dmg*(1+pabVal()/100)));
+  PVP_AT=performance.now();
   netSend({t:'phit',i:q.id,d:dmg,cr:crit?1:0,orb:SPIRIT_HIT?1:0}); /* v5_645 orb = a spirit's hit (the server reduces it, see pvpSpiritMul) */
   spark(q.x,q.y,crit?'#ffd36b':'#ffb0a0',crit?10:5,160,.3,2.4);if(crit)shake=Math.max(shake,.4);SFX(crit?'crit':'hit');combatPing();
-  const est=Math.max(1,Math.round(dmg*PVP_MULT*(SPIRIT_HIT?.2:1)));if(P.lsT>0&&!sigBusy)sigLeech(est);
+  const est=Math.max(1,Math.round(dmg*PVP_MULT*(SPIRIT_HIT?.3:1)));if(P.lsT>0&&!sigBusy)sigLeech(est);
   return est; /* estimate (drain heal); the real number comes back from the server */
 }
 function sdp(q,x,fr){
@@ -2548,7 +2560,7 @@ function gearDesc(q,o){ /* v5_737 one stat per line */
   for(const k of Object.keys(q.st)){const nm=STAT_LBL[k].trim();
     if(FLAT_STATS[k]){if(forgeBase(q,k,1))max.push('+'+fg2(forgeBase(q,k,FORGE_MAX))+' '+nm);max.push('+'+fg2(slotFlatPctF(q,k,1)*100)+'% '+nm)}
     else max.push('+'+fg2(q.st[k][1]*FORGE_PCT_REF)+STAT_LBL[k])}
-  return [RAR[o.r].n+' \u00b7 Grade '+o.g,'','Stats now:',...statArr(o.st,o.lv,q),'','Forge bonus at +'+FORGE_MAX+':',...max].join('\n');
+  return [RAR[o.r].n+' \u00b7 Grade '+o.g,'','Stats now:',...statArr(o.st,o.lv,q,o.g),'','Forge bonus at +'+FORGE_MAX+':',...max].join('\n');
 }
 let frT=0;
 function forgePop(ok,nm,lv){ /* big SUCCESS / FAILED popup over the forge window; does not block clicks and fades after ~1.7 s */
@@ -2635,8 +2647,8 @@ function renderForge(){
       add('fgs',RAR[o.r].n+' \u00b7 Grade '+o.g);
       add('fgl','+'+lv+(lv<FORGE_MAX?' \u2192 +'+(lv+1):' MAX'));
       bar();
-      add('fgs','<b>Now:</b> '+statTxt(o.st,lv,q),'desc');
-      if(lv<FORGE_MAX)add('fgs','<b>Next level:</b> '+statTxt(o.st,lv+1,q),'desc');
+      add('fgs','<b>Now:</b> '+statTxt(o.st,lv,q,o.g),'desc');
+      if(lv<FORGE_MAX)add('fgs','<b>Next level:</b> '+statTxt(o.st,lv+1,q,o.g),'desc');
       if(o.set>0&&setOk(o.set))add('fgs',setTipHTML(o.set),'desc'); /* v5_487 set bonuses (the power follows the lowest forge tier of the set pieces you wear) */
       if(lv<FORGE_MAX){const d=forgeGain(lv);add('fgs','<b>Forge gain:</b> <span class="fgg">'+Object.keys(q.st).map(k=>FLAT_STATS[k]?(forgeBase(q,k,1)?'+'+fg2(forgeBase(q,k,1))+' '+STAT_LBL[k].trim()+', ':'')+'+'+fg2(slotFlatPctF(q,k,d)*100)+'% '+STAT_LBL[k].trim():'+'+fg2(d*FORGE_PCT_REF*q.st[k][1])+STAT_LBL[k]).join(', ')+'</span>','desc');if(lv>=10)add('fgs','Higher forge levels give more than lower ones.','desc')}
     }else{
@@ -2895,7 +2907,7 @@ function bagItems(){
   if(P.wlv>0&&P.gear.wpn.g===0)a.push({id:'blade',n:'Primary Weapon (Blade)',v:P.wlv,t:'+'+P.wlv,r:'epic',eq:1,ic:ICONS.blade('#ffc43d'),d:'Starting weapon\nForge level: +'+P.wlv+'\n\nReplaced by a boss-dropped Primary Weapon.\nTemper it at the Lotus Forge.'});
   if(P.alv>0&&P.gear.robe.g===0)a.push({id:'robe',n:'Robe',v:P.alv,t:'+'+P.alv,r:'epic',eq:1,ic:ICONS.robe(skinOf(SKIN).robe),d:'Starting robe\nForge level: +'+P.alv+'\n\nReplaced by a boss-dropped Robe.\nTemper it at the Lotus Forge.'});
   for(const q of GEAR){const o=P.gear[q.k];if(o.g>0)a.push({id:'g_'+q.k,n:gearName(q,o),v:o.r*1e6+Math.round(gearScore(o)*100)+o.lv,t:'+'+o.lv,r:RAR[o.r].cls||'rare',eq:1,ic:ICONS[q.k](RAR[o.r].c),d:gearDesc(q,o),set:o.set|0})}
-  for(const it of bagArr()){const q=GEAR.find(z=>z.k===it.slot);a.push({id:'s_'+it.u,n:gearName(q,it),v:1,t:'G'+it.g,r:RAR[it.r].cls||'rare',ic:ICONS[q.k](RAR[it.r].c),d:statArr(it.st,0,null).join('\n')+'\n\nSells for '+oreOf(it)+' ore'+(it.set>0?'\nSet piece: sell only if you do not need it':''),stored:it,set:it.set|0})}
+  for(const it of bagArr()){const q=GEAR.find(z=>z.k===it.slot);a.push({id:'s_'+it.u,n:gearName(q,it),v:1,t:'G'+it.g,r:RAR[it.r].cls||'rare',ic:ICONS[q.k](RAR[it.r].c),d:statArr(it.st,0,null,it.g).join('\n')+'\n\nSells for '+oreOf(it)+' ore'+(it.set>0?'\nSet piece: sell only if you do not need it':''),stored:it,set:it.set|0})}
   return gemBagItems(petBagItems(a)); /* v5_710 */
 }
 /* item lock: a locked piece (it.lk) cannot be sold, traded or listed on the market */
@@ -2908,7 +2920,7 @@ function cmpBox(it){
   const h=document.createElement('div');h.textContent=o.g>0?'Compared with worn (G'+o.g+', '+RAR[o.r].n+'):':'No dropped piece worn in this slot:';box.appendChild(h);
   let n=0;
   for(const k of new Set([...Object.keys(a),...Object.keys(b)])){
-    const d=fmtSt(k,(a[k]||0)-(b[k]||0));if(!d)continue;n++;
+    const d=fmtSt(k,gFlat(k,a[k]||0,it.g)-gFlat(k,b[k]||0,o.g));if(!d)continue;n++;
     const s=document.createElement('span');s.className=d>0?'up':'dn';s.textContent=(d>0?'\u25B2 +':'\u25BC \u2212')+Math.abs(d)+STAT_LBL[k];box.appendChild(s)}
   if(!n){const s=document.createElement('span');s.textContent='Same stats';box.appendChild(s)}
   if((it.set|0)!==(o.set|0)){const s=document.createElement('div');s.textContent='Set bonuses differ and are not counted above.';box.appendChild(s)}
@@ -3191,7 +3203,7 @@ function renderWh(){
   if(!it){const e=document.createElement('span');e.style.color='#8d9aa2';e.textContent='Tap a piece to move it between the bag and the Warehouse.';info.appendChild(e);return}
   const q=GEAR.find(z=>z.k===it.slot),d=document.createElement('div'),nm=document.createElement('b');
   nm.textContent=gearName(q,it);nm.style.color=RAR[it.r].c;d.appendChild(nm);
-  const sm=document.createElement('small');sm.textContent=statArr(it.st,0,null).join('\n');d.appendChild(sm);d.appendChild(cmpBox(it));
+  const sm=document.createElement('small');sm.textContent=statArr(it.st,0,null,it.g).join('\n');d.appendChild(sm);d.appendChild(cmpBox(it));
   if(it.set>0&&setOk(it.set)){const bx=document.createElement('div');bx.innerHTML=setTipHTML(it.set);d.appendChild(bx.firstChild)}
   info.appendChild(d);
   const b=document.createElement('button');b.type='button';b.className='btn pri';b.textContent=inW?'Withdraw to bag':'Store in Warehouse';
@@ -3574,7 +3586,7 @@ function petAddBond(k,v){
 function petGainXp(n){
   const k=P.pet;if(!k||!(n>0)||!(petsObj()[k]>0))return;
   petAddBond(k,1);
-  const r=petAddUnits(k,n/Math.max(1,expNext())*PET_XP_SHARE*(1+petGrStat(k,'xp')/100));
+  const r=petAddUnits(k,n/expBase()*PET_XP_SHARE*(1+petGrStat(k,'xp')/100));
   if(r.to>r.from)petLvUp(k,r.from,r.to);
 }
 /* v5_602 PET FOOD (potion key 'pf' in P.pots, stock / shop / drops in 03_items_forge_bag.js + 02_combat.js): each one is PET_FOOD_U EXP units, the same units as petLvNeed(L) (4.5 at level 1, 53.5 at level 99),
@@ -5781,10 +5793,10 @@ function qCompleteStory(){ /* v5_392 a story quest is finished: coins, ore, the 
   if(d.last){
     ring(P.x,P.y,120,'#ffc43d');spark(P.x,P.y,'#ffffff',40,260,1,3.4,110);
     say(sd.chapter+' is finished. You earned the title '+sd.title+(QDEF[d.w]?'. Speak to '+d.giver+' about the seal.':'. Your story is complete.'),'#ffc43d',10000);
-    gainExp(Math.round(expNext()*.2));
+    gainExp(Math.round(expNext()*.05));
   }else{
     say(d.name+' is complete. Story item: '+d.item+'.','#9fe8c8',7000);
-    gainExp(Math.round(expNext()*.05));
+    gainExp(Math.round(expNext()*.01));
   }
   save();qHud();qRender();
 }
@@ -5798,7 +5810,7 @@ function qComplete(){
   giveEgg(null,qEggN(d.w));qGivePots(d);
   ring(P.x,P.y,120,'#ffffff');ring(P.x,P.y,80,nx.acc);spark(P.x,P.y,'#ffffff',40,260,1,3.4,110);
   say(d.name+' is complete! '+nx.n+' is open. You earned the title '+d.title+'.','#ffc43d',10000);
-  gainExp(Math.round(expNext()*.5));
+  gainExp(Math.round(expNext()*.1));
   save();qHud();qRender();
 }
 /* ---- admin / testing helpers (chat commands /questskip, /questdone in 09_chat_ui.js): ignore level, distance, costs and drops ---- */
@@ -7684,27 +7696,27 @@ function dummyStats(m){ /* follows your level, so DEF and hit chance stay those 
 const dummyRegen=lv=>1+lv*.15;
 function dummyRefill(){const m=DUMMY;if(m){m.hp=m.maxhp;m.ko0=0;m.koT=0;m.rt=0}}
 function dummyReset(){dummyRefill();dpsReset()}
-/* v5_660 DUEL SIMULATION: a hit on a copied player goes through the same steps as a real PvP hit. KEEP EQUAL TO the "phit" case, defRed, pvpGap and pvpMatch in game.go,
+/* v5_660 DUEL SIMULATION: a hit on a copied player goes through the same steps as a real PvP hit. KEEP EQUAL TO the "phit" case, defRed and pvpMatch in game.go,
    and to the 'phurt' message (08_network_social.js) and hurtPlayer (02_combat.js) on the victim's side. Not simulated: their skills, shields, heals and attacks. */
 const DUEL_MATCH_LV=[30,100,200,300,600,1000];
 const DUEL_MATCH=[[[1,1.231,1.742,1.434,0.939],[0.812,1,1.609,1.166,0.881],[0.574,0.621,1,0.934,0.628],[0.697,0.858,1.07,1,0.782],[1.065,1.135,1.592,1.28,1]],[[1,0.945,1.435,1.407,0.892],[1.058,1,1.553,1.392,0.968],[0.697,0.644,1,0.848,0.941],[0.711,0.718,1.179,1,0.871],[1.121,1.033,1.063,1.148,1]],[[1,1.443,1.223,1.058,0.709],[0.693,1,1.29,0.764,0.543],[0.818,0.775,1,0.894,0.89],[0.945,1.309,1.119,1,0.78],[1.41,1.842,1.124,1.282,1]],[[1,1.653,1.316,0.888,0.764],[0.605,1,1.104,0.663,0.526],[0.76,0.906,1,0.923,0.973],[1.126,1.508,1.084,1,0.782],[1.309,1.902,1.028,1.279,1]],[[1,1.158,1.279,1,0.915],[0.864,1,1.235,0.829,0.758],[0.782,0.81,1,1.007,1],[1,1.206,0.993,1,1.059],[1.093,1.32,1,0.944,1]],[[1,1.314,1.477,0.971,1.511],[0.761,1,1.194,0.552,0.739],[0.677,0.837,1,0.82,1],[1.03,1.812,1.22,1,1.494],[0.662,1.353,1,0.669,1]]];
 function dummyMatchMul(lv,a,v){
   let i=0;while(i<DUEL_MATCH_LV.length-2&&lv>DUEL_MATCH_LV[i+1])i++;
   const f=clamp((lv-DUEL_MATCH_LV[i])/(DUEL_MATCH_LV[i+1]-DUEL_MATCH_LV[i]),0,1);
-  return DUEL_MATCH[i][a][v]*(1-f)+DUEL_MATCH[i+1][a][v]*f;
+  return Math.pow(DUEL_MATCH[i][a][v]*(1-f)+DUEL_MATCH[i+1][a][v]*f,.21); /* = pvpMatchSoft in game.go */
 }
 function dummyDuelStats(c){ /* everything that depends on who attacks (you) and who is hit (them) */
   let gap=P.lvl-c.lv,eff=P.lvl;if(gap>PVP_MAX_GAP){gap=PVP_MAX_GAP;eff=c.lv+PVP_MAX_GAP}
-  const cs=clamp(gap/PVP_CAP_GAP,0,1),g=eff-c.lv,pg=g>0?Math.max(.5,1/(1+g*.01)):Math.min(1.25,1-g*.005);
+  const cs=clamp(gap/PVP_CAP_GAP,0,1);
   const D=clamp(Math.min(P.lvl-c.lv,PVP_MAX_GAP)/PVP_CAP_GAP,0,1),a=clamp(P.cls,0,4),v=clamp(c.cls,0,4);
-  return{D,lethal:gap>=500,gapF:pg+(1-pg)*cs,defRed:Math.min(.75,c.df/(c.df+10+eff*3)),cap:.1+.9*cs,match:dummyMatchMul(P.lvl,a,v),
+  return{D,lethal:gap>=500,defRed:Math.min(.75,c.df/(c.df+10+eff*3)),cap:.2+.8*cs,match:dummyMatchMul(P.lvl,a,v),
     dodge:Math.max(0,c.eva-Math.max(0,P.lvl-c.lv)*EVA_LV_PEN)/100*(1-D),cev:c.cev/100*(1-D),cdr:c.cdr/100*(1-D),pdr:c.pdr/100*(1-D)};
 }
 function dummyRoll(c,dmg,crit,orb,near){ /* one hit: the damage they would take, 0 = dodged */
   const s=dummyDuelStats(c);
   let d=clamp(Math.max(1,Math.round(dmg*(1+pabVal()/100))),1,1e12);
-  d=Math.round(d*PVP_MULT*(1-s.defRed)*s.gapF);
-  if(s.lethal)d=Math.max(d,c.mh);else{d=Math.min(d,Math.round(c.mh*s.cap));d=Math.round(d*s.match*(orb?.2:1))}
+  d=Math.round(d*PVP_MULT*(1-s.defRed));
+  if(s.lethal)d=Math.max(d,c.mh);else{d=Math.round(d*s.match*(orb?.3:1));d=Math.min(d,Math.round(c.mh*s.cap*(orb?.3:1)*(crit?CRIT_MUL:1)))}
   d=Math.max(1,d);
   if(c.cls===2&&near)d=Math.max(1,Math.round(d*(1-IG_GUARD*(1-s.D))));
   if(rnd()<s.dodge)return 0;
@@ -12130,11 +12142,18 @@ vec3 skinColor(vec3 base){
 const el={hp:$('hp'),qi:$('qi'),xp:$('xp'),tg:$('tg'),tgHp:$('tgHp')};
 /* v5_736 the HUD and stats window show psVal(), the same PS the change pop-up, inspect, raids and clans use */
 /* v5_510 PS for the clan requirement = the HUD Power without the temporary ATK buff (the same number other players see when they inspect you). The server stores what the client reports, like max HP / DEF. */
-/* v5_717 PS counts every stat: ATK is raised by the offence stats, DEF + HP by the survival stats.
-   The number is the % of PS one point of that stat is worth (tune freely). Base values and temporary buffs are left out. */
-const psOff=()=>.8*(gearStat('crit')+(CLB[P.cls].crit||0)*100)+.2*cdbVal()+.8*gearStat('aspd')+.5*(accVal()-ACC_BASE)+.2*babVal()+.3*pabVal()+.5*mabVal()+.4*bsaVal()+2*qrgVal();
-const psDef=()=>.8*(evaVal()-EVA_BASE)+.2*cevVal()+.2*cdrVal()+.2*bdrVal()+.3*pdrVal()+.5*mdrVal()+.4*bsdVal()+.3*Math.min(25,gearStat('spd'));
-const psVal=()=>Math.round(Math.round(atkVal()/(1+(P.bfT>0?P.bf:0)))*6*(1+psOff()/100)+(defVal()*4+maxHp()*.25)*(1+psDef()/100));
+/* v5_775 PS = damage x toughness, the way combat works (tested with tools/ps_sim.py): 1.5 x sqrt(DPS x effective HP) x a level factor.
+   DPS = ATK x average crit x PvP damage bonus x attacks per second. Effective HP = max HP / share of a hit you really take (DEF, evasion, PvP reduction, crit EVA / crit reduction,
+   against a standard attacker with 50% crit at 250%). Monster-only stats and temporary buffs are not counted. KEEP EQUAL TO riftGearlessPS in rift.go. */
+const PS_K=1.5,PS_LV=.0018;
+function psCalc(o){
+  const dps=o.atk*(1+o.crit*(o.cm-1))*(1+o.pab/100)*(1+Math.min(60,o.aspd)/100)/.55;
+  const rc=.5,rm=2.5,t=o.cev/100,hit=t*rm/CRIT_MUL+(1-t)*rm*(1-(1-1/CRIT_MUL)*o.cdr/100);
+  const taken=(1-defRedAt(o.def,o.lv))*(1-o.eva/100)*(1-o.pdr/100)*(1-rc+rc*hit)/(1-rc+rc*rm);
+  return Math.round(PS_K*Math.sqrt(dps*o.hp/taken)*Math.exp(PS_LV*(o.lv-1000)));
+}
+const psVal=()=>psCalc({lv:P.lvl,atk:atkVal()/(1+(P.bfT>0?P.bf:0)),crit:Math.min(.75,critChance()-(P.ceT>0?.25:0)),cm:critMul(),pab:pabVal(),aspd:gearStat('aspd'),
+  def:defVal(),hp:maxHp(),eva:evaVal(),cev:cevVal(),cdr:cdrVal(),pdr:pdrVal()});
 /* v5_716 PS change pop-up: looks at PS a few times a second, so every cause is caught (gear, gems, forge, pet, level ...) */
 let psLast=null,psWait=0,psSum=0,psHide=0,psBuff=false;
 setInterval(()=>{
@@ -12543,12 +12562,14 @@ function fxs(o){if(MP){o.t='fx';netSend(o)}}
 function eqPack(){const o={};for(const q of GEAR){const g=P.gear[q.k];if(g&&g.g>0){const st={};for(const k in g.st){const v=+g.st[k];if(isFinite(v))st[k]=Math.round(v*100)/100}o[q.k]=g.set>0?[g.g|0,g.r|0,g.lv|0,st,g.set|0]:[g.g|0,g.r|0,g.lv|0,st]}}
   /* v5_733 working socketed gems, so Inspect can show them: gm = {slot: "atk2:2.5,cdb3:4.1"} (older clients ignore it) */
   const gm={};for(const q of GEAR){const a=gemKeysOf(q.k).filter(k=>P.gemS&&P.gemS[k]&&gemOpen(k)).map(k=>P.gemS[k].join(':'));if(a.length)gm[q.k]=a.join()}
-  o.gm=gm;return o} /* v5_487 5th number = set id (older clients ignore it) */
+  o.gm=gm;o.ps=psVal();const pi=petShare();if(pi){o.pet=pi;if(JSON.stringify(o).length>4000)delete o.pet} /* v5_771 the summoned pet, for View pet (game.go drops eq over 4096 bytes: gear comes first) */
+  return o} /* v5_487 5th number = set id (older clients ignore it) */
 function eqClean(raw){const o={};if(!raw||typeof raw!=='object')return o;
   for(const q of GEAR){const a=raw[q.k];if(!Array.isArray(a))continue;
     const g=clamp(a[0]|0,1,TIER.length),r=clamp(a[1]|0,0,RAR.length-1),lv=clamp(a[2]|0,0,500),st={};
     if(a[3]&&typeof a[3]==='object')for(const k in a[3]){if(Object.prototype.hasOwnProperty.call(STAT_LBL,k)){const v=+a[3][k];if(isFinite(v))st[k]=v}}
     o[q.k]={g,r,lv,st};if(setOk(a[4]|0)&&r>=2)o[q.k].set=a[4]|0}
+  o.pet=petShareClean(raw.pet);o.ps=clamp(Math.floor(+raw.ps)||0,0,999999999);
   o.gm={};for(const q of GEAR){const s=raw.gm&&raw.gm[q.k];if(typeof s!=='string')continue;
     const a=s.split(',').slice(0,3).map(x=>x.split(':')).filter(x=>gemOk(x[0])&&gemFits(q.k,x[0])).map(x=>[x[0],gemFix(+x[0].slice(-1),x[1],false)]);if(a.length)o.gm[q.k]=a}
   return o}
@@ -12767,6 +12788,7 @@ function pmOpen(r,x){
   mk('\u{1F4AC} Whisper',()=>whisperTo(x.n));
   mk('\u{1F3C3} Move',()=>{if(P.dead>0)return;const q=pmPeer(x,'move to');if(!q)return;P.sel=null;P.target=null;P.task=null;stopMine('Auto-mine off.');P.mv={x:q.x,y:q.y};ring(q.x,q.y,46,'#8ff0c4')});
   mk('\u{1F50D} Inspect',()=>{const q=pmPeer(x,'inspect');if(q)pgOpen(q)});
+  mk('\u{1F43E} Pet',()=>{const q=pmPeer(x,'view the pet of');if(q)ppOpen(q)});
   /* v5_338 only the party LEADER's row offers Follow, and only to the other members */
   if(x.id===PARTY.lead&&!isLeader()){
     if(P.fol&&P.fol.id===x.id)mk('\u23F9 Stop following',()=>{P.fol=null;say('You stopped following '+x.n+'.','#8d9aa2')});
@@ -12866,15 +12888,8 @@ makeDrag($('frwin'),'h4');
 const PG={id:-1};
 const PG_ORDER=['wpn','wpn2','robe','ear','neck','ring','brace','glove','belt','legs','boot'];
 const pgStats=statArr;
-/* another player's POWER: same formula as the Power on your own HUD (ATK*6 + DEF*4 + max HP*0.25), worked out from the gear and levels they share.
-   Max HP is the value their own client reports. Temporary buffs are not counted. */
-function peerStat(q,key){let v=0;for(const s of GEAR){const o=q.eq&&q.eq[s.k];if(s.core)v+=forgeBase(s,key,s.core==='wlv'?q.wlv:q.alv);else if(o&&o.g>0)v+=forgeBase(s,key,o.lv);if(o&&o.g>0){v+=o.st[key]||0;const a=s.st[key];if(a&&!FLAT_STATS[key])v+=forgeEff(o.lv)*a[1]}}return v}
-const peerForgePct=(q,k)=>flatForgePct(k,s=>{const o=q.eq&&q.eq[s.k];return s.core?{g:o&&o.g>0?o.g:0,lv:s.core==='wlv'?q.wlv:q.alv}:(o||{g:0,lv:0})});
-function peerPower(q){
-  const ri=Math.floor((q.lvl-1)/10),cb=CLB[(q.sk>>>21)&7]||{};
-  const atk=Math.round((10+q.lvl*3.5+peerStat(q,'atk'))*(1+peerForgePct(q,'atk'))*(1+ri*.12));
-  const def=Math.round((q.lvl*3+peerStat(q,'def'))*(1+peerForgePct(q,'def'))*(1+ri*.04)*(cb.def||1));
-  return Math.round(atk*6+def*4+q.mh*.25)}
+/* v5_775 another player's POWER is the number their own client works out (psVal), shared in eq.ps. 0 = not received / older version. */
+const peerPower=q=>(q.eq&&q.eq.ps)||0;
 /* v5_663 bonus list of each set another player is wearing, counted from the gear they share (not from your own world unlocks) */
 function pgSetBoxes(q){const r={},out=[];
   for(const g of GEAR){const o=q.eq&&q.eq[g.k];if(o&&setOk(o.set|0)){const e=r[o.set]||(r[o.set]={n:0,lv:1e9});e.n++;e.lv=Math.min(e.lv,o.lv|0)}}
@@ -12885,6 +12900,54 @@ function pgSetBoxes(q){const r={},out=[];
   return out}
 function pgSetLine(q){const r={};for(const g of GEAR){const o=q.eq&&q.eq[g.k];if(o&&setOk(o.set|0))r[o.set]=(r[o.set]||0)+1}
   const a=Object.keys(r).sort((x,y)=>r[y]-r[x]||y-x).map(id=>SETS[id-1].n+' \u00d7'+r[id]);return a.length?' \u00b7 Sets: '+a.join(', '):''}
+/* v5_771 VIEW PET: look at another player's summoned pet, like Inspect. The model key comes with every player; level, bond, gear and stats come in eq.pet (older clients send none). */
+function petShare(){
+  const k=P.pet;if(!k)return null;
+  const p=petParse(k),F=PET_FIGHT[p.s],L=petLvOf(k),r=v=>Math.round((+v||0)*100)/100,up=i=>petEqOn(k,i)*PET_EQ[i].k*100;
+  const g=PET_GF[p.c]*(p.s===0?PET_CHICKEN_K:1)*petStatMul(L)*petGrowMul(k)*petEqMul(k,1);
+  const hit=PET_ATK_PCT[p.s===0?0:p.c]*F.f*(P.cls===4?PET_SUMMONER_K:1)*PET_DMG_K*petAtkMul(L)*petGrowMul(k)*petEqMul(k,0);
+  return {k,lv:L,bd:petHearts(k),ev:petEvolved(k)?1:0,hit:r(hit),iv:r(F.iv/(1+petGrStat(k,'aspd')/100)),
+    st:(PET_PAIR[p.s]||[]).map(st=>r(PET_STAT_S[st]*g)),
+    tb:[petGrStat(k,'atk'),up(0),(petEqMul(k,0)-1)*100,petGrStat(k,'sta'),up(1),(petEqMul(k,1)-1)*100,Math.min(PET_GR_CD_CAP,petGrStat(k,'cd')),up(2),(1-petCdMul(k))*100,petGrStat(k,'aspd'),0,petGrStat(k,'aspd'),petGrStat(k,'xp'),0,petGrStat(k,'xp')].map(r),
+    gr:PET_EQ.map((e,i)=>{const it=P.petGr&&P.petGr[k]&&P.petGr[k][i];return it?[it.r|0,it.g|0,it.up|0]:0})};
+}
+function petShareClean(a){
+  if(!a||typeof a!=='object'||!petKeyClean(a.k))return null;
+  const n=v=>{v=+v;return isFinite(v)?clamp(v,0,1e6):0},list=(v,len)=>Array.from({length:len},(_,i)=>n(Array.isArray(v)?v[i]:0));
+  return {k:a.k,lv:clamp(a.lv|0,1,999),bd:clamp(a.bd|0,0,Math.floor(PET_BD_MAX/PET_BD_STEP)),ev:a.ev?1:0,hit:n(a.hit),iv:n(a.iv),st:list(a.st,(PET_PAIR[petParse(a.k).s]||[]).length),tb:list(a.tb,15),
+    gr:PET_EQ.map((e,i)=>{const x=Array.isArray(a.gr)&&a.gr[i];return Array.isArray(x)?[clamp(x[0]|0,0,RAR.length-1),clamp(x[1]|0,0,999),clamp(x[2]|0,0,PET_EQ_MAX)]:0})};
+}
+const PPW={id:-1,key:''};
+function ppClose(){PPW.id=-1;ppRender()}
+function ppOpen(t){if(!t||!t.isPl||!NET.peers.has(t.id))return;if(!t.pet){say(t.name+' has no pet summoned.','#8d9aa2');return}PPW.id=t.id;PPW.key='';ppRender()}
+function ppRender(){
+  const box=$('ppet'),q=PPW.id<0?null:NET.peers.get(PPW.id);
+  if(!q){box.hidden=true;box.innerHTML='';PPW.id=-1;PPW.key='';return}
+  const k=q.pet,i=k&&q.eq&&q.eq.pet&&q.eq.pet.k===k?q.eq.pet:null,key=q.id+'|'+k+'|'+JSON.stringify(i);
+  if(key===PPW.key&&!box.hidden)return;PPW.key=key;
+  const scroll=box.scrollTop;box.hidden=false;box.innerHTML='';
+  const h=frEl('h4'),x=frBtn('\u2715','','Close',ppClose);x.className='';h.appendChild(frEl('span','',q.name+'\u2019s pet'));h.appendChild(x);box.appendChild(h);
+  if(!k){box.appendChild(frEl('div','ppn','No pet is summoned right now.'));return}
+  const p=petParse(k);
+  const nm=frEl('div','ppname',petName(p.s,p.c)+(i&&i.ev?' \u2605 Evolved':''));nm.style.color=petCol(p.s,p.c);box.appendChild(nm);
+  if(!i){box.appendChild(frEl('div','ppn','Level, gear and stats are not available. This player may be on an older version.'));return}
+  box.appendChild(frEl('div','ppn','Level '+i.lv+' / '+PET_LV_CAP[p.c]));
+  const ch=frEl('div','ppch'),lbl={atk:'ATK',hp:'HP',def:'DEF',acc:'accuracy',eva:'evasion'},d=v=>Math.round(v*10)/10,max=Math.floor(PET_BD_MAX/PET_BD_STEP);box.appendChild(ch);
+  ch.appendChild(frEl('span','','Bond '+'\u2665'.repeat(i.bd)+'\u2661'.repeat(max-i.bd)));
+  (PET_PAIR[p.s]||[]).forEach((st,n)=>ch.appendChild(frEl('span','','+'+d(i.st[n])+(PET_FLAT[st]&&st!=='eva'?'':'%')+' '+lbl[st])));
+  ch.appendChild(frEl('span','','Hits '+d(i.hit)+'% ATK / '+i.iv+' s'));
+  if(petMountable(p.s,p.c))ch.appendChild(frEl('span','','Ride +'+Math.round((mountSpdFor(p.s,p.c)-1)*100)+'% speed'));
+  const tb=frEl('div','pptb');box.appendChild(tb);
+  for(const c of ['','Gear','Upg.','All'])tb.appendChild(frEl('b','',c));
+  ['Attack','Stats','Cooldown','Speed','Pet EXP'].forEach((n,r)=>{tb.appendChild(frEl('span','',n));for(let c=0;c<3;c++){const v=i.tb[r*3+c];tb.appendChild(frEl('span',c===2?'all':'',v?(r===2?'-':'+')+d(v)+'%':'\u2013'))}});
+  box.appendChild(frEl('div','pph','Pet gear'));
+  PET_EQ.forEach((e,n)=>{const g=i.gr[n],row=frEl('div','ppk',g?RAR[g[0]].n+' Pet '+e.n+' (G'+g[1]+')'+(g[2]?' +'+g[2]:''):e.n+': empty');if(g)row.style.color=RAR[g[0]].c;box.appendChild(row)});
+  const sks=PET_SK[p.s]||[];
+  if(sks.length){box.appendChild(frEl('div','pph','Skills'));
+    for(const sk of sks){const got=i.lv>=sk.lv,row=frEl('div','ppk'+(got?'':' lock')),b=frEl('b','',sk.n+' ');b.style.color=sk.col;row.append(b,frEl('span','',petSkDesc(sk,p.c)));box.appendChild(row)}}
+  box.scrollTop=scroll;
+}
+makeDrag($('ppet'),'h4');
 function pgRender(){
   const box=$('pgear'),q=NET.peers.get(PG.id);
   if(PG.id<0||!q){box.hidden=true;box.innerHTML='';PG.id=-1;return}
@@ -12907,13 +12970,14 @@ function pgRender(){
     d.appendChild(t);body.appendChild(d)};
   for(const k of PG_ORDER){
     const g=GEAR.find(z=>z.k===k),o=q.eq&&q.eq[k],gems=q.eq&&q.eq.gm&&q.eq.gm[k];
-    if(o){n++;add({ic:ICONS[k](RAR[o.r].c),cls:RAR[o.r].cls||'rare',name:gearName(g,o),lv:o.lv,col:RAR[o.r].c,sub:RAR[o.r].n+' \u00b7 Grade '+o.g+' \u00b7 '+g.n,set:o.set|0,stats:pgStats(o.st,o.lv,g),gems})}
+    if(o){n++;add({ic:ICONS[k](RAR[o.r].c),cls:RAR[o.r].cls||'rare',name:gearName(g,o),lv:o.lv,col:RAR[o.r].c,sub:RAR[o.r].n+' \u00b7 Grade '+o.g+' \u00b7 '+g.n,set:o.set|0,stats:pgStats(o.st,o.lv,g,o.g),gems})}
     else if(k==='wpn'&&q.wlv>0){n++;add({ic:ICONS.blade('#ffc43d'),cls:'epic',name:'Primary Weapon (Blade)',gems,lv:q.wlv,col:'#ffc43d',sub:'Starting blade \u00b7 forge level +'+q.wlv,stats:corePctArr(GQ.wpn,forgeFrac(q.wlv),q.wlv)})}
     else if(k==='robe'&&q.alv>0){n++;add({ic:ICONS.robe('#ffc43d'),cls:'epic',name:'Robe',gems,lv:q.alv,col:'#ffc43d',sub:'Starting robe \u00b7 forge level +'+q.alv,stats:corePctArr(GQ.robe,forgeFrac(q.alv),q.alv)})}
     else add({slotLetter:g.ic,name:g.n,sub:'Empty',gems});
   }
   body.append(...pgSetBoxes(q));
-  pw.textContent='\u26A1 Power '+peerPower(q).toLocaleString();
+  if(q.pet){const b=frBtn('\u{1F43E} View pet','','See the summoned pet',()=>ppOpen(q));b.className='btn ppbtn';box.insertBefore(b,body)}
+  pw.textContent='\u26A1 Power '+(peerPower(q)?peerPower(q).toLocaleString():'?');
   sub.textContent='Lv. '+q.lvl+(cls?' \u00b7 '+cls.n:'')+' \u00b7 HP '+q.mh.toLocaleString()+' \u00b7 '+n+'/'+PG_ORDER.length+' equipped'+pgSetLine(q);
   body.scrollTop=scr;
 }
@@ -12944,14 +13008,15 @@ makeDrag($('mgear'),'h4');
 let tgActKey='';
 function tgActRender(t){
   const box=$('tgAct');
-  if(!t||DUEL){if(tgActKey){tgActKey='';box.classList.remove('on');box.innerHTML=''}return}
+  if(!t||DUEL||pvpFight()){if(tgActKey){tgActKey='';box.classList.remove('on');box.innerHTML=''}return}
   const inP=PARTY.ids.has(t.id),isF=frIs(t.name),sent=FR.out.some(n=>n.toLowerCase()===t.name.toLowerCase());
   const canCl=!!CL.c&&!clIs(t.name)&&!CL.out.some(n=>n.toLowerCase()===t.name.toLowerCase());
-  const key=[t.id,inP,isF,sent,canCl,PARTY.m.length,PVPLVL,inTown()].join('|');
+  const key=[t.id,inP,isF,sent,canCl,PARTY.m.length,PVPLVL,inTown(),!!t.pet].join('|');
   if(key===tgActKey)return;
   tgActKey=key;box.innerHTML='';box.classList.add('on');
   const mk=(txt,cls,fn)=>{const b=document.createElement('button');b.type='button';b.className=cls;b.textContent=txt;b.addEventListener('click',e=>{e.stopPropagation();fn()});b.addEventListener('pointerdown',e=>e.stopPropagation());box.appendChild(b)};
   mk('\u{1F50D} Inspect','',()=>pgOpen(t));
+  if(t.pet)mk('\u{1F43E} Pet','',()=>ppOpen(t));
   if(!inP)mk('\u2694 Attack','atk',()=>startPvp(t));
   if(MP)mk('\u{1F93A} Duel','',()=>netSend({t:'chat',m:'/duel '+t.name})); /* challenges, or accepts their challenge (duel.go) */
   if(MP)mk('\u{1F4CB} Record','',()=>netSend({t:'chat',m:'/duel record '+t.name})); /* v5_647 */
@@ -13131,8 +13196,8 @@ function netMsg(m){
       if(t){say(t,'#9fdbe8',6500);if(o&&!o.dead){pop(o.x,o.y-o.r-56,t,'#8fb4ee',17);ring(o.x,o.y,200,'#9fdbe8','whirl');spark(o.x,o.y,'#9fdbe8',34,260,.8,3.2)}shake=Math.max(shake,.5);SFX('levelup')}}break;
     case 'o':if(ores[m.i])ores[m.i].cd=+m.cd||30;break;
     case 'pj':{const i=m.p;if(i&&i.id!==NET.id&&MP){NET.peers.set(i.id,mkPeer(i));say(String(i.n)+' entered the world.','#34e6a4')}break}
-    case 'pl':{const q=NET.peers.get(m.id);if(q){NET.peers.delete(m.id);say(q.name+' left.','#8d9aa2');if(PG.id===m.id)pgClose()}break}
-    case 'pi':{const i=m.p,q=i&&NET.peers.get(i.id);if(q){q.sk=i.sk|0;q.lvl=clamp(i.lv|0,1,MAXLV);q.wlv=i.wl|0;q.alv=i.al|0;q.mh=Math.max(1,i.mh|0);{const pk=petKeyClean(i.pt);if(pk!==q.pet){q.pet=pk;q.pf=null}}if(i.eq!==undefined){q.eq=eqClean(i.eq);if(PG.id===q.id)pgRender()}}break}
+    case 'pl':{const q=NET.peers.get(m.id);if(q){NET.peers.delete(m.id);say(q.name+' left.','#8d9aa2');if(PG.id===m.id)pgClose();if(PPW.id===m.id)ppClose()}break}
+    case 'pi':{const i=m.p,q=i&&NET.peers.get(i.id);if(q){q.sk=i.sk|0;q.lvl=clamp(i.lv|0,1,MAXLV);q.wlv=i.wl|0;q.alv=i.al|0;q.mh=Math.max(1,i.mh|0);{const pk=petKeyClean(i.pt);if(pk!==q.pet){q.pet=pk;q.pf=null}}if(i.eq!==undefined){q.eq=eqClean(i.eq);if(PG.id===q.id)pgRender()}if(PPW.id===q.id)ppRender()}break}
     case 'fx':if(MP)playFx(m);break;
     case 'pvp':break; /* v5_158 the 30 s flag is gone (PvP modes) */
     case 'pvpno':say(String(m.r||'PvP not allowed here.'),'#8d9aa2');break;
@@ -13150,6 +13215,7 @@ function netMsg(m){
       const a=NET.peers.get(m.i|0);if(a){a.swing=.2}
       let pd=Math.max(1,m.d|0);
       if(P.cls===2&&a&&dist(a.x,a.y,P.x,P.y)<=IG_GUARD_R)pd=Math.max(1,Math.round(pd*(1-IG_GUARD*(1-pvpDom(a.lv))))); /* v5_87 Iron Guardian: melee-range guard */
+      if(a)PVP_AT=performance.now();
       DUEL_HIT=DUEL!==0&&(m.i|0)===DUEL&&Date.now()<DUEL_END;
       hurtPlayer(pd,true,(a&&a.lv)||P.lvl,null,!!m.c);
       DUEL_HIT=false;
@@ -14487,7 +14553,7 @@ function trGems(){const out=[];for(const c in P.gems||{})for(const v of new Set(
 const trGr=it=>it.gem?'':' (G'+it.g+')';
 const trPieces=m=>m.u.length+Object.values(m.gm).reduce((a,b)=>a+b,0);
 function trDrop(it){if(it.gem){const a=P.gems&&P.gems[it.gem],i=a?a.indexOf(it.v):-1;if(i>=0){a.splice(i,1);if(!a.length)delete P.gems[it.gem]}return}const A=it.pg?P.petBag:bagArr(),i=A.indexOf(it);if(i>=0)A.splice(i,1)}
-const trStat=it=>it.gem?GEMS[it.gem.slice(0,-1)]+' +'+it.v+'%':it.pg?petGrTxt(it):statTxt(it.st,0,null);
+const trStat=it=>it.gem?GEMS[it.gem.slice(0,-1)]+' +'+it.v+'%':it.pg?petGrTxt(it):statTxt(it.st,0,null,it.g);
 const trQ=(u)=>trAll().concat(trGems()).find(x=>x.u===u);
 const trOut=it=>{if(it.gem)return{gem:it.gem,v:it.v};if(it.pg)return{pg:1,slot:it.slot,s:it.s,g:it.g,r:it.r,st:it.st,up:it.up|0};const o={slot:it.slot,g:it.g,r:it.r,st:it.st};if(it.set>0)o.set=it.set;return o}; /* v5_487 the set tag travels with the piece */
 function trSan(o){ /* an item that came from another player / the server: rebuilt field by field, exactly like a save is loaded */

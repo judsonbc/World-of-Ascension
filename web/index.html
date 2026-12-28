@@ -2017,6 +2017,7 @@ html.phone #bag .bwlv{left:66px}
     </div>
     <div id="lvUp" hidden></div>
     <div id="pgear" class="panel" hidden></div>
+    <div id="ppet" class="panel" hidden></div>
     <div id="mgear" class="panel" hidden></div>
     <div id="finv" class="panel" hidden><span id="finvT"></span><button class="yes" id="finvY" type="button">Accept</button><button class="no" id="finvN" type="button">Decline</button></div>
     <div id="clinv" class="panel" hidden><span id="clinvT"></span><button class="yes" id="clinvY" type="button">Accept</button><button class="no" id="clinvN" type="button">Decline</button></div>
@@ -2469,6 +2470,15 @@ html.phone #nest .pwst{font-size:10px;gap:2px 3px}
 #pgw #pgwTabs .btn,html.phone #pgw #pgwTabs .btn{min-height:22px;padding:0 3px;font-size:11px;white-space:nowrap}#pgw #pgwPets{padding:0}#pgw #pgwPets button{width:32px;height:32px}#pgwPets>span{min-height:32px}
 #pgw #pgwCur{margin:0}#pgw #pgwCur .chip{padding:1px 8px}html.phone #pgw .bwside #pgwItems{min-height:40px}}
 @media (orientation:portrait) and (max-height:620px){html.phone #pgw .bwstage{height:180px!important}html.phone #pgw .bwside .bagtop{display:none}html.phone #pgw #pgwItems{min-height:40px}html.phone #pgw #pgwPets button{width:38px;height:38px;padding:2px}}
+/* v5_771 View pet window */
+#ppet{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);z-index:9;box-sizing:border-box;width:min(380px,calc(100vw - 16px));max-height:calc(100vh - 16px);max-height:calc(100dvh - 16px);overflow-y:auto;overscroll-behavior:contain;padding:8px 12px;display:flex;flex-direction:column;gap:6px;pointer-events:auto;font:12px var(--body);color:#d5dde2}
+#ppet[hidden]{display:none}#ppet>*{flex:0 0 auto}
+#ppet h4{margin:0;display:flex;justify-content:space-between;align-items:center;font:700 16px var(--body);cursor:move;touch-action:none;user-select:none;-webkit-user-select:none}
+#ppet h4 button{cursor:pointer;background:transparent;border:0;color:var(--mist);font-size:20px;min-width:36px;min-height:32px}
+#ppet .ppname{font-weight:700;font-size:15px}#ppet .ppn{color:var(--mist)}#ppet .ppch{display:flex;flex-wrap:wrap;gap:4px}#ppet .ppch span{padding:2px 8px;border-radius:9px;background:rgba(255,255,255,.07)}
+#ppet .pptb{display:grid;grid-template-columns:1.4fr 1fr 1fr 1fr;gap:2px 6px;font-variant-numeric:tabular-nums}#ppet .pptb :not(:nth-child(4n+1)){text-align:right}#ppet .pptb b{color:var(--mist)}#ppet .pptb .all{color:#34e6a4;font-weight:700}
+#ppet .pph{color:var(--mist);text-transform:uppercase;letter-spacing:.06em;font-size:11px}#ppet .ppk{border:1px solid var(--line);border-radius:6px;padding:4px 8px}#ppet .ppk.lock{opacity:.5}
+#pgear .ppbtn{flex:0 0 auto;align-self:flex-start;width:auto;margin:0 0 6px;min-height:0;padding:4px 12px;font-size:12px}
 /* v5_763 My Pets card: big 3D pet top left, bonus chips and stats side by side under it, everything else on the right */
 #nest .pwsd,html.phone #nest .pwsd{flex:0 0 46%;align-items:stretch;gap:8px}
 #nest .pwi{width:100%;height:clamp(150px,32vh,270px);height:clamp(150px,32dvh,270px);padding:0;overflow:hidden;display:flex;align-items:center;justify-content:center;background:radial-gradient(ellipse at 50% 85%,#2a4a86 0%,#14264a 45%,#0a1426 100%)}
