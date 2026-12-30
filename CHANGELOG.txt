@@ -1,3 +1,6 @@
+v5_787  INSPECT GEMS show their rarity colour (web-src/client 08_network_social, web/index.html, VERSION; client only)
+  - Run build.bat and restart.
+
 v5_786  WORN GEMS show their rarity background (rare blue, epic purple, legendary gold) (web/index.html, VERSION; client only)
   - Restart and reload.
 
