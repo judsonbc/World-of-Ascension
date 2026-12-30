@@ -211,7 +211,7 @@ function stripIn(x,y,m){m=m||0;const dx=Math.abs(x-C);return y<=C-STRIP.y0+m&&y>
 function stripClamp(x,y){let yy=clamp(y,C-STRIP.y2,C-STRIP.y0);const gy=stripGateY();if(gy!==null&&yy<gy)yy=gy; /* v5_577 the gate of the first group that is not cleared (stripGateY in 04_rift.js) */
   const w=yy<C-STRIP.y1?STRIP.w2:STRIP.w1;return{x:clamp(x,C-w,C+w),y:yy}} /* keep equal to riftPlayerClamp in riftstrip.go */
 function stripPts(){const s=STRIP;return[[C-s.w1,C-s.y0],[C-s.w1,C-s.y1],[C-s.w2,C-s.y1],[C-s.w2,C-s.y2],[C+s.w2,C-s.y2],[C+s.w2,C-s.y1],[C+s.w1,C-s.y1],[C+s.w1,C-s.y0]]}
-const GAME_VERSION='v5_785'; /* v5_444 filled in by tools/build_client.js from the file VERSION (the same number as in the zip name) */
+const GAME_VERSION='v5_787'; /* v5_444 filled in by tools/build_client.js from the file VERSION (the same number as in the zip name) */
 (function(){try{const mk=()=>{const e=document.createElement('div');e.id='verTag';e.textContent=GAME_VERSION;e.style.cssText='position:fixed;right:8px;bottom:3px;z-index:101;font:600 10px/1 Figtree,Arial,sans-serif;letter-spacing:.04em;color:#ffc43d;opacity:.55;pointer-events:none;text-shadow:0 1px 2px #000;user-select:none';document.body.appendChild(e)};if(document.body)mk();else document.addEventListener('DOMContentLoaded',mk)}catch(e){}})();
 const NW=16,ARENA=0,ARENA_R=2250; /* World 0 (Arena) is the PvP arena, worlds 1-15 are the hunting worlds; keep equal to arenaWi / arenaR in game.go */
 const WORLDS=[
@@ -13032,7 +13032,7 @@ function pgRender(){
     if(o.ic)nm.appendChild(frEl('span','pgl','+'+o.lv));t.appendChild(nm);
     t.appendChild(frEl('div','pgr',o.sub));
     if(o.stats&&o.stats.length){const ul=frEl('ul','pgst');for(const z of o.stats)ul.appendChild(frEl('li','',z));t.appendChild(ul)}
-    if(o.gems){const w=frEl('div','pggm');for(const [c,v] of o.gems){const z=frEl('span','pgg'),ic=frEl('i');ic.innerHTML=gemIcon(c);z.title=gemName(c);z.appendChild(ic);z.appendChild(document.createTextNode('+'+v+'% '+GEMS[c.slice(0,-1)]));w.appendChild(z)}t.appendChild(w)}
+    if(o.gems){const w=frEl('div','pggm');for(const [c,v] of o.gems){const z=frEl('span','pgg '+(gemCls(c)||'rare')),ic=frEl('i');ic.innerHTML=gemIcon(c);z.title=gemName(c);z.appendChild(ic);z.appendChild(document.createTextNode('+'+v+'% '+GEMS[c.slice(0,-1)]));w.appendChild(z)}t.appendChild(w)}
     d.appendChild(t);body.appendChild(d)};
   for(const k of PG_ORDER){
     const g=GEAR.find(z=>z.k===k),o=q.eq&&q.eq[k],gems=q.eq&&q.eq.gm&&q.eq.gm[k];
