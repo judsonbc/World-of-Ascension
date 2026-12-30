@@ -415,7 +415,7 @@ function pgRender(){
     if(o.ic)nm.appendChild(frEl('span','pgl','+'+o.lv));t.appendChild(nm);
     t.appendChild(frEl('div','pgr',o.sub));
     if(o.stats&&o.stats.length){const ul=frEl('ul','pgst');for(const z of o.stats)ul.appendChild(frEl('li','',z));t.appendChild(ul)}
-    if(o.gems){const w=frEl('div','pggm');for(const [c,v] of o.gems){const z=frEl('span','pgg'),ic=frEl('i');ic.innerHTML=gemIcon(c);z.title=gemName(c);z.appendChild(ic);z.appendChild(document.createTextNode('+'+v+'% '+GEMS[c.slice(0,-1)]));w.appendChild(z)}t.appendChild(w)}
+    if(o.gems){const w=frEl('div','pggm');for(const [c,v] of o.gems){const z=frEl('span','pgg '+(gemCls(c)||'rare')),ic=frEl('i');ic.innerHTML=gemIcon(c);z.title=gemName(c);z.appendChild(ic);z.appendChild(document.createTextNode('+'+v+'% '+GEMS[c.slice(0,-1)]));w.appendChild(z)}t.appendChild(w)}
     d.appendChild(t);body.appendChild(d)};
   for(const k of PG_ORDER){
     const g=GEAR.find(z=>z.k===k),o=q.eq&&q.eq[k],gems=q.eq&&q.eq.gm&&q.eq.gm[k];
