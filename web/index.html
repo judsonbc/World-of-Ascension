@@ -1587,6 +1587,11 @@ html.phone :is(#bag,#pgw) :is(#bagInfo,#pgwInfo).pinf .bagact .btn{min-height:0;
 #bag .gslot.lock{font-size:10px;opacity:.65}#bag .gslot svg{width:100%;height:100%}
 #bag .bwcol .gpair button.gslot.bslot{position:relative;aspect-ratio:auto;width:17px;height:17px;margin:0;border-radius:5px;border-style:solid;overflow:hidden}
 #bag .gpair button.gslot.bslot svg{position:static;width:100%;height:100%}
+/* v5_786 worn gems show their rarity colour: "#bag .gslot" was painting over the .bslot backgrounds */
+#bag .gslot.bslot{border-color:#5aa9ff;background:radial-gradient(circle at 50% 40%,#4d9be8 0%,#1f5fae 60%,#123a70 100%)}
+#bag .gslot.bslot.cm{border-color:#8a949a;background:radial-gradient(circle at 50% 40%,#9aa5ab 0%,#566269 70%,#323b40 100%)}
+#bag .gslot.bslot.pu{border-color:#c79bff;background:radial-gradient(circle at 50% 38%,#c79bff 0%,#7a35c0 55%,#3c1a6a 100%)}
+#bag .gslot.bslot.leg{border-color:#ffd83a;background:radial-gradient(circle at 50% 40%,#fff3a0 0%,#f0c400 50%,#8a6a00 100%)}
 html.phone #bag .gslot,html.phone #bag .bwcol .gpair button.gslot.bslot{width:13px;height:13px;font-size:8px}
 html.phone #bag #bagEqR{right:24px}
 html.phone #bag .gpair{left:calc(100% + 3px)}

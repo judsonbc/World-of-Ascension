@@ -1,3 +1,6 @@
+v5_786  WORN GEMS show their rarity background (rare blue, epic purple, legendary gold) (web/index.html, VERSION; client only)
+  - Restart and reload.
+
 v5_785  EXP POTION TIERS are now x5 (blue), x10 (red), x25 (gold) instead of x10 / x25 / x100; owned x100 potions and a running x100 boost become x25 (web-src/client 03_exp_potion, 09_chat_ui, 09_trade_market, VERSION; client only)
   - Run build.bat and restart. Every player needs this build.
 
